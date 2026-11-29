@@ -1,8 +1,6 @@
 +++
 +++
 
-{{ hero(path="images/logo_with_text.png", alt="Tin Geese: Software built for people, driven by data.") }}
-
 Tin Geese LLC is a boutique software development and data analytics company focused on driving operational excellence
 by thoughtfully automating business decisions anchored in data.
 
