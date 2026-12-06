@@ -63,7 +63,7 @@ the later stages are the build.
 | Stop | Camera | Aircraft | Content |
 |---|---|---|---|
 | A. Drawing | Plan view, from directly above | Lines only | Analysis and strategy |
-| B. Structure | Side elevation. The camera drops and twists from A | Frames and truss | Architecture: data model, backend |
+| B. Structure | Side elevation. The camera drops and twists from A | Frames and truss built, in rendered material. Everything else still lines | Architecture: data model, backend |
 | C. Systems | Inside the flight deck, facing the instruments. The camera pushes in | Controls and instruments built. Skin and glass still lines | Integrations, automated decisions |
 | D. Skin | The camera slides out of the side and pans back to face the forward fuselage | Corrugated skin on. "Tin Geese" lettering and nose art. Engines still lines | Interface: design, accessibility |
 | E. Engines | The camera swings round to the front, facing aft | Engines slide down into place and the propellers spin up | Hosting, deployment |
@@ -77,7 +77,8 @@ Robert writes the real copy.
 ## How the scene changes
 
 - **Drawn and real:** a part that is not yet built appears as white lines. A part that is built
-  appears as rendered material. Both come from the same model.
+  appears as rendered material. Both come from the same model. The build starts at B: the frames
+  and truss are rendered material there, not lines (Robert, 2026-12-06, issue #13).
 - **Blue and grid:** these are layers over the view, not a sheet in the scene. They feather out of
   the scene box as the aircraft is built, at separate speeds. By F, a band of a few tens of pixels
   of blue remains inside the box's edge and the rest shows the scene.
@@ -137,7 +138,8 @@ Robert writes the real copy.
    Trimotor 5-AT-B (Robert, 2026-12-06). See `design/reference-drawings.md`.
 2. Block out the camera path with a rough model and play it in the browser before detailed
    modelling. This tests the moves and the scroll, and shows which parts are seen close up.
-3. Decide whether the structure at B is line drawing or rendered material. The mockup shows lines.
+3. ~~Decide whether the structure at B is line drawing or rendered material.~~ Decided: rendered
+   material, so the build visibly starts at B. The mockup shows lines here (Robert, 2026-12-06).
 4. Decide at which steps the workshop changes to the hangar.
 5. ~~Choose the frame aspect ratio, the safe area for each camera, and the resolution tiers. Decide
    here whether phones reuse these frames or get their own stills.~~ Decided: 1.44:1 frames with
@@ -165,7 +167,8 @@ Robert writes the real copy.
   - The scenes are placeholder shapes drawn by Claude. None of them ships.
   - The camera moves are zooms, slides and fades between flat pictures.
   - A to B is a pan across a sheet with two drawings. The one-aircraft rule replaces this: the
-    camera drops and twists around a single 3D line drawing.
+    camera drops and twists around a single 3D model, and the frames and truss are rendered
+    material by the time it rests at B. The mockup draws B in lines.
   - C to D is a zoom out. The agreed move is the camera sliding out of the side.
   - Narrow windows get a stacked fallback that was not designed.
 - **Source:** one HTML file, `design/page-flow-mockup.html` in this repository, next to this brief.
