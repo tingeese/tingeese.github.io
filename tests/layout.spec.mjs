@@ -1,0 +1,121 @@
+// Checks for the page's layout (issue #21): the scene box keeps the shape the frames are
+// rendered for, each stop's text fits on one screen beside the sheet, every stop has a text
+// alternative for its scene, and the sheet never hides the text or a focused link.
+
+import { test, expect } from '@playwright/test';
+
+const stops = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact'];
+
+// Desktop windows from a 13" laptop to an ultrawide monitor, including short and tall ones.
+const desktops = [
+  { width: 1280, height: 720 },
+  { width: 1280, height: 640 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 2560, height: 1440 },
+  { width: 3440, height: 1000 },
+  { width: 1000, height: 1100 },
+];
+
+const size = (s) => `${s.width}x${s.height}`;
+
+test.describe('scene box', () => {
+  for (const viewport of desktops) {
+    test(`stays between 1.2:1 and 1.8:1, inside the frame, at ${size(viewport)}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      const { scene, area } = await page.evaluate(() => {
+        const box = (sel) => {
+          const r = document.querySelector(sel).getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        return { scene: box('.scene'), area: box('.ac') };
+      });
+      const ratio = scene.width / scene.height;
+      expect(ratio).toBeGreaterThanOrEqual(1.2 - 0.01);
+      expect(ratio).toBeLessThanOrEqual(1.8 + 0.01);
+      expect(scene.left).toBeGreaterThanOrEqual(area.left - 0.5);
+      expect(scene.right).toBeLessThanOrEqual(area.right + 0.5);
+      expect(scene.top).toBeGreaterThanOrEqual(area.top - 0.5);
+      expect(scene.bottom).toBeLessThanOrEqual(area.bottom + 0.5);
+      // It fills the frame in one direction: capped on one side only.
+      const fills = Math.abs(scene.width - area.width) < 1 || Math.abs(scene.height - area.height) < 1;
+      expect(fills).toBe(true);
+    });
+  }
+
+  test('is hidden from assistive technology, and every stop describes its scene', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.ac')).toHaveAttribute('aria-hidden', 'true');
+    for (const id of stops) {
+      const alt = page.locator(`#${id} .scene-alt`);
+      await expect(alt).toHaveCount(1);
+      await expect(alt).toHaveText(/^Scene: .{20,}/);
+    }
+  });
+});
+
+test.describe('stops', () => {
+  for (const viewport of desktops) {
+    test(`each fits its text in the notes area at ${size(viewport)}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const overflowing = await page.evaluate(() =>
+        [...document.querySelectorAll('.note')]
+          .filter((note) => {
+            const bottom = note.getBoundingClientRect().bottom;
+            const children = [...note.children].filter((el) => getComputedStyle(el).display !== 'none');
+            return note.scrollHeight > note.clientHeight + 1 || children.some((el) => el.getBoundingClientRect().bottom > bottom + 1);
+          })
+          .map((note) => note.parentElement.id),
+      );
+      expect(overflowing).toEqual([]);
+    });
+  }
+
+  for (const id of stops) {
+    test(`#${id} is one screen, with the title block and revision table on screen`, async ({ page }) => {
+      await page.goto(`/#${id}`);
+      const stop = page.locator(`#${id}`);
+      const viewport = page.viewportSize();
+      const box = await stop.boundingBox();
+      expect(Math.abs(box.y)).toBeLessThan(1);
+      expect(Math.abs(box.height - viewport.height)).toBeLessThan(1);
+      await expect(stop.getByRole('heading', { level: 2 })).toBeInViewport();
+      await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+      await expect(page.getByRole('navigation', { name: 'Stages' })).toBeInViewport();
+    });
+  }
+});
+
+test.describe('revision table', () => {
+  test('takes the keyboard to each stop', async ({ page }) => {
+    await page.goto('/');
+    const links = page.getByRole('navigation', { name: 'Stages' }).getByRole('link');
+    await expect(links).toHaveCount(stops.length);
+    for (const [i, id] of stops.entries()) {
+      await links.nth(i).focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`#${id}$`));
+      await expect.poll(async () => Math.abs((await page.locator(`#${id}`).boundingBox()).y)).toBeLessThan(1);
+    }
+  });
+});
+
+test('keeps every focused link clear of the sheet', async ({ page, browserName }) => {
+  // WebKit on macOS only tabs to links when "Press Tab to highlight each item" is set.
+  test.skip(browserName === 'webkit', 'WebKit does not tab to links by default');
+  await page.goto('/');
+  const links = await page.locator('a[href]').count();
+  for (let i = 0; i < links; i++) {
+    await page.keyboard.press('Tab');
+    const clear = await page.evaluate(() => {
+      const link = document.activeElement;
+      const r = link.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { text: link.textContent.trim(), clear: !!hit && link.contains(hit) };
+    });
+    expect(clear, `"${clear.text}" is covered`).toEqual({ text: clear.text, clear: true });
+  }
+});

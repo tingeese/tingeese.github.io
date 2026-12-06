@@ -3,7 +3,8 @@
 The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, a home page and an
 About page. `develop` holds the redesign: one page about the company, built around an early
 aircraft that is drawn and then built as the visitor scrolls. On `develop` the site is plain static
-files in `site/`, with a holding page until the redesign's layout lands (issue #21).
+files in `site/`: the redesign's static layout, with placeholder copy and an empty scene box until
+the frame player (#23) and the frames exist.
 
 - `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
   designing, building or writing anything for the page.**
@@ -78,7 +79,10 @@ used only for development checks; the page has no runtime dependencies.
     arrival, that every link is reachable by keyboard with a visible focus outline, and that
     nothing animates with reduced motion. It also checks the `/about/` redirect. A new page is
     added to `pages` in `tests/site.spec.mjs`; a new feature adds its own keyboard and
-    reduced-motion tests in the same PR.
+    reduced-motion tests in the same PR. `tests/layout.spec.mjs` checks the layout at desktop
+    sizes from 1280 × 640 to 3440 × 1000: the scene box stays between 1.2:1 and 1.8:1, each stop's
+    text fits beside the sheet, every stop describes its scene, and no focused link is hidden
+    under the sheet. Copy that no longer fits fails it.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 

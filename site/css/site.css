@@ -1,17 +1,86 @@
-/* Holding page styles. Issue #21 replaces this with the redesign's layout. */
+/* Tin Geese: the page's layout (issue #21). A blueprint sheet stays on screen while seven
+   one-screen stops scroll beneath it. Single blueprint theme in light and dark alike.
+   Layout and scroll behaviour follow design/page-flow-mockup.html. */
 
-:root {
-  color-scheme: light dark;
-  --bg: #f4f4f2;
-  --fg: #23272b;
-  --accent: #1d4f91;
+/* Fonts, self-hosted. Each family's folder holds its OFL.txt. */
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow/Barlow-400.woff2") format("woff2");
 }
 
-@media (prefers-color-scheme: dark) {
+@font-face {
+  font-family: "Barlow";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow/Barlow-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow/Barlow-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed/BarlowCondensed-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed/BarlowCondensed-600.woff2") format("woff2");
+}
+
+/* The wordmark: the full, unmodified variable font, used at weight 600. */
+@font-face {
+  font-family: "Josefin Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("/fonts/josefin-sans/JosefinSans-wght.ttf") format("truetype");
+}
+
+:root {
+  color-scheme: dark;
+  --paper: #1c3f7d;
+  --line: #dfe9fb;
+  --dim: rgb(223 233 251 / 42%);
+  --pencil: #f5d76e;
+  --ink: #eef3ff;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --mark: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
+
+  /* One screen. The small viewport height keeps a stop the same size while browser bars move. */
+  --vh: 100vh;
+
+  /* Margin round the frame, right column width, revision table and title block heights. */
+  --m: clamp(12px, 2vw, 26px);
+  --col: clamp(320px, 36vw, 480px);
+  --row: 22px;
+  --revH: 180px;
+  --tbH: 134px;
+
+  /* The notes area: the right column between the revision table and the title block. */
+  --noteTop: calc(var(--m) + var(--revH) + 20px);
+  --noteBottom: calc(var(--m) + var(--tbH) + 14px);
+}
+
+@supports (height: 100svh) {
   :root {
-    --bg: #1d2024;
-    --fg: #dcdcdc;
-    --accent: #8fb8ea;
+    --vh: 100svh;
   }
 }
 
@@ -22,36 +91,492 @@
 }
 
 html {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
   font-size: 100%;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 body {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--pencil);
+  outline-offset: 2px;
+}
+
+/* ---------- The sheet ---------- */
+
+.sheet {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--vh);
+  margin-bottom: calc(-1 * var(--vh));
+  pointer-events: none;
+}
+
+.sheet > * {
+  position: absolute;
+}
+
+.frame {
+  inset: var(--m);
+  border: 2px solid var(--line);
+}
+
+.rule {
+  top: var(--m);
+  bottom: var(--m);
+  right: calc(var(--m) + var(--col));
+  width: 1px;
+  background: var(--line);
+}
+
+.rev,
+.tb {
+  right: var(--m);
+  width: var(--col);
+  background: var(--paper);
+  pointer-events: auto;
+}
+
+/* Cover the margin above the revision table and below the title block, so text scrolling
+   under the sheet never shows outside the frame. */
+.rev::before,
+.tb::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: calc(-1 * var(--m));
+  height: var(--m);
+  background: var(--paper);
+}
+
+.rev::before {
+  bottom: 100%;
+}
+
+.tb::after {
+  top: 100%;
+}
+
+/* Revision table: the navigation. */
+.rev {
+  top: var(--m);
+  height: var(--revH);
+  border-bottom: 1px solid var(--line);
+}
+
+.rev-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: calc(var(--row) + 2px);
+  margin: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--dim);
+  font: 500 12px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.rev ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rev a {
+  display: grid;
+  grid-template-columns: 34px 116px 1fr;
+  align-items: center;
+  height: var(--row);
+  border-bottom: 1px solid var(--dim);
+  font: 500 14px var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.rev a:focus-visible {
+  outline-offset: -2px;
+}
+
+.rev li:last-child a {
+  border-bottom: 0;
+}
+
+.rev a:hover {
+  background: rgb(223 233 251 / 9%);
+}
+
+.rev .k {
+  height: 100%;
+  border-right: 1px solid var(--dim);
+  line-height: var(--row);
+  text-align: center;
+}
+
+.rev .d {
+  padding-left: 10px;
+}
+
+.rev .s {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The current row, once scroll tracking (#22) marks it. */
+.rev a[aria-current] {
+  color: var(--pencil);
+}
+
+.rev a[aria-current] .k {
+  background: var(--pencil);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+/* Scene box. Frames fill it edge to edge. Its shape is held between 1.2:1 and 1.8:1, so the
+   frame's 3:2 safe box is never cropped; outside that range blueprint blue fills the rest. */
+.ac {
+  top: var(--m);
+  left: var(--m);
+  bottom: var(--m);
+  right: calc(var(--m) + var(--col));
+  container-type: size;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  width: min(100cqw, 180cqh);
+  height: min(100cqh, calc(100cqw / 1.2));
+  margin: auto;
+  overflow: hidden;
+}
+
+/* Title block: on screen at every stop. */
+.tb {
+  bottom: var(--m);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: var(--tbH);
+  border-top: 1px solid var(--line);
+}
+
+.tb h1 {
+  margin: 0;
+  padding: 10px 12px 0;
+  font: 600 30px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tb .mark {
+  font-family: var(--mark);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: none;
+}
+
+.tb .llc {
+  font-size: 0.6em;
+}
+
+.tb .what {
+  margin: 0;
+  padding: 6px 12px 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.tb dl {
+  display: grid;
+  grid-template-columns: 1.7fr 1.1fr 0.8fr 0.5fr;
+  margin: 0;
+  border-top: 1px solid var(--dim);
+}
+
+.tb dl > div {
+  min-width: 0;
+  padding: 4px 8px 6px;
+  border-left: 1px solid var(--dim);
+}
+
+.tb dl > div:first-child {
+  padding-left: 12px;
+  border-left: 0;
+}
+
+.tb dt {
+  font: 500 10px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tb dd {
+  margin: 1px 0 0;
+  font: 500 14px var(--display);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ---------- The stops ---------- */
+
+.stop {
+  position: relative;
+  z-index: 1;
+  height: var(--vh);
+}
+
+.note {
+  position: absolute;
+  top: var(--noteTop);
+  bottom: var(--noteBottom);
+  right: calc(var(--m) + 22px);
+  width: calc(var(--col) - 44px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, calc(var(--vh) * 0.014), 12px);
+  font-size: clamp(14px, calc(var(--vh) * 0.0215), 17px);
+  line-height: 1.5;
+}
+
+.note > * {
+  margin: 0;
+}
+
+/* A link that takes focus is scrolled clear of the revision table and the title block. */
+.note a {
+  scroll-margin-top: var(--noteTop);
+  scroll-margin-bottom: var(--noteBottom);
+}
+
+.eyebrow {
+  color: var(--pencil);
+  font: 500 12px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.eyebrow i {
+  margin-left: 0.8em;
+  color: var(--ink);
+  font: italic 400 12px var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.note h2 {
+  font: 600 clamp(22px, calc(var(--vh) * 0.036), 32px) / 1.05 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.gets {
+  padding-top: 0.5em;
+  border-top: 1px solid var(--dim);
+}
+
+.gets span {
+  display: block;
+  font: 500 11px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.big {
+  font: 600 clamp(20px, calc(var(--vh) * 0.032), 28px) var(--display);
+  letter-spacing: 0.04em;
+}
+
+.next {
+  align-self: flex-start;
+  margin-top: auto;
+  font: 500 13px var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* The scene's text alternative: read by screen readers, not shown. */
+.scene-alt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Short desktop windows ---------- */
+
+@media (min-width: 821px) and (max-height: 700px) {
+  :root {
+    --row: 20px;
+    --revH: 164px;
+    --tbH: 106px;
+  }
+
+  .tb h1 {
+    padding-top: 7px;
+    font-size: 22px;
+  }
+
+  .tb .what {
+    padding-top: 3px;
+    font-size: 12.5px;
+  }
+
+  .next {
+    display: none;
+  }
+}
+
+/* ---------- Narrow windows: a fallback only, not the phone design (#39) ---------- */
+
+@media (max-width: 820px) {
+  :root {
+    --top: 44px;
+    --acH: 40svh;
+    --bot: 72px;
+    --noteTop: calc(var(--top) + var(--acH) + 12px);
+    --noteBottom: calc(var(--bot) + 8px);
+  }
+
+  .frame,
+  .rule,
+  .rev::before,
+  .tb::after,
+  .rev-h,
+  .next {
+    display: none;
+  }
+
+  .rev {
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    width: auto;
+    height: var(--top);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .rev ol {
+    display: flex;
+    flex: 1;
+  }
+
+  .rev li {
+    flex: 1;
+  }
+
+  .rev a {
+    display: block;
+    height: 100%;
+    border-right: 1px solid var(--dim);
+    border-bottom: 0;
+    font-size: 17px;
+  }
+
+  .rev li:last-child a {
+    border-right: 0;
+  }
+
+  .rev .k {
+    display: block;
+    border-right: 0;
+    line-height: var(--top);
+  }
+
+  .rev .d,
+  .rev .s,
+  .tb .contact dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ac {
+    top: var(--top);
+    left: 0;
+    right: 0;
+    bottom: auto;
+    height: var(--acH);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .tb {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    grid-template-rows: auto auto;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    width: auto;
+    height: var(--bot);
+    padding: 7px 14px;
+  }
+
+  .tb h1 {
+    padding: 0;
+    font-size: 20px;
+  }
+
+  .tb .what {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding: 0;
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+
+  .tb dl {
+    display: block;
+    grid-row: 1;
+    grid-column: 2;
+    border-top: 0;
+  }
+
+  .tb dl > div:not(.contact) {
+    display: none;
+  }
+
+  .tb dl > .contact {
+    padding: 0;
+  }
+
+  .note {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}
+
+/* ---------- Pages other than the sheet (the old About page's redirect) ---------- */
+
+.moved {
   max-width: 40rem;
   margin: 0 auto;
   padding: 3rem 1.25rem;
 }
 
-h1 {
-  font-size: 2rem;
-  line-height: 1.2;
-  margin: 0 0 1.5rem;
-}
-
-a {
-  color: var(--accent);
-  text-underline-offset: 0.15em;
-}
-
-a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-footer {
-  margin-top: 3rem;
-  font-size: 0.875rem;
+.moved h1 {
+  font: 600 2rem/1.2 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
