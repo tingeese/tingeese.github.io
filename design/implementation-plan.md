@@ -73,8 +73,12 @@ These are recommendations. Each one is an issue for your decision.
 - **Fonts:** self-hosted, with no request to Google Fonts. The mockup loads Barlow from Google.
   Decided (Robert, 2026-12-06, issue #18): Josefin Sans SemiBold for the wordmark, Barlow
   Condensed 500 and 600 for the frame lettering, Barlow 400, 400 italic and 600 for the body text.
-  The files in `site/fonts/` are Google Fonts' latin-subset WOFF2 files, about 90 KB in all, each
-  family with its `OFL.txt`. The layout (#21) adds the `@font-face` rules.
+  Josefin Sans is the full, unmodified variable font from google/fonts (`JosefinSans[wght].ttf`,
+  renamed `JosefinSans-wght.ttf`, 116 KB), because its licence bars modified versions from the name
+  "Josefin Sans" and a subset could count as modified (Robert, 2026-12-06). Barlow and Barlow
+  Condensed have no reserved name and are Google Fonts' latin-subset WOFF2 files, about 79 KB in
+  all. Each family's folder in `site/fonts/` holds its `OFL.txt`. The layout (#21) adds the
+  `@font-face` rules; the wordmark's rule names weight 600 from the variable font.
 
 ## Frame format (item 5)
 
