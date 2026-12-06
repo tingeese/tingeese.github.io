@@ -15,10 +15,13 @@ The work splits into two tracks that meet late:
 The blockout joins the two tracks early. Its frames play in the real page, so the camera moves and
 the scroll are tested together before detailed modelling starts (brief, open item 2).
 
-**Recommended first release (open item 7):** six resting stills and the takeoff's final still,
-with cross-fades between them, from the finished model. Camera-move frames follow in a second
-release. This gets a working site live without waiting on about 200 rendered frames, and the page
-code does not change between the two: the second release adds frames to the manifest.
+**First release (open item 7): the full site, stills and every camera move.** Decided
+(Robert, 2026-12-06, issue #16). The site goes live only when the resting stills, the takeoff and
+all the camera-move frames are rendered from the finished model, including the takeoff scroll-back
+move. There is no stills-only release first. This waits on about 200 rendered frames, so the
+render track sets the release date. Phone views (#39) still follow the first release, as the brief
+defers them. The recommendation was stills first, with the moves in a second release; the page
+code would have been the same either way, since moves are frames added to the manifest.
 
 ## Every issue leaves develop clean
 
@@ -148,7 +151,7 @@ The About page's text stays in git history for the portfolio site.
 | #13 | Structure at B: line drawing or rendered material (item 3). Decided: rendered material (Robert, 2026-12-06) | Robert | |
 | #14 | Where the workshop changes to the hangar (item 4) | Robert | |
 | #15 | Behaviour on scrolling back from the takeoff, and replay (item 6). Decided: the camera goes back along the empty runway to the aircraft at the start of the roll; the takeoff replays (Robert, 2026-12-06); see Decisions | Robert | |
-| #16 | Scope of the first release (item 7) | Robert | |
+| #16 | Scope of the first release (item 7). Decided: the full site, stills and every camera move; no stills-only release first (Robert, 2026-12-06); see the top of this plan | Robert | |
 | #17 | Who draws the nose art (item 11) | Robert | |
 | #18 | Wordmark and lettering typeface (item 9) | Robert | |
 | #19 | Copy for the six stages, the takeoff and the title block (item 8) | Robert | |
@@ -192,14 +195,14 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | # | Issue | Owner | Needs |
 |---|---|---|---|
 | #35 | Render pipeline: stills and frames per resolution tier, encode to WebP or AVIF, write the manifest, measure the size | Claude | #12, #28, #29, #30, #31, #32, #33, #34 |
-| #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35 |
-| #37 | First release: real copy in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36 |
+| #38 | Camera-move frames between stops, including the takeoff and its scroll-back, rendered and in the manifest; part of the first release (#16) | Claude | #35 |
+| #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35, #38 |
+| #37 | First release: real copy in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |
 
 ### M6. After the first release
 
 | # | Issue | Owner | Needs |
 |---|---|---|---|
-| #38 | Camera-move frames between stops (if the first release is stills only) | Claude | #37 |
 | #39 | Phone views (required, deferred by the brief) | Claude | #12 |
 
 ## Branches
