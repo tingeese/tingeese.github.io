@@ -35,7 +35,12 @@ From the brief and `CLAUDE.md`:
 - Length: each stage's text sits in the right column beside the scene, on one screen with the
   revision table and the title block. The placeholders run 40 to 65 words for the body and one
   line for what the client receives; staying near that keeps each stop on one screen at desktop
-  sizes. The final limit is checked once #21 lays the page out.
+  sizes. With the layout in place (#21), every placeholder fits at desktop sizes down to
+  1280 × 640, the smallest the checks test; `tests/layout.spec.mjs` fails if a stop's text no
+  longer fits. The longest, E's draft, runs 56 words for the body.
+- Each stop also carries a text alternative for its scene, read by screen readers and not shown
+  ("Scene: ..."). Claude wrote them from the brief's stops table, and they are placeholder like
+  the rest; they describe what is in the frames, so they change when the renders do.
 
 ### Decisions for the whole page
 
