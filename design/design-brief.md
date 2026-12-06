@@ -13,7 +13,8 @@ was left open, and what the mockup does and does not show.
 - The page is about the company, Tin Geese LLC. It leads with custom web sites, platforms and apps,
   and keeps operations analysis and strategy consulting.
 - The site should show skill and creativity without delaying the information a visitor came for.
-- A personal portfolio site for Robert comes later, as a separate site. This page links to it.
+- A personal portfolio site for Robert comes later, as a separate site. This page does not
+  link to it for now; Robert will revisit that when the link is needed (Robert, 2026-12-06).
   Robert's own history (Navy, Boeing, Horizon, IRSDA) belongs there, not here.
 
 ## Robert's rules
@@ -52,8 +53,8 @@ the later stages are the build.
   whole page.
 - **Right column:** solid blueprint blue behind the text at every stage.
 - **Title block:** company name, one line on what the company does, the contact link, "drawn by"
-  with Robert's name (to link to the portfolio site), sheet number and revision letter. It is on
-  screen at every stage.
+  with Robert's name as plain text, not a link (Robert, 2026-12-06), sheet number and revision
+  letter. It is on screen at every stage.
 - **Revision table:** one row per stage plus the takeoff. It is the navigation, and the current row
   is highlighted.
 - **Logo:** a wordmark for version 1, set in Josefin Sans (Robert, 2026-12-06). The current goose
@@ -177,7 +178,9 @@ Robert writes the real copy.
     Cloudflare R2 behind a subdomain, versioned by folder (Robert, 2026-12-06). See the plan.
 11. ~~Decide who draws the nose art.~~ Decided: the nose art is the wordmark, so it is drawn with
     the wordmark under item 9 (Robert, 2026-12-06). See Production.
-12. Set the link target for "drawn by" once the portfolio site exists.
+12. ~~Set the link target for "drawn by" once the portfolio site exists.~~ Decided: "drawn by"
+    is plain text with no link. Robert will revisit this when it needs to be a link
+    (Robert, 2026-12-06). See Page structure.
 
 ## The mockup
 

@@ -163,7 +163,7 @@ The About page's text stays in git history for the portfolio site.
 | #17 | Who draws the nose art (item 11). Decided: the nose art is the wordmark, drawn under #18 (Robert, 2026-12-06) | Robert | |
 | #18 | Wordmark and lettering typeface (item 9). Decided: wordmark in Josefin Sans SemiBold, frame lettering in Barlow Condensed, body text in Barlow (Robert, 2026-12-06), chosen from typeset options in `design/wordmark-options.html`; the wordmark is also the nose art; font files in `site/fonts/` | Robert, Claude sets options | |
 | #19 | Copy for the six stages, the takeoff and the title block (item 8). Decided: settled as the page is built, decisions in `design/copy.md` (Robert, 2026-12-06) | Robert | |
-| #20 | Link target for "drawn by" (item 12) | Robert | portfolio site |
+| #20 | Link target for "drawn by" (item 12). Decided: no link; Robert's name is plain text, to be revisited when a link is needed (Robert, 2026-12-06) | Robert | |
 
 ### M2. Page shell (test frames, no aircraft)
 
