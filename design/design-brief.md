@@ -166,6 +166,8 @@ Robert writes the real copy.
    (Robert, 2026-12-06). See the plan.
 8. Write the copy.
 9. Design the wordmark and choose the lettering typeface. The mockup uses Barlow as a stand-in.
+   Claude may set typeset wordmark options for Robert to choose from; the choice is Robert's,
+   and the chosen wordmark is also the nose art (Robert, 2026-12-06). The options are in `design/wordmark-options.html`.
 10. ~~Choose the static site tooling and the bucket.~~ Decided: plain static files with no site
     generator, Node only for development checks, deployed to the `gh-pages` branch; frames in
     Cloudflare R2 behind a subdomain, versioned by folder (Robert, 2026-12-06). See the plan.

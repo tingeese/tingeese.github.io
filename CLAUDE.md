@@ -21,7 +21,8 @@ These come from Robert and from the brief. Ask before going near any of them.
 
 - **No AI-generated art.** Creative elements are made by people: the nose art, the wordmark, any
   illustration. Script-built models and simulations of real objects and materials are allowed,
-  such as the Blender model of the aircraft.
+  such as the Blender model of the aircraft. Claude may set the wordmark, which is also the nose art,
+  in existing typefaces as options; Robert chooses, and Claude draws no letterforms of its own.
 - **Nothing delays information.** No animation or interactive element stands between a visitor and
   the text. The text is ordinary HTML, on screen when the visitor arrives at a stop. No loading
   screen. Scrolling is never ignored.

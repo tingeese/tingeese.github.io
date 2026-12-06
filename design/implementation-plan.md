@@ -153,7 +153,7 @@ The About page's text stays in git history for the portfolio site.
 | #15 | Behaviour on scrolling back from the takeoff, and replay (item 6). Decided: the camera goes back along the empty runway to the aircraft at the start of the roll; the takeoff replays (Robert, 2026-12-06); see Decisions | Robert | |
 | #16 | Scope of the first release (item 7). Decided: the full site, stills and every camera move; no stills-only release first (Robert, 2026-12-06); see the top of this plan | Robert | |
 | #17 | Who draws the nose art (item 11). Decided: the nose art is the wordmark, drawn under #18 (Robert, 2026-12-06) | Robert | |
-| #18 | Wordmark and lettering typeface (item 9) | Robert | |
+| #18 | Wordmark and lettering typeface (item 9). Claude sets typeset options, which also serve as the nose art, and Robert chooses (Robert, 2026-12-06); options in `design/wordmark-options.html` | Robert, Claude sets options | |
 | #19 | Copy for the six stages, the takeoff and the title block (item 8) | Robert | |
 | #20 | Link target for "drawn by" (item 12) | Robert | portfolio site |
 
@@ -218,8 +218,5 @@ Proposed, in addition to GitHub's defaults: `decision` (needs Robert), `page` (H
 
 ## What this plan does not settle
 
-- Whether Claude may set typeset wordmark options for you to choose from, or whether the wordmark
-  is yours alone. A typeset wordmark is not generated art, but the brief says creative elements are
-  made by people.
 - Timing. No estimates are given until the reference drawings are found (issue #11), because the
   aircraft track's size depends on them.
