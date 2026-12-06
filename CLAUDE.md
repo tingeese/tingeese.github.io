@@ -124,8 +124,17 @@ before opening a PR and before each later push with new work, and say in the PR 
 - **No rendered frames in git.** Frames live in the bucket, versioned by folder (`v1/`, `v2/`).
   Test frames and blockout frames are written to git-ignored folders. Blender scripts and the
   small source files they need are in git.
-- **The model script renders every stop.** Parts not yet detailed stay as blockout shapes, so the
-  whole sequence can be rendered after any issue.
+- **The model script renders every stop.** It is `blender/aircraft.py` (Blender 4.5). Parts not yet
+  detailed stay as blockout shapes, so the whole sequence can be rendered after any issue. It
+  builds the aircraft, its surroundings and the camera path, and renders a still at every stop
+  with Cycles on the GPU.
+  `npm run blockout` runs it headless (Blender from `$BLENDER`, else `/Applications/Blender.app`)
+  and writes to the git-ignored `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with
+  each stop's frame, each move's frame range and whether each stop's subject sits in the safe box.
+  `-- --save` also saves the `.blend`; the script's docstring lists the other options. Its design,
+  including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
+  model and camera path). There is no automated check for it: read its safe-box report and look at
+  the stills.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills

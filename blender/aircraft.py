@@ -1,0 +1,719 @@
+"""The aircraft model, its surroundings and the camera path, built and rendered by script.
+
+Blockout (issue #26): every part is a simple shape at the published size of the Ford Trimotor
+5-AT-B, named so later issues can replace it, and the camera flies the whole route from A to the
+takeoff and back. The design is in design/implementation-plan.md, "Blockout model and camera path".
+
+Run it with `npm run blockout`, or directly:
+
+    blender -b --factory-startup --python blender/aircraft.py -- [options]
+
+Options (after the `--`):
+    --out DIR       where to write (default renders/blockout, git-ignored)
+    --width N       still width in pixels; the height follows the 1.44:1 frame (default 1280)
+    --samples N     Cycles samples per pixel, denoised (default 64)
+    --stops a,b     render only these stops (default: every stop)
+    --no-render     build and write timeline.json without rendering
+    --save          also save aircraft.blend in the output folder, for scrubbing in Blender
+
+Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
+hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
+"""
+
+import argparse
+import json
+import math
+import os
+import sys
+
+import bpy
+import bmesh
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Matrix, Vector
+
+# --- Frame format (design/implementation-plan.md) -------------------------------------------------
+
+ASPECT = 1.44
+SENSOR = 36.0  # horizontal sensor width in mm; the lens and the frame width follow from it
+FRAME = (1440, 1000)  # frame coordinates used by the overlays in site/index.html
+SAFE = (1.2 / ASPECT, 0.8)  # the 3:2 safe box, as fractions of the frame's width and height
+
+# --- The aircraft: published 5-AT-B sizes and blockout guesses --------------------------------------
+
+LENGTH = 15.32  # 50 ft 3 in
+SPAN = 23.72  # 77 ft 10 in
+PITCH = math.radians(10)  # nose-up attitude on the tailwheel: a blockout guess
+WHEEL_R = 0.55
+ENGINE_X = 4.3  # the wing engines' distance from the centreline; the main wheels are beneath them
+PROP_R = 1.37
+
+# --- Stops and moves -------------------------------------------------------------------------------
+
+STOPS = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact']
+# Frames from one still to the next, at 24 frames a second. #27 chooses how many the page plays.
+MOVES = [
+    ('drawing', 'structure', 'drawing-structure', 32),
+    ('structure', 'systems', 'structure-systems', 40),
+    ('systems', 'skin', 'systems-skin', 36),
+    ('skin', 'engines', 'skin-engines', 40),
+    ('engines', 'complete', 'engines-complete', 40),
+    ('complete', 'contact', 'takeoff', 60),
+    ('contact', 'complete', 'return', 48),
+]
+FAR = 10000.0  # metres: where the camera becomes perspective after B (matches orthographic exactly)
+ORTHO_DISTANCE = 100.0
+MESSAGE_Y = 60.0  # where the address is painted on the runway
+ROLL = 200.0  # metres the aircraft rolls in the takeoff
+
+# --- Small helpers ---------------------------------------------------------------------------------
+
+
+def args():
+    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    p = argparse.ArgumentParser(prog='aircraft.py')
+    p.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'renders', 'blockout'))
+    p.add_argument('--width', type=int, default=1280)
+    p.add_argument('--samples', type=int, default=64)
+    p.add_argument('--stops', default=','.join(STOPS))
+    p.add_argument('--no-render', action='store_true')
+    p.add_argument('--save', action='store_true')
+    a = p.parse_args(argv)
+    a.out = os.path.abspath(a.out)
+    a.stops = [s for s in a.stops.split(',') if s]
+    unknown = set(a.stops) - set(STOPS)
+    if unknown:
+        p.error(f'unknown stops: {", ".join(sorted(unknown))}')
+    return a
+
+
+def smooth(t):
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def loglerp(a, b, t):
+    return math.exp(lerp(math.log(a), math.log(b), t))
+
+
+def look(pos, target, up=Vector((0, 0, 1))):
+    """The camera's rotation looking from pos at target, with up as near to up as it can be."""
+    f = (target - pos).normalized()
+    r = f.cross(up)
+    if r.length < 1e-6:
+        r = f.cross(Vector((0, 1, 0)))
+    r.normalize()
+    u = r.cross(f)
+    return Matrix((r, u, -f)).transposed().to_quaternion()
+
+
+def material(name, rgb):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*rgb, 1)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value = (*rgb, 1)
+    bsdf.inputs['Roughness'].default_value = 0.6
+    return m
+
+
+def outside_only(m):
+    """Render only the outside faces: from inside, the surface is clear and lets light through.
+
+    For the skin, which is drawn as lines until D (brief, Stops), so the push in from B to C can
+    pass through it into a lit flight deck, as it will once #28 draws unbuilt skin as lines.
+    """
+    nt = m.node_tree
+    out = nt.nodes['Material Output']
+    bsdf = nt.nodes['Principled BSDF']
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    clear = nt.nodes.new('ShaderNodeBsdfTransparent')
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(geo.outputs['Backfacing'], mix.inputs['Fac'])
+    nt.links.new(bsdf.outputs['BSDF'], mix.inputs[1])
+    nt.links.new(clear.outputs['BSDF'], mix.inputs[2])
+    nt.links.new(mix.outputs['Shader'], out.inputs['Surface'])
+    return m
+
+
+def collection(name, parent=None):
+    c = bpy.data.collections.new(name)
+    (parent or bpy.context.scene.collection).children.link(c)
+    return c
+
+
+def mesh_object(name, mesh, coll, mat, parent=None):
+    o = bpy.data.objects.new(name, mesh)
+    coll.objects.link(o)
+    if mat:
+        o.data.materials.append(mat)
+    o.parent = parent
+    return o
+
+
+def box(name, size, loc, coll, mat, parent=None):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    bmesh.ops.translate(bm, vec=loc, verts=bm.verts)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return mesh_object(name, me, coll, mat, parent)
+
+
+def cylinder(name, radius, depth, coll, mat, parent=None, axis='Y', segments=32):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=depth)
+    if axis == 'Y':
+        bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
+    elif axis == 'X':
+        bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return mesh_object(name, me, coll, mat, parent)
+
+
+def wing_loft(name, sections, coll, mat, parent=None):
+    """A wing lofted through its sections, tip to tip, in one piece with no faces inside it.
+
+    Each section is (x, y centre, chord, z centre, thickness), a rectangle in the YZ plane.
+    """
+    bm = bmesh.new()
+    rings = []
+    for x, y, chord, z, thick in sections:
+        rings.append([bm.verts.new((x, y + dy * chord / 2, z + dz * thick / 2))
+                      for dy, dz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(4):
+            k = (j + 1) % 4
+            bm.faces.new((a[j], a[k], b[k], b[j]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # outward, for outside_only()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return mesh_object(name, me, coll, mat, parent)
+
+
+# --- The scene -------------------------------------------------------------------------------------
+
+
+def reset(width, samples):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.edit.keyframe_new_interpolation_type = 'LINEAR'
+    sc = bpy.context.scene
+    # Cycles, not EEVEE: EEVEE fits its sun shadows round the camera, so the camera 10 km out
+    # after B loses them, and the cut from orthographic shows. Cycles renders the two the same.
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.cycles.transparent_max_bounces = 32  # rays seen through the skin from inside pass several layers
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    for kind in ('METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.get_devices()
+        gpus = [d for d in prefs.devices if d.type == kind]
+        if gpus:
+            for d in prefs.devices:
+                d.use = d.type == kind
+            sc.cycles.device = 'GPU'
+            print(f'rendering on {gpus[0].name}')
+            break
+    else:
+        print('no GPU found: rendering on the CPU, slowly (CLAUDE.md, GPU work needs a local machine)')
+    sc.render.resolution_x = width
+    sc.render.resolution_y = round(width / ASPECT / 2) * 2
+    sc.render.resolution_percentage = 100
+    sc.render.fps = 24
+    sc.render.use_motion_blur = False  # the blurred propellers at E are #32's
+    sc.render.image_settings.file_format = 'PNG'
+    sc.view_settings.view_transform = 'Standard'
+    world = bpy.data.worlds.new('world')
+    world.use_nodes = True
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.32, 0.34, 0.38, 1)
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 1.0
+    sc.world = world
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+    sun.data.energy = 3.5
+    sun.data.angle = math.radians(3)
+    sun.rotation_euler = (math.radians(35), math.radians(15), math.radians(-30))
+    sc.collection.objects.link(sun)
+    return sc
+
+
+def fuselage_mesh():
+    """A loft of rounded-box sections, nose to tail, open at the windscreen."""
+    # (y, half width, bottom, top), in the aircraft's level frame
+    stations = [
+        (4.0, 0.60, 1.60, 2.70),
+        (3.0, 0.80, 1.45, 3.10),
+        (1.8, 0.85, 1.40, 3.35),
+        (-2.5, 0.85, 1.40, 3.35),
+        (-6.5, 0.55, 1.90, 3.20),
+        (-10.2, 0.12, 2.60, 3.10),
+    ]
+    bm = bmesh.new()
+    rings = []
+    for y, hw, zb, zt in stations:
+        c = min(0.15, hw * 0.5)
+        pts = [(-hw, zb + c), (-hw + c, zb), (hw - c, zb), (hw, zb + c),
+               (hw, zt - c), (hw - c, zt), (-hw + c, zt), (-hw, zt - c)]
+        rings.append([bm.verts.new((x, y, z)) for x, z in pts])
+    for i in range(len(rings) - 1):
+        a, b = rings[i], rings[i + 1]
+        for j in range(8):
+            k = (j + 1) % 8
+            if i == 0 and j == 5:
+                continue  # the windscreen: open, so camera C sees out
+            bm.faces.new((a[j], a[k], b[k], b[j]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('fuselage')
+    bm.to_mesh(me)
+    bm.free()
+    return me
+
+
+def build_aircraft():
+    coll = collection('aircraft')
+    metal = outside_only(material('aluminium', (0.62, 0.64, 0.66)))
+    dark = material('interior', (0.16, 0.17, 0.18))
+    black = material('panel', (0.03, 0.03, 0.03))
+    tyre = material('tyre', (0.05, 0.05, 0.05))
+    mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
+
+    root = bpy.data.objects.new('aircraft', None)  # moves only in the takeoff
+    coll.objects.link(root)
+    att = bpy.data.objects.new('attitude', None)  # sits the level airframe nose-up on its wheels
+    coll.objects.link(att)
+    att.parent = root
+    att.matrix_basis = (Matrix.Translation((0, 0, WHEEL_R)) @ Matrix.Rotation(PITCH, 4, 'X')
+                        @ Matrix.Translation((0, 0, -WHEEL_R)))
+
+    mesh_object('fuselage', fuselage_mesh(), coll, metal, att)
+    # The wing sits on the cabin roof, its centre section over the flight deck.
+    tip = (-0.55, 2.3, 3.40, 0.35)
+    wing_loft('wing', [(-SPAN / 2, *tip), (0.0, -0.25, 4.3, 3.30, 0.70), (SPAN / 2, *tip)], coll, metal, att)
+    box('tailplane', (9.0, 2.0, 0.18), (0, -9.3, 3.00), coll, metal, att)
+    box('fin', (0.15, 2.0, 2.5), (0, -9.4, 4.35), coll, metal, att)
+
+    # Engines, hidden until the move from D to E: an engine object each, holding its parts.
+    engine_parts = {}
+    for name, x, y, z in (('nose', 0.0, 4.35, 2.15), ('left', -ENGINE_X, 3.5, 2.30), ('right', ENGINE_X, 3.5, 2.30)):
+        eng = bpy.data.objects.new(f'engine_{name}', None)
+        coll.objects.link(eng)
+        eng.parent = att
+        eng.location = (x, y, z)
+        parts = [cylinder(f'engine_{name}_cylinders', 0.66, 0.6, coll, dark, eng)]
+        if name != 'nose':
+            parts.append(box(f'nacelle_{name}', (0.9, 2.6, 0.9), (0, -1.5, 0), coll, metal, eng))
+        prop = bpy.data.objects.new(f'prop_{name}', None)
+        coll.objects.link(prop)
+        prop.parent = eng
+        prop.location = (0, 0.55, 0)
+        parts.append(box(f'prop_{name}_blades', (2 * PROP_R, 0.06, 0.22), (0, 0, 0), coll, black, prop))
+        parts.append(cylinder(f'prop_{name}_hub', 0.18, 0.3, coll, metal, prop))
+        engine_parts[name] = (eng, prop, parts)
+
+    # Landing gear: main wheels under the wing engines, and a tailwheel.
+    for side, name in ((-1, 'left'), (1, 'right')):
+        cylinder(f'wheel_{name}', WHEEL_R, 0.3, coll, tyre, att, axis='X').location = (side * ENGINE_X, 0, WHEEL_R)
+        box(f'gear_{name}', (0.12, 0.12, 1.9), (side * ENGINE_X, 0.3, WHEEL_R + 0.95), coll, dark, att)
+    # The tailwheel touches the ground once the airframe is pitched up.
+    tail_y = -9.5
+    tail_z = WHEEL_R + (-tail_y * math.sin(PITCH) + 0) / math.cos(PITCH)
+    cylinder('tailwheel', 0.2, 0.12, coll, tyre, att, axis='X').location = (0, tail_y, tail_z + 0.2)
+
+    # Flight deck: panel, seats and control wheels; camera C looks at the panel.
+    box('panel', (1.4, 0.12, 0.5), (0, 2.95, 2.25), coll, black, att)
+    box('floor', (1.6, 2.0, 0.08), (0, 2.1, 1.55), coll, dark, att)
+    for side in (-1, 1):
+        n = 'left' if side < 0 else 'right'
+        box(f'seat_{n}', (0.5, 0.5, 0.9), (side * 0.4, 1.7, 1.95), coll, dark, att)
+        wheel = bpy.data.objects.new(f'control_wheel_{n}', bpy.data.meshes.new(f'control_wheel_{n}'))
+        bm = bmesh.new()
+        bmesh.ops.create_circle(bm, segments=24, radius=0.17)
+        bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
+        bm.to_mesh(wheel.data)
+        bm.free()
+        coll.objects.link(wheel)
+        wheel.parent = att
+        wheel.location = (side * 0.4, 2.6, 2.3)
+        wheel.data.materials.append(dark)
+        wheel.modifiers.new('tube', 'SKIN')
+        for v in wheel.data.skin_vertices[0].data:
+            v.radius = (0.025, 0.025)
+
+    # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34).
+    # Each is one face, facing out to port, so it is clear from inside like the skin.
+    for name, (y0, y1), (z0, z1), x in (('lettering', (-1.5, 2.9), (1.8, 2.6), -0.87),
+                                        ('nose_art', (3.05, 3.85), (1.85, 2.45), -0.74)):
+        bm = bmesh.new()
+        bm.faces.new([bm.verts.new((x, y, z)) for y, z in ((y0, z0), (y0, z1), (y1, z1), (y1, z0))])
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        mesh_object(name, me, coll, mark, att)
+
+    return coll, root, att, engine_parts
+
+
+def build_surroundings():
+    top = collection('surroundings')
+    groups = {}
+
+    def room(name, size, wall, floor_rgb, props):
+        c = collection(name, top)
+        w, d, h = size
+        fm = material(f'{name} floor', floor_rgb)
+        wm = material(f'{name} wall', wall)
+        objs = [box(f'{name}_floor', (w, d, 0.1), (0, 0, -0.05), c, fm)]
+        for i, (sz, loc) in enumerate((((w, 0.3, h), (0, d / 2, h / 2)), ((w, 0.3, h), (0, -d / 2, h / 2)),
+                                       ((0.3, d, h), (w / 2, 0, h / 2)), ((0.3, d, h), (-w / 2, 0, h / 2)))):
+            objs.append(box(f'{name}_wall_{i}', sz, loc, c, wm))
+        pm = material(f'{name} things', (0.45, 0.30, 0.18))
+        for i, (sz, loc) in enumerate(props):
+            objs.append(box(f'{name}_thing_{i}', sz, loc, c, pm))
+        groups[name] = objs
+
+    # No ceilings, so the sun lights them.
+    room('workshop', (44, 36, 9), (0.55, 0.50, 0.42), (0.30, 0.29, 0.27), [
+        ((3, 1, 1), (-16, 14, 0.5)), ((2, 1.2, 2), (12, 15, 1)), ((1.5, 6, 1), (-20, -4, 0.5)),
+        ((4, 1.5, 3), (16, -12, 1.5)), ((1, 1, 2.5), (6, 16, 1.25))])
+    room('hangar', (80, 64, 20), (0.42, 0.45, 0.48), (0.36, 0.37, 0.38), [
+        ((6, 3, 3), (-30, -24, 1.5)), ((2, 8, 2), (34, 10, 1)), ((4, 4, 4), (25, -26, 2))])
+
+    c = collection('runway', top)
+    groups['runway'] = [
+        box('ground', (2000, 2000, 0.1), (0, 0, -0.06), c, material('grass', (0.24, 0.30, 0.20))),
+        box('runway_strip', (30, 1000, 0.02), (0, 420, 0), c, material('asphalt', (0.12, 0.12, 0.13))),
+        # The painted address (#33); a slab marks where it goes.
+        box('message', (22, 7, 0.02), (0, MESSAGE_Y, 0.02), c, material('paint', (0.85, 0.85, 0.82))),
+    ]
+    return groups
+
+
+# --- Cameras ---------------------------------------------------------------------------------------
+
+
+class Shot:
+    """A camera state: position, rotation, and either an orthographic width or a lens in mm."""
+
+    def __init__(self, pos, rot, ortho=None, lens=None, target=None):
+        self.pos, self.rot, self.ortho, self.lens, self.target = Vector(pos), rot, ortho, lens, target
+
+    @classmethod
+    def looking(cls, pos, target, up=Vector((0, 0, 1)), **kw):
+        return cls(pos, look(Vector(pos), Vector(target), up), target=Vector(target), **kw)
+
+    @property
+    def forward(self):
+        return self.rot @ Vector((0, 0, -1))
+
+    def width_at_target(self):
+        if self.ortho:
+            return self.ortho
+        return SENSOR * (self.target - self.pos).length / self.lens
+
+
+def points(objs):
+    """Every vertex of the mesh objects, in world coordinates."""
+    return [o.matrix_world @ v.co for o in objs if o.type == 'MESH' for v in o.data.vertices]
+
+
+def lens_to_fit(pos, target, width, share):
+    """The lens that shows width across share of the frame's width at the target's distance."""
+    return SENSOR * (Vector(target) - Vector(pos)).length * share / width
+
+
+def stops_shots(att_m, aircraft_pts):
+    xs = [p.x for p in aircraft_pts]
+    ys = [p.y for p in aircraft_pts]
+    zs = [p.z for p in aircraft_pts]
+    centre = Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2))
+    span = max(xs) - min(xs)
+    length = max(ys) - min(ys)
+    L = lambda v: att_m @ Vector(v)  # noqa: E731  the level airframe's frame to the world
+
+    shots = {}
+    # A: from above, nose up, span 62.5% of the frame width (site/index.html's dimension lines).
+    shots['drawing'] = Shot.looking(centre + Vector((0, 0, ORTHO_DISTANCE)), centre, Vector((0, 1, 0)),
+                                    ortho=span / 0.625)
+    # B: from the port side, nose left, length two-thirds of the frame width.
+    shots['structure'] = Shot.looking(centre + Vector((-ORTHO_DISTANCE, 0, 0)), centre, ortho=length / (2 / 3))
+    # C: inside the flight deck on the centreline, facing the panel.
+    eye, panel = L((0, 1.45, 2.85)), L((0, 2.95, 2.25))
+    shots['systems'] = Shot.looking(eye, panel, lens=lens_to_fit(eye, panel, 1.4, 0.70))
+    # D: off the port side, a little forward, facing the forward fuselage.
+    target = L((-0.86, 1.5, 2.2))
+    pos = L((-9.0, 3.4, 2.6))
+    shots['skin'] = Shot.looking(pos, target, lens=lens_to_fit(pos, target, 5.6, 0.70))
+    # E: in front, facing aft at the three engines and propeller discs.
+    eng_c = L((0, 3.9, 2.25))
+    pos = eng_c + Vector((0, 15.0, 0.3))
+    shots['engines'] = Shot.looking(pos, eng_c, lens=lens_to_fit(pos, eng_c, 2 * (ENGINE_X + PROP_R), 0.74))
+    # F: above and a little behind the tail, looking down the runway.
+    pos = Vector((0, -26.0, 36.0))
+    shots['complete'] = Shot.looking(pos, centre, lens=lens_to_fit(pos, centre, span, 0.68))
+    # Takeoff: looking down on the painted address.
+    msg = Vector((0, MESSAGE_Y, 0))
+    pos = Vector((0, MESSAGE_Y - 22.0, 30.0))
+    shots['contact'] = Shot.looking(pos, msg, lens=lens_to_fit(pos, msg, 22.0, 0.62))
+    return shots, centre
+
+
+def move_shot(kind, a, b, t, ctx):
+    """The camera at progress t (0 to 1) of a move from shot a to shot b."""
+    e = smooth(t)
+    if kind == 'ortho':  # A to B: the camera drops and twists round the aircraft, orthographic
+        rot = a.rot.slerp(b.rot, e)
+        target = a.target.lerp(b.target, e)
+        return Shot(target - (rot @ Vector((0, 0, -1))) * ORTHO_DISTANCE, rot,
+                    ortho=loglerp(a.ortho, b.ortho, e), target=target)
+    if kind == 'push':  # B to C: perspective from 10 km, paced by the field of view
+        rot = a.rot.slerp(b.rot, e)
+        target = a.target.lerp(b.target, e)
+        w0, w1 = a.width_at_target(), b.width_at_target()
+        q0, q1 = w0 / FAR, w1 / (b.target - b.pos).length  # width over distance: the field of view
+        width, q = loglerp(w0, w1, e), lerp(q0, q1, e)
+        dist = width / q
+        return Shot(target - (rot @ Vector((0, 0, -1))) * dist, rot, lens=SENSOR / q, target=target)
+    if kind == 'path':  # through a control point, looking at a moving target
+        ctrl = ctx['ctrl']
+        pos = a.pos * (1 - e) ** 2 + ctrl * 2 * (1 - e) * e + b.pos * e * e
+        target = a.target.lerp(b.target, e)
+        return Shot.looking(pos, target, lens=loglerp(a.lens, b.lens, e))
+    if kind == 'orbit':  # round a vertical axis, rising or falling
+        c = ctx['centre']
+        da, db = a.pos - c, b.pos - c
+        a0 = math.atan2(da.y, da.x)
+        a1 = math.atan2(db.y, db.x)
+        turn = (a1 - a0) % (2 * math.pi)
+        if ctx['sweep'] < 0:
+            turn -= 2 * math.pi
+        ang = a0 + turn * e
+        r = lerp(da.xy.length, db.xy.length, e)
+        pos = Vector((c.x + r * math.cos(ang), c.y + r * math.sin(ang), lerp(a.pos.z, b.pos.z, e)))
+        return Shot.looking(pos, a.target.lerp(b.target, e), lens=loglerp(a.lens, b.lens, e))
+    if kind == 'takeoff':  # follow the roll, fall behind, settle on the address
+        follow = ctx['aircraft_at'](t)
+        w = smooth((t - 0.35) / 0.65)
+        target = follow.lerp(b.target, w)
+        return Shot.looking(a.pos.lerp(b.pos, e), target, lens=loglerp(a.lens, b.lens, e))
+    raise ValueError(kind)
+
+
+# --- Animation -------------------------------------------------------------------------------------
+
+
+def key_visible(objs, frame, visible):
+    for o in objs:
+        o.hide_render = o.hide_viewport = not visible
+        o.keyframe_insert('hide_render', frame=frame)
+        o.keyframe_insert('hide_viewport', frame=frame)
+
+
+def main():
+    a = args()
+    sc = reset(a.width, a.samples)
+    coll, root, att, engines = build_aircraft()
+    groups = build_surroundings()
+    bpy.context.view_layer.update()
+    att_m = att.matrix_world.copy()
+
+    aircraft_objs = [o for o in coll.objects if o.type == 'MESH']
+    aircraft_pts = points(aircraft_objs)
+    shots, centre = stops_shots(att_m, aircraft_pts)
+
+    # Subjects that must sit inside the safe box at each stop (Frame format's table).
+    obj = bpy.data.objects
+    eng_objs = [o for o in aircraft_objs if o.name.startswith(('engine_', 'nacelle_', 'prop_'))]
+    subjects = {
+        'drawing': ('the whole aircraft', aircraft_objs),
+        'structure': ('the whole aircraft', aircraft_objs),
+        'systems': ('the instrument panel', [obj['panel']]),
+        'skin': ('the lettering and the nose art', [obj['lettering'], obj['nose_art']]),
+        'engines': ('the three engines and propeller discs', eng_objs),
+        'complete': ('the whole aircraft', aircraft_objs),
+        'contact': ('the painted address', [obj['message']]),
+    }
+    subject_pts = {k: (label, points(objs)) for k, (label, objs) in subjects.items()}
+    # The propeller discs, whichever way the blades point.
+    for name, (eng, prop, parts) in engines.items():
+        m = prop.matrix_world
+        subject_pts['engines'][1].extend(m @ Vector((PROP_R * math.cos(i * math.pi / 16), 0, PROP_R * math.sin(i * math.pi / 16)))
+                                         for i in range(32))
+
+    # Timeline: a still at each stop, the moves between.
+    frame = 1
+    stop_frame, move_ranges = {}, []
+    stop_frame['drawing'] = frame
+    for src, dst, name, n in MOVES:
+        move_ranges.append({'from': src, 'to': dst, 'name': name, 'first': frame + 1, 'last': frame + n - 1})
+        frame += n
+        if name == 'return':
+            stop_frame['complete (after return)'] = frame
+        else:
+            stop_frame[dst] = frame
+    sc.frame_start, sc.frame_end = 1, frame
+    for stop in STOPS:
+        sc.timeline_markers.new(stop, frame=stop_frame[stop])
+
+    fr = {m['name']: m for m in move_ranges}
+
+    def progress(name, f):
+        m = fr[name]
+        return (f - (m['first'] - 1)) / (m['last'] - m['first'] + 2)
+
+    # The aircraft: still everywhere but the takeoff; back at the start of the roll for the return.
+    def aircraft_y(t):
+        return ROLL * t * t
+
+    root.location = (0, 0, 0)
+    root.keyframe_insert('location', frame=1)
+    for f in range(fr['takeoff']['first'], fr['takeoff']['last'] + 2):
+        root.location = (0, aircraft_y(progress('takeoff', f)), 0)
+        root.keyframe_insert('location', frame=f)
+    root.location = (0, 0, 0)
+    root.keyframe_insert('location', frame=fr['return']['first'])
+
+    # Engines: hidden until D to E, then they slide down into place and the propellers spin up.
+    de = fr['skin-engines']
+    for name, (eng, prop, parts) in engines.items():
+        rest = eng.location.copy()
+        key_visible(parts, 1, False)
+        key_visible(parts, de['first'], True)
+        angle, speed = 0.0, 0.0
+        for f in range(de['first'], sc.frame_end + 1):
+            t = progress('skin-engines', f) if f <= de['last'] else 1.0
+            eng.location = rest + Vector((0, 0, 5.0 * (1 - smooth(t / 0.6))))
+            eng.keyframe_insert('location', frame=f)
+            speed = math.radians(47) * smooth((t - 0.55) / 0.45)
+            angle += speed
+            prop.rotation_euler = (0, angle, 0)
+            prop.keyframe_insert('rotation_euler', frame=f)
+        eng.location = rest + Vector((0, 0, 5.0))
+        eng.keyframe_insert('location', frame=1)
+        eng.location = rest
+
+    # Surroundings: none at A and B; the workshop late in the push in to C, the hangar halfway from
+    # D to E, the runway halfway from E to F.
+    bc, ef = fr['structure-systems'], fr['engines-complete']
+    workshop_on = bc['first'] + round(0.8 * (bc['last'] - bc['first'] + 2))
+    hangar_on = de['first'] + round(0.5 * (de['last'] - de['first'] + 2))
+    runway_on = ef['first'] + round(0.5 * (ef['last'] - ef['first'] + 2))
+    for name, on, off in (('workshop', workshop_on, hangar_on), ('hangar', hangar_on, runway_on),
+                          ('runway', runway_on, None)):
+        key_visible(groups[name], 1, False)
+        key_visible(groups[name], on, True)
+        if off:
+            key_visible(groups[name], off, False)
+
+    # The camera: every frame baked from the stops' shots and the moves between them.
+    cam_data = bpy.data.cameras.new('camera')
+    cam_data.sensor_fit = 'HORIZONTAL'
+    cam_data.sensor_width = SENSOR
+    cam = bpy.data.objects.new('camera', cam_data)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.rotation_mode = 'QUATERNION'
+
+    kinds = {
+        'drawing-structure': ('ortho', {}),
+        'structure-systems': ('push', {}),
+        'systems-skin': ('path', {'ctrl': att_m @ Vector((-4.5, 1.2, 2.6))}),
+        'skin-engines': ('orbit', {'centre': att_m @ Vector((0, 3.0, 2.2)), 'sweep': -1}),
+        'engines-complete': ('orbit', {'centre': Vector((0, -2.0, 0)), 'sweep': 1}),
+        'takeoff': ('takeoff', {'aircraft_at': lambda t: centre + Vector((0, aircraft_y(t), 0))}),
+        'return': ('path', {'ctrl': Vector((0, MESSAGE_Y * 0.4, 34.0))}),
+    }
+    by_frame = {}
+    for stop in STOPS:
+        by_frame[stop_frame[stop]] = shots[stop]
+    by_frame[stop_frame['complete (after return)']] = shots['complete']
+    for src, dst, name, n in MOVES:
+        kind, ctx = kinds[name]
+        m = fr[name]
+        for f in range(m['first'], m['last'] + 1):
+            by_frame[f] = move_shot(kind, shots[src], shots[dst], progress(name, f), ctx)
+
+    prev = None
+    for f in range(1, sc.frame_end + 1):
+        s = by_frame[f]
+        rot = s.rot.copy()
+        if prev is not None and rot.dot(prev) < 0:
+            rot.negate()
+        prev = rot
+        cam.location, cam.rotation_quaternion = s.pos, rot
+        cam.keyframe_insert('location', frame=f)
+        cam.keyframe_insert('rotation_quaternion', frame=f)
+        if s.ortho:
+            cam_data.type, cam_data.ortho_scale = 'ORTHO', s.ortho
+            cam_data.clip_start, cam_data.clip_end = 1.0, ORTHO_DISTANCE * 3
+            cam_data.keyframe_insert('ortho_scale', frame=f)
+        else:
+            dist = (s.target - s.pos).length if s.target is not None else 10.0
+            cam_data.type, cam_data.lens = 'PERSP', s.lens
+            cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(0.03 * dist, 0.5)
+            cam_data.clip_end = dist + 1200.0
+            cam_data.keyframe_insert('lens', frame=f)
+        cam_data.keyframe_insert('type', frame=f)
+        cam_data.keyframe_insert('clip_start', frame=f)
+        cam_data.keyframe_insert('clip_end', frame=f)
+
+    # Check each stop's subject against the safe box, in frame coordinates.
+    sx0, sx1 = (1 - SAFE[0]) / 2, (1 + SAFE[0]) / 2
+    sy0, sy1 = (1 - SAFE[1]) / 2, (1 + SAFE[1]) / 2
+    report = {}
+    for stop in STOPS:
+        sc.frame_set(stop_frame[stop])
+        label, pts = subject_pts[stop]
+        uv = [world_to_camera_view(sc, cam, p) for p in pts]
+        x0, x1 = min(p.x for p in uv), max(p.x for p in uv)
+        y0, y1 = min(p.y for p in uv), max(p.y for p in uv)
+        inside = x0 >= sx0 and x1 <= sx1 and y0 >= sy0 and y1 <= sy1 and min(p.z for p in uv) > 0
+        report[stop] = {
+            'subject': label,
+            'box': [round(x0 * FRAME[0]), round((1 - y1) * FRAME[1]), round(x1 * FRAME[0]), round((1 - y0) * FRAME[1])],
+            'inside': inside,
+        }
+        print(f'{stop:10} {label:40} {report[stop]["box"]}  {"inside" if inside else "OUTSIDE"} the safe box')
+
+    os.makedirs(a.out, exist_ok=True)
+    with open(os.path.join(a.out, 'timeline.json'), 'w') as fh:
+        json.dump({
+            'fps': sc.render.fps,
+            'frames': sc.frame_end,
+            'frame': FRAME,
+            'safe_box': [round(sx0 * FRAME[0]), round(sy0 * FRAME[1]), round(sx1 * FRAME[0]), round(sy1 * FRAME[1])],
+            'stops': stop_frame,
+            'moves': move_ranges,
+            'subjects': report,
+        }, fh, indent=2)
+
+    if not a.no_render:
+        stills = os.path.join(a.out, 'stills')
+        os.makedirs(stills, exist_ok=True)
+        for stop in a.stops:
+            sc.frame_set(stop_frame[stop])
+            sc.render.filepath = os.path.join(stills, f'{stop}.png')
+            bpy.ops.render.render(write_still=True)
+            print(f'wrote {sc.render.filepath}')
+
+    if a.save:
+        sc.frame_set(1)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
+
+
+if __name__ == '__main__':
+    main()

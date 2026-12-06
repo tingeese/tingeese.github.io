@@ -218,6 +218,75 @@ pulse approach under Site tooling. The page code is `site/js/frames.js`.
   safe box outlined, into the git-ignored `frames/`. The local server serves that folder at
   `/frames/`, and the checks make it first.
 
+## Blockout model and camera path (#26)
+
+Written by Claude for issue #26 (2026-12-06); the camera approach is Robert's choice of the
+options below (Robert, 2026-12-06). The script is `blender/aircraft.py`. It is the one model
+script: later issues replace its blockout parts and keep its cameras.
+
+- **Orthographic to perspective.** Tested in Blender 4.5.2 on the M1 Max:
+  - The camera type can be keyframed, but only as a step from one frame to the next.
+  - Rendered at 2560 px, a side view with the wing pointing at the camera was compared in true
+    orthographic and in perspective from far away, with the lens matched so the aircraft is the
+    same size. At 1.4 km (1680 mm lens) 338 pixels differ, by up to 2 px. At 5 km, 62 pixels,
+    1 px. At 10 km (12 000 mm) none differ. At 20 km floating-point error makes 61 differ.
+  - **Chosen: orthographic at rest, long lens in motion.** A, B and the move between them use an
+    orthographic camera, so the dimension lines line up exactly. On the first frame after B the
+    camera becomes a perspective camera 10 km away with its lens matched, and pushes in towards C
+    as the lens shortens.
+  - Set aside: a long lens for A and B as well (A and B 2 px off at 1.4 km, and the A to B move
+    swings round a camera kilometres away); Blender 4.5's custom (OSL) camera, which can blend the
+    two types but renders only on the CPU on this Mac (on Metal it renders wrongly; Cycles runs
+    OSL on the GPU only with NVIDIA OptiX) and not in EEVEE; and cross-fading frames to hide the
+    change, which shows two aircraft overlapping and is kept for jumps.
+- **Pacing the push in.** From B to C the subject shrinks from the whole aircraft to the
+  instrument panel, so the move is paced by the subject's width over the camera distance, which
+  is the field of view: it rises evenly, with easing, from about zero at B to C's lens. The width
+  shrinks evenly on a log scale, and the distance follows from the two.
+- **Model.** Simple shapes at the published sizes (length 15.32 m, span 23.72 m), each a named
+  object that later issues replace: fuselage (open at the windscreen, hollow at the flight deck),
+  wing, tailplane, fin, three engines with propellers, landing gear, and a flight-deck blockout of
+  the panel, seats and control wheels. The nose points +Y, the span is along X, metres throughout.
+  The aircraft sits nose-up on its tailwheel at a blockout guess of 10°. The skin (fuselage,
+  wing, tail and the lettering and nose-art areas) renders only its outside faces: seen from
+  inside it is clear and lets the light in, so the push in from B to C can pass through it into a
+  lit flight deck, as it will once #28 draws the skin as lines until D. Parts that meet are built
+  without faces inside them (the wing is one piece, tip to tip), because two faces in the same
+  place render as noise from inside.
+- **Timeline.** One camera on one timeline, with a marker at each stop. Each move is a function of
+  its eased progress, baked to a keyframe on every frame, so paths can arc round the aircraft
+  instead of cutting through it. Blockout lengths at 24 frames a second: A–B 32, B–C 40, C–D 36,
+  D–E 40, E–F 40, takeoff 60, return 48. #27 chooses how many frames each move plays in the page.
+- **Cameras.** A: orthographic from above, nose up, span 62.5% of the frame width, as the
+  dimension lines in `site/index.html` assume. B: orthographic from the port side, nose left,
+  length two-thirds of the frame width. C: inside the flight deck on the centreline, facing the
+  panel. D: off the port side, facing the forward fuselage. E: in front, facing aft at the three
+  engines. F: above and a little behind the tail, looking down the runway. Takeoff: the camera
+  follows the roll, falls behind and settles looking down on the painted address while the
+  aircraft leaves the frame. Return: the aircraft is back at the start of the roll, out of view
+  behind the camera, which travels back along the runway past it and settles on the F view, so the
+  aircraft comes into view from the bottom of the frame.
+- **The aircraft moves only in the takeoff.** The engines are hidden until the move from D to E,
+  where they appear above their mounts and slide down; the propellers spin up after and keep
+  spinning. The blockout renders without motion blur, which would smear the stills at the cut
+  after B; the blurred propellers at E are #32's. Until #28 draws unbuilt parts as lines, the
+  stills before E have no engines.
+- **Surroundings.** Placeholder boxes, only to judge the moves; #33 makes the real ones. No
+  surroundings at A and B. The workshop appears late in the push in from B to C, once the flight
+  deck fills the view; it changes to the hangar halfway from D to E, and the hangar to the runway
+  halfway from E to F. The runway has a slab where the painted address goes.
+- **Renderer: Cycles on the GPU, not EEVEE.** EEVEE fits its sun shadows round the camera, so with
+  the camera 10 km out after B the shadows lighten and the cut shows: rendering B's camera both
+  ways, 27 884 pixels differed, brighter where B has shadows. In Cycles (64 samples, denoised) 507
+  of 1 136 640 pixels differ by more than 2/255, at most 15/255: noise. Cycles takes 6 to 11 s a
+  blockout still on the M1 Max.
+- **Output.** `npm run blockout` runs Blender (from `$BLENDER`, or `/Applications/Blender.app`)
+  headless. It writes each stop's still at 1280 × 888 to the git-ignored
+  `renders/blockout/stills/`, a `timeline.json` with each stop's frame and each move's frame range,
+  and with `--save` the `.blend` for scrubbing in Blender. For each stop the script checks that
+  the subject in Frame format's table lies inside the 3:2 safe box and writes its extent in frame
+  coordinates (1440 × 1000) to `timeline.json`, for #27 to place the dimension lines.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
