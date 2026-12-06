@@ -140,7 +140,7 @@ The About page's text stays in git history for the portfolio site.
 |---|---|---|---|
 | #11 | Find reference drawings; choose the aircraft and variant (item 1). Decided: Ford Trimotor 5-AT-B (Robert, 2026-12-06); sources in `design/reference-drawings.md` | Robert, Claude researches | |
 | #12 | Frame aspect ratio, safe area per camera, resolution tiers, and whether phones reuse frames (item 5). Decided: 1.44:1 frames, 3:2 safe box, phones get their own stills (Robert, 2026-12-06); see Frame format | Robert | #11 |
-| #13 | Structure at B: line drawing or rendered material (item 3) | Robert | |
+| #13 | Structure at B: line drawing or rendered material (item 3). Decided: rendered material (Robert, 2026-12-06) | Robert | |
 | #14 | Where the workshop changes to the hangar (item 4) | Robert | |
 | #15 | Behaviour on scrolling back from the takeoff, and replay (item 6) | Robert | |
 | #16 | Scope of the first release (item 7) | Robert | |
