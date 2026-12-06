@@ -159,8 +159,10 @@ Robert writes the real copy.
    replays.~~ Decided: the camera travels back along the empty runway until it finds the aircraft
    at the start of the roll, and the takeoff plays again on the next arrival (Robert, 2026-12-06).
    See Scroll behaviour and the plan.
-7. Set the scope of the first release. Six stills with cross-fades would be a working site before
-   any camera move is rendered.
+7. ~~Set the scope of the first release. Six stills with cross-fades would be a working site before
+   any camera move is rendered.~~ Decided: the first release is the full site, with the stills and
+   every camera move rendered from the finished model; there is no stills-only release first
+   (Robert, 2026-12-06). See the plan.
 8. Write the copy.
 9. Design the wordmark and choose the lettering typeface. The mockup uses Barlow as a stand-in.
 10. ~~Choose the static site tooling and the bucket.~~ Decided: plain static files with no site
