@@ -98,6 +98,10 @@ Robert writes the real copy.
 - The scene moves to the stop at its own pace. Scrolling is never ignored. If the visitor moves on
   during a move, the scene goes to the newest stop.
 - A jump through the navigation, or a fast scroll past several stops, cross-fades between stills.
+- Scrolling back from the takeoff does not reverse it. The camera travels back along the empty
+  runway, past the painted message, until it finds the aircraft at the point where it started the
+  roll, and settles on the F still. Scrolling on from F plays the takeoff again
+  (Robert, 2026-12-06).
 - Resting views are stills. At E the propellers spin up and the view settles to a still with
   blurred propellers. Nothing moves continuously at rest.
 - With reduced motion set, the page shows stills only.
@@ -151,8 +155,10 @@ Robert writes the real copy.
    here whether phones reuse these frames or get their own stills.~~ Decided: 1.44:1 frames with
    a 3:2 safe box, covering scene boxes from 1.2:1 to 1.8:1; stills in three tiers and move frames
    in two; phones get their own stills (Robert, 2026-12-06). See the plan.
-6. Define what happens when the visitor scrolls back from the takeoff, and whether the takeoff
-   replays.
+6. ~~Define what happens when the visitor scrolls back from the takeoff, and whether the takeoff
+   replays.~~ Decided: the camera travels back along the empty runway until it finds the aircraft
+   at the start of the roll, and the takeoff plays again on the next arrival (Robert, 2026-12-06).
+   See Scroll behaviour and the plan.
 7. Set the scope of the first release. Six stills with cross-fades would be a working site before
    any camera move is rendered.
 8. Write the copy.

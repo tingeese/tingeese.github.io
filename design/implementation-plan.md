@@ -59,9 +59,14 @@ These are recommendations. Each one is an issue for your decision.
 - **Frame player:** port the school binder's approach from pulse (stills first, then every fourth
   frame, then the rest; draw the nearest loaded frame), rewritten as plain script, since pulse is
   Angular.
-- **Takeoff scroll-back (item 6):** scrolling up from the takeoff cross-fades to the F still. The
-  takeoff plays again each time the visitor arrives at the last stop. Reversing the takeoff would
-  show the aircraft landing backwards.
+- **Takeoff scroll-back (item 6): the camera goes back along the empty runway.** Decided
+  (Robert, 2026-12-06, issue #15). Scrolling up from the takeoff does not play it in reverse, which
+  would show the aircraft landing backwards. The camera travels back along the runway, past the
+  painted message, with no aircraft in view, until it finds the aircraft at the point where it
+  started the roll, and settles on the F still. Scrolling on from F plays the takeoff again. This
+  is a separate move with its own frames, rendered with the aircraft hidden for the runway part,
+  so the player needs a different move for each direction between F and the takeoff. It adds to
+  the frame count and the size estimate.
 - **Fonts:** self-hosted, with no request to Google Fonts. The mockup loads Barlow from Google.
 
 ## Frame format (item 5)
@@ -142,7 +147,7 @@ The About page's text stays in git history for the portfolio site.
 | #12 | Frame aspect ratio, safe area per camera, resolution tiers, and whether phones reuse frames (item 5). Decided: 1.44:1 frames, 3:2 safe box, phones get their own stills (Robert, 2026-12-06); see Frame format | Robert | #11 |
 | #13 | Structure at B: line drawing or rendered material (item 3). Decided: rendered material (Robert, 2026-12-06) | Robert | |
 | #14 | Where the workshop changes to the hangar (item 4) | Robert | |
-| #15 | Behaviour on scrolling back from the takeoff, and replay (item 6) | Robert | |
+| #15 | Behaviour on scrolling back from the takeoff, and replay (item 6). Decided: the camera goes back along the empty runway to the aircraft at the start of the roll; the takeoff replays (Robert, 2026-12-06); see Decisions | Robert | |
 | #16 | Scope of the first release (item 7) | Robert | |
 | #17 | Who draws the nose art (item 11) | Robert | |
 | #18 | Wordmark and lettering typeface (item 9) | Robert | |
@@ -157,7 +162,7 @@ Each of these leaves a page that works without frames, passes axe and respects r
 |---|---|---|---|
 | #21 | Static layout replaces the holding page: frame lines, scene box with a text alternative for each stop, right column, revision table, title block, stops as HTML with the mockup's placeholder copy, self-hosted fonts | Claude | #10 |
 | #22 | Scroll behaviour: settle on stops, current-stop tracking, revision table as navigation, arrow keys, Page Up/Down, Space, Home, End | Claude | #21 |
-| #23 | Frame player and manifest format: play frames by stop, move at its own pace to the newest stop, cross-fade on jumps and fast scrolls, stills only with reduced motion; script that makes numbered test frames | Claude | #22 |
+| #23 | Frame player and manifest format: play frames by stop, move at its own pace to the newest stop, cross-fade on jumps and fast scrolls, a separate move for each direction between F and the takeoff, stills only with reduced motion; script that makes numbered test frames | Claude | #22 |
 | #24 | Loading order: first still in the HTML, stills next, frames between after, nearest loaded frame drawn; no loading screen | Claude | #23 |
 | #25 | Overlays: blue and grid feathering by stage, dimension lines and view labels at A and B, camera caption; no transitions with reduced motion | Claude | #22 |
 
@@ -165,7 +170,7 @@ Each of these leaves a page that works without frames, passes axe and respects r
 
 | # | Issue | Owner | Needs |
 |---|---|---|---|
-| #26 | Blockout model script and camera path, A through takeoff, including the long-lens approach for A and B; renders every stop | Claude | #11, #12 |
+| #26 | Blockout model script and camera path, A through takeoff and the return along the empty runway, including the long-lens approach for A and B; renders every stop | Claude | #11, #12 |
 | #27 | Render the blockout frames, play them in the page locally, review the moves; list the parts seen close up. Frames stay out of git | Claude, Robert reviews | #23, #26 |
 
 ### M4. Model and scene (GPU machine)
