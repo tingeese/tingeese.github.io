@@ -149,7 +149,7 @@ The About page's text stays in git history for the portfolio site.
 | #14 | Where the workshop changes to the hangar (item 4) | Robert | |
 | #15 | Behaviour on scrolling back from the takeoff, and replay (item 6). Decided: the camera goes back along the empty runway to the aircraft at the start of the roll; the takeoff replays (Robert, 2026-12-06); see Decisions | Robert | |
 | #16 | Scope of the first release (item 7) | Robert | |
-| #17 | Who draws the nose art (item 11) | Robert | |
+| #17 | Who draws the nose art (item 11). Decided: the nose art is the wordmark, drawn under #18 (Robert, 2026-12-06) | Robert | |
 | #18 | Wordmark and lettering typeface (item 9) | Robert | |
 | #19 | Copy for the six stages, the takeoff and the title block (item 8) | Robert | |
 | #20 | Link target for "drawn by" (item 12) | Robert | portfolio site |
@@ -185,7 +185,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #31 | Corrugated skin, glazing, invented registration and livery, "Tin Geese" lettering | Claude | #18, #29 |
 | #32 | Engines and propellers: slide into place, spin up, blurred-propeller still | Claude | #29 |
 | #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
-| #34 | Place the nose art | Claude | #17, #31 |
+| #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |
 
 ### M5. Render and release
 
