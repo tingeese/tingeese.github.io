@@ -21,7 +21,8 @@ These come from Robert and from the brief. Ask before going near any of them.
 
 - **No AI-generated art.** Creative elements are made by people: the nose art, the wordmark, any
   illustration. Script-built models and simulations of real objects and materials are allowed,
-  such as the Blender model of the aircraft.
+  such as the Blender model of the aircraft. Claude may set the wordmark, which is also the nose art,
+  in existing typefaces as options; Robert chooses, and Claude draws no letterforms of its own.
 - **Nothing delays information.** No animation or interactive element stands between a visitor and
   the text. The text is ordinary HTML, on screen when the visitor arrives at a stop. No loading
   screen. Scrolling is never ignored.
@@ -59,8 +60,9 @@ These come from Robert and from the brief. Ask before going near any of them.
 ## Building and checking
 
 The site is plain static files in `site/`, served as they are: no site generator and no build
-step. `site/CNAME` holds the custom domain. Node (version in `.nvmrc`) is used only for development
-checks; the page has no runtime dependencies.
+step. `site/CNAME` holds the custom domain. `site/fonts/` holds the self-hosted fonts, one folder
+per family with its `OFL.txt`; keep each licence next to its files. Node (version in `.nvmrc`) is
+used only for development checks; the page has no runtime dependencies.
 
 - **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash

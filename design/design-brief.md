@@ -56,7 +56,8 @@ the later stages are the build.
   screen at every stage.
 - **Revision table:** one row per stage plus the takeoff. It is the navigation, and the current row
   is highlighted.
-- **Logo:** a wordmark for version 1. The current goose logo is AI-generated and is retired.
+- **Logo:** a wordmark for version 1, set in Josefin Sans (Robert, 2026-12-06). The current goose
+  logo is AI-generated and is retired.
 
 ## Stops
 
@@ -165,7 +166,11 @@ Robert writes the real copy.
    every camera move rendered from the finished model; there is no stills-only release first
    (Robert, 2026-12-06). See the plan.
 8. Write the copy.
-9. Design the wordmark and choose the lettering typeface. The mockup uses Barlow as a stand-in.
+9. ~~Design the wordmark and choose the lettering typeface.~~ Decided: the wordmark is "Tin
+   Geese" set in Josefin Sans SemiBold; the frame lettering is Barlow Condensed and the body text
+   Barlow (Robert, 2026-12-06). Claude set typeset options for Robert to choose from, in
+   `design/wordmark-options.html`; the chosen wordmark is also the nose art. The font files and
+   their licences are in `site/fonts/`.
 10. ~~Choose the static site tooling and the bucket.~~ Decided: plain static files with no site
     generator, Node only for development checks, deployed to the `gh-pages` branch; frames in
     Cloudflare R2 behind a subdomain, versioned by folder (Robert, 2026-12-06). See the plan.
