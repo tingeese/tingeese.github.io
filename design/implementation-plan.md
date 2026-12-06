@@ -295,15 +295,17 @@ script: later issues replace its blockout parts and keep its cameras.
 - **The aircraft moves only in the takeoff.** It accelerates evenly over 240 m, lifts off after
   60 m while in view, so its shadow separates from it, and climbs gently, to about 10 m as it
   leaves the frame (Robert, 2026-12-06, issue #27). The engines are hidden until the move from D to E,
-  where they appear above their mounts and slide down; the propellers spin up after and keep
-  spinning. The blockout renders without motion blur, which would smear the stills at the cut
+  where they appear above their mounts and slide down; the propellers spin up after. As they
+  speed up the blades fade into translucent discs with curved streaks, and from then on only the
+  discs show. All three discs turn slowly at the same rate, so the streaks suggest the spin
+  without the blades strobing (Robert, 2026-12-06, in the review of #61). The blockout renders without motion blur, which would smear the stills at the cut
   after B; the blurred propellers at E are #32's. Until #28 draws unbuilt parts as lines, the
   stills before E have no engines.
 - **Engine-running loops** (#61). After the return the timeline holds one block of 24 frames
   for each loop, E's then F's, so the route's frames are unchanged. In each the camera holds the
   stop's view and turns by up to 0.04°, the aircraft shakes on its wheels by up to 15 mm, and
-  each propeller is at a new angle every frame; the shakes are sums of sines with whole cycles
-  over the loop, so it repeats without a jump. The sizes are blockout guesses for Robert's
+  the propeller discs turn on. The shakes are sums of sines with whole cycles over the loop, and
+  the discs turn by whole streaks, so the loop repeats without a jump. The sizes are blockout guesses for Robert's
   review (Claude, 2026-12-06). The loop frames render at the still width. #32 replaces them with
   the real engines and blurred propellers.
 - **Surroundings.** Placeholder boxes, only to judge the moves; #33 makes the real ones. No

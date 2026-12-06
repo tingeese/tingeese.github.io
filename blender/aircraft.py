@@ -82,6 +82,13 @@ DUCK_PEAK = 0.78  # the push in's eased progress where it is lowest: under the w
 LOOPS = [('engines', 24), ('complete', 24)]
 SHAKE = 0.015  # metres the aircraft shakes at most in a loop: a blockout guess
 SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
+# Spinning propellers are discs (Robert, 2026-12-06): the blades speed up and fade into a
+# translucent disc with curved streaks, which turn slowly to suggest the spin. Every disc turns at
+# the same rate, and a loop turns the streaks by whole repeats, so it has no jump.
+DISC_STREAKS = 4  # streaks round a disc
+DISC_SPEED = 2  # streaks passing a point each second
+DISC_STEP = 2 * math.pi / DISC_STREAKS * DISC_SPEED / 24  # radians a frame, at 24 frames a second
+DISC_SWIRL = 2.2  # how far a streak curves from hub to tip, in radians
 
 # --- Small helpers ---------------------------------------------------------------------------------
 
@@ -177,6 +184,79 @@ def outside_only(m):
     nt.links.new(clear.outputs['BSDF'], mix.inputs[2])
     nt.links.new(mix.outputs['Shader'], out.inputs['Surface'])
     return m
+
+
+def blade_material():
+    """The blades: black, with an alpha the spin-up animates as they fade into the disc."""
+    m = material('blade', (0.03, 0.03, 0.03))
+    return m
+
+
+def disc_material():
+    """A spinning propeller seen as a translucent disc with curved streaks, as the eye and a
+    camera see one. Its opacity is the value node 'spin', which the spin-up animates."""
+    m = bpy.data.materials.new('propeller disc')
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    n = nt.nodes.new
+    link = nt.links.new
+
+    def math_node(op, a, b=None, c=None):
+        node = n('ShaderNodeMath')
+        node.operation = op
+        for i, v in enumerate((a, b, c)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                node.inputs[i].default_value = v
+            else:
+                link(v, node.inputs[i])
+        return node.outputs[0]
+
+    coords = n('ShaderNodeTexCoord')
+    xyz = n('ShaderNodeSeparateXYZ')
+    link(coords.outputs['Object'], xyz.inputs[0])
+    x, z = xyz.outputs['X'], xyz.outputs['Z']
+    r = math_node('DIVIDE', math_node('SQRT', math_node('ADD', math_node('MULTIPLY', x, x), math_node('MULTIPLY', z, z))), PROP_R)
+    angle = math_node('ARCTAN2', z, x)
+    swirl = math_node('ADD', angle, math_node('MULTIPLY', r, DISC_SWIRL))
+    wave = math_node('SINE', math_node('MULTIPLY', swirl, DISC_STREAKS))
+    streak = math_node('POWER', math_node('MULTIPLY_ADD', wave, 0.5, 0.5), 3.0)
+    spin = n('ShaderNodeValue')
+    spin.name = spin.label = 'spin'
+    spin.outputs[0].default_value = 1.0
+    # Denser towards the tips, where the blades are widest in the blockout and move fastest.
+    body = math_node('MULTIPLY_ADD', streak, 0.45, 0.2)
+    alpha = math_node('MULTIPLY', math_node('MULTIPLY', body, math_node('MULTIPLY_ADD', r, 0.5, 0.5)), spin.outputs[0])
+
+    colour = n('ShaderNodeMix')
+    colour.data_type = 'RGBA'
+    link(streak, colour.inputs['Factor'])
+    colour.inputs['A'].default_value = (0.04, 0.04, 0.04, 1)
+    colour.inputs['B'].default_value = (0.55, 0.56, 0.58, 1)
+    bsdf = n('ShaderNodeBsdfPrincipled')
+    link(colour.outputs['Result'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = 0.5
+    clear = n('ShaderNodeBsdfTransparent')
+    mix = n('ShaderNodeMixShader')
+    link(alpha, mix.inputs['Fac'])
+    link(clear.outputs[0], mix.inputs[1])
+    link(bsdf.outputs[0], mix.inputs[2])
+    out = n('ShaderNodeOutputMaterial')
+    link(mix.outputs[0], out.inputs['Surface'])
+    return m
+
+
+def disc(name, radius, coll, mat, parent):
+    """A flat disc facing along Y: one face, so it is seen once from either side."""
+    bm = bmesh.new()
+    bmesh.ops.create_circle(bm, cap_ends=True, segments=64, radius=radius)
+    bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return mesh_object(name, me, coll, mat, parent)
 
 
 def collection(name, parent=None):
@@ -331,6 +411,8 @@ def build_aircraft():
     black = material('panel', (0.03, 0.03, 0.03))
     tyre = material('tyre', (0.05, 0.05, 0.05))
     mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
+    blade = blade_material()
+    blur = disc_material()
 
     root = bpy.data.objects.new('aircraft', None)  # moves only in the takeoff
     coll.objects.link(root)
@@ -361,8 +443,14 @@ def build_aircraft():
         coll.objects.link(prop)
         prop.parent = eng
         prop.location = (0, 0.55, 0)
-        parts.append(box(f'prop_{name}_blades', (2 * PROP_R, 0.06, 0.22), (0, 0, 0), coll, black, prop))
+        parts.append(box(f'prop_{name}_blades', (2 * PROP_R, 0.06, 0.22), (0, 0, 0), coll, blade, prop))
         parts.append(cylinder(f'prop_{name}_hub', 0.18, 0.3, coll, metal, prop))
+        # The disc the blades fade into as they speed up. It turns on its own, slowly.
+        spinner = bpy.data.objects.new(f'disc_{name}', None)
+        coll.objects.link(spinner)
+        spinner.parent = eng
+        spinner.location = prop.location
+        parts.append(disc(f'prop_{name}_disc', PROP_R, coll, blur, spinner))
         engine_parts[name] = (eng, prop, parts)
 
     # Landing gear: main wheels under the wing engines, and a tailwheel.
@@ -664,26 +752,61 @@ def main():
     root.location = (0, 0, 0)
 
     # Engines: hidden until D to E, then they slide down into place and the propellers spin up.
+    # The blades speed up and fade into the disc; from then on only the disc shows, at E, at F
+    # and in the takeoff.
     de = fr['skin-engines']
-    for name, (eng, prop, parts) in engines.items():
+
+    def spin_up(f):
+        """The propellers' speed at frame f, 0 to 1: they start after the engines are in place."""
+        t = progress('skin-engines', f) if f <= de['last'] else 1.0
+        return smooth((t - 0.55) / 0.45) if f >= de['first'] else 0.0
+
+    def disc_fade(f):
+        return smooth((spin_up(f) - 0.3) / 0.6)
+
+    def blade_fade(f):
+        return 1.0 - smooth((spin_up(f) - 0.4) / 0.5)
+
+    # The fades, shared by the three engines, on the two materials.
+    spin_value = bpy.data.materials['propeller disc'].node_tree.nodes['spin'].outputs[0]
+    blade_alpha = bpy.data.materials['blade'].node_tree.nodes['Principled BSDF'].inputs['Alpha']
+    for f in (1, *range(de['first'], de['last'] + 2)):
+        spin_value.default_value = disc_fade(f)
+        spin_value.keyframe_insert('default_value', frame=f)
+        blade_alpha.default_value = blade_fade(f)
+        blade_alpha.keyframe_insert('default_value', frame=f)
+    blades_off = next(f for f in range(de['first'], de['last'] + 2) if blade_fade(f) <= 0.0)
+
+    for k, (name, (eng, prop, parts)) in enumerate(engines.items()):
         rest = eng.location.copy()
+        spinner = bpy.data.objects[f'disc_{name}']
+        blades = [o for o in parts if o.name == f'prop_{name}_blades']
         key_visible(parts, 1, False)
         key_visible(parts, de['first'], True)
-        angle, speed = 0.0, 0.0
+        key_visible(blades, blades_off, False)
+        angle = 0.0
+        turn = k * 2 * math.pi / DISC_STREAKS / 3  # each disc's streaks a little apart, all turning alike
+        turned = {}
         for f in range(de['first'], route_end + 1):
             t = progress('skin-engines', f) if f <= de['last'] else 1.0
             eng.location = rest + Vector((0, 0, 5.0 * (1 - smooth(t / 0.6))))
             eng.keyframe_insert('location', frame=f)
-            speed = math.radians(47) * smooth((t - 0.55) / 0.45)
-            angle += speed
-            prop.rotation_euler = (0, angle, 0)
-            prop.keyframe_insert('rotation_euler', frame=f)
-        # In the loops each propeller is at a different angle in every frame, so the discs vary.
-        for lp in loop_ranges:
-            for f in range(lp['first'], lp['last'] + 1):
-                angle += math.pi * 0.618034 + math.radians(17) * (ENGINE_X + eng.location.x)
+            if f <= blades_off:
+                angle += math.radians(47) * spin_up(f)
                 prop.rotation_euler = (0, angle, 0)
                 prop.keyframe_insert('rotation_euler', frame=f)
+            turn += DISC_STEP * disc_fade(f)
+            turned[f] = turn
+            spinner.rotation_euler = (0, turn, 0)
+            spinner.keyframe_insert('rotation_euler', frame=f)
+        # In a loop the disc goes on from where the stop's still has it, and turns by whole
+        # streaks, so its last frame leads into its first.
+        for lp in loop_ranges:
+            n = lp['last'] - lp['first'] + 1
+            start = turned[stop_frame[lp['stop']]]
+            for i in range(n):
+                spinner.rotation_euler = (0, start + DISC_STEP * i, 0)
+                spinner.keyframe_insert('rotation_euler', frame=lp['first'] + i)
         eng.location = rest + Vector((0, 0, 5.0))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
