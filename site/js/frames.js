@@ -31,6 +31,12 @@
 // nearest loaded frame of that move, counting its two stills as its ends; at rest, the stop's
 // still in another tier if its own tier has not arrived.
 //
+// Loops (issue #61). At a stop with a loop in the manifest (the engines running at E and F), the
+// scene plays the loop's frames over and over while it rests there, once they have all loaded.
+// A Pause button in the scene box stops it on the still and starts it again; paused stays paused
+// for the visit. With reduced motion the button is hidden and no loop frames load. Loop frames
+// load last, after the moves' frames.
+//
 // The canvas sits at the back of the scene box, behind the overlays (js/overlays.js). While the
 // player runs it sets data-player on the scene box and owns data-rest, the stop the camera rests
 // at: cleared when a move or cross-fade starts, set when the scene settles. The dimension lines
@@ -40,12 +46,27 @@ const scene = document.querySelector('.scene[data-frames]');
 const stopIds = [...document.querySelectorAll('main > .stop')].map((s) => s.id);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+// Whether reduced motion is set, as last seen. Chromium fires no change event for a media query
+// whose matches was read after the setting changed, as the loop does at every frame, so the
+// player notices the change wherever it reads it.
+let wasReduced = reduce.matches;
+function reduced() {
+  const now = reduce.matches;
+  if (now !== wasReduced) {
+    wasReduced = now;
+    queueMicrotask(onMotion);
+  }
+  return now;
+}
+
 const FADE_MS = 450;
 // Images loading at once.
 const PARALLEL = 6;
 
 // The first stop's still, in the HTML.
 let first = scene?.querySelector('.first') ?? null;
+// The loop's Pause button, hidden until the player shows it.
+const toggle = scene?.querySelector('.loop-toggle') ?? null;
 
 let manifest = null;
 let base = null;
@@ -54,8 +75,11 @@ let context = null;
 
 // The stop the scene is to show: the newest from stops.js.
 let target = -1;
-// What the scene is doing: { rest: i } | { move, p, dir } | { fade: i, t, from }.
+// What the scene is doing: { rest: i, t } | { move, p, dir } | { fade: i, t, from }. At rest, t is
+// the time into the stop's loop, if it has one.
 let state = null;
+// Whether the visitor has paused the loops.
+let paused = false;
 let raf = 0;
 let then = 0;
 // Whether the visitor has moved yet.
@@ -79,7 +103,8 @@ function valid(m) {
     Array.isArray(m.tiers?.move) &&
     m.stills &&
     typeof m.stills === 'object' &&
-    Array.isArray(m.moves)
+    Array.isArray(m.moves) &&
+    (m.loops === undefined || Array.isArray(m.loops))
   );
 }
 
@@ -92,6 +117,13 @@ const stillUrl = (i, w = tier.still) => {
 };
 
 const frameUrl = (move, n) => url(move.src, tier.move, n);
+
+// The loop at stop i, or null.
+function loopAt(i) {
+  return manifest.loops?.find((l) => l.stop === stopIds[i] && l.frames > 0 && l.ms > 0 && l.src) ?? null;
+}
+
+const loopUrl = (loop, n) => url(loop.src, tier.still, n);
 
 // The move from stop a to stop b: its own frames, or b to a's frames played backwards. It can be
 // turned back midway only if the way back is the same frames, not a move of its own.
@@ -204,7 +236,7 @@ function nearest() {
 function* wanted() {
   const order = nearest();
   for (const i of order) if (wantStill(i)) yield stillUrl(i);
-  if (reduce.matches) return;
+  if (reduced()) return;
   const rank = (move) => {
     const a = order.indexOf(index(move.from));
     const b = order.indexOf(index(move.to));
@@ -222,6 +254,15 @@ function* wanted() {
         const src = frameUrl(move, n);
         if (!images.has(src)) yield src;
       }
+    }
+  }
+  // Then the loops, the nearest stop's first.
+  for (const i of order) {
+    const loop = loopAt(i);
+    if (!loop) continue;
+    for (let n = 1; n <= loop.frames; n++) {
+      const src = loopUrl(loop, n);
+      if (!images.has(src)) yield src;
     }
   }
 }
@@ -250,14 +291,63 @@ function removeFirst() {
 }
 
 // A still or frame has arrived: draw it if the scene is waiting on it, or if it is better than
-// what is drawn.
+// what is drawn. The last of a loop's frames starts the loop.
 function onLoad() {
   if (!state) {
     if (target >= 0) settle(target);
   } else if (state.rest !== undefined) {
+    if (looping(state.rest)) {
+      run();
+      return;
+    }
     const image = stillImage(state.rest);
     if (image && image !== shown?.image) settle(state.rest);
   }
+}
+
+// ---------- Loops ----------
+
+// Whether the loop at stop i plays now: there is one, motion is allowed, the visitor has not paused
+// it, and all its frames at the tier in use have loaded.
+function looping(i) {
+  const loop = loopAt(i);
+  if (!loop || reduced() || paused) return false;
+  for (let n = 1; n <= loop.frames; n++) if (!loaded(loopUrl(loop, n))) return false;
+  return true;
+}
+
+// The Pause button shows at a stop with a loop, unless motion is reduced. It names what pressing it
+// does.
+function showToggle() {
+  if (!toggle) return;
+  const hide = !manifest || reduced() || target < 0 || !loopAt(target);
+  if (hide && toggle.contains(document.activeElement)) {
+    // Focus would be lost with the button: it goes to the stop on screen instead.
+    document.getElementById(stopIds[target])?.focus({ preventScroll: true });
+  }
+  toggle.hidden = hide;
+  toggle.textContent = paused ? 'Play' : 'Pause';
+  toggle.setAttribute('aria-label', paused ? 'Play the engines' : 'Pause the engines');
+}
+
+// Reduced motion turned on or off: the scene shows the still at once, or starts the stop's loop.
+function onMotion() {
+  if (!manifest) return;
+  showToggle();
+  steer();
+  pump();
+  if (state?.rest !== undefined && looping(state.rest)) run();
+}
+
+function onToggle() {
+  paused = !paused;
+  showToggle();
+  if (state?.rest === undefined) return;
+  // Paused, the loop stops on the still; played, it starts from its first frame.
+  state.t = 0;
+  const image = stillImage(state.rest);
+  if (paused && image) draw({ image });
+  if (looping(state.rest)) run();
 }
 
 // ---------- Drawing ----------
@@ -329,7 +419,7 @@ function snapshot() {
 // ---------- Moving ----------
 
 function settle(i) {
-  state = { rest: i };
+  state = { rest: i, t: 0 };
   scene.dataset.rest = String(i);
   // With no still for the stop, the box is left empty rather than showing another stop's scene.
   if (missing(i)) {
@@ -347,6 +437,7 @@ function settle(i) {
     shown = null;
     delete scene.dataset.frame;
   }
+  if (looping(i)) run();
 }
 
 function startMove(move) {
@@ -369,7 +460,7 @@ const index = (id) => stopIds.indexOf(id);
 // Decides what the scene does next, toward the target.
 function steer() {
   if (target < 0 || !manifest) return;
-  if (reduce.matches || !moved) {
+  if (reduced() || !moved) {
     cancelAnimationFrame(raf);
     raf = 0;
     settle(target);
@@ -415,7 +506,18 @@ function step(now) {
   then = now;
   raf = 0;
 
-  if (state.move) {
+  if (state.rest !== undefined) {
+    // At rest, only a loop runs; anything else stops on the still.
+    if (!looping(state.rest)) {
+      const image = stillImage(state.rest);
+      if (image) draw({ image });
+      return;
+    }
+    const loop = loopAt(state.rest);
+    state.t = (state.t + elapsed) % loop.ms;
+    const n = Math.min(loop.frames, Math.floor((state.t / loop.ms) * loop.frames) + 1);
+    draw({ image: loaded(loopUrl(loop, n)) });
+  } else if (state.move) {
     const { move } = state;
     state.p = Math.min(1, Math.max(0, state.p + (state.dir * elapsed) / move.ms));
     const done = state.dir > 0 ? state.p >= 1 : state.p <= 0;
@@ -451,6 +553,7 @@ function step(now) {
 
 function onStop(e) {
   target = e.detail.index;
+  showToggle();
   pump();
   steer();
 }
@@ -464,6 +567,7 @@ async function start() {
     m = null;
   }
   canvas = valid(m) ? document.createElement('canvas') : null;
+  canvas?.setAttribute('aria-hidden', 'true');
   context = canvas?.getContext('2d');
   // With no manifest the scene box stays empty: a still that could not move with the page would
   // show the wrong stop as soon as the visitor scrolled.
@@ -485,10 +589,9 @@ async function start() {
   adoptFirst();
   new ResizeObserver(resize).observe(scene);
   resize();
-  reduce.addEventListener('change', () => {
-    steer();
-    pump();
-  });
+  toggle?.addEventListener('click', onToggle);
+  showToggle();
+  reduce.addEventListener('change', reduced);
 }
 
 // Captured on the window, so the visitor has moved before js/stops.js acts on the same key.

@@ -1,7 +1,7 @@
 // Checks for the loading order (issue #24), against the test frames from scripts/test-frames.mjs:
 // the first still is in the HTML and shows before the frame player starts, the other stills load
-// next, nearest the stop first, then every fourth frame of the moves, then the rest, and the
-// player draws the nearest frame that has loaded.
+// next, nearest the stop first, then every fourth frame of the moves, then the rest, then the
+// loops' frames (#61), and the player draws the nearest frame that has loaded.
 
 import { test, expect } from '@playwright/test';
 
@@ -24,6 +24,7 @@ const frameOf = (path) => {
   const m = path.match(/^moves\/\d+\/([\w-]+)\/(\d+)\.svg$/);
   return m && { move: m[1], n: Number(m[2]) };
 };
+const loopOf = (path) => path.match(/^loops\/\d+\/(\w+)\/\d+\.svg$/)?.[1];
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -83,7 +84,7 @@ test('hides the first still when a link arrives at another stop, until that stop
   await expect.poll(() => frame(page)).toBeNull();
 });
 
-test('loads the stills nearest first, then every fourth frame, nearest moves first, then the rest', async ({ page }) => {
+test('loads the stills nearest first, then every fourth frame, nearest moves first, then the rest, then the loops', async ({ page }) => {
   const asked = record(page);
   // Hold the manifest back until the visitor has gone to the last stop, so the player starts there.
   let release;
@@ -114,6 +115,13 @@ test('loads the stills nearest first, then every fourth frame, nearest moves fir
   const order = [...new Set(frames.map((f) => f.move))];
   expect(order.slice(0, 3)).toEqual(['return', 'takeoff', 'engines-complete']);
   expect(order.at(-1)).toBe('drawing-structure');
+
+  // Then the loops (#61), after every move's frames, the nearest stop's first.
+  const loops = (await (await page.request.get('/frames/manifest.json')).json()).loops;
+  const loopTotal = loops.reduce((n, l) => n + l.frames, 0);
+  await expect.poll(() => asked.filter(loopOf).length, { timeout: 15000 }).toBe(loopTotal);
+  expect(asked.findLastIndex(frameOf)).toBeLessThan(asked.findIndex(loopOf));
+  expect([...new Set(asked.map(loopOf).filter(Boolean))]).toEqual(['complete', 'engines']);
 });
 
 test('draws the nearest loaded frame while the rest are still loading', async ({ page }) => {

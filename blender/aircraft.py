@@ -20,6 +20,9 @@ Options (after the `--`):
                     serve them with `npm run serve -- --frames renders/blockout/frames`
     --move-width N  move-frame width in pixels with --frames (default 960, the small move tier)
     --moves a,b     with --frames, render only these moves, by name (default: every move)
+    --loops a,b     with --frames, render only these stops' engine loops (default: both, E and F);
+                    loop frames are rendered at --width, the still tier (issue #61). To render
+                    the loops alone: --frames --stops "" --moves ""
 
 Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
 hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
@@ -74,6 +77,11 @@ LIFT_OFF = 60.0  # metres of roll before the wheels leave the runway, while it i
 CLIMB = 0.12  # the climb's gradient once it is established
 DUCK = 0.9  # metres the push in from B drops at most, to pass under the wing root
 DUCK_PEAK = 0.78  # the push in's eased progress where it is lowest: under the wing's trailing edge
+# Engine-running loops (#61): frames played over and over while the page rests at E and F. They
+# follow the whole route on the timeline, one block each, so the route's frames are unchanged.
+LOOPS = [('engines', 24), ('complete', 24)]
+SHAKE = 0.015  # metres the aircraft shakes at most in a loop: a blockout guess
+SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
 
 # --- Small helpers ---------------------------------------------------------------------------------
 
@@ -90,6 +98,7 @@ def args():
     p.add_argument('--frames', action='store_true')
     p.add_argument('--move-width', type=int, default=960)
     p.add_argument('--moves', default=','.join(m[2] for m in MOVES))
+    p.add_argument('--loops', default=','.join(stop for stop, _ in LOOPS))
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stops = [s for s in a.stops.split(',') if s]
@@ -100,6 +109,10 @@ def args():
     unknown = set(a.moves) - {m[2] for m in MOVES}
     if unknown:
         p.error(f'unknown moves: {", ".join(sorted(unknown))}')
+    a.loops = [s for s in a.loops.split(',') if s]
+    unknown = set(a.loops) - {stop for stop, _ in LOOPS}
+    if unknown:
+        p.error(f'unknown loops: {", ".join(sorted(unknown))}')
     return a
 
 
@@ -114,6 +127,16 @@ def lerp(a, b, t):
 
 def loglerp(a, b, t):
     return math.exp(lerp(math.log(a), math.log(b), t))
+
+
+def wobble(f, n, seed):
+    """A smooth shake of size up to about 1 at frame f of an n-frame loop. It is a few sines with
+    whole numbers of cycles over the loop, so frame n is followed seamlessly by frame 1."""
+    total = 0.0
+    for k, (cycles, weight) in enumerate(((3, 0.5), (5, 0.3), (8, 0.2))):
+        phase = math.sin(seed * 12.9898 + k * 78.233) * 43758.5453 % (2 * math.pi)
+        total += weight * math.sin(2 * math.pi * cycles * f / n + phase)
+    return total
 
 
 def look(pos, target, up=Vector((0, 0, 1))):
@@ -586,9 +609,17 @@ def main():
             stop_frame['complete (after return)'] = frame
         else:
             stop_frame[dst] = frame
+    route_end = frame
+    # The loops follow the route: frames route_end + 1 on, one block per loop.
+    loop_ranges = []
+    for stop, n in LOOPS:
+        loop_ranges.append({'stop': stop, 'first': frame + 1, 'last': frame + n})
+        frame += n
     sc.frame_start, sc.frame_end = 1, frame
     for stop in STOPS:
         sc.timeline_markers.new(stop, frame=stop_frame[stop])
+    for lp in loop_ranges:
+        sc.timeline_markers.new(f'{lp["stop"]} loop', frame=lp['first'])
 
     fr = {m['name']: m for m in move_ranges}
 
@@ -622,6 +653,15 @@ def main():
         root.keyframe_insert('location', frame=f)
     root.location = (0, 0, 0)
     root.keyframe_insert('location', frame=fr['return']['first'])
+    # In the loops the aircraft shakes on its wheels. The key at the route's end holds it still
+    # until then.
+    root.keyframe_insert('location', frame=route_end)
+    for lp in loop_ranges:
+        n = lp['last'] - lp['first'] + 1
+        for i in range(n):
+            root.location = Vector((SHAKE * 0.5 * wobble(i, n, 1), SHAKE * 0.3 * wobble(i, n, 2), SHAKE * wobble(i, n, 3)))
+            root.keyframe_insert('location', frame=lp['first'] + i)
+    root.location = (0, 0, 0)
 
     # Engines: hidden until D to E, then they slide down into place and the propellers spin up.
     de = fr['skin-engines']
@@ -630,7 +670,7 @@ def main():
         key_visible(parts, 1, False)
         key_visible(parts, de['first'], True)
         angle, speed = 0.0, 0.0
-        for f in range(de['first'], sc.frame_end + 1):
+        for f in range(de['first'], route_end + 1):
             t = progress('skin-engines', f) if f <= de['last'] else 1.0
             eng.location = rest + Vector((0, 0, 5.0 * (1 - smooth(t / 0.6))))
             eng.keyframe_insert('location', frame=f)
@@ -638,6 +678,12 @@ def main():
             angle += speed
             prop.rotation_euler = (0, angle, 0)
             prop.keyframe_insert('rotation_euler', frame=f)
+        # In the loops each propeller is at a different angle in every frame, so the discs vary.
+        for lp in loop_ranges:
+            for f in range(lp['first'], lp['last'] + 1):
+                angle += math.pi * 0.618034 + math.radians(17) * (ENGINE_X + eng.location.x)
+                prop.rotation_euler = (0, angle, 0)
+                prop.keyframe_insert('rotation_euler', frame=f)
         eng.location = rest + Vector((0, 0, 5.0))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
@@ -654,6 +700,10 @@ def main():
         key_visible(groups[name], on, True)
         if off:
             key_visible(groups[name], off, False)
+    # Each loop in its stop's surroundings: the hangar at E, the runway at F.
+    for lp in loop_ranges:
+        for name in ('hangar', 'runway'):
+            key_visible(groups[name], lp['first'], name == {'engines': 'hangar', 'complete': 'runway'}[lp['stop']])
 
     # The camera: every frame baked from the stops' shots and the moves between them.
     cam_data = bpy.data.cameras.new('camera')
@@ -685,6 +735,14 @@ def main():
         m = fr[name]
         for f in range(m['first'], m['last'] + 1):
             by_frame[f] = move_shot(kind, shots[src], shots[dst], progress(name, f), ctx)
+    # In the loops the camera holds the stop's view and shakes a little about it.
+    for lp in loop_ranges:
+        s0 = shots[lp['stop']]
+        n = lp['last'] - lp['first'] + 1
+        for i in range(n):
+            turn = Matrix.Rotation(SHAKE_TURN * wobble(i, n, 4), 3, 'X') @ Matrix.Rotation(SHAKE_TURN * wobble(i, n, 5), 3, 'Y')
+            by_frame[lp['first'] + i] = Shot(s0.pos, (s0.rot.to_matrix() @ turn).to_quaternion(), ortho=s0.ortho,
+                                             lens=s0.lens, target=s0.target)
 
     prev = None
     for f in range(1, sc.frame_end + 1):
@@ -737,6 +795,7 @@ def main():
             'safe_box': [round(sx0 * FRAME[0]), round(sy0 * FRAME[1]), round(sx1 * FRAME[0]), round(sy1 * FRAME[1])],
             'stops': stop_frame,
             'moves': move_ranges,
+            'loops': loop_ranges,
             'subjects': report,
         }, fh, indent=2)
 
@@ -750,17 +809,18 @@ def main():
             print(f'wrote {sc.render.filepath}')
 
     if a.frames and not a.no_render:
-        write_frames(sc, a, stop_frame, fr)
+        write_frames(sc, a, stop_frame, fr, loop_ranges)
 
     if a.save:
         sc.frame_set(1)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
 
 
-def write_frames(sc, a, stop_frame, fr):
-    """The stills and every move's frames, in the layout and manifest the frame player reads.
+def write_frames(sc, a, stop_frame, fr, loop_ranges):
+    """The stills, every move's frames and the loops, in the layout and manifest the frame player
+    reads.
 
-    One tier each: stills at --width, moves at --move-width. A move's frames are the ones between
+    One tier each: stills and loops at --width, moves at --move-width. A move's frames are the ones between
     its two stills, numbered from 001, and play at 24 frames a second, as rendered (#27 reviews
     them in the page). The format is in design/implementation-plan.md, "Frame player and manifest".
     """
@@ -789,6 +849,12 @@ def write_frames(sc, a, stop_frame, fr):
         m = fr[name]
         for i, f in enumerate(range(m['first'], m['last'] + 1), start=1):
             render(f, os.path.join(out, 'moves', str(a.move_width), name, f'{i:03}.webp'))
+    size(a.width)
+    for lp in loop_ranges:
+        if lp['stop'] not in a.loops:
+            continue
+        for i, f in enumerate(range(lp['first'], lp['last'] + 1), start=1):
+            render(f, os.path.join(out, 'loops', str(a.width), lp['stop'], f'{i:03}.webp'))
 
     manifest = {
         'format': 1,
@@ -801,6 +867,12 @@ def write_frames(sc, a, stop_frame, fr):
             'ms': round(n * 1000 / sc.render.fps),
             'src': f'moves/{{w}}/{name}/{{n}}.webp',
         } for src, dst, name, n in MOVES],
+        'loops': [{
+            'stop': lp['stop'],
+            'frames': lp['last'] - lp['first'] + 1,
+            'ms': round((lp['last'] - lp['first'] + 1) * 1000 / sc.render.fps),
+            'src': f'loops/{{w}}/{lp["stop"]}/{{n}}.webp',
+        } for lp in loop_ranges],
     }
     with open(os.path.join(out, 'manifest.json'), 'w') as fh:
         json.dump(manifest, fh, indent=2)

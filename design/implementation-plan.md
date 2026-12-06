@@ -155,6 +155,9 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
         "src": "moves/{w}/drawing-structure/{n}.webp" },
       { "from": "complete", "to": "contact", "frames": 40, "ms": 2600, "src": "moves/{w}/takeoff/{n}.webp" },
       { "from": "contact", "to": "complete", "frames": 30, "ms": 2000, "src": "moves/{w}/return/{n}.webp" }
+    ],
+    "loops": [
+      { "stop": "engines", "frames": 24, "ms": 1000, "src": "loops/{w}/engines/{n}.webp" }
     ]
   }
   ```
@@ -164,6 +167,21 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
   padded to three digits. A move's frames are the ones between its two stills, not the stills
   themselves, and play in `ms` milliseconds; the camera's easing is in the render, and playback
   is even in time.
+- **Loops** (#61). `loops` is optional. A loop belongs to one stop and plays while the scene rests
+  there, over and over: its frames 1 to `frames`, evenly in `ms`, then 1 again. The engine-running
+  loops at E and F are the only ones. Loop frames are seen at rest, so they use the still tiers,
+  and `{w}` is a still tier's width (Claude, 2026-12-06, for Robert's review). A loop starts once
+  all its frames at the tier in use have loaded; until then, and while paused, the stop's still
+  shows.
+  - **Pause control.** At a stop with a loop, the scene box shows a Pause button, in its lower
+    right corner. It stops the loop on the still and becomes Play, which starts it again (WCAG
+    2.2.2). Paused stays paused for the rest of the visit, at E and at F. The button is hidden at
+    other stops, with no manifest, and with reduced motion. The arrow keys, Page Up, Page Down,
+    Home and End still move between stops while it has focus, and focus moves to the stop with
+    them; Space and Enter press it.
+  - **Leaving a loop.** A move or cross-fade away starts from what is on screen: a move from the
+    stop's still, a cross-fade from the loop frame showing.
+  - **Reduced motion** shows the still, loads no loop frames and hides the button.
 - **Moves and directions.** Moves join neighbouring stops. A move listed in one direction only
   plays backwards for the other. A move listed in both directions has separate frames each way:
   this is how the takeoff and the return along the empty runway are given (decided in #15).
@@ -204,8 +222,8 @@ pulse approach under Site tooling. The page code is `site/js/frames.js`.
   down, the one up, two down, and so on. A still is not asked for again if a wider tier of it is
   loaded or loading.
 - **Then every fourth frame of the moves, then the rest,** each pass taking the moves nearest
-  the stop first, those leaving the stop before those arriving at it. Reduced motion stops after
-  the stills.
+  the stop first, those leaving the stop before those arriving at it. Then the loops' frames, the
+  nearest stop's first (#61). Reduced motion stops after the stills.
 - **A few at a time.** Six images load at once. Each time one finishes, the next is chosen from
   where the page is going now, so the order follows the visitor.
 - **The nearest loaded frame is drawn.** During a move, a frame not yet loaded is replaced by
@@ -214,7 +232,7 @@ pulse approach under Site tooling. The page code is `site/js/frames.js`.
   nearest tier first. Until any tier of a stop's still has loaded, the box is empty at that stop
   rather than showing another stop's scene.
 - **Test frames.** `npm run frames:test` (`scripts/test-frames.mjs`) writes a manifest and
-  numbered SVG frames, labelled with the stop or move, the frame number and the tier, with the 3:2
+  numbered SVG frames, labelled with the stop, move or loop, the frame number and the tier, with the 3:2
   safe box outlined, into the git-ignored `frames/`. The local server serves that folder at
   `/frames/`, and the checks make it first.
 
@@ -281,6 +299,13 @@ script: later issues replace its blockout parts and keep its cameras.
   spinning. The blockout renders without motion blur, which would smear the stills at the cut
   after B; the blurred propellers at E are #32's. Until #28 draws unbuilt parts as lines, the
   stills before E have no engines.
+- **Engine-running loops** (#61). After the return the timeline holds one block of 24 frames
+  for each loop, E's then F's, so the route's frames are unchanged. In each the camera holds the
+  stop's view and turns by up to 0.04°, the aircraft shakes on its wheels by up to 15 mm, and
+  each propeller is at a new angle every frame; the shakes are sums of sines with whole cycles
+  over the loop, so it repeats without a jump. The sizes are blockout guesses for Robert's
+  review (Claude, 2026-12-06). The loop frames render at the still width. #32 replaces them with
+  the real engines and blurred propellers.
 - **Surroundings.** Placeholder boxes, only to judge the moves; #33 makes the real ones. No
   surroundings at A and B. The workshop appears late in the push in from B to C, once the flight
   deck fills the view; it changes to the hangar halfway from D to E, and the hangar to the runway

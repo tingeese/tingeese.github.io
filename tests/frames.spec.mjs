@@ -3,10 +3,13 @@
 // the scene's data-frame, relative to the manifest; these checks record every name it draws.
 
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const stops = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact'];
 
 const still = (id) => new RegExp(`^stills/\\d+/${id}\\.svg$`);
+// At rest at a stop: its still, or a frame of its loop (#61) at E and F.
+const rest = (id) => new RegExp(`^(stills/\\d+/${id}\\.svg|loops/\\d+/${id}/\\d+\\.svg)$`);
 
 // Records every value of the scene's data-frame from the start.
 test.beforeEach(async ({ page }) => {
@@ -26,6 +29,7 @@ const drawn = (page) => page.evaluate(() => window.__frames);
 const forget = (page) => page.evaluate(() => (window.__frames = []));
 const frame = (page) => page.locator('.scene').getAttribute('data-frame');
 const expectStill = (page, id) => expect.poll(() => frame(page), { timeout: 5000 }).toMatch(still(id));
+const expectRest = (page, id) => expect.poll(() => frame(page), { timeout: 5000 }).toMatch(rest(id));
 
 // The frame numbers drawn from one move, in the order drawn.
 const numbers = (names, move) =>
@@ -55,7 +59,7 @@ test.describe('without reduced motion', () => {
 
   test('shows the still of the stop a link arrives at, with no move', async ({ page }) => {
     await page.goto('/#engines');
-    await expectStill(page, 'engines');
+    await expectRest(page, 'engines');
     expect((await drawn(page)).filter((name) => name?.startsWith('moves/'))).toEqual([]);
   });
 
@@ -84,7 +88,7 @@ test.describe('without reduced motion', () => {
 
   test('takes off forwards, and comes back along the runway by a move of its own', async ({ page }) => {
     await page.goto('/#complete');
-    await expectStill(page, 'complete');
+    await expectRest(page, 'complete');
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await expectStill(page, 'contact');
@@ -94,7 +98,7 @@ test.describe('without reduced motion', () => {
 
     await forget(page);
     await page.keyboard.press('ArrowUp');
-    await expectStill(page, 'complete');
+    await expectRest(page, 'complete');
     const names = await drawn(page);
     expect(numbers(names, 'takeoff')).toEqual([]);
     const back = numbers(names, 'return');
@@ -148,13 +152,13 @@ test.describe('without reduced motion', () => {
 
   test('does not play the takeoff backwards when the visitor goes back during it', async ({ page }) => {
     await page.goto('/#complete');
-    await expectStill(page, 'complete');
+    await expectRest(page, 'complete');
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await expect.poll(async () => numbers(await drawn(page), 'takeoff').length).toBeGreaterThan(1);
     await forget(page);
     await page.keyboard.press('ArrowUp');
-    await expectStill(page, 'complete');
+    await expectRest(page, 'complete');
     const names = await drawn(page);
     expect(names.some((name) => name?.startsWith('fade:'))).toBe(true);
     expect(numbers(names, 'takeoff')).toEqual([]);
@@ -264,4 +268,182 @@ test.describe('with a stop missing from the manifest', () => {
 test('every stop has a still in the test manifest', async ({ request }) => {
   const manifest = await (await request.get('/frames/manifest.json')).json();
   expect(Object.keys(manifest.stills)).toEqual(stops);
+});
+
+// ---------- Engine-running loops at E and F (#61) ----------
+
+// The frame numbers drawn from a stop's loop, in the order drawn.
+const loopNumbers = (names, stop) =>
+  names
+    .map((name) => name?.match(new RegExp(`^loops/\\d+/${stop}/(\\d+)\\.svg$`)))
+    .filter(Boolean)
+    .map((m) => Number(m[1]));
+
+const toggle = (page) => page.locator('.scene .loop-toggle');
+const looped = (page, stop) => expect.poll(async () => loopNumbers(await drawn(page), stop).length, { timeout: 5000 }).toBeGreaterThan(2);
+
+// Gives the Pause button focus by Tab, as a visitor would: it comes next after the revision
+// table. WebKit on macOS does not tab to buttons by default, so there it is focused directly.
+async function tabToToggle(page, browserName) {
+  if (browserName === 'webkit') {
+    await toggle(page).focus();
+    return;
+  }
+  await page.locator('.rev a').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(toggle(page)).toBeFocused();
+}
+
+test.describe('engine loops', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  });
+
+  test('plays the loop at E and at F over and over while resting there, at the still tier', async ({ page }) => {
+    for (const stop of ['engines', 'complete']) {
+      await page.goto(`/#${stop}`);
+      await expect
+        .poll(async () => {
+          const n = loopNumbers(await drawn(page), stop);
+          // Wrapped round: frame 1 drawn after the last.
+          return n.some((x, i) => x === 1 && n[i - 1] === 8);
+        }, { timeout: 5000 })
+        .toBe(true);
+      const names = (await drawn(page)).filter(Boolean);
+      const stillTier = names.find((name) => still(stop).test(name))?.split('/')[1];
+      const loopTiers = new Set(names.filter((name) => name.startsWith('loops/')).map((name) => name.split('/')[1]));
+      expect([...loopTiers]).toEqual([stillTier]);
+      await expect(page.locator('.scene')).toHaveAttribute('data-rest', String(stops.indexOf(stop)));
+    }
+  });
+
+  for (const colorScheme of ['light', 'dark']) {
+    test(`passes axe with the Pause button showing (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/#engines');
+      await expect(toggle(page)).toBeVisible();
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+
+  test('shows the Pause button only at E and F', async ({ page }) => {
+    await page.goto('/');
+    await expectStill(page, 'drawing');
+    for (const [i, id] of stops.entries()) {
+      if (i > 0) await page.keyboard.press('ArrowDown');
+      await expect(page.locator('.scene')).toHaveAttribute('data-stage', String(i));
+      if (id === 'engines' || id === 'complete') await expect(toggle(page)).toBeVisible();
+      else await expect(toggle(page)).toBeHidden();
+    }
+  });
+
+  test('pauses on the still and plays again by keyboard, with a visible focus outline', async ({ page, browserName }) => {
+    await page.goto('/#engines');
+    await looped(page, 'engines');
+    await tabToToggle(page, browserName);
+    expect(await toggle(page).evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+    await expect(toggle(page)).toHaveAccessibleName('Pause the engines');
+
+    await page.keyboard.press('Enter');
+    await expectStill(page, 'engines');
+    await expect(toggle(page)).toHaveText('Play');
+    await expect(toggle(page)).toHaveAccessibleName('Play the engines');
+    await forget(page);
+    await page.waitForTimeout(1000);
+    expect(loopNumbers(await drawn(page), 'engines')).toEqual([]);
+
+    await page.keyboard.press(' ');
+    await looped(page, 'engines');
+    await expect(toggle(page)).toHaveText('Pause');
+    // Space pressed the button and did not move the page.
+    await expect(page.locator('.scene')).toHaveAttribute('data-stage', '4');
+  });
+
+  test('stays paused at F after pausing at E; the arrow keys still move, taking focus to the stop', async ({ page, browserName }) => {
+    await page.goto('/#engines');
+    await looped(page, 'engines');
+    await tabToToggle(page, browserName);
+    await page.keyboard.press('Enter');
+    await expectStill(page, 'engines');
+    await forget(page);
+    await page.keyboard.press('ArrowDown');
+    await expectStill(page, 'complete');
+    await expect(page.locator('#complete')).toBeFocused();
+    expect(numbers(await drawn(page), 'engines-complete').length).toBeGreaterThanOrEqual(3);
+    await page.waitForTimeout(1000);
+    expect(loopNumbers(await drawn(page), 'complete')).toEqual([]);
+    await expect(toggle(page)).toHaveText('Play');
+  });
+
+  test('takes focus to the stop when the visitor scrolls away from the button\'s stops', async ({ page, browserName }) => {
+    await page.goto('/#complete');
+    await looped(page, 'complete');
+    await tabToToggle(page, browserName);
+    await page.locator('#contact').scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 10);
+    await expect(toggle(page)).toBeHidden();
+    await expect(page.locator('#contact')).toBeFocused();
+  });
+
+  test('leaves a loop by the move to a neighbour, and by a cross-fade on a jump', async ({ page }) => {
+    await page.goto('/#engines');
+    await looped(page, 'engines');
+    await forget(page);
+    await page.keyboard.press('ArrowUp');
+    await expectStill(page, 'skin');
+    const back = numbers(await drawn(page), 'skin-engines');
+    expect(back.length).toBeGreaterThanOrEqual(3);
+    expect(descending(back)).toBe(true);
+
+    await page.keyboard.press('ArrowDown');
+    await looped(page, 'engines');
+    await forget(page);
+    await page.keyboard.press('ArrowDown');
+    await expectRest(page, 'complete');
+    const on = numbers(await drawn(page), 'engines-complete');
+    expect(on.length).toBeGreaterThanOrEqual(3);
+    expect(ascending(on)).toBe(true);
+
+    await looped(page, 'complete');
+    await forget(page);
+    await page.keyboard.press('Home');
+    await expectStill(page, 'drawing');
+    const names = await drawn(page);
+    expect(names.some((name) => name === `fade:${names.at(-1)}`)).toBe(true);
+    expect(names.filter((name) => name?.startsWith('moves/'))).toEqual([]);
+  });
+
+  test('stops on the still and hides the button when reduced motion is turned on', async ({ page }) => {
+    await page.goto('/#engines');
+    await looped(page, 'engines');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expectStill(page, 'engines');
+    await expect(toggle(page)).toBeHidden();
+    await forget(page);
+    await page.waitForTimeout(1000);
+    expect(loopNumbers(await drawn(page), 'engines')).toEqual([]);
+  });
+});
+
+test.describe('engine loops with reduced motion', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+  });
+
+  test('shows the stills at E and F, with no button, and never asks for a loop frame', async ({ page }) => {
+    const asked = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/frames/loops/')) asked.push(request.url());
+    });
+    await page.goto('/#engines');
+    await expectStill(page, 'engines');
+    await expect(toggle(page)).toBeHidden();
+    await page.keyboard.press('ArrowDown');
+    await expectStill(page, 'complete');
+    await expect(toggle(page)).toBeHidden();
+    await page.waitForTimeout(1000);
+    expect((await drawn(page)).filter((name) => name && !still('\\w+').test(name))).toEqual([]);
+    expect(asked).toEqual([]);
+  });
 });

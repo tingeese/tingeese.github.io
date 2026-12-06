@@ -61,20 +61,22 @@
            takes it over.
            The first stop's still is in the HTML, so it loads with the page and shows before
            the frame player starts (#24). Its URLs are the manifest's still for the first stop at
-           each tier: they change with data-frames. -->
-      <div class="ac" aria-hidden="true">
+           each tier: they change with data-frames.
+           The scene's layers are hidden from assistive technology; the Pause button is not. It
+           stops the engines' loop at E and F, and the frame player shows it there (#61). -->
+      <div class="ac">
         <div class="scene" data-stage="0" data-rest="0" data-frames="/frames/manifest.json">
           <img class="first" alt="" width="1440" height="1000" fetchpriority="high"
                src="/frames/stills/1280/drawing.svg"
                srcset="/frames/stills/1280/drawing.svg 1280w, /frames/stills/1920/drawing.svg 1920w, /frames/stills/2560/drawing.svg 2560w"
                sizes="max(calc(100vw - 2 * clamp(12px, 2vw, 26px) - clamp(320px, 36vw, 480px)), calc(1.44 * min(100vh - 2 * clamp(12px, 2vw, 26px), (100vw - 2 * clamp(12px, 2vw, 26px) - clamp(320px, 36vw, 480px)) / 1.2)))">
-          <div class="blue"></div>
-          <div class="grid"></div>
+          <div class="blue" aria-hidden="true"></div>
+          <div class="grid" aria-hidden="true"></div>
           <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by
                1000 and its 3:2 safe box runs from (120, 100) to (1320, 900). Cropped as the frame
                is. Positions are the blockout aircraft's extent at A and B, from timeline.json
                (#27); the model from the drawings (#29) may move them. -->
-          <svg class="dims" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
+          <svg class="dims" aria-hidden="true" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
             <g class="dim dim-a">
               <path class="datum" d="M720 180V830"/>
               <path d="M270 148V315 M1170 148V315 M270 160H1170 M760 199H1252 M800 801H1252 M1240 199V801"/>
@@ -91,7 +93,8 @@
               <text class="view" x="1290" y="852" text-anchor="end">Side elevation</text>
             </g>
           </svg>
-          <p class="cap"><b data-cap-k>Camera A</b> <span data-cap-t>Plan view. Lines only</span></p>
+          <p class="cap" aria-hidden="true"><b data-cap-k>Camera A</b> <span data-cap-t>Plan view. Lines only</span></p>
+          <button class="loop-toggle" type="button" aria-label="Pause the engines" hidden>Pause</button>
         </div>
       </div>
 
