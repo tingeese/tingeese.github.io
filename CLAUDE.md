@@ -2,7 +2,8 @@
 
 The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, a home page and an
 About page. `develop` holds the redesign: one page about the company, built around an early
-aircraft that is drawn and then built as the visitor scrolls.
+aircraft that is drawn and then built as the visitor scrolls. On `develop` the site is plain static
+files in `site/`, with a holding page until the redesign's layout lands (issue #21).
 
 - `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
   designing, building or writing anything for the page.**
@@ -57,12 +58,19 @@ These come from Robert and from the brief. Ask before going near any of them.
 
 ## Building and checking
 
-Until issue #9 lands, the site is Zola: `zola serve` to run it, `zola build` to check it. CI
-(`.github/workflows/zola.yml`) builds every branch and deploys `main` to the `gh-pages` branch.
+The site is plain static files in `site/`, served as they are: no site generator and no build
+step. `site/CNAME` holds the custom domain. Node (version in `.nvmrc`) is used only for development
+checks; the page has no runtime dependencies.
 
-Issue #9 replaces Zola with plain static files and issue #10 adds Playwright and axe checks. Each
-updates this section with the commands. Run the checks locally before opening a PR and before
-each later push with new work, and say in the PR that they passed.
+- **Run it:** `python3 -m http.server -d site 8000`, then open http://localhost:8000.
+- **Check it:** `npm ci` once, then `npm run check`. Today that validates every HTML file in
+  `site/` with html-validate (`.htmlvalidate.json`). Issue #10 adds Playwright and axe checks to
+  the same command.
+- **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
+  runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
+
+`main` still holds the Zola site until the first release (issue #37). Run the checks locally
+before opening a PR and before each later push with new work, and say in the PR that they passed.
 
 ## Frames, renders and GPU work
 
