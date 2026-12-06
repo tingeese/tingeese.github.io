@@ -136,7 +136,8 @@ camera's framing against it.
 ## Frame player and manifest (#23)
 
 Written by Claude for issue #23 (2026-12-06), from the brief's Scroll behaviour and the frame format
-above. The page code is `site/js/frames.js`.
+above; the format and the rules below are confirmed (Robert, 2026-12-06). The page code is
+`site/js/frames.js`.
 
 - **Manifest.** One JSON file, `manifest.json`, at the top of a frame folder (a bucket version
   such as `v1/`). The scene box names its URL in `data-frames`; until #36 that is
