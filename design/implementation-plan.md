@@ -1,0 +1,162 @@
+# Tin Geese site redesign: implementation plan (proposal)
+
+Drafted 6 December 2026 by Claude from `design/design-brief.md` and `design/page-flow-mockup.html`.
+Status: **approved** (Robert, 2026-12-06). Issues #7 to #39 are open on GitHub, with milestones M0 to M6.
+
+## Approach
+
+The work splits into two tracks that meet late:
+
+- **The page:** HTML, CSS and a small script that play frames by scroll position. It can be built
+  and tested in full against numbered test frames, before any aircraft exists.
+- **The aircraft:** reference drawings, then a rough blockout to test the camera path, then the
+  detailed model, then the renders. This track needs a GPU machine and holds most of the risk.
+
+The blockout joins the two tracks early. Its frames play in the real page, so the camera moves and
+the scroll are tested together before detailed modelling starts (brief, open item 2).
+
+**Recommended first release (open item 7):** six resting stills and the takeoff's final still,
+with cross-fades between them, from the finished model. Camera-move frames follow in a second
+release. This gets a working site live without waiting on about 200 rendered frames, and the page
+code does not change between the two: the second release adds frames to the manifest.
+
+## Every issue leaves develop clean
+
+Each issue lands as one PR into `develop`. After it merges, `develop` builds, every check passes,
+and the page works: no issue relies on a later one to fix what it broke (Robert, 2026-12-06). In
+practice:
+
+- **Replacing something lands with its replacement.** The Zola site, its theme and its CI job go
+  out in the same PR that brings in the static page and the new CI job.
+- **A feature lands with its accessibility and reduced-motion behaviour.** There is no later
+  accessibility pass or reduced-motion pass to catch up on. The checks run on every PR from issue #10.
+- **The page works with no frames.** Until real frames exist, the scene box is empty and the text,
+  navigation and title block all work. Test frames are made by a script into a git-ignored folder,
+  for local viewing and for the checks.
+- **The model script always renders every stop.** Parts not yet detailed stay as blockout shapes,
+  so the aircraft track can be rendered from start to finish after each issue.
+- **CLAUDE.md stays true.** An issue that changes how the site is built, run or checked updates it
+  in the same PR.
+
+## Recommendations on open items Claude can weigh in on
+
+These are recommendations. Each one is an issue for your decision.
+
+- **Tooling (item 10): plain static files, no site generator.** The site is one page. Zola and the
+  anemone theme add a template language, a theme submodule and markdown processing that the page
+  does not use. Hand-written `index.html`, one CSS file, one script, no runtime dependencies.
+  Node is used only for development checks (Playwright and axe). Deploy to the `gh-pages` branch,
+  as the current workflow does, so the Pages settings need no change at the release and the live
+  site is never without a source.
+- **Bucket (item 10): Cloudflare R2 behind a subdomain such as `frames.tingeese.dev`.** No egress
+  fees, which matters at 15 to 40 MB a visit. Scaleway Object Storage (existing account, 75 GB free
+  egress a month) was weighed and set aside for R2's worldwide network (Robert, 2026-12-06). A
+  custom domain on R2 may need `tingeese.dev` added to Cloudflare, in full or as a partial CNAME
+  setup: confirm in issue #36. Frames are versioned by folder (`v1/`, `v2/`) so a new render never
+  breaks a page still cached in a browser.
+- **Frame player:** port the school binder's approach from pulse (stills first, then every fourth
+  frame, then the rest; draw the nearest loaded frame), rewritten as plain script, since pulse is
+  Angular.
+- **Takeoff scroll-back (item 6):** scrolling up from the takeoff cross-fades to the F still. The
+  takeoff plays again each time the visitor arrives at the last stop. Reversing the takeoff would
+  show the aircraft landing backwards.
+- **Fonts:** self-hosted, with no request to Google Fonts. The mockup loads Barlow from Google.
+
+## Milestones and issues
+
+Owner says who does the work. "Robert" items are decisions or creative work under the brief's
+rules (copy, nose art, the wordmark). Decision issues close with the decision recorded in the
+brief or this plan; they change no code.
+
+### M0. Groundwork
+
+| # | Issue | Owner | Needs |
+|---|---|---|---|
+| #7 | Add CLAUDE.md with project standards, written for the repository as it stands | Claude | |
+| #8 | Decide site tooling and the frame bucket (open item 10) | Robert | |
+| #9 | Replace the Zola site with a static holding page, in one PR: remove Zola, the anemone submodule, the About page, the retired goose logo images, the email-obfuscation shortcodes and tracked `.idea/` files; add `index.html` with the current home page's text and contact link, no logo; a redirect from `/about/` to `/`; a CI job that validates the HTML on PRs into `develop` and publishes to `gh-pages` only from `main`; CLAUDE.md updated | Claude | #7, #8 |
+| #10 | Add Playwright and axe checks, run locally and in CI on PRs into `develop`, passing on the holding page | Claude | #9 |
+
+The About page's text stays in git history for the portfolio site.
+
+### M1. Decisions
+
+| # | Issue | Owner | Needs |
+|---|---|---|---|
+| #11 | Find reference drawings; choose the aircraft and variant (item 1) | Robert, Claude researches | |
+| #12 | Frame aspect ratio, safe area per camera, resolution tiers, and whether phones reuse frames (item 5) | Robert | #11 |
+| #13 | Structure at B: line drawing or rendered material (item 3) | Robert | |
+| #14 | Where the workshop changes to the hangar (item 4) | Robert | |
+| #15 | Behaviour on scrolling back from the takeoff, and replay (item 6) | Robert | |
+| #16 | Scope of the first release (item 7) | Robert | |
+| #17 | Who draws the nose art (item 11) | Robert | |
+| #18 | Wordmark and lettering typeface (item 9) | Robert | |
+| #19 | Copy for the six stages, the takeoff and the title block (item 8) | Robert | |
+| #20 | Link target for "drawn by" (item 12) | Robert | portfolio site |
+
+### M2. Page shell (test frames, no aircraft)
+
+Each of these leaves a page that works without frames, passes axe and respects reduced motion.
+
+| # | Issue | Owner | Needs |
+|---|---|---|---|
+| #21 | Static layout replaces the holding page: frame lines, scene box with a text alternative for each stop, right column, revision table, title block, stops as HTML with the mockup's placeholder copy, self-hosted fonts | Claude | #10 |
+| #22 | Scroll behaviour: settle on stops, current-stop tracking, revision table as navigation, arrow keys, Page Up/Down, Space, Home, End | Claude | #21 |
+| #23 | Frame player and manifest format: play frames by stop, move at its own pace to the newest stop, cross-fade on jumps and fast scrolls, stills only with reduced motion; script that makes numbered test frames | Claude | #22 |
+| #24 | Loading order: first still in the HTML, stills next, frames between after, nearest loaded frame drawn; no loading screen | Claude | #23 |
+| #25 | Overlays: blue and grid feathering by stage, dimension lines and view labels at A and B, camera caption; no transitions with reduced motion | Claude | #22 |
+
+### M3. Blockout (GPU machine)
+
+| # | Issue | Owner | Needs |
+|---|---|---|---|
+| #26 | Blockout model script and camera path, A through takeoff, including the long-lens approach for A and B; renders every stop | Claude | #11, #12 |
+| #27 | Render the blockout frames, play them in the page locally, review the moves; list the parts seen close up. Frames stay out of git | Claude, Robert reviews | #23, #26 |
+
+### M4. Model and scene (GPU machine)
+
+Each of these replaces blockout shapes with finished ones. The script renders every stop after each.
+
+| # | Issue | Owner | Needs |
+|---|---|---|---|
+| #28 | Drawn and real from one model: parts not yet built render as white lines | Claude | #13, #27 |
+| #29 | Airframe from the drawings: fuselage frames, truss, wing and tail structure | Claude | #28 |
+| #30 | Flight deck: controls and instruments for C | Claude | #29 |
+| #31 | Corrugated skin, glazing, invented registration and livery, "Tin Geese" lettering | Claude | #18, #29 |
+| #32 | Engines and propellers: slide into place, spin up, blurred-propeller still | Claude | #29 |
+| #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
+| #34 | Place the nose art | Claude | #17, #31 |
+
+### M5. Render and release
+
+| # | Issue | Owner | Needs |
+|---|---|---|---|
+| #35 | Render pipeline: stills and frames per resolution tier, encode to WebP or AVIF, write the manifest, measure the size | Claude | #12, #28, #29, #30, #31, #32, #33, #34 |
+| #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35 |
+| #37 | First release: real copy in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36 |
+
+### M6. After the first release
+
+| # | Issue | Owner | Needs |
+|---|---|---|---|
+| #38 | Camera-move frames between stops (if the first release is stills only) | Claude | #37 |
+| #39 | Phone views (required, deferred by the brief) | Claude | #12 |
+
+## Branches
+
+Feature branches start from `develop` and their PRs merge into `develop`. Merging `develop` into
+`main` is a release to production, done only at the first release (issue #37) and later releases
+(Robert, 2026-12-06). The live site stays on the current Zola build until then.
+
+## Labels
+
+Proposed, in addition to GitHub's defaults: `decision` (needs Robert), `page` (HTML, CSS, script),
+`aircraft` (Blender and renders), `needs-gpu`, `content` (copy and art).
+
+## What this plan does not settle
+
+- Whether Claude may set typeset wordmark options for you to choose from, or whether the wordmark
+  is yours alone. A typeset wordmark is not generated art, but the brief says creative elements are
+  made by people.
+- Timing. No estimates are given until the reference drawings are found (issue #11), because the
+  aircraft track's size depends on them.
