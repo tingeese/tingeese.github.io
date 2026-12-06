@@ -31,10 +31,9 @@ was left open, and what the mockup does and does not show.
 
 ## Concept
 
-The site is one page. It shows one early aircraft. The working choice is the Ford Trimotor, the
-aircraft nicknamed the Tin Goose, which the company name comes from. Robert is not fixed on the
-Trimotor: if a different early aircraft has better reference material, he is open to using it. The
-rest of this brief says "Trimotor" for the working choice.
+The site is one page. It shows one early aircraft: the Ford Trimotor 5-AT-B, the aircraft
+nicknamed the Tin Goose, which the company name comes from (Robert, 2026-12-06, issue #11). The
+rest of this brief says "Trimotor".
 
 The page opens on a blueprint line drawing of the aircraft. As the visitor scrolls, the aircraft is built in
 six stages, each seen from a different camera. It ends as a finished aircraft on a runway. One more
@@ -107,9 +106,13 @@ Robert writes the real copy.
   `pulse` does (`design/school-binder/`). Live WebGL was considered and set aside, because
   corrugated aluminium is hard to make look real in a browser.
 - **Model:** built by a Blender script from reference drawings.
-- **Aircraft and variant:** chosen by the quality of the reference drawings. For the Trimotor that
-  means the 4-AT or the 5-AT, whichever has the most complete drawings. A different early aircraft
-  is acceptable if its reference material is better. No drawings have been found yet.
+- **Aircraft and variant:** the Ford Trimotor 5-AT-B (Robert, 2026-12-06, issue #11). It has the
+  most reference material that can be had today: CC0 photographs of the Smithsonian's 5-AT-B,
+  Wylam's published 5-AT-C drawing for the outline, the 1929 Ford instruction book for the flight
+  deck, and restored 5-ATs to photograph. No other early aircraft with corrugated skin or three
+  engines is better documented. Ford's microfilmed factory drawings are at the Benson Ford Research
+  Center; ask for their Tri-Motor index and order terms before buying copies. Sources and their
+  terms are in `design/reference-drawings.md`.
 - **If the aircraft changes:** the stops, the cameras and the scroll behaviour stay the same. The
   details that are specific to the Trimotor are the corrugated skin at D and the three engines at E.
 - **Detail:** C, D and E are close-ups of the flight deck, the forward fuselage and the engines seen
@@ -130,8 +133,8 @@ Robert writes the real copy.
 
 ## Open items for planning
 
-1. Find reference drawings, then choose the aircraft and the variant. Start with the Trimotor and
-   compare other early aircraft if their drawings are more complete.
+1. ~~Find reference drawings, then choose the aircraft and the variant.~~ Decided: the Ford
+   Trimotor 5-AT-B (Robert, 2026-12-06). See `design/reference-drawings.md`.
 2. Block out the camera path with a rough model and play it in the browser before detailed
    modelling. This tests the moves and the scroll, and shows which parts are seen close up.
 3. Decide whether the structure at B is line drawing or rendered material. The mockup shows lines.
