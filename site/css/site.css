@@ -275,6 +275,155 @@ a:focus-visible {
   overflow: hidden;
 }
 
+/* ---------- Overlays on the scene (#25) ---------- */
+
+/* The blue and the grid are layers over the view, not a sheet in the scene. They feather out of
+   the scene box as the aircraft is built, at separate speeds: at A and B they cover the box;
+   by F a band of blue remains inside the box's edge and the grid is gone. js/overlays.js sets
+   data-stage to the current stop, 0 (A) to 6 (the takeoff). */
+@property --grid-hole {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+.scene {
+  --blue-spread: 75vmax;
+  --blue-blur: 0px;
+  --grid-hole: 0%;
+  --grid-opacity: 1;
+}
+
+.scene[data-stage="2"] {
+  --blue-spread: 5vmax;
+  --blue-blur: 17vmax;
+  --grid-hole: 50%;
+  --grid-opacity: 0.9;
+}
+
+.scene[data-stage="3"] {
+  --blue-spread: 2.5vmax;
+  --blue-blur: 12vmax;
+  --grid-hole: 80%;
+  --grid-opacity: 0.65;
+}
+
+.scene[data-stage="4"] {
+  --blue-spread: 1vmax;
+  --blue-blur: 8vmax;
+  --grid-hole: 110%;
+  --grid-opacity: 0.4;
+}
+
+.scene[data-stage="5"],
+.scene[data-stage="6"] {
+  --blue-spread: 0px;
+  --blue-blur: 44px;
+  --grid-hole: 170%;
+  --grid-opacity: 0;
+}
+
+.scene > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.blue {
+  box-shadow: inset 0 0 var(--blue-blur) var(--blue-spread) var(--paper);
+}
+
+.grid {
+  --grid: rgb(223 233 251 / 10%);
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 40px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 100%;
+  opacity: var(--grid-opacity);
+  mask-image: radial-gradient(ellipse at 50% 50%, transparent calc(var(--grid-hole) - 35%), #000 var(--grid-hole));
+}
+
+/* Dimension lines and view labels: shown while the camera rests at A or B (data-rest). */
+.dims {
+  overflow: visible;
+}
+
+.dim {
+  opacity: 0;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.4;
+}
+
+.scene[data-rest="0"] .dim-a,
+.scene[data-rest="1"] .dim-b {
+  opacity: 1;
+}
+
+.dim .datum {
+  stroke-width: 1;
+  stroke-dasharray: 22 6 4 6;
+}
+
+.dim .head,
+.dim text {
+  fill: var(--line);
+  stroke: none;
+}
+
+.dim text {
+  font: 500 21px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.dim .view {
+  font-size: 24px;
+}
+
+/* The camera caption, in the scene box's lower left corner. */
+.cap {
+  inset: auto auto 10px 14px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  font: 500 12px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper);
+}
+
+.cap b {
+  margin-right: 0.4em;
+  color: var(--pencil);
+  font-weight: 600;
+}
+
+/* The overlays change at their own pace, except with reduced motion, where every change is
+   instant. The fades start with the visitor's first move (data-fade, from js/overlays.js), so a
+   link to a later stop opens on its overlays at once. The dimension lines fade quickly when the
+   camera leaves A or B, and the new stop's fade in once the old ones are gone. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-fade] .blue {
+    transition: box-shadow 1.7s ease;
+  }
+
+  .scene[data-fade] .grid {
+    transition:
+      opacity 0.8s ease,
+      --grid-hole 1s ease;
+  }
+
+  .scene[data-fade] .dim {
+    transition: opacity 0.3s ease;
+  }
+
+  .scene[data-fade][data-rest="0"] .dim-a,
+  .scene[data-fade][data-rest="1"] .dim-b {
+    transition: opacity 0.6s ease 0.9s;
+  }
+}
+
 /* Title block: on screen at every stop. */
 .tb {
   bottom: var(--m);
@@ -536,6 +685,11 @@ a:focus-visible {
     height: var(--acH);
     border-bottom: 1px solid var(--line);
     background: var(--paper);
+  }
+
+  .cap {
+    left: 12px;
+    font-size: 11px;
   }
 
   .tb {

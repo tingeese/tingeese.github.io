@@ -105,6 +105,34 @@ One row per stage plus the takeoff. It is the navigation. Each row has a letter,
 
 **Copy:** the same labels as the placeholder table above (Robert, 2026-12-06).
 
+## Scene overlays
+
+Lettering in the scene box (#25), drawn over the frames. It is hidden from screen readers: each
+stop's scene text alternative describes the scene.
+
+**Brief:** dimension lines and view labels while the camera rests at A and B; a caption naming
+the camera at every stop.
+
+**To confirm:**
+
+- Whether the dimension lines carry the measurements (span 77 ft 10 in, length 50 ft 3 in, as
+  commonly published and not yet checked against the drawings) or only their names, as now.
+
+**Placeholder:** from the mockup, written by Claude.
+
+- Dimension lines: SPAN and LENGTH at A; LENGTH at B.
+- View labels: PLAN VIEW at A; SIDE ELEVATION at B.
+- Captions:
+  - Camera A: Plan view. Lines only
+  - Camera B: Side elevation. Frames and truss
+  - Camera C: Flight deck. Controls and instruments
+  - Camera D: Forward fuselage. Skin on, engines still lines
+  - Camera E: Front view. Engines in place and turning
+  - Camera F: On the runway. Finished aircraft
+  - Takeoff, Camera F: Takeoff roll. The camera stops on the painted address
+
+**Copy:**
+
 ## A. Drawing: analysis and strategy
 
 **Brief:** analysis and strategy. The drawing stage, before anything is built.
