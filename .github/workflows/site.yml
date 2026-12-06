@@ -19,8 +19,17 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Check
         run: npm run check
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
 
   # Publishing to gh-pages is a release to production: only from main.
   deploy:

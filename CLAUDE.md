@@ -62,10 +62,19 @@ The site is plain static files in `site/`, served as they are: no site generator
 step. `site/CNAME` holds the custom domain. Node (version in `.nvmrc`) is used only for development
 checks; the page has no runtime dependencies.
 
-- **Run it:** `python3 -m http.server -d site 8000`, then open http://localhost:8000.
-- **Check it:** `npm ci` once, then `npm run check`. Today that validates every HTML file in
-  `site/` with html-validate (`.htmlvalidate.json`). Issue #10 adds Playwright and axe checks to
-  the same command.
+- **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
+  the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash
+  redirects).
+- **Check it:** once, `npm ci` and `npx playwright install chromium firefox webkit`; then
+  `npm run check`. That runs two checks:
+  - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
+  - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
+    Firefox and WebKit. For each page it checks that axe passes in light and dark and with
+    reduced motion, that no request goes to another host, that the text is on screen on
+    arrival, that every link is reachable by keyboard with a visible focus outline, and that
+    nothing animates with reduced motion. It also checks the `/about/` redirect. A new page is
+    added to `pages` in `tests/site.spec.mjs`; a new feature adds its own keyboard and
+    reduced-motion tests in the same PR.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 
