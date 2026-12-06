@@ -1,0 +1,77 @@
+# Tin Geese LLC site
+
+The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, a home page and an
+About page. `develop` holds the redesign: one page about the company, built around an early
+aircraft that is drawn and then built as the visitor scrolls.
+
+- `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
+  designing, building or writing anything for the page.**
+- `design/implementation-plan.md`: how the work is split, with the GitHub issue for each step
+  (#7 to #39, milestones M0 to M6). Read it before starting an issue.
+- `design/page-flow-mockup.html`: the agreed layout and scroll behaviour. Its scenes and copy are
+  placeholders and none of them ship.
+
+Decisions go in the brief or the plan, with who made them and the date, as "(Robert, 2026-12-06)".
+Not here: this file holds standing rules only.
+
+## Hard limits
+
+These come from Robert and from the brief. Ask before going near any of them.
+
+- **No AI-generated art.** Creative elements are made by people: the nose art, the wordmark, any
+  illustration. Script-built models and simulations of real objects and materials are allowed,
+  such as the Blender model of the aircraft.
+- **Nothing delays information.** No animation or interactive element stands between a visitor and
+  the text. The text is ordinary HTML, on screen when the visitor arrives at a stop. No loading
+  screen. Scrolling is never ignored.
+- **One aircraft, in one place.** Every change of view is the camera moving. The aircraft never
+  moves on the page, except along the runway in the takeoff.
+- **Markings.** No pin-up nose art. No real airline's markings, no surviving aircraft's
+  registration, no Ford logo.
+- **The copy is Robert's.** Copy Claude writes is placeholder and is marked as such. This includes
+  any statement about terms, prices or what the client owns.
+- **No third-party requests from the page.** Fonts, scripts and styles are served from this site;
+  frames from the site's own bucket.
+- **Accessibility and reduced motion.** Every feature works by keyboard, passes axe, and with
+  reduced motion set shows stills only. A feature lands with this done, not in a later pass.
+- **Robert's own history belongs on his portfolio site,** not on this one.
+
+## Git and PRs
+
+- **Branches.** Start every branch from `develop`, and open its PR into `develop`. Merging into
+  `main` is a release to production: never push to `main`, open a PR into it or merge into it
+  unless Robert asks for that release (Robert, 2026-12-06).
+- **Every PR leaves `develop` clean.** One issue per PR. After it merges, `develop` builds, every
+  check passes and the page works. No PR relies on a later one to fix what it broke. Replacing
+  something lands in the same PR as its replacement (Robert, 2026-12-06).
+- **Closing issues.** GitHub closes an issue from "Closes #n" only on a merge into the default
+  branch, `main`. Put "Closes #n" in the PR anyway, and close the issue by hand once the PR merges
+  into `develop`.
+- **No PR with open questions.** Don't open a PR, or push to one, while you have an open question
+  about the design, the copy, the scope or whether a check really passed. Ask first.
+- **Rebase, don't merge.** Rebase on `develop` before pushing (`git fetch origin develop && git
+  rebase origin/develop`), then push with `--force-with-lease` if the branch was pushed before.
+  Never merge `develop` into a branch.
+- **Keep this file true.** A PR that changes how the site is built, run or checked updates this
+  file in the same PR.
+
+## Building and checking
+
+Until issue #9 lands, the site is Zola: `zola serve` to run it, `zola build` to check it. CI
+(`.github/workflows/zola.yml`) builds every branch and deploys `main` to the `gh-pages` branch.
+
+Issue #9 replaces Zola with plain static files and issue #10 adds Playwright and axe checks. Each
+updates this section with the commands. Run the checks locally before opening a PR and before
+each later push with new work, and say in the PR that they passed.
+
+## Frames, renders and GPU work
+
+- **No rendered frames in git.** Frames live in the bucket, versioned by folder (`v1/`, `v2/`).
+  Test frames and blockout frames are written to git-ignored folders. Blender scripts and the
+  small source files they need are in git.
+- **The model script renders every stop.** Parts not yet detailed stay as blockout shapes, so the
+  whole sequence can be rendered after any issue.
+- **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
+  are on a machine without one, say so at the start and do only the parts that don't render.
+- **Show stills before a full render.** A full render takes long enough that Robert reviews stills
+  first.
