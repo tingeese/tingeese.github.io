@@ -16,3 +16,6 @@ playwright-report/
 
 # Test frames and other local frames, made by scripts/test-frames.mjs (frames live in the bucket)
 /frames/
+
+# Blender renders and saved scenes, made by blender/aircraft.py (frames live in the bucket)
+/renders/

@@ -132,9 +132,12 @@ Robert writes the real copy.
   details that are specific to the Trimotor are the corrugated skin at D and the three engines at E.
 - **Detail:** C, D and E are close-ups of the flight deck, the forward fuselage and the engines seen
   face-on. They set how detailed the model must be.
-- **Camera:** A and B need a near-orthographic view and C onward needs normal perspective. Blender
-  cannot blend between the two camera types, so A and B use a very long lens from far away, and the
-  lens shortens as the camera pushes in.
+- **Camera:** A and B need an orthographic view and C onward needs normal perspective. Blender
+  cannot blend between the two camera types, but it can cut between them where the cut cannot be
+  seen. A, B and the move between them use a true orthographic camera. On the first frame after B
+  the camera becomes a perspective camera 10 km away with its lens matched, which Cycles renders
+  the same, and the lens shortens as the camera pushes in (Robert, 2026-12-06, issue #26). A custom
+  blend camera and cross-fading frames were weighed and set aside; see the plan.
 - **Size:** Claude's estimate is about 200 frames and 15 to 40 MB. Nothing has been measured.
 - **Rendering:** needs a local machine with a GPU.
 - **Words in the renders:** "Tin Geese" on the fuselage, the wordmark as nose art and the address
