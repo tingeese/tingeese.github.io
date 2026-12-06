@@ -243,12 +243,11 @@ script: later issues replace its blockout parts and keep its cameras.
   instrument panel, so the move is paced by the subject's width over the camera distance, which
   is the field of view: it rises evenly, with easing, from about zero at B to C's lens. The width
   shrinks evenly on a log scale, and the distance follows from the two.
-- **The push in enters under the wing root.** The camera keeps facing the port side as it
-  pushes in, ducks under the wing root and enters the cabin through the side of the mid-fuselage;
-  inside, it turns forward and moves up the cabin to C (Robert, 2026-12-06, issue #27). The push
-  in takes the first 62% of the move, aimed at the cabin's centreline under the wing root; the
-  turn takes the rest, at C's lens. Close to the wall the near clip is 0.35 m, so the wall fills
-  the frame for one frame, not several.
+- **The push in ducks under the wing root.** The path above is kept, and only the camera's
+  height changes: it drops by up to 0.9 m, deepest as it passes under the wing's trailing edge and
+  through the cabin wall, so it enters through the side of the mid-fuselage instead of through the
+  wing, and rises again to C's eye (Robert, 2026-12-06, issue #27). A path that kept facing the
+  port side until inside the cabin and turned there was tried and set aside as awkward.
 - **Model.** Simple shapes at the published sizes (length 15.32 m, span 23.72 m), each a named
   object that later issues replace: fuselage (open at the windscreen, hollow at the flight deck),
   wing, tailplane, fin, three engines with propellers, landing gear, and a flight-deck blockout of
@@ -310,8 +309,8 @@ renders/blockout/frames --bare`, which leaves the overlays off) and reviewed by 
 frames, and every stop's subject is inside the safe box. The dimension lines are set to the blockout aircraft's extent at A and B; at A the
 length runs from the nose to the fin, which the 10° attitude tips aft in plan view.
 
-- **Changed in review** (Robert, 2026-12-06): the push in from B enters under the wing root,
-  through the mid-fuselage; the takeoff accelerates faster, lifts off in view and the camera
+- **Changed in review** (Robert, 2026-12-06): the push in from B ducks under the wing root and
+  enters through the mid-fuselage; the takeoff accelerates faster, lifts off in view and the camera
   follows without panning. Both are in Blockout model and camera path above.
 - **Accepted as they are** (Robert, 2026-12-06): the camera passes structure in the flight deck
   on the way from C to D; the hard cuts between surroundings, which #33 fades; the frame counts.

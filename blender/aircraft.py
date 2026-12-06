@@ -72,9 +72,8 @@ ROLL = 240.0  # metres the aircraft rolls and flies in the takeoff, accelerating
 PACE = 0.95  # the camera's speed in the takeoff as a share of the aircraft's, at first
 LIFT_OFF = 60.0  # metres of roll before the wheels leave the runway, while it is still in view
 CLIMB = 0.12  # the climb's gradient once it is established
-ENTRY = (0.0, -0.8, 2.3)  # where the push in from B aims: the cabin, under the wing root (level frame)
-ENTRY_DIST = 0.55  # how far inside the port wall the camera is when it turns forward
-ENTRY_SHARE = 0.62  # share of the push in spent reaching the cabin; the rest turns forward to C
+DUCK = 0.9  # metres the push in from B drops at most, to pass under the wing root
+DUCK_PEAK = 0.78  # the push in's eased progress where it is lowest: under the wing's trailing edge
 
 # --- Small helpers ---------------------------------------------------------------------------------
 
@@ -498,26 +497,16 @@ def move_shot(kind, a, b, t, ctx):
         target = a.target.lerp(b.target, e)
         return Shot(target - (rot @ Vector((0, 0, -1))) * ORTHO_DISTANCE, rot,
                     ortho=loglerp(a.ortho, b.ortho, e), target=target)
-    if kind == 'push':  # B to C: in under the wing root, through the mid-fuselage, forward to C
-        # First, perspective from 10 km, still facing the port side, paced by the field of view:
-        # the width seen shrinks evenly on a log scale and the field of view rises evenly to C's,
-        # so the camera arrives just inside the cabin wall, under the wing root.
-        entry, k = ctx['entry'], ENTRY_SHARE
-        q0, q1 = a.width_at_target() / FAR, SENSOR / b.lens
-        if e <= k:
-            u = e / k
-            target = a.target.lerp(entry, u)
-            width, q = loglerp(a.width_at_target(), q1 * ENTRY_DIST, u), lerp(q0, q1, u)
-            shot = Shot(target - a.forward * (width / q), a.rot, lens=SENSOR / q, target=target)
-            shot.clip = 0.35  # through the cabin wall in a frame or two, not a frame filled with it
-            return shot
-        # Then inside, the camera carries on towards the centreline as it turns forward, and
-        # moves up the cabin to C's eye at C's lens.
-        u = (e - k) / (1 - k)
-        start, ctrl = entry - a.forward * ENTRY_DIST, ctx['turn']
-        pos = start * (1 - u) ** 2 + ctrl * 2 * (1 - u) * u + b.pos * u * u
-        rot = a.rot.slerp(b.rot, smooth(u))
-        return Shot(pos, rot, lens=b.lens, target=pos + rot @ Vector((0, 0, -1.5)))
+    if kind == 'push':  # B to C: perspective from 10 km, paced by the field of view
+        rot = a.rot.slerp(b.rot, e)
+        target = a.target.lerp(b.target, e)
+        w0, w1 = a.width_at_target(), b.width_at_target()
+        q0, q1 = w0 / FAR, w1 / (b.target - b.pos).length  # width over distance: the field of view
+        width, q = loglerp(w0, w1, e), lerp(q0, q1, e)
+        dist = width / q
+        pos = target - (rot @ Vector((0, 0, -1))) * dist
+        pos.z -= ctx['duck'](e)  # under the wing root and in through the side, then up to C
+        return Shot(pos, rot, lens=SENSOR / q, target=target)
     if kind == 'path':  # through a control point, looking at a moving target
         ctrl = ctx['ctrl']
         pos = a.pos * (1 - e) ** 2 + ctrl * 2 * (1 - e) * e + b.pos * e * e
@@ -677,8 +666,10 @@ def main():
 
     kinds = {
         'drawing-structure': ('ortho', {}),
-        'structure-systems': ('push', {'entry': att_m @ Vector(ENTRY),
-                                       'turn': att_m @ Vector((0, ENTRY[1], ENTRY[2]))}),
+        # The drop rises from nothing far out, is deepest as the camera passes under the wing's
+        # trailing edge and through the cabin wall, and is gone again at C's eye.
+        'structure-systems': ('push', {'duck': lambda e: DUCK * math.sin(
+            math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2}),
         'systems-skin': ('path', {'ctrl': att_m @ Vector((-4.5, 1.2, 2.6))}),
         'skin-engines': ('orbit', {'centre': att_m @ Vector((0, 3.0, 2.2)), 'sweep': -1}),
         'engines-complete': ('orbit', {'centre': Vector((0, -2.0, 0)), 'sweep': 1}),
@@ -713,8 +704,6 @@ def main():
             dist = (s.target - s.pos).length if s.target is not None else 10.0
             cam_data.type, cam_data.lens = 'PERSP', s.lens
             cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(0.03 * dist, 0.5)
-            if getattr(s, 'clip', None) and dist <= 200:
-                cam_data.clip_start = min(s.clip, max(0.03, dist - 0.5))
             cam_data.clip_end = dist + 1200.0
             cam_data.keyframe_insert('lens', frame=f)
         cam_data.keyframe_insert('type', frame=f)
