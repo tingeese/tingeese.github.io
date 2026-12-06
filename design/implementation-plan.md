@@ -85,7 +85,7 @@ The About page's text stays in git history for the portfolio site.
 
 | # | Issue | Owner | Needs |
 |---|---|---|---|
-| #11 | Find reference drawings; choose the aircraft and variant (item 1) | Robert, Claude researches | |
+| #11 | Find reference drawings; choose the aircraft and variant (item 1). Decided: Ford Trimotor 5-AT-B (Robert, 2026-12-06); sources in `design/reference-drawings.md` | Robert, Claude researches | |
 | #12 | Frame aspect ratio, safe area per camera, resolution tiers, and whether phones reuse frames (item 5) | Robert | #11 |
 | #13 | Structure at B: line drawing or rendered material (item 3) | Robert | |
 | #14 | Where the workshop changes to the hangar (item 4) | Robert | |
