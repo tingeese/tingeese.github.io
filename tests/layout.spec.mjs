@@ -110,12 +110,15 @@ test('keeps every focused link clear of the sheet', async ({ page, browserName }
   const links = await page.locator('a[href]').count();
   for (let i = 0; i < links; i++) {
     await page.keyboard.press('Tab');
-    const clear = await page.evaluate(() => {
-      const link = document.activeElement;
-      const r = link.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { text: link.textContent.trim(), clear: !!hit && link.contains(hit) };
-    });
-    expect(clear, `"${clear.text}" is covered`).toEqual({ text: clear.text, clear: true });
+    // The page may scroll smoothly to the link's stop: check once it has arrived.
+    const clear = () =>
+      page.evaluate(() => {
+        const link = document.activeElement;
+        const r = link.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { text: link.textContent.trim(), clear: !!hit && link.contains(hit) };
+      });
+    const text = (await clear()).text;
+    await expect.poll(clear, { message: `"${text}" is covered` }).toEqual({ text, clear: true });
   }
 });
