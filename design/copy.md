@@ -49,6 +49,8 @@ From the brief and `CLAUDE.md`:
   firms such as airlines, and startups and product teams (Robert, 2026-12-06).
 - **Prices and terms:** the page gives no prices, rates or engagement structure. The first
   conversation covers them (Robert, 2026-12-06).
+- **What the client receives** is labelled "Deliverable", or "Deliverables" when the stop lists
+  more than one thing, in place of "Client receives" (Robert, 2026-12-06).
 - **Named work:** `pulse` by name, as the Pulse Yoga Collective site. The airline consulting by
   the kind of client, without naming the airline (Robert, 2026-12-06).
 
