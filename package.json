@@ -1,0 +1,16 @@
+{
+  "name": "tingeese-site",
+  "private": true,
+  "description": "Development checks for tingeese.dev. The site itself is the static files in site/.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "npm run check:html",
+    "check:html": "html-validate \"site/**/*.html\""
+  },
+  "devDependencies": {
+    "html-validate": "11.26.0"
+  }
+}

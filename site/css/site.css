@@ -1,0 +1,57 @@
+/* Holding page styles. Issue #21 replaces this with the redesign's layout. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #f4f4f2;
+  --fg: #23272b;
+  --accent: #1d4f91;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d2024;
+    --fg: #dcdcdc;
+    --accent: #8fb8ea;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 100%;
+  line-height: 1.55;
+}
+
+body {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  margin: 0 0 1.5rem;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+footer {
+  margin-top: 3rem;
+  font-size: 0.875rem;
+}
