@@ -139,8 +139,10 @@ Robert writes the real copy.
    modelling. This tests the moves and the scroll, and shows which parts are seen close up.
 3. Decide whether the structure at B is line drawing or rendered material. The mockup shows lines.
 4. Decide at which steps the workshop changes to the hangar.
-5. Choose the frame aspect ratio, the safe area for each camera, and the resolution tiers. Decide
-   here whether phones reuse these frames or get their own stills.
+5. ~~Choose the frame aspect ratio, the safe area for each camera, and the resolution tiers. Decide
+   here whether phones reuse these frames or get their own stills.~~ Decided: 1.44:1 frames with
+   a 3:2 safe box, covering scene boxes from 1.2:1 to 1.8:1; stills in three tiers and move frames
+   in two; phones get their own stills (Robert, 2026-12-06). See the plan.
 6. Define what happens when the visitor scrolls back from the takeoff, and whether the takeoff
    replays.
 7. Set the scope of the first release. Six stills with cross-fades would be a working site before

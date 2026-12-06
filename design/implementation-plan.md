@@ -64,6 +64,57 @@ These are recommendations. Each one is an issue for your decision.
   show the aircraft landing backwards.
 - **Fonts:** self-hosted, with no request to Google Fonts. The mockup loads Barlow from Google.
 
+## Frame format (item 5)
+
+Decided (Robert, 2026-12-06, issue #12). It holds for whichever aircraft issue #11 chooses. The
+blockout (#26, #27) confirms each camera's framing against it.
+
+- **Worst case first.** In the mockup's layout the desktop scene box runs from about 1.2:1 (a 13"
+  laptop) to 1.65:1 (a 2560 px monitor). Frames fill the box edge to edge, so the page always
+  crops some of the frame. Frames are rendered for the worst case: content that must be seen stays
+  in a 3:2 safe box, and the frame is the smallest rectangle that holds every crop the page shows.
+- **Supported box shapes: 1.2:1 to 1.8:1.** Outside that range the page caps the scene box and
+  blueprint blue fills the rest, so the safe box is never cropped. This covers ultrawide monitors
+  and windows narrower than 1.2:1 above the phone layout. The cap belongs to the layout and the
+  frame player (#21, #23).
+- **Frame aspect ratio: 1.44:1** (1.2 × 1.8 ÷ 1.5). A 1.2:1 box shows the full height and the
+  central 83% of the width; a 1.8:1 box shows the full width and the central 80% of the height.
+- **Safe box: the central 83.3% of the width and 80% of the height, exactly 3:2.** It is the same
+  box for every camera, centred. Overlays (dimension lines, view labels) are drawn in frame
+  coordinates and cropped the same way as the frame, so they stay aligned with it.
+- **What stays inside the safe box, per camera.** Scenery, and the aircraft's own edges at the
+  close-ups, may run into the cropped margin.
+
+  | Camera | Inside the safe box |
+  |---|---|
+  | A. Drawing | The whole aircraft, with room for the dimension lines and view label |
+  | B. Structure | The whole aircraft, with room for the dimension lines and view label |
+  | C. Systems | The instrument panel |
+  | D. Skin | The "Tin Geese" lettering and the nose art, whole |
+  | E. Engines | All three engines and propeller discs |
+  | F. Complete | The whole aircraft, clear of the band of blue at the box's edge |
+  | Takeoff | The painted address, whole, with a margin |
+
+  During a camera move the subject passes through the safe box at its start and end; in between
+  it may cross the margin.
+- **Resolution tiers.** Heights are rounded to even numbers.
+
+  | Tier | Resting stills | Camera-move frames |
+  |---|---|---|
+  | Large | 2560 × 1778 | |
+  | Medium | 1920 × 1334 | 1440 × 1000 |
+  | Small | 1280 × 888 | 960 × 666 |
+
+  The player picks the smallest tier at least as wide as the frame's displayed width in device
+  pixels, using the largest tier when none is wide enough. Move frames are smaller because they
+  are seen in motion; this keeps about 200 of them near the brief's 15 to 40 MB, which #35
+  measures. A retina 13" laptop shows a still about 2300 device pixels wide, so it gets the large
+  tier.
+- **Phones get their own stills.** They do not reuse the 1.44:1 frames, which a portrait box would
+  crop to about half their width, cutting off the wingtips at A and F. Phones get one still per
+  stop, rendered from the same cameras at an aspect ratio chosen in #39, with cross-fades only and
+  no move frames.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
