@@ -131,12 +131,13 @@ Robert writes the real copy.
   lens shortens as the camera pushes in.
 - **Size:** Claude's estimate is about 200 frames and 15 to 40 MB. Nothing has been measured.
 - **Rendering:** needs a local machine with a GPU.
-- **Words in the renders:** "Tin Geese" on the fuselage and the address on the runway are the only
-  text in the renders. All other text is HTML. The address is also an HTML link, and a change of
-  address means rendering the takeoff frames again.
+- **Words in the renders:** "Tin Geese" on the fuselage, the wordmark as nose art and the address
+  on the runway are the only text in the renders. All other text is HTML. The address is also an
+  HTML link, and a change of address means rendering the takeoff frames again.
 - **Markings:** an invented registration and livery. No real airline's markings, no surviving
   aircraft's registration, no Ford logo.
-- **Nose art:** drawn by a person.
+- **Nose art:** the wordmark, painted on the nose. Whoever draws the wordmark (item 9) draws the
+  nose art; there is no separate illustration (Robert, 2026-12-06, issue #17).
 - **Hosting:** a static site of plain files, with the frames in a Cloudflare R2 bucket and not in
   the git repository (Robert, 2026-12-06).
 
@@ -168,7 +169,8 @@ Robert writes the real copy.
 10. ~~Choose the static site tooling and the bucket.~~ Decided: plain static files with no site
     generator, Node only for development checks, deployed to the `gh-pages` branch; frames in
     Cloudflare R2 behind a subdomain, versioned by folder (Robert, 2026-12-06). See the plan.
-11. Decide who draws the nose art.
+11. ~~Decide who draws the nose art.~~ Decided: the nose art is the wordmark, so it is drawn with
+    the wordmark under item 9 (Robert, 2026-12-06). See Production.
 12. Set the link target for "drawn by" once the portfolio site exists.
 
 ## The mockup
