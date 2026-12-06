@@ -60,8 +60,9 @@ These come from Robert and from the brief. Ask before going near any of them.
 ## Building and checking
 
 The site is plain static files in `site/`, served as they are: no site generator and no build
-step. `site/CNAME` holds the custom domain. Node (version in `.nvmrc`) is used only for development
-checks; the page has no runtime dependencies.
+step. `site/CNAME` holds the custom domain. `site/fonts/` holds the self-hosted fonts, one folder
+per family with its `OFL.txt`; keep each licence next to its files. Node (version in `.nvmrc`) is
+used only for development checks; the page has no runtime dependencies.
 
 - **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash

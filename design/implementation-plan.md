@@ -71,6 +71,10 @@ These are recommendations. Each one is an issue for your decision.
   so the player needs a different move for each direction between F and the takeoff. It adds to
   the frame count and the size estimate.
 - **Fonts:** self-hosted, with no request to Google Fonts. The mockup loads Barlow from Google.
+  Decided (Robert, 2026-12-06, issue #18): Josefin Sans SemiBold for the wordmark, Barlow
+  Condensed 500 and 600 for the frame lettering, Barlow 400, 400 italic and 600 for the body text.
+  The files in `site/fonts/` are Google Fonts' latin-subset WOFF2 files, about 90 KB in all, each
+  family with its `OFL.txt`. The layout (#21) adds the `@font-face` rules.
 
 ## Frame format (item 5)
 
@@ -153,7 +157,7 @@ The About page's text stays in git history for the portfolio site.
 | #15 | Behaviour on scrolling back from the takeoff, and replay (item 6). Decided: the camera goes back along the empty runway to the aircraft at the start of the roll; the takeoff replays (Robert, 2026-12-06); see Decisions | Robert | |
 | #16 | Scope of the first release (item 7). Decided: the full site, stills and every camera move; no stills-only release first (Robert, 2026-12-06); see the top of this plan | Robert | |
 | #17 | Who draws the nose art (item 11). Decided: the nose art is the wordmark, drawn under #18 (Robert, 2026-12-06) | Robert | |
-| #18 | Wordmark and lettering typeface (item 9). Claude sets typeset options, which also serve as the nose art, and Robert chooses (Robert, 2026-12-06); options in `design/wordmark-options.html` | Robert, Claude sets options | |
+| #18 | Wordmark and lettering typeface (item 9). Decided: wordmark in Josefin Sans SemiBold, frame lettering in Barlow Condensed, body text in Barlow (Robert, 2026-12-06), chosen from typeset options in `design/wordmark-options.html`; the wordmark is also the nose art; font files in `site/fonts/` | Robert, Claude sets options | |
 | #19 | Copy for the six stages, the takeoff and the title block (item 8) | Robert | |
 | #20 | Link target for "drawn by" (item 12) | Robert | portfolio site |
 
