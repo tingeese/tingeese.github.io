@@ -7,10 +7,14 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "npm run check:html",
-    "check:html": "html-validate \"site/**/*.html\""
+    "serve": "node scripts/serve.mjs",
+    "check": "npm run check:html && npm run check:browser",
+    "check:html": "html-validate \"site/**/*.html\"",
+    "check:browser": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "html-validate": "11.26.0"
   }
 }
