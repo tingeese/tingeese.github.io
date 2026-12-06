@@ -6,8 +6,10 @@
 // the test frames from scripts/test-frames.mjs play in the page. Without the folder, /frames/
 // answers 404 and the page works without a scene, as on GitHub Pages. `--frames DIR` serves
 // another folder there instead, such as the blockout frames (blender/aircraft.py --frames).
+// `--bare` leaves the blue and the grid off the scene, to review frames the overlays would cover
+// (at A and B they cover the whole box); it adds a style to the HTML it serves, not to site/.
 //
-// Usage: node scripts/serve.mjs [port] [--frames DIR]   (default 8000, frames/)
+// Usage: node scripts/serve.mjs [port] [--frames DIR] [--bare]   (default 8000, frames/)
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -15,6 +17,9 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', 'site');
 const args = process.argv.slice(2);
+const bareAt = args.indexOf('--bare');
+const bare = bareAt >= 0 && Boolean(args.splice(bareAt, 1));
+const bareStyle = '<style>.scene > .blue, .scene > .grid { display: none; }</style>';
 const flag = args.indexOf('--frames');
 if (flag >= 0 && !args[flag + 1]) {
   console.error('--frames needs a folder');
@@ -71,7 +76,8 @@ createServer(async (req, res) => {
   }
 
   try {
-    const body = await readFile(file);
+    let body = await readFile(file);
+    if (bare && extname(file) === '.html') body = Buffer.from(String(body).replace('</head>', `${bareStyle}</head>`));
     res.writeHead(200, {
       'Content-Type': types[extname(file)] ?? 'application/octet-stream',
       'Cache-Control': 'no-store',

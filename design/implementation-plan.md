@@ -305,9 +305,9 @@ script: later issues replace its blockout parts and keep its cameras.
 ## Blockout review (#27)
 
 The blockout frames were played in the page locally (`npm run serve -- --frames
-renders/blockout/frames`) and reviewed by Robert on 2026-12-06. Every move plays all its frames in
-its time, the return from the takeoff plays its own frames, and every stop's subject is inside the
-safe box. The dimension lines are set to the blockout aircraft's extent at A and B; at A the
+renders/blockout/frames --bare`, which leaves the overlays off) and reviewed by Robert on
+2026-12-06. Every move plays all its frames in its time, the return from the takeoff plays its own
+frames, and every stop's subject is inside the safe box. The dimension lines are set to the blockout aircraft's extent at A and B; at A the
 length runs from the nose to the fin, which the 10° attitude tips aft in plan view.
 
 - **Changed in review** (Robert, 2026-12-06): the push in from B enters under the wing root,
