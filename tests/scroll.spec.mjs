@@ -59,6 +59,17 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       }
     });
 
+    test('goes back at once when a key reverses a move just started', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-smooth', '');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+      await expectAt(page, 0);
+      await page.waitForTimeout(800);
+      await expectAt(page, 0);
+      await expectCurrent(page, 0);
+    });
+
     test('goes to the last stop with End and the first with Home', async ({ page }) => {
       await page.goto('/');
       await page.keyboard.press('End');

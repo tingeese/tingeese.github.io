@@ -3,12 +3,13 @@
 // caption names the camera. The look and the fades are CSS (css/site.css); this script only
 // sets two attributes on the scene box and the caption's text.
 //
-//   data-stage  the current stop, from js/stops.js's `stopchange` event. The blue and the grid
-//               follow it.
+//   data-stage  the stop the page is going to, from js/stops.js's `stopchange` event. The blue
+//               and the grid follow it.
 //   data-rest   the stop the camera rests at. The dimension lines and view labels show for it.
-//               Until the frame player (#23) plays camera moves, the camera is at rest as soon
-//               as the stop changes, and the CSS delays the new stop's lines until the old
-//               ones have faded. The frame player sets data-rest when a move ends.
+//               Without the frame player, the camera is at rest as soon as the stop changes,
+//               and the CSS delays the new stop's lines until the old ones have faded. Once the
+//               frame player runs (js/frames.js, data-player on the scene box), it sets
+//               data-rest itself when a move ends, and this script leaves it alone.
 //
 //   data-fade   set at the visitor's first key, wheel, touch or click. Until then every change
 //               is instant, so the page opens on its stop's overlays with nothing fading: on
@@ -47,7 +48,7 @@ function still() {
 function show(i) {
   if (!scene || !captions[i]) return;
   scene.dataset.stage = String(i);
-  scene.dataset.rest = String(i);
+  if (!scene.hasAttribute('data-player')) scene.dataset.rest = String(i);
   if (camera) camera.textContent = captions[i][0];
   if (view) view.textContent = captions[i][1];
   still();

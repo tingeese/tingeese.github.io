@@ -4,6 +4,7 @@ const port = 8123;
 
 export default defineConfig({
   testDir: 'tests',
+  globalSetup: './tests/global-setup.mjs',
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',

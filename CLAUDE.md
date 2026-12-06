@@ -3,8 +3,9 @@
 The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, a home page and an
 About page. `develop` holds the redesign: one page about the company, built around an early
 aircraft that is drawn and then built as the visitor scrolls. On `develop` the site is plain static
-files in `site/`: the redesign's layout, scroll behaviour and scene overlays, with placeholder copy and
-no frames in the scene box until the frame player (#23) and the frames exist.
+files in `site/`: the redesign's layout, scroll behaviour, scene overlays and frame player, with
+placeholder copy. Until the rendered frames exist, the scene box shows no frames, or test frames
+locally.
 
 - `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
   designing, building or writing anything for the page.**
@@ -65,7 +66,13 @@ These come from Robert and from the brief. Ask before going near any of them.
 The site is plain static files in `site/`, served as they are: no site generator and no build
 step. `site/CNAME` holds the custom domain. `site/js/stops.js` is the page's script: it tracks
 the current stop, marks it in the revision table and title block, moves between stops by keyboard,
-and fires a `stopchange` event for the frame player and the overlays; snapping to stops is CSS.
+and fires a `stopchange` event naming the stop the page is going to, for the frame player and the
+overlays; snapping to stops is CSS.
+`site/js/frames.js` is the frame player: it reads the manifest the scene box names in
+`data-frames` and draws stills and camera moves on a canvas behind the overlays. Its manifest
+format and rules are in the plan (Frame player and manifest); with no manifest it does nothing.
+While it runs it sets `data-player` and `data-rest` on `.scene`, so the dimension lines wait
+for a move to end.
 `site/js/overlays.js` drives the overlays on the scene (the blue and grid feathering by stage, the
 dimension lines and view labels at A and B, the camera caption) by setting `data-stage`,
 `data-rest` and `data-fade` on `.scene`; their look and fades are CSS, and the dimension lines
@@ -75,9 +82,11 @@ used only for development checks; the page has no runtime dependencies.
 
 - **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash
-  redirects).
+  redirects). It also serves the git-ignored `frames/` at `/frames/`, standing in for the bucket.
+  `npm run frames:test` writes numbered test frames and their manifest there.
 - **Check it:** once, `npm ci` and `npx playwright install chromium firefox webkit`; then
-  `npm run check`. That runs two checks:
+  `npm run check`. Playwright makes the test frames first (`tests/global-setup.mjs`). That runs
+  two checks:
   - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
   - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
     Firefox and WebKit. For each page it checks that axe passes in light and dark and with
@@ -94,7 +103,10 @@ used only for development checks; the page has no runtime dependencies.
     reduced motion. `tests/overlays.spec.mjs` checks the overlays at every stop: the blue and
     grid by stage, the dimension lines only at A and B, the caption, that they follow the keys,
     that arriving by link or reload fades nothing, and that changes are instant with reduced
-    motion.
+    motion. `tests/frames.spec.mjs` checks the frame player against the test frames:
+    stills on arrival, moves forwards and backwards, the takeoff and its own return, cross-fades
+    on jumps, the newest stop during a move, the tier chosen, stills only with reduced motion, an
+    empty scene box with no manifest, and the dimension lines waiting for a move to end.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 

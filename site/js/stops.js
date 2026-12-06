@@ -2,9 +2,11 @@
 // tracks the current stop and moves between stops by keyboard. It never holds scrolling back:
 // it listens to scroll without cancelling it, and handles only the keys it moves stops with.
 //
-// When the current stop changes it marks the revision table's row, updates the title block's
-// sheet number and revision letter, and fires a `stopchange` event on the document with
-// { index, id } for the frame player (#23).
+// When the current stop changes it marks the revision table's row and updates the title block's
+// sheet number and revision letter. For the frame player (js/frames.js, #23) it fires a
+// `stopchange` event on the document with { index, id } of the stop the page is going to: the
+// stop a key or a link to a stop sent it to, while that scroll is under way, or else the current
+// stop. So a jump names its destination once, not each stop the page passes on the way.
 
 const stops = [...document.querySelectorAll('main > .stop')];
 const links = [...document.querySelectorAll('.rev a')];
@@ -16,10 +18,14 @@ const sheets = stops.length - 1;
 const letters = 'ABCDEF';
 
 let current = -1;
+// The stop last announced to the frame player.
+let announced = -1;
 // The stop a key last sent the page to, while the scroll there is still under way. A second key
 // press during that scroll moves on from here, not from the stop the page is passing.
 let aim = null;
 let ticking = false;
+// Where a key sent the page back to, while a scroll already under way may still move it.
+let hold = null;
 
 function nearest() {
   const y = window.scrollY;
@@ -40,6 +46,12 @@ function mark(i) {
   const sheet = Math.min(i + 1, sheets);
   if (sheetNumber) sheetNumber.textContent = `${sheet} of ${sheets}`;
   if (revLetter) revLetter.textContent = letters.charAt(sheet - 1);
+}
+
+function announce() {
+  const i = aim ?? current;
+  if (i === announced || i < 0) return;
+  announced = i;
   document.dispatchEvent(new CustomEvent('stopchange', { detail: { index: i, id: stops[i].id } }));
 }
 
@@ -48,9 +60,13 @@ function read() {
   const i = nearest();
   if (aim !== null && Math.abs(window.scrollY - stops[aim].offsetTop) < 2) aim = null;
   mark(i);
+  announce();
 }
 
 function onScroll() {
+  if (hold && performance.now() < hold.until && Math.abs(window.scrollY - hold.top) >= 1) {
+    window.scrollTo({ top: hold.top, behavior: 'instant' });
+  }
   scheduleSettle();
   if (!ticking) {
     ticking = true;
@@ -63,9 +79,15 @@ function onScroll() {
 // starts from the stop on screen rather than scrolling back to the old one.
 function go(i) {
   i = Math.max(0, Math.min(stops.length - 1, i));
-  aim = i;
   const stop = stops[i];
-  window.scrollTo({ top: stop.offsetTop });
+  // Sent back to where it is while a scroll elsewhere is under way, the page stops that scroll
+  // and stays. Browsers treat a scroll to where the page already is as nothing to do: WebKit
+  // carries on with the scroll under way, and Chromium lets it take one more step, so a scroll
+  // that comes in just after this is put back.
+  const here = Math.abs(window.scrollY - stop.offsetTop) < 2;
+  hold = here && aim !== null && aim !== i ? { top: stop.offsetTop, until: performance.now() + 500 } : null;
+  aim = i;
+  window.scrollTo({ top: stop.offsetTop, behavior: hold ? 'instant' : undefined });
   const focused = document.activeElement;
   if (focused && focused !== document.body && !stop.contains(focused) && focused.closest('main')) {
     stop.focus({ preventScroll: true });
@@ -76,6 +98,7 @@ function go(i) {
     aim = null;
     mark(i);
   }
+  announce();
 }
 
 // A link that takes focus in a stop brings that whole stop on screen. Browsers scroll a focused
@@ -94,6 +117,7 @@ function settle() {
   if (Math.abs(window.scrollY - focusStop.offsetTop) >= 1) {
     aim = stops.indexOf(focusStop);
     window.scrollTo({ top: focusStop.offsetTop });
+    announce();
   }
   focusStop = null;
 }
@@ -141,10 +165,24 @@ function onKey(e) {
   e.preventDefault();
 }
 
-// The visitor scrolling by wheel or touch takes over from any key-driven scroll.
+// A link to a stop, such as a row of the revision table, sends the page there by the browser's own
+// scroll. It is not cancelled; this only records where the page is going.
+function onClick(e) {
+  if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const link = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null;
+  const i = link ? stops.findIndex((stop) => `#${stop.id}` === link.getAttribute('href')) : -1;
+  if (i < 0 || Math.abs(window.scrollY - stops[i].offsetTop) < 2) return;
+  aim = i;
+  announce();
+}
+
+// The visitor scrolling by wheel or touch takes over from any scroll a key or link started.
 function release() {
-  aim = null;
   focusStop = null;
+  hold = null;
+  if (aim === null) return;
+  aim = null;
+  announce();
 }
 
 if (stops.length) {
@@ -156,6 +194,7 @@ if (stops.length) {
   window.addEventListener('touchstart', release, { passive: true });
   document.addEventListener('keydown', onKey);
   document.addEventListener('focusin', onFocus);
+  document.addEventListener('click', onClick);
   read();
   requestAnimationFrame(() => document.documentElement.setAttribute('data-smooth', ''));
 }

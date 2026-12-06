@@ -2,6 +2,10 @@
 // a folder serves its index.html, and a folder asked for without its trailing slash redirects
 // to it. Development only: the site itself has no server.
 //
+// It also serves the git-ignored frames/ folder at /frames/, standing in for the frame bucket, so
+// the test frames from scripts/test-frames.mjs play in the page. Without the folder, /frames/
+// answers 404 and the page works without a scene, as on GitHub Pages.
+//
 // Usage: node scripts/serve.mjs [port]   (default 8000)
 
 import { createServer } from 'node:http';
@@ -9,6 +13,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', 'site');
+const frames = resolve(import.meta.dirname, '..', 'frames');
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8000);
 
 const types = {
@@ -43,8 +48,9 @@ createServer(async (req, res) => {
     return;
   }
 
-  let file = normalize(join(root, pathname));
-  if (file !== root && !file.startsWith(root + sep)) {
+  const [dir, path] = pathname.startsWith('/frames/') ? [frames, pathname.slice('/frames'.length)] : [root, pathname];
+  let file = normalize(join(dir, path));
+  if (file !== dir && !file.startsWith(dir + sep)) {
     res.writeHead(403).end('Forbidden');
     return;
   }
