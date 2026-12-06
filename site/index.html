@@ -58,9 +58,16 @@
            the back of .scene, behind the overlays; with no manifest there is none. The overlays
            (#25), back to front: the blue, the grid, the dimension lines and view labels, and the
            camera caption. js/overlays.js sets data-stage, and data-rest until the frame player
-           takes it over. -->
+           takes it over.
+           The first stop's still is in the HTML, so it loads with the page and shows before
+           the frame player starts (#24). Its URLs are the manifest's still for the first stop at
+           each tier: they change with data-frames. -->
       <div class="ac" aria-hidden="true">
         <div class="scene" data-stage="0" data-rest="0" data-frames="/frames/manifest.json">
+          <img class="first" alt="" width="1440" height="1000" fetchpriority="high"
+               src="/frames/stills/1280/drawing.svg"
+               srcset="/frames/stills/1280/drawing.svg 1280w, /frames/stills/1920/drawing.svg 1920w, /frames/stills/2560/drawing.svg 2560w"
+               sizes="max(calc(100vw - 2 * clamp(12px, 2vw, 26px) - clamp(320px, 36vw, 480px)), calc(1.44 * min(100vh - 2 * clamp(12px, 2vw, 26px), (100vw - 2 * clamp(12px, 2vw, 26px) - clamp(320px, 36vw, 480px)) / 1.2)))">
           <div class="blue"></div>
           <div class="grid"></div>
           <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by

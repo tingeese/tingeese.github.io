@@ -275,6 +275,19 @@ a:focus-visible {
   overflow: hidden;
 }
 
+/* The first stop's still, in the HTML so it loads with the page (#24). The frame player draws
+   over it and removes it. It shows only while the page is at the first stop: arriving at another
+   stop by a link, it stays hidden until the player draws that stop. Its sizes attribute in
+   index.html follows .ac and .scene: update it with them. */
+.scene > .first {
+  object-fit: cover;
+}
+
+.scene:not([data-stage="0"]) > .first,
+body:has(main > .stop:target:not(:first-child)) .first {
+  visibility: hidden;
+}
+
 /* ---------- Overlays on the scene (#25) ---------- */
 
 /* The blue and the grid are layers over the view, not a sheet in the scene. They feather out of

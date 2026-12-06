@@ -181,14 +181,15 @@ test.describe('without reduced motion', () => {
       { width: 2560, height: 1440 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto('/');
-      await expectStill(page, 'drawing');
+      // Not the first stop, whose still the browser picks from the HTML's srcset (#24).
+      await page.goto('/#skin');
+      await expectStill(page, 'skin');
       const wanted = await page.evaluate(() => {
         const { width, height } = document.querySelector('.scene').getBoundingClientRect();
         const shown = Math.max(Math.round(width * devicePixelRatio), Math.round(height * devicePixelRatio) * 1.44);
         return [1280, 1920, 2560].find((w) => w >= shown) ?? 2560;
       });
-      expect(await frame(page)).toBe(`stills/${wanted}/drawing.svg`);
+      await expect.poll(() => frame(page)).toBe(`stills/${wanted}/skin.svg`);
     }
   });
 });

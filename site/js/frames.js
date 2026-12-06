@@ -21,6 +21,16 @@
 //
 // It never touches scrolling. The page's text does not wait for it.
 //
+// Loading (issue #24). There is no loading screen. The first stop's still is an <img> in the
+// HTML, so the browser asks for it with the page and shows it before this script or the manifest
+// arrive; the player draws over it and then removes it, and removes it unused if there is no
+// manifest. Then the player loads, a few at a time, the other stills, nearest the stop the page
+// is going to first; then every fourth frame of the camera moves, nearest moves first; then the
+// rest of the frames. The order is worked out again at each image, so it follows the visitor.
+// Whatever has not loaded yet, the player draws the nearest frame that has: during a move, the
+// nearest loaded frame of that move, counting its two stills as its ends; at rest, the stop's
+// still in another tier if its own tier has not arrived.
+//
 // The canvas sits at the back of the scene box, behind the overlays (js/overlays.js). While the
 // player runs it sets data-player on the scene box and owns data-rest, the stop the camera rests
 // at: cleared when a move or cross-fade starts, set when the scene settles. The dimension lines
@@ -31,6 +41,11 @@ const stopIds = [...document.querySelectorAll('main > .stop')].map((s) => s.id);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const FADE_MS = 450;
+// Images loading at once.
+const PARALLEL = 6;
+
+// The first stop's still, in the HTML.
+let first = scene?.querySelector('.first') ?? null;
 
 let manifest = null;
 let base = null;
@@ -47,9 +62,11 @@ let then = 0;
 let moved = false;
 // The tiers in use, as widths.
 let tier = { still: 0, move: 0 };
-// Loaded images by URL, and what was last drawn, so a resize can draw it again.
+// Images by URL: a promise while loading, then the image, or false if it failed. What was last
+// drawn, so a resize can draw it again.
 const images = new Map();
 let shown = null;
+let loading = 0;
 
 // ---------- Manifest ----------
 
@@ -69,9 +86,9 @@ function valid(m) {
 const url = (path, w, n) =>
   new URL(path.replace('{w}', String(w)).replace('{n}', String(n).padStart(3, '0')), base).href;
 
-const stillUrl = (i) => {
+const stillUrl = (i, w = tier.still) => {
   const path = manifest.stills[stopIds[i]];
-  return path ? url(path, tier.still) : null;
+  return path ? url(path, w) : null;
 };
 
 const frameUrl = (move, n) => url(move.src, tier.move, n);
@@ -107,26 +124,29 @@ function resize() {
   const next = { still: pick(manifest.tiers.still, frameWidth), move: pick(manifest.tiers.move, frameWidth) };
   if (next.still !== tier.still || next.move !== tier.move) {
     tier = next;
-    load();
+    pump();
   }
   if (shown) paint(shown);
 }
 
 // ---------- Loading ----------
 
-// Loads an image once. Resolves to it, or to null if it fails; a failed image is recorded as false.
-function fetchImage(src) {
+// Loads an image once. Resolves to it, or to null if it fails; a failed image is recorded as
+// false. An image already in the page (the first still) is taken as it is.
+function fetchImage(src, image = new Image()) {
   if (images.has(src)) return images.get(src);
-  const image = new Image();
-  image.src = src;
+  if (!image.src) image.src = src;
+  loading++;
   const ready = image
     .decode()
     .then(() => (image.naturalWidth ? image : null))
     .catch(() => null)
-    .then((loaded) => {
-      images.set(src, loaded ?? false);
-      if (loaded) onLoad();
-      return loaded;
+    .then((done) => {
+      images.set(src, done ?? false);
+      loading--;
+      if (done) onLoad();
+      pump();
+      return done;
     });
   images.set(src, ready);
   return ready;
@@ -137,30 +157,106 @@ const loaded = (src) => {
   return image instanceof HTMLImageElement ? image : null;
 };
 
-// A still the manifest does not list, or that failed to load.
-const missing = (src) => !src || images.get(src) === false;
+// The stop's still to draw: its own tier if loaded, or else the nearest tier loaded, the wider
+// first. Null if none has loaded.
+function stillImage(i) {
+  const own = loaded(stillUrl(i));
+  if (own) return own;
+  const widths = [...manifest.tiers.still].sort(
+    (x, y) => Math.abs(x - tier.still) - Math.abs(y - tier.still) || y - x,
+  );
+  for (const w of widths) {
+    const image = loaded(stillUrl(i, w));
+    if (image) return image;
+  }
+  return null;
+}
 
-// The stills first, then the camera moves' frames, which reduced motion never shows. The order
-// within each is refined in #24.
-async function load() {
-  const wanted = tier;
-  const stills = stopIds.map((_, i) => stillUrl(i)).filter(Boolean);
-  await Promise.all(stills.map(fetchImage));
-  if (reduce.matches || tier !== wanted) return;
-  for (const move of manifest.moves) {
-    if (tier !== wanted || reduce.matches) return;
-    const all = [];
-    for (let n = 1; n <= move.frames; n++) all.push(fetchImage(frameUrl(move, n)));
-    await Promise.all(all);
+// A stop with no still to show: none in the manifest, or its tier failed to load and no other
+// tier has loaded or is loading.
+function missing(i) {
+  if (!manifest.stills[stopIds[i]]) return true;
+  if (images.get(stillUrl(i)) !== false) return false;
+  return !manifest.tiers.still.some((w) => images.get(stillUrl(i, w)));
+}
+
+// Whether the stop's still needs asking for at the current tier: not if a tier at least as wide
+// is loaded or loading, such as the first still from the HTML.
+function wantStill(i) {
+  const src = stillUrl(i);
+  if (!src || images.has(src)) return false;
+  return !manifest.tiers.still.some((w) => w >= tier.still && images.get(stillUrl(i, w)));
+}
+
+// The stops in order of distance from the one the page is going to, the next one down first.
+function nearest() {
+  const at = Math.max(0, target);
+  const order = [at];
+  for (let d = 1; order.length < stopIds.length; d++) {
+    if (at + d < stopIds.length) order.push(at + d);
+    if (at - d >= 0) order.push(at - d);
+  }
+  return order;
+}
+
+// The URLs still to load, best first: the stills, nearest first; then, except with reduced
+// motion, every fourth frame of each move, nearest moves first; then the rest of the frames.
+function* wanted() {
+  const order = nearest();
+  for (const i of order) if (wantStill(i)) yield stillUrl(i);
+  if (reduce.matches) return;
+  const rank = (move) => {
+    const a = order.indexOf(index(move.from));
+    const b = order.indexOf(index(move.to));
+    return [Math.min(a, b) < 0 ? Infinity : Math.min(a, b), a];
+  };
+  const moves = manifest.moves
+    .filter((m) => index(m.from) >= 0 && index(m.to) >= 0 && m.frames > 0 && m.ms > 0)
+    .map((m) => ({ m, r: rank(m) }))
+    .sort((x, y) => x.r[0] - y.r[0] || x.r[1] - y.r[1])
+    .map(({ m }) => m);
+  for (const pass of [(n) => n % 4 === 0, (n) => n % 4 !== 0]) {
+    for (const move of moves) {
+      for (let n = 1; n <= move.frames; n++) {
+        if (!pass(n)) continue;
+        const src = frameUrl(move, n);
+        if (!images.has(src)) yield src;
+      }
+    }
   }
 }
 
-// A still or frame the scene is waiting on has arrived.
+// Keeps up to PARALLEL images loading, taking the next best each time one finishes.
+function pump() {
+  if (!manifest) return;
+  while (loading < PARALLEL) {
+    const next = wanted().next();
+    if (next.done) return;
+    fetchImage(next.value);
+  }
+}
+
+// Takes the first still from the HTML as the image for its URL, if the manifest lists that URL.
+function adoptFirst() {
+  if (!first) return;
+  const src = first.currentSrc || first.src;
+  const tiers = manifest.tiers.still.map((w) => stillUrl(0, w));
+  if (src && tiers.includes(src)) fetchImage(src, first);
+}
+
+function removeFirst() {
+  first?.remove();
+  first = null;
+}
+
+// A still or frame has arrived: draw it if the scene is waiting on it, or if it is better than
+// what is drawn.
 function onLoad() {
   if (!state) {
     if (target >= 0) settle(target);
-  } else if (state.rest !== undefined && shown?.src !== stillUrl(state.rest)) {
-    draw({ src: stillUrl(state.rest) });
+  } else if (state.rest !== undefined) {
+    const image = stillImage(state.rest);
+    if (image && image !== shown?.image) settle(state.rest);
   }
 }
 
@@ -176,9 +272,9 @@ function cover(image, alpha = 1) {
   context.globalAlpha = 1;
 }
 
-// What to draw: { src } for one image, or { from, src, t } for a cross-fade from a snapshot.
+// What to draw: { image } for one image, or { from, image, t } for a cross-fade from a snapshot.
 function paint(what) {
-  const image = loaded(what.src);
+  const { image } = what;
   if (what.from) {
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.drawImage(what.from, 0, 0, canvas.width, canvas.height);
@@ -192,13 +288,33 @@ function paint(what) {
 }
 
 // Draws and records it. The scene's data-frame names the image drawn, relative to the manifest,
-// for the checks.
+// for the checks. The first still in the HTML is no longer needed once the canvas shows a scene.
 function draw(what) {
-  if (!what.from && shown && !shown.from && shown.src === what.src) return;
+  if (!what.from && shown && !shown.from && shown.image === what.image) return;
   if (!paint(what)) return;
   shown = what;
-  const name = what.src ? what.src.slice(base.length) : '';
+  const src = what.image ? what.image.currentSrc || what.image.src : '';
+  const name = src.startsWith(base) ? src.slice(base.length) : src;
   scene.dataset.frame = what.from && what.t < 1 ? `fade:${name}` : name;
+  removeFirst();
+}
+
+// The nearest loaded frame to frame n of a move, counting its stills as frames 0 and frames + 1.
+// On a tie, the one behind, in the direction of travel.
+function nearestFrame(move, n, dir) {
+  const at = (k) => {
+    if (k === 0) return stillImage(index(move.from));
+    if (k === move.frames + 1) return stillImage(index(move.to));
+    return loaded(frameUrl(move, k));
+  };
+  for (let d = 0; d <= move.frames + 1; d++) {
+    for (const k of d ? [n - d * dir, n + d * dir] : [n]) {
+      if (k < 0 || k > move.frames + 1) continue;
+      const image = at(k);
+      if (image) return image;
+    }
+  }
+  return null;
 }
 
 // A copy of what is on screen, to cross-fade from.
@@ -215,15 +331,22 @@ function snapshot() {
 function settle(i) {
   state = { rest: i };
   scene.dataset.rest = String(i);
-  const src = stillUrl(i);
   // With no still for the stop, the box is left empty rather than showing another stop's scene.
-  if (missing(src)) {
+  if (missing(i)) {
     context.clearRect(0, 0, canvas.width, canvas.height);
     shown = null;
     delete scene.dataset.frame;
+    if (i === 0) removeFirst();
     return;
   }
-  draw({ src });
+  // Until the still has loaded, the box is empty too.
+  const image = stillImage(i);
+  if (image) draw({ image });
+  else {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    shown = null;
+    delete scene.dataset.frame;
+  }
 }
 
 function startMove(move) {
@@ -302,17 +425,18 @@ function step(now) {
       return;
     }
     const n = Math.min(move.frames, Math.max(1, Math.round(state.p * (move.frames + 1))));
-    draw({ src: frameUrl(move, n) });
+    const image = nearestFrame(move, n, state.dir);
+    if (image) draw({ image });
   } else if (state.fade !== undefined) {
     state.t = Math.min(1, state.t + elapsed / FADE_MS);
-    const src = stillUrl(state.fade);
-    if (missing(src)) {
+    if (missing(state.fade)) {
       settle(state.fade);
       return;
     }
-    // The fade starts once the still it fades to has loaded.
-    if (!loaded(src)) state.t = 0;
-    draw({ from: state.from, src, t: state.t });
+    // The fade starts once a still it fades to has loaded.
+    const image = stillImage(state.fade);
+    if (!image) state.t = 0;
+    draw({ from: state.from, image, t: state.t });
     if (state.t >= 1) {
       settle(state.fade);
       return;
@@ -327,6 +451,7 @@ function step(now) {
 
 function onStop(e) {
   target = e.detail.index;
+  pump();
   steer();
 }
 
@@ -334,19 +459,22 @@ async function start() {
   let m;
   try {
     const response = await fetch(scene.dataset.frames);
-    if (!response.ok) return;
-    m = await response.json();
+    if (response.ok) m = await response.json();
   } catch {
+    m = null;
+  }
+  canvas = valid(m) ? document.createElement('canvas') : null;
+  context = canvas?.getContext('2d');
+  // With no manifest the scene box stays empty: a still that could not move with the page would
+  // show the wrong stop as soon as the visitor scrolled.
+  if (!context) {
+    removeFirst();
     return;
   }
-  if (!valid(m)) return;
-
-  canvas = document.createElement('canvas');
-  context = canvas.getContext('2d');
-  if (!context) return;
   manifest = m;
   base = new URL(scene.dataset.frames, document.baseURI).href.replace(/[^/]*$/, '');
-  scene.prepend(canvas);
+  if (first) first.after(canvas);
+  else scene.prepend(canvas);
   scene.dataset.player = '';
 
   // If stops.js marked a stop before this script was listening, start from it.
@@ -354,11 +482,12 @@ async function start() {
     const marked = [...document.querySelectorAll('.rev a')].findIndex((a) => a.hasAttribute('aria-current'));
     target = Math.max(0, marked);
   }
+  adoptFirst();
   new ResizeObserver(resize).observe(scene);
   resize();
   reduce.addEventListener('change', () => {
-    if (!reduce.matches) load();
     steer();
+    pump();
   });
 }
 

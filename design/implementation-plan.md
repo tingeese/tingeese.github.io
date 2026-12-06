@@ -186,7 +186,33 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
   page works as it did before #23.
 - **Loading.** #23 loads the stills, then the moves' frames, and draws a frame only once it has
   loaded. #24 sets the loading order, puts the first still in the HTML and draws the nearest
-  loaded frame.
+  loaded frame, as below.
+
+## Loading order (#24)
+
+Written by Claude for issue #24 (2026-12-06), from the brief's "no loading screen" and the
+pulse approach under Site tooling. The page code is `site/js/frames.js`.
+
+- **The first still is in the HTML.** The scene box holds an `<img class="first">` of the first
+  stop's still, with a `srcset` of its tiers and a `sizes` that follows the scene box's CSS, so
+  the browser asks for it with the page and shows it before the player or the manifest arrive.
+  Its URLs are the manifest's still for the first stop: they change with `data-frames`, in #36.
+  The player draws that same image, without asking for it again, and removes the `<img>` once it
+  has drawn on the canvas. With no manifest it removes the `<img>` unused, so the box stays empty
+  as before. It is hidden while the page is at any other stop, such as on arriving by a link.
+- **Then the other stills, nearest first:** the stop the page is going to, then the next one
+  down, the one up, two down, and so on. A still is not asked for again if a wider tier of it is
+  loaded or loading.
+- **Then every fourth frame of the moves, then the rest,** each pass taking the moves nearest
+  the stop first, those leaving the stop before those arriving at it. Reduced motion stops after
+  the stills.
+- **A few at a time.** Six images load at once. Each time one finishes, the next is chosen from
+  where the page is going now, so the order follows the visitor.
+- **The nearest loaded frame is drawn.** During a move, a frame not yet loaded is replaced by
+  the nearest loaded frame of the same move, counting its two stills as its ends; on a tie, the
+  one behind. At rest, the stop's still in another tier is drawn until its own tier arrives, the
+  nearest tier first. Until any tier of a stop's still has loaded, the box is empty at that stop
+  rather than showing another stop's scene.
 - **Test frames.** `npm run frames:test` (`scripts/test-frames.mjs`) writes a manifest and
   numbered SVG frames, labelled with the stop or move, the frame number and the tier, with the 3:2
   safe box outlined, into the git-ignored `frames/`. The local server serves that folder at

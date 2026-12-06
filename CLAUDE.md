@@ -70,7 +70,10 @@ and fires a `stopchange` event naming the stop the page is going to, for the fra
 overlays; snapping to stops is CSS.
 `site/js/frames.js` is the frame player: it reads the manifest the scene box names in
 `data-frames` and draws stills and camera moves on a canvas behind the overlays. Its manifest
-format and rules are in the plan (Frame player and manifest); with no manifest it does nothing.
+format and rules are in the plan (Frame player and manifest, and Loading order); with no manifest
+it does nothing. The first stop's still is an `<img class="first">` in the scene box, so it loads
+with the page; its `srcset` names the manifest's first still, and its `sizes` follows the scene
+box's CSS, so change them with `data-frames` or the layout.
 While it runs it sets `data-player` and `data-rest` on `.scene`, so the dimension lines wait
 for a move to end.
 `site/js/overlays.js` drives the overlays on the scene (the blue and grid feathering by stage, the
@@ -107,6 +110,9 @@ used only for development checks; the page has no runtime dependencies.
     stills on arrival, moves forwards and backwards, the takeoff and its own return, cross-fades
     on jumps, the newest stop during a move, the tier chosen, stills only with reduced motion, an
     empty scene box with no manifest, and the dimension lines waiting for a move to end.
+    `tests/loading.spec.mjs` checks the loading order: the first still in the HTML matches the
+    manifest, shows without script and is taken over by the player, the stills load nearest
+    first, then every fourth frame, then the rest, and the nearest loaded frame is drawn.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 
