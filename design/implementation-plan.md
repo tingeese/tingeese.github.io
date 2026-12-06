@@ -125,8 +125,8 @@ camera's framing against it.
 
   The player picks the smallest tier at least as wide as the frame's displayed width in device
   pixels, using the largest tier when none is wide enough. Move frames are smaller because they
-  are seen in motion; this keeps about 200 of them near the brief's 15 to 40 MB, which #35
-  measures. A retina 13" laptop shows a still about 2300 device pixels wide, so it gets the large
+  are seen in motion. The page plays every rendered frame, about 300, and their size is not a
+  constraint (Robert, 2026-12-06, issue #27); #35 measures it. A retina 13" laptop shows a still about 2300 device pixels wide, so it gets the large
   tier.
 - **Phones get their own stills.** They do not reuse the 1.44:1 frames, which a portrait box would
   crop to about half their width, cutting off the wingtips at A and F. Phones get one still per
@@ -243,6 +243,11 @@ script: later issues replace its blockout parts and keep its cameras.
   instrument panel, so the move is paced by the subject's width over the camera distance, which
   is the field of view: it rises evenly, with easing, from about zero at B to C's lens. The width
   shrinks evenly on a log scale, and the distance follows from the two.
+- **The push in ducks under the wing root.** The path above is kept, and only the camera's
+  height changes: it drops by up to 0.9 m, deepest as it passes under the wing's trailing edge and
+  through the cabin wall, so it enters through the side of the mid-fuselage instead of through the
+  wing, and rises again to C's eye (Robert, 2026-12-06, issue #27). A path that kept facing the
+  port side until inside the cabin and turned there was tried and set aside as awkward.
 - **Model.** Simple shapes at the published sizes (length 15.32 m, span 23.72 m), each a named
   object that later issues replace: fuselage (open at the windscreen, hollow at the flight deck),
   wing, tailplane, fin, three engines with propellers, landing gear, and a flight-deck blockout of
@@ -256,17 +261,22 @@ script: later issues replace its blockout parts and keep its cameras.
 - **Timeline.** One camera on one timeline, with a marker at each stop. Each move is a function of
   its eased progress, baked to a keyframe on every frame, so paths can arc round the aircraft
   instead of cutting through it. Blockout lengths at 24 frames a second: A–B 32, B–C 40, C–D 36,
-  D–E 40, E–F 40, takeoff 60, return 48. #27 chooses how many frames each move plays in the page.
+  D–E 40, E–F 40, takeoff 72, return 48. The page plays every frame, at 24 a second
+  (Robert, 2026-12-06, issue #27).
 - **Cameras.** A: orthographic from above, nose up, span 62.5% of the frame width, as the
   dimension lines in `site/index.html` assume. B: orthographic from the port side, nose left,
   length two-thirds of the frame width. C: inside the flight deck on the centreline, facing the
   panel. D: off the port side, facing the forward fuselage. E: in front, facing aft at the three
   engines. F: above and a little behind the tail, looking down the runway. Takeoff: the camera
-  follows the roll, falls behind and settles looking down on the painted address while the
-  aircraft leaves the frame. Return: the aircraft is back at the start of the roll, out of view
+  keeps F's direction and never pans. It follows the aircraft at 95% of its speed, a share that
+  falls to nothing at the end, so it loses ground slowly and comes to rest looking down on the
+  painted address, while the aircraft leaves the top of the frame about three-quarters of the way
+  through (Robert, 2026-12-06, issue #27). Return: the aircraft is back at the start of the roll, out of view
   behind the camera, which travels back along the runway past it and settles on the F view, so the
   aircraft comes into view from the bottom of the frame.
-- **The aircraft moves only in the takeoff.** The engines are hidden until the move from D to E,
+- **The aircraft moves only in the takeoff.** It accelerates evenly over 240 m, lifts off after
+  60 m while in view, so its shadow separates from it, and climbs gently, to about 10 m as it
+  leaves the frame (Robert, 2026-12-06, issue #27). The engines are hidden until the move from D to E,
   where they appear above their mounts and slide down; the propellers spin up after and keep
   spinning. The blockout renders without motion blur, which would smear the stills at the cut
   after B; the blurred propellers at E are #32's. Until #28 draws unbuilt parts as lines, the
@@ -274,7 +284,9 @@ script: later issues replace its blockout parts and keep its cameras.
 - **Surroundings.** Placeholder boxes, only to judge the moves; #33 makes the real ones. No
   surroundings at A and B. The workshop appears late in the push in from B to C, once the flight
   deck fills the view; it changes to the hangar halfway from D to E, and the hangar to the runway
-  halfway from E to F. The runway has a slab where the painted address goes.
+  halfway from E to F. The runway has a slab where the painted address goes, 150 m down the
+  runway, far enough for the lift-off to be seen before the camera comes to rest over it. The
+  changes of surroundings are hard cuts in the blockout; the final render fades them (#33).
 - **Renderer: Cycles on the GPU, not EEVEE.** EEVEE fits its sun shadows round the camera, so with
   the camera 10 km out after B the shadows lighten and the cut shows: rendering B's camera both
   ways, 27 884 pixels differed, brighter where B has shadows. In Cycles (64 samples, denoised) 507
@@ -286,6 +298,33 @@ script: later issues replace its blockout parts and keep its cameras.
   and with `--save` the `.blend` for scrubbing in Blender. For each stop the script checks that
   the subject in Frame format's table lies inside the 3:2 safe box and writes its extent in frame
   coordinates (1440 × 1000) to `timeline.json`, for #27 to place the dimension lines.
+  With `--frames` it also renders every move's frames and the stills as WebP into
+  `renders/blockout/frames/` with a manifest, for the page (#27).
+
+## Blockout review (#27)
+
+The blockout frames were played in the page locally (`npm run serve -- --frames
+renders/blockout/frames --bare`, which leaves the overlays off) and reviewed by Robert on
+2026-12-06. Every move plays all its frames in its time, the return from the takeoff plays its own
+frames, and every stop's subject is inside the safe box. The dimension lines are set to the blockout aircraft's extent at A and B; at A the
+length runs from the nose to the fin, which the 10° attitude tips aft in plan view.
+
+- **Changed in review** (Robert, 2026-12-06): the push in from B ducks under the wing root and
+  enters through the mid-fuselage; the takeoff accelerates faster, lifts off in view and the camera
+  follows without panning. Both are in Blockout model and camera path above.
+- **Accepted as they are** (Robert, 2026-12-06): the camera passes structure in the flight deck
+  on the way from C to D; the hard cuts between surroundings, which #33 fades; the frame counts.
+- **Engine-running loops** at E and F, with a pause control: #61 (Robert, 2026-12-06).
+- **Parts seen close up,** which set how detailed the model must be:
+  - C and the push in to it: the instrument panel face, both control wheels and columns, the
+    seat backs, the windscreen frame and glazing from inside, the cabin and flight-deck side
+    walls from inside, and the underside of the wing root seen from the cabin.
+  - The push in from B, and D: the port side of the mid and forward fuselage (skin, cabin and
+    flight-deck windows, the lettering and nose-art areas), the port main gear leg and wheel, and
+    the wing root and its underside.
+  - D to E, and E: the three engines, their cowlings, propellers and hubs, the nacelles, struts
+    and mounts, the main gear from the front, the wing's leading edge and the nose.
+  - Only at a distance: the tail surfaces, the tailwheel, the rear fuselage and the wingtips.
 
 ## Milestones and issues
 
@@ -349,6 +388,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #30 | Flight deck: controls and instruments for C | Claude | #29 |
 | #31 | Corrugated skin, glazing, invented registration and livery, "Tin Geese" lettering | Claude | #18, #29 |
 | #32 | Engines and propellers: slide into place, spin up, blurred-propeller still | Claude | #29 |
+| #61 | Engine-running loops at E and F, with a pause control; reduced motion shows stills | Claude, Robert reviews | #23, #24, #27 |
 | #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
 | #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |
 

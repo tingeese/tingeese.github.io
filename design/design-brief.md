@@ -108,8 +108,11 @@ Robert writes the real copy.
   runway, past the painted message, until it finds the aircraft at the point where it started the
   roll, and settles on the F still. Scrolling on from F plays the takeoff again
   (Robert, 2026-12-06).
-- Resting views are stills. At E the propellers spin up and the view settles to a still with
-  blurred propellers. Nothing moves continuously at rest.
+- Resting views are stills, except where the engines are running. At E the propellers spin up,
+  and at E and F a short loop of frames plays while the visitor rests there: the aircraft
+  vibrates and the propeller discs vary. A pause control stops the loop on the still, and with
+  reduced motion only the still shows (Robert, 2026-12-06, issues #27 and #61). Nothing else
+  moves at rest.
 - With reduced motion set, the page shows stills only.
 - Arrow keys, Page Up, Page Down, Space, Home and End move between stops.
 - There is no loading screen. The first screen is one image and the text. The resting stills load
@@ -138,7 +141,8 @@ Robert writes the real copy.
   the camera becomes a perspective camera 10 km away with its lens matched, which Cycles renders
   the same, and the lens shortens as the camera pushes in (Robert, 2026-12-06, issue #26). A custom
   blend camera and cross-fading frames were weighed and set aside; see the plan.
-- **Size:** Claude's estimate is about 200 frames and 15 to 40 MB. Nothing has been measured.
+- **Size:** about 300 move frames, every rendered frame. Size is not a constraint for this site
+  (Robert, 2026-12-06, issue #27); #35 measures it.
 - **Rendering:** needs a local machine with a GPU.
 - **Words in the renders:** "Tin Geese" on the fuselage, the wordmark as nose art and the address
   on the runway are the only text in the renders. All other text is HTML. The address is also an

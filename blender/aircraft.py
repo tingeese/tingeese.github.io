@@ -15,6 +15,11 @@ Options (after the `--`):
     --stops a,b     render only these stops (default: every stop)
     --no-render     build and write timeline.json without rendering
     --save          also save aircraft.blend in the output folder, for scrubbing in Blender
+    --frames        also render every move's frames, and the stills again, as WebP into
+                    OUT/frames/ with a manifest.json the page's frame player reads (issue #27):
+                    serve them with `npm run serve -- --frames renders/blockout/frames`
+    --move-width N  move-frame width in pixels with --frames (default 960, the small move tier)
+    --moves a,b     with --frames, render only these moves, by name (default: every move)
 
 Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
 hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
@@ -50,20 +55,25 @@ PROP_R = 1.37
 # --- Stops and moves -------------------------------------------------------------------------------
 
 STOPS = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact']
-# Frames from one still to the next, at 24 frames a second. #27 chooses how many the page plays.
+# Frames from one still to the next, at 24 frames a second; the page plays every one (#27).
 MOVES = [
     ('drawing', 'structure', 'drawing-structure', 32),
     ('structure', 'systems', 'structure-systems', 40),
     ('systems', 'skin', 'systems-skin', 36),
     ('skin', 'engines', 'skin-engines', 40),
     ('engines', 'complete', 'engines-complete', 40),
-    ('complete', 'contact', 'takeoff', 60),
+    ('complete', 'contact', 'takeoff', 72),
     ('contact', 'complete', 'return', 48),
 ]
 FAR = 10000.0  # metres: where the camera becomes perspective after B (matches orthographic exactly)
 ORTHO_DISTANCE = 100.0
-MESSAGE_Y = 60.0  # where the address is painted on the runway
-ROLL = 200.0  # metres the aircraft rolls in the takeoff
+MESSAGE_Y = 150.0  # where the address is painted on the runway: far enough to watch the lift-off
+ROLL = 240.0  # metres the aircraft rolls and flies in the takeoff, accelerating evenly
+PACE = 0.95  # the camera's speed in the takeoff as a share of the aircraft's, at first
+LIFT_OFF = 60.0  # metres of roll before the wheels leave the runway, while it is still in view
+CLIMB = 0.12  # the climb's gradient once it is established
+DUCK = 0.9  # metres the push in from B drops at most, to pass under the wing root
+DUCK_PEAK = 0.78  # the push in's eased progress where it is lowest: under the wing's trailing edge
 
 # --- Small helpers ---------------------------------------------------------------------------------
 
@@ -77,12 +87,19 @@ def args():
     p.add_argument('--stops', default=','.join(STOPS))
     p.add_argument('--no-render', action='store_true')
     p.add_argument('--save', action='store_true')
+    p.add_argument('--frames', action='store_true')
+    p.add_argument('--move-width', type=int, default=960)
+    p.add_argument('--moves', default=','.join(m[2] for m in MOVES))
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stops = [s for s in a.stops.split(',') if s]
     unknown = set(a.stops) - set(STOPS)
     if unknown:
         p.error(f'unknown stops: {", ".join(sorted(unknown))}')
+    a.moves = [m for m in a.moves.split(',') if m]
+    unknown = set(a.moves) - {m[2] for m in MOVES}
+    if unknown:
+        p.error(f'unknown moves: {", ".join(sorted(unknown))}')
     return a
 
 
@@ -487,7 +504,9 @@ def move_shot(kind, a, b, t, ctx):
         q0, q1 = w0 / FAR, w1 / (b.target - b.pos).length  # width over distance: the field of view
         width, q = loglerp(w0, w1, e), lerp(q0, q1, e)
         dist = width / q
-        return Shot(target - (rot @ Vector((0, 0, -1))) * dist, rot, lens=SENSOR / q, target=target)
+        pos = target - (rot @ Vector((0, 0, -1))) * dist
+        pos.z -= ctx['duck'](e)  # under the wing root and in through the side, then up to C
+        return Shot(pos, rot, lens=SENSOR / q, target=target)
     if kind == 'path':  # through a control point, looking at a moving target
         ctrl = ctx['ctrl']
         pos = a.pos * (1 - e) ** 2 + ctrl * 2 * (1 - e) * e + b.pos * e * e
@@ -505,11 +524,13 @@ def move_shot(kind, a, b, t, ctx):
         r = lerp(da.xy.length, db.xy.length, e)
         pos = Vector((c.x + r * math.cos(ang), c.y + r * math.sin(ang), lerp(a.pos.z, b.pos.z, e)))
         return Shot.looking(pos, a.target.lerp(b.target, e), lens=loglerp(a.lens, b.lens, e))
-    if kind == 'takeoff':  # follow the roll, fall behind, settle on the address
-        follow = ctx['aircraft_at'](t)
-        w = smooth((t - 0.35) / 0.65)
-        target = follow.lerp(b.target, w)
-        return Shot.looking(a.pos.lerp(b.pos, e), target, lens=loglerp(a.lens, b.lens, e))
+    if kind == 'takeoff':  # follow the roll, losing ground, and come to rest over the address
+        # The camera keeps its direction (F's and the address's are nearly the same), so it
+        # never pans. It sets off with the aircraft, falls behind as the aircraft speeds away,
+        # and eases to rest over the address.
+        g = ctx['follow'](t)
+        return Shot(a.pos.lerp(b.pos, g), a.rot.slerp(b.rot, g), lens=loglerp(a.lens, b.lens, g),
+                    target=a.target.lerp(b.target, g))
     raise ValueError(kind)
 
 
@@ -576,13 +597,28 @@ def main():
         return (f - (m['first'] - 1)) / (m['last'] - m['first'] + 2)
 
     # The aircraft: still everywhere but the takeoff; back at the start of the roll for the return.
-    def aircraft_y(t):
-        return ROLL * t * t
+    def aircraft_at(t):
+        """The aircraft's offset at progress t of the takeoff: a quick start, then lift-off."""
+        y = ROLL * t * t
+        d = max(0.0, y - LIFT_OFF)
+        return Vector((0, y, CLIMB * d * d / (d + 10.0)))  # the climb starts gently
+
+    def follow(t):
+        """How far the camera is from F to the address at progress t of the takeoff, 0 to 1.
+
+        The camera's speed is a share of the aircraft's that starts at PACE and falls to nothing
+        at the end, PACE (1 - t^n), with n set so it comes to rest over the address. So it keeps
+        nearly level with the aircraft at first, loses ground slowly, and the aircraft leaves the
+        top of the frame about four-fifths of the way through.
+        """
+        dist = (shots['contact'].pos - shots['complete'].pos).length
+        n = 2 * dist / (PACE * ROLL - dist)  # from the camera's travel: PACE ROLL n / (2 + n)
+        return PACE * ROLL * (t * t - 2 * t ** (2 + n) / (2 + n)) / dist
 
     root.location = (0, 0, 0)
     root.keyframe_insert('location', frame=1)
     for f in range(fr['takeoff']['first'], fr['takeoff']['last'] + 2):
-        root.location = (0, aircraft_y(progress('takeoff', f)), 0)
+        root.location = aircraft_at(progress('takeoff', f))
         root.keyframe_insert('location', frame=f)
     root.location = (0, 0, 0)
     root.keyframe_insert('location', frame=fr['return']['first'])
@@ -630,11 +666,14 @@ def main():
 
     kinds = {
         'drawing-structure': ('ortho', {}),
-        'structure-systems': ('push', {}),
+        # The drop rises from nothing far out, is deepest as the camera passes under the wing's
+        # trailing edge and through the cabin wall, and is gone again at C's eye.
+        'structure-systems': ('push', {'duck': lambda e: DUCK * math.sin(
+            math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2}),
         'systems-skin': ('path', {'ctrl': att_m @ Vector((-4.5, 1.2, 2.6))}),
         'skin-engines': ('orbit', {'centre': att_m @ Vector((0, 3.0, 2.2)), 'sweep': -1}),
         'engines-complete': ('orbit', {'centre': Vector((0, -2.0, 0)), 'sweep': 1}),
-        'takeoff': ('takeoff', {'aircraft_at': lambda t: centre + Vector((0, aircraft_y(t), 0))}),
+        'takeoff': ('takeoff', {'follow': follow}),
         'return': ('path', {'ctrl': Vector((0, MESSAGE_Y * 0.4, 34.0))}),
     }
     by_frame = {}
@@ -710,9 +749,62 @@ def main():
             bpy.ops.render.render(write_still=True)
             print(f'wrote {sc.render.filepath}')
 
+    if a.frames and not a.no_render:
+        write_frames(sc, a, stop_frame, fr)
+
     if a.save:
         sc.frame_set(1)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
+
+
+def write_frames(sc, a, stop_frame, fr):
+    """The stills and every move's frames, in the layout and manifest the frame player reads.
+
+    One tier each: stills at --width, moves at --move-width. A move's frames are the ones between
+    its two stills, numbered from 001, and play at 24 frames a second, as rendered (#27 reviews
+    them in the page). The format is in design/implementation-plan.md, "Frame player and manifest".
+    """
+    out = os.path.join(a.out, 'frames')
+    settings = sc.render.image_settings
+    settings.file_format = 'WEBP'
+    settings.color_mode = 'RGB'
+    settings.quality = 90
+
+    def size(width):
+        sc.render.resolution_x = width
+        sc.render.resolution_y = round(width / ASPECT / 2) * 2
+
+    def render(frame, path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        sc.frame_set(frame)
+        sc.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        print(f'wrote {path}')
+
+    size(a.width)
+    for stop in a.stops:
+        render(stop_frame[stop], os.path.join(out, 'stills', str(a.width), f'{stop}.webp'))
+    size(a.move_width)
+    for name in a.moves:
+        m = fr[name]
+        for i, f in enumerate(range(m['first'], m['last'] + 1), start=1):
+            render(f, os.path.join(out, 'moves', str(a.move_width), name, f'{i:03}.webp'))
+
+    manifest = {
+        'format': 1,
+        'aspect': ASPECT,
+        'tiers': {'still': [a.width], 'move': [a.move_width]},
+        'stills': {stop: f'stills/{{w}}/{stop}.webp' for stop in STOPS},
+        'moves': [{
+            'from': src, 'to': dst,
+            'frames': n - 1,
+            'ms': round(n * 1000 / sc.render.fps),
+            'src': f'moves/{{w}}/{name}/{{n}}.webp',
+        } for src, dst, name, n in MOVES],
+    }
+    with open(os.path.join(out, 'manifest.json'), 'w') as fh:
+        json.dump(manifest, fh, indent=2)
+    print(f'wrote {os.path.join(out, "manifest.json")}')
 
 
 if __name__ == '__main__':

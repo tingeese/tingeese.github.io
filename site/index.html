@@ -72,13 +72,13 @@
           <div class="grid"></div>
           <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by
                1000 and its 3:2 safe box runs from (120, 100) to (1320, 900). Cropped as the frame
-               is. Positions are provisional, from the published 5-AT-B span and length; the
-               blockout (#26, #27) sets them to the rendered aircraft. -->
+               is. Positions are the blockout aircraft's extent at A and B, from timeline.json
+               (#27); the model from the drawings (#29) may move them. -->
           <svg class="dims" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
             <g class="dim dim-a">
               <path class="datum" d="M720 180V830"/>
-              <path d="M270 148V315 M1170 148V315 M270 160H1170 M760 210H1252 M800 791H1252 M1240 210V791"/>
-              <path class="head" d="M270 160l14 -5v10z M1170 160l-14 -5v10z M1240 210l-5 14h10z M1240 791l-5 -14h10z"/>
+              <path d="M270 148V315 M1170 148V315 M270 160H1170 M760 199H1252 M800 801H1252 M1240 199V801"/>
+              <path class="head" d="M270 160l14 -5v10z M1170 160l-14 -5v10z M1240 199l-5 14h10z M1240 801l-5 -14h10z"/>
               <text x="720" y="146" text-anchor="middle">Span</text>
               <text transform="translate(1228 500) rotate(-90)" text-anchor="middle">Length</text>
               <text class="view" x="1290" y="852" text-anchor="end">Plan view</text>
