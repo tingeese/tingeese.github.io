@@ -94,11 +94,30 @@ test('the overlays fade without reduced motion and change at once with it', asyn
   expect((await overlays(page)).spread).toBeGreaterThan(200);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => {
+    window.addEventListener('keydown', () => (window.homeAt = performance.now()), { once: true });
+  });
   await page.keyboard.press('Home');
   await expect(page.locator('.scene')).toHaveAttribute('data-stage', '0');
   // WebKit can start a fade in the frame where reduced motion is turned on; js/overlays.js stops
-  // it at the next frame. The limit is far shorter than any fade.
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length), { timeout: 250 }).toBe(0);
+  // it at the next frame. The limit is counted in frames, not milliseconds: while the frame player
+  // decodes frames, one frame can take over 250 ms. Going back from stage 2, the blue fades for
+  // 1.7 s, so a fade that was not stopped would still be running when the frames have passed.
+  const settled = await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    // Two frames at least, so a fade WebKit starts at its next style update is seen; then up to
+    // two more for js/overlays.js to stop it.
+    await frame();
+    await frame();
+    for (let n = 0; n < 2 && document.getAnimations().length > 0; n++) await frame();
+    return {
+      animations: document.getAnimations().length,
+      elapsed: performance.now() - window.homeAt,
+    };
+  });
+  expect(settled.animations).toBe(0);
+  // The fades stopped, rather than ending on their own.
+  expect(settled.elapsed).toBeLessThan(1700);
   expectStage(await overlays(page), 0);
 });
 
