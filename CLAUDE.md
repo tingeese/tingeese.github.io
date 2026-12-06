@@ -3,8 +3,8 @@
 The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, a home page and an
 About page. `develop` holds the redesign: one page about the company, built around an early
 aircraft that is drawn and then built as the visitor scrolls. On `develop` the site is plain static
-files in `site/`: the redesign's static layout, with placeholder copy and an empty scene box until
-the frame player (#23) and the frames exist.
+files in `site/`: the redesign's layout and scroll behaviour, with placeholder copy and an empty
+scene box until the frame player (#23) and the frames exist.
 
 - `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
   designing, building or writing anything for the page.**
@@ -63,7 +63,9 @@ These come from Robert and from the brief. Ask before going near any of them.
 ## Building and checking
 
 The site is plain static files in `site/`, served as they are: no site generator and no build
-step. `site/CNAME` holds the custom domain. `site/fonts/` holds the self-hosted fonts, one folder
+step. `site/CNAME` holds the custom domain. `site/js/stops.js` is the page's script: it tracks
+the current stop, marks it in the revision table and title block, moves between stops by keyboard,
+and fires a `stopchange` event for the frame player; snapping to stops is CSS. `site/fonts/` holds the self-hosted fonts, one folder
 per family with its `OFL.txt`; keep each licence next to its files. Node (version in `.nvmrc`) is
 used only for development checks; the page has no runtime dependencies.
 
@@ -82,7 +84,10 @@ used only for development checks; the page has no runtime dependencies.
     reduced-motion tests in the same PR. `tests/layout.spec.mjs` checks the layout at desktop
     sizes from 1280 × 640 to 3440 × 1000: the scene box stays between 1.2:1 and 1.8:1, each stop's
     text fits beside the sheet, every stop describes its scene, and no focused link is hidden
-    under the sheet. Copy that no longer fits fails it.
+    under the sheet. Copy that no longer fits fails it. `tests/scroll.spec.mjs` checks the scroll
+    behaviour with and without reduced motion: the page settles on stops, the current stop is
+    marked, the keys move between stops and take focus with them, and moves are instant with
+    reduced motion.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 

@@ -96,6 +96,10 @@ Robert writes the real copy.
 ## Scroll behaviour
 
 - Each stop is one screen, and the page settles on stops.
+- The browser moves the page between stops in its own way, and the page does not take over the
+  scroll wheel. Firefox snaps a wheel scroll to the next stop almost at once, with its own short
+  wheel animation; Chromium glides there. The smooth motion is the scene's, not the page's
+  (Robert, 2026-12-06, issue #22).
 - The text is ordinary HTML in page order. It is on screen when the visitor arrives at a stop.
 - The scene moves to the stop at its own pace. Scrolling is never ignored. If the visitor moves on
   during a move, the scene goes to the newest stop.

@@ -1,0 +1,161 @@
+// Scroll behaviour (issue #22). The page settles on stops by CSS scroll snapping; this script
+// tracks the current stop and moves between stops by keyboard. It never holds scrolling back:
+// it listens to scroll without cancelling it, and handles only the keys it moves stops with.
+//
+// When the current stop changes it marks the revision table's row, updates the title block's
+// sheet number and revision letter, and fires a `stopchange` event on the document with
+// { index, id } for the frame player (#23).
+
+const stops = [...document.querySelectorAll('main > .stop')];
+const links = [...document.querySelectorAll('.rev a')];
+const sheetNumber = document.querySelector('[data-sheet]');
+const revLetter = document.querySelector('[data-rev]');
+
+// The takeoff shares sheet 6 and revision F with the complete aircraft.
+const sheets = stops.length - 1;
+const letters = 'ABCDEF';
+
+let current = -1;
+// The stop a key last sent the page to, while the scroll there is still under way. A second key
+// press during that scroll moves on from here, not from the stop the page is passing.
+let aim = null;
+let ticking = false;
+
+function nearest() {
+  const y = window.scrollY;
+  let best = 0;
+  stops.forEach((stop, i) => {
+    if (Math.abs(stop.offsetTop - y) < Math.abs(stops[best].offsetTop - y)) best = i;
+  });
+  return best;
+}
+
+function mark(i) {
+  if (i === current) return;
+  current = i;
+  links.forEach((a, j) => {
+    if (j === i) a.setAttribute('aria-current', 'step');
+    else a.removeAttribute('aria-current');
+  });
+  const sheet = Math.min(i + 1, sheets);
+  if (sheetNumber) sheetNumber.textContent = `${sheet} of ${sheets}`;
+  if (revLetter) revLetter.textContent = letters.charAt(sheet - 1);
+  document.dispatchEvent(new CustomEvent('stopchange', { detail: { index: i, id: stops[i].id } }));
+}
+
+function read() {
+  ticking = false;
+  const i = nearest();
+  if (aim !== null && Math.abs(window.scrollY - stops[aim].offsetTop) < 2) aim = null;
+  mark(i);
+}
+
+function onScroll() {
+  scheduleSettle();
+  if (!ticking) {
+    ticking = true;
+    requestAnimationFrame(read);
+  }
+}
+
+// Move to stop i. The scroll is smooth or instant as the CSS's scroll-behavior says, which is
+// instant with reduced motion. Focus follows when it was left in another stop, so the next Tab
+// starts from the stop on screen rather than scrolling back to the old one.
+function go(i) {
+  i = Math.max(0, Math.min(stops.length - 1, i));
+  aim = i;
+  const stop = stops[i];
+  window.scrollTo({ top: stop.offsetTop });
+  const focused = document.activeElement;
+  if (focused && focused !== document.body && !stop.contains(focused) && focused.closest('main')) {
+    stop.focus({ preventScroll: true });
+  }
+  // An instant scroll has already arrived: mark the stop now, before the next key press can
+  // come in ahead of the scroll event.
+  if (Math.abs(window.scrollY - stop.offsetTop) < 2) {
+    aim = null;
+    mark(i);
+  }
+}
+
+// A link that takes focus in a stop brings that whole stop on screen. Browsers scroll a focused
+// element into view their own way, sometimes smoothly, and some leave the page between stops.
+// Once the scroll they start has stopped, this settles the page on the focused link's stop.
+let focusStop = null;
+let focusUntil = 0;
+let settleTimer = 0;
+
+function settle() {
+  settleTimer = 0;
+  if (!focusStop || performance.now() > focusUntil || !focusStop.contains(document.activeElement)) {
+    focusStop = null;
+    return;
+  }
+  if (Math.abs(window.scrollY - focusStop.offsetTop) >= 1) {
+    aim = stops.indexOf(focusStop);
+    window.scrollTo({ top: focusStop.offsetTop });
+  }
+  focusStop = null;
+}
+
+function scheduleSettle() {
+  if (!focusStop) return;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(settle, 150);
+}
+
+function onFocus(e) {
+  const stop = e.target instanceof Element ? e.target.closest('main > .stop') : null;
+  if (!stop || stop === e.target) return;
+  focusStop = stop;
+  focusUntil = performance.now() + 1500;
+  scheduleSettle();
+}
+
+function onKey(e) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  const target = e.target;
+  if (target instanceof Element && target.closest('input, textarea, select, button, [contenteditable]')) return;
+  const from = aim ?? current;
+  switch (e.key) {
+    case 'ArrowDown':
+    case 'PageDown':
+      go(from + 1);
+      break;
+    case 'ArrowUp':
+    case 'PageUp':
+      go(from - 1);
+      break;
+    case ' ':
+      go(e.shiftKey ? from - 1 : from + 1);
+      break;
+    case 'Home':
+      go(0);
+      break;
+    case 'End':
+      go(stops.length - 1);
+      break;
+    default:
+      return;
+  }
+  e.preventDefault();
+}
+
+// The visitor scrolling by wheel or touch takes over from any key-driven scroll.
+function release() {
+  aim = null;
+  focusStop = null;
+}
+
+if (stops.length) {
+  // Stops take focus from script only, so the keyboard's next Tab starts in the stop on screen.
+  stops.forEach((stop) => stop.setAttribute('tabindex', '-1'));
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  window.addEventListener('wheel', release, { passive: true });
+  window.addEventListener('touchstart', release, { passive: true });
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('focusin', onFocus);
+  read();
+  requestAnimationFrame(() => document.documentElement.setAttribute('data-smooth', ''));
+}

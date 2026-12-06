@@ -91,11 +91,21 @@
 }
 
 html {
+  /* The page settles on stops (#22). */
+  scroll-snap-type: y mandatory;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--body);
   font-size: 100%;
   line-height: 1.5;
+}
+
+/* Moves between stops scroll smoothly, except with reduced motion. js/stops.js sets
+   data-smooth once the page has arrived, so a link to a stop opens on it at once. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-smooth] {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
@@ -235,7 +245,7 @@ a:focus-visible {
   text-overflow: ellipsis;
 }
 
-/* The current row, once scroll tracking (#22) marks it. */
+/* The current row, marked by the scroll tracking in js/stops.js. */
 .rev a[aria-current] {
   color: var(--pencil);
 }
@@ -337,6 +347,12 @@ a:focus-visible {
   position: relative;
   z-index: 1;
   height: var(--vh);
+  scroll-snap-align: start;
+}
+
+/* A stop takes focus only from script, when a key moves the page to it. */
+.stop:focus {
+  outline: none;
 }
 
 .note {
@@ -356,10 +372,12 @@ a:focus-visible {
   margin: 0;
 }
 
-/* A link that takes focus is scrolled clear of the revision table and the title block. */
+/* A link that takes focus is scrolled clear of the revision table and the title block. The
+   margins stop a little short of the notes area's edges, so a link already in its place on a
+   settled stop needs no scroll. */
 .note a {
-  scroll-margin-top: var(--noteTop);
-  scroll-margin-bottom: var(--noteBottom);
+  scroll-margin-top: calc(var(--noteTop) - 12px);
+  scroll-margin-bottom: calc(var(--noteBottom) - 10px);
 }
 
 .eyebrow {
