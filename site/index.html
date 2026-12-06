@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/css/site.css">
     <!-- overlays.js first: it listens for the stopchange event that stops.js fires on arrival. -->
     <script type="module" src="/js/overlays.js"></script>
+    <script type="module" src="/js/frames.js"></script>
     <script type="module" src="/js/stops.js"></script>
   </head>
   <body>
@@ -53,11 +54,13 @@
       </nav>
 
       <!-- The scene box. Each stop carries its own text alternative for the scene, below.
-           The frame player (#23) draws frames at the back of .scene, before the overlays. The
-           overlays (#25), back to front: the blue, the grid, the dimension lines and view labels,
-           and the camera caption. js/overlays.js sets data-stage and data-rest. -->
+           The frame player (js/frames.js) draws the frames its manifest lists on a canvas at
+           the back of .scene, behind the overlays; with no manifest there is none. The overlays
+           (#25), back to front: the blue, the grid, the dimension lines and view labels, and the
+           camera caption. js/overlays.js sets data-stage, and data-rest until the frame player
+           takes it over. -->
       <div class="ac" aria-hidden="true">
-        <div class="scene" data-stage="0" data-rest="0">
+        <div class="scene" data-stage="0" data-rest="0" data-frames="/frames/manifest.json">
           <div class="blue"></div>
           <div class="grid"></div>
           <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "serve": "node scripts/serve.mjs",
+    "frames:test": "node scripts/test-frames.mjs",
     "check": "npm run check:html && npm run check:browser",
     "check:html": "html-validate \"site/**/*.html\"",
     "check:browser": "playwright test"

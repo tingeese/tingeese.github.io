@@ -12,3 +12,6 @@ node_modules/
 # Playwright
 test-results/
 playwright-report/
+
+# Test frames and other local frames, made by scripts/test-frames.mjs (frames live in the bucket)
+/frames/

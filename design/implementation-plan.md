@@ -133,6 +133,65 @@ camera's framing against it.
   stop, rendered from the same cameras at an aspect ratio chosen in #39, with cross-fades only and
   no move frames.
 
+## Frame player and manifest (#23)
+
+Written by Claude for issue #23 (2026-12-06), from the brief's Scroll behaviour and the frame format
+above; the format and the rules below are confirmed (Robert, 2026-12-06). The page code is
+`site/js/frames.js`.
+
+- **Manifest.** One JSON file, `manifest.json`, at the top of a frame folder (a bucket version
+  such as `v1/`). The scene box names its URL in `data-frames`; until #36 that is
+  `/frames/manifest.json`, which only the local server answers. Paths in it are relative to the
+  manifest, so a folder is complete in itself.
+
+  ```json
+  {
+    "format": 1,
+    "aspect": 1.44,
+    "tiers": { "still": [1280, 1920, 2560], "move": [960, 1440] },
+    "stills": { "drawing": "stills/{w}/drawing.webp", "structure": "…" },
+    "moves": [
+      { "from": "drawing", "to": "structure", "frames": 24, "ms": 1600,
+        "src": "moves/{w}/drawing-structure/{n}.webp" },
+      { "from": "complete", "to": "contact", "frames": 40, "ms": 2600, "src": "moves/{w}/takeoff/{n}.webp" },
+      { "from": "contact", "to": "complete", "frames": 30, "ms": 2000, "src": "moves/{w}/return/{n}.webp" }
+    ]
+  }
+  ```
+
+  `format` is 1; the player ignores a manifest of any other format. Stills are keyed by the
+  stop's id in the page. `{w}` is a tier's width; `{n}` is the frame number, from 1 to `frames`,
+  padded to three digits. A move's frames are the ones between its two stills, not the stills
+  themselves, and play in `ms` milliseconds; the camera's easing is in the render, and playback
+  is even in time.
+- **Moves and directions.** Moves join neighbouring stops. A move listed in one direction only
+  plays backwards for the other. A move listed in both directions has separate frames each way:
+  this is how the takeoff and the return along the empty runway are given (decided in #15).
+- **Tiers.** The player picks the smallest tier at least as wide as the frame is shown, in device
+  pixels, or the largest, as Frame format says. The frame fills the scene box and is cropped evenly.
+- **What the scene does when the stop changes** (from the brief's Scroll behaviour):
+  - To a neighbouring stop, it plays the move between them at the move's pace.
+  - During a move: back to the stop it came from, it plays the same frames backwards, unless the
+    way back is a move of its own (from the takeoff), when it cross-fades; one stop further on, it
+    finishes the move and plays the next; anywhere else, it cross-fades from what is on screen.
+  - Two or more stops away (a jump through the revision table, Home or End, or a fast scroll), it
+    cross-fades from what is on screen to the new stop's still, in 450 ms.
+  - With reduced motion it shows the new stop's still at once, and never loads a move's frames.
+  - Until the visitor's first key, wheel, touch or click, it shows the still at once too, so
+    arriving by a link or a reload plays no move (as the overlays do, #25).
+- **Which stop.** `site/js/stops.js` names the stop the page is going to: where a key or a link
+  sent it, while that scroll is under way, so a jump is one change and not one for each stop the
+  page passes. A wheel or touch scroll names each stop as the page reaches it.
+- **No manifest.** If the manifest is missing or cannot be read, the scene box stays empty and the
+  page works as it did before #23.
+- **Loading.** #23 loads the stills, then the moves' frames, and draws a frame only once it has
+  loaded. #24 sets the loading order, puts the first still in the HTML and draws the nearest
+  loaded frame.
+- **Test frames.** `npm run frames:test` (`scripts/test-frames.mjs`) writes a manifest and
+  numbered SVG frames, labelled with the stop or move, the frame number and the tier, with the 3:2
+  safe box outlined, into the git-ignored `frames/`. The local server serves that folder at
+  `/frames/`, and the checks make it first.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
