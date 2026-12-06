@@ -84,8 +84,12 @@ Robert writes the real copy.
   of blue remains inside the box's edge and the rest shows the scene.
 - **Dimension lines and view labels:** they appear when the camera rests at A and B and fade when it
   moves.
-- **Surroundings:** a workshop in the early stages, changing to a hangar between steps, then the
-  runway at F.
+- **Surroundings** (Robert, 2026-12-06):
+  - A and B: no surroundings. The scene is all blueprint.
+  - C: the workshop, seen through the windscreen.
+  - D: the workshop.
+  - E: the hangar. The workshop changes to the hangar during the move from D to E.
+  - F and the takeoff: the runway.
 
 ## Scroll behaviour
 
@@ -140,7 +144,9 @@ Robert writes the real copy.
    modelling. This tests the moves and the scroll, and shows which parts are seen close up.
 3. ~~Decide whether the structure at B is line drawing or rendered material.~~ Decided: rendered
    material, so the build visibly starts at B. The mockup shows lines here (Robert, 2026-12-06).
-4. Decide at which steps the workshop changes to the hangar.
+4. ~~Decide at which steps the workshop changes to the hangar.~~ Decided: no surroundings at A
+   and B, the workshop at C and D, the hangar at E, the runway at F (Robert, 2026-12-06). See
+   How the scene changes.
 5. ~~Choose the frame aspect ratio, the safe area for each camera, and the resolution tiers. Decide
    here whether phones reuse these frames or get their own stills.~~ Decided: 1.44:1 frames with
    a 3:2 safe box, covering scene boxes from 1.2:1 to 1.8:1; stills in three tiers and move frames
