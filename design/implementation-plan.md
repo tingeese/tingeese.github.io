@@ -66,8 +66,10 @@ These are recommendations. Each one is an issue for your decision.
 
 ## Frame format (item 5)
 
-Decided (Robert, 2026-12-06, issue #12). It holds for whichever aircraft issue #11 chooses. The
-blockout (#26, #27) confirms each camera's framing against it.
+Decided (Robert, 2026-12-06, issue #12). The 5-AT-B chosen in issue #11 spans about 1.55 times its
+length (77 ft 10 in by 50 ft 3 in, as commonly published; not yet checked against the drawings), so
+the plan views at A and F suit the 3:2 safe box. The blockout (#26, #27) confirms each
+camera's framing against it.
 
 - **Worst case first.** In the mockup's layout the desktop scene box runs from about 1.2:1 (a 13"
   laptop) to 1.65:1 (a 2560 px monitor). Frames fill the box edge to edge, so the page always
@@ -137,7 +139,7 @@ The About page's text stays in git history for the portfolio site.
 | # | Issue | Owner | Needs |
 |---|---|---|---|
 | #11 | Find reference drawings; choose the aircraft and variant (item 1). Decided: Ford Trimotor 5-AT-B (Robert, 2026-12-06); sources in `design/reference-drawings.md` | Robert, Claude researches | |
-| #12 | Frame aspect ratio, safe area per camera, resolution tiers, and whether phones reuse frames (item 5) | Robert | #11 |
+| #12 | Frame aspect ratio, safe area per camera, resolution tiers, and whether phones reuse frames (item 5). Decided: 1.44:1 frames, 3:2 safe box, phones get their own stills (Robert, 2026-12-06); see Frame format | Robert | #11 |
 | #13 | Structure at B: line drawing or rendered material (item 3) | Robert | |
 | #14 | Where the workshop changes to the hangar (item 4) | Robert | |
 | #15 | Behaviour on scrolling back from the takeoff, and replay (item 6) | Robert | |
