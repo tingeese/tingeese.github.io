@@ -55,6 +55,9 @@ function show(i) {
 }
 
 reduce.addEventListener('change', still);
+// The frame player sets data-rest after this script has handled the same stop change, so its
+// change is stopped here too, whoever made it.
+if (scene) new MutationObserver(still).observe(scene, { attributes: true, attributeFilter: ['data-rest'] });
 
 document.addEventListener('stopchange', (e) => show(e.detail.index));
 
