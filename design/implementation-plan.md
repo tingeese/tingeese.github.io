@@ -42,13 +42,15 @@ practice:
 
 These are recommendations. Each one is an issue for your decision.
 
-- **Tooling (item 10): plain static files, no site generator.** The site is one page. Zola and the
+- **Tooling (item 10): plain static files, no site generator.** Decided (Robert, 2026-12-06,
+  issue #8). The site is one page. Zola and the
   anemone theme add a template language, a theme submodule and markdown processing that the page
   does not use. Hand-written `index.html`, one CSS file, one script, no runtime dependencies.
   Node is used only for development checks (Playwright and axe). Deploy to the `gh-pages` branch,
   as the current workflow does, so the Pages settings need no change at the release and the live
   site is never without a source.
-- **Bucket (item 10): Cloudflare R2 behind a subdomain such as `frames.tingeese.dev`.** No egress
+- **Bucket (item 10): Cloudflare R2 behind a subdomain such as `frames.tingeese.dev`.** Decided
+  (Robert, 2026-12-06, issue #8). No egress
   fees, which matters at 15 to 40 MB a visit. Scaleway Object Storage (existing account, 75 GB free
   egress a month) was weighed and set aside for R2's worldwide network (Robert, 2026-12-06). A
   custom domain on R2 may need `tingeese.dev` added to Cloudflare, in full or as a partial CNAME

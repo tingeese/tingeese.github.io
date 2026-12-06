@@ -125,7 +125,8 @@ Robert writes the real copy.
 - **Markings:** an invented registration and livery. No real airline's markings, no surviving
   aircraft's registration, no Ford logo.
 - **Nose art:** drawn by a person.
-- **Hosting:** a static site, with the frames in a bucket and not in the git repository.
+- **Hosting:** a static site of plain files, with the frames in a Cloudflare R2 bucket and not in
+  the git repository (Robert, 2026-12-06).
 
 ## Open items for planning
 
@@ -143,7 +144,9 @@ Robert writes the real copy.
    any camera move is rendered.
 8. Write the copy.
 9. Design the wordmark and choose the lettering typeface. The mockup uses Barlow as a stand-in.
-10. Choose the static site tooling and the bucket.
+10. ~~Choose the static site tooling and the bucket.~~ Decided: plain static files with no site
+    generator, Node only for development checks, deployed to the `gh-pages` branch; frames in
+    Cloudflare R2 behind a subdomain, versioned by folder (Robert, 2026-12-06). See the plan.
 11. Decide who draws the nose art.
 12. Set the link target for "drawn by" once the portfolio site exists.
 
