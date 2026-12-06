@@ -4,17 +4,24 @@
 //
 // It also serves the git-ignored frames/ folder at /frames/, standing in for the frame bucket, so
 // the test frames from scripts/test-frames.mjs play in the page. Without the folder, /frames/
-// answers 404 and the page works without a scene, as on GitHub Pages.
+// answers 404 and the page works without a scene, as on GitHub Pages. `--frames DIR` serves
+// another folder there instead, such as the blockout frames (blender/aircraft.py --frames).
 //
-// Usage: node scripts/serve.mjs [port]   (default 8000)
+// Usage: node scripts/serve.mjs [port] [--frames DIR]   (default 8000, frames/)
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', 'site');
-const frames = resolve(import.meta.dirname, '..', 'frames');
-const port = Number(process.argv[2] ?? process.env.PORT ?? 8000);
+const args = process.argv.slice(2);
+const flag = args.indexOf('--frames');
+if (flag >= 0 && !args[flag + 1]) {
+  console.error('--frames needs a folder');
+  process.exit(1);
+}
+const frames = flag >= 0 ? resolve(args.splice(flag, 2)[1]) : resolve(import.meta.dirname, '..', 'frames');
+const port = Number(args[0] ?? process.env.PORT ?? 8000);
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -74,5 +81,5 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
   }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`Serving site/ at http://localhost:${port}`);
+  console.log(`Serving site/ at http://localhost:${port}, and ${frames} at /frames/`);
 });

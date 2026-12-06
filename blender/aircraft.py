@@ -15,6 +15,11 @@ Options (after the `--`):
     --stops a,b     render only these stops (default: every stop)
     --no-render     build and write timeline.json without rendering
     --save          also save aircraft.blend in the output folder, for scrubbing in Blender
+    --frames        also render every move's frames, and the stills again, as WebP into
+                    OUT/frames/ with a manifest.json the page's frame player reads (issue #27):
+                    serve them with `npm run serve -- --frames renders/blockout/frames`
+    --move-width N  move-frame width in pixels with --frames (default 960, the small move tier)
+    --moves a,b     with --frames, render only these moves, by name (default: every move)
 
 Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
 hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
@@ -77,12 +82,19 @@ def args():
     p.add_argument('--stops', default=','.join(STOPS))
     p.add_argument('--no-render', action='store_true')
     p.add_argument('--save', action='store_true')
+    p.add_argument('--frames', action='store_true')
+    p.add_argument('--move-width', type=int, default=960)
+    p.add_argument('--moves', default=','.join(m[2] for m in MOVES))
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stops = [s for s in a.stops.split(',') if s]
     unknown = set(a.stops) - set(STOPS)
     if unknown:
         p.error(f'unknown stops: {", ".join(sorted(unknown))}')
+    a.moves = [m for m in a.moves.split(',') if m]
+    unknown = set(a.moves) - {m[2] for m in MOVES}
+    if unknown:
+        p.error(f'unknown moves: {", ".join(sorted(unknown))}')
     return a
 
 
@@ -710,9 +722,62 @@ def main():
             bpy.ops.render.render(write_still=True)
             print(f'wrote {sc.render.filepath}')
 
+    if a.frames and not a.no_render:
+        write_frames(sc, a, stop_frame, fr)
+
     if a.save:
         sc.frame_set(1)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
+
+
+def write_frames(sc, a, stop_frame, fr):
+    """The stills and every move's frames, in the layout and manifest the frame player reads.
+
+    One tier each: stills at --width, moves at --move-width. A move's frames are the ones between
+    its two stills, numbered from 001, and play at 24 frames a second, as rendered (#27 reviews
+    them in the page). The format is in design/implementation-plan.md, "Frame player and manifest".
+    """
+    out = os.path.join(a.out, 'frames')
+    settings = sc.render.image_settings
+    settings.file_format = 'WEBP'
+    settings.color_mode = 'RGB'
+    settings.quality = 90
+
+    def size(width):
+        sc.render.resolution_x = width
+        sc.render.resolution_y = round(width / ASPECT / 2) * 2
+
+    def render(frame, path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        sc.frame_set(frame)
+        sc.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        print(f'wrote {path}')
+
+    size(a.width)
+    for stop in a.stops:
+        render(stop_frame[stop], os.path.join(out, 'stills', str(a.width), f'{stop}.webp'))
+    size(a.move_width)
+    for name in a.moves:
+        m = fr[name]
+        for i, f in enumerate(range(m['first'], m['last'] + 1), start=1):
+            render(f, os.path.join(out, 'moves', str(a.move_width), name, f'{i:03}.webp'))
+
+    manifest = {
+        'format': 1,
+        'aspect': ASPECT,
+        'tiers': {'still': [a.width], 'move': [a.move_width]},
+        'stills': {stop: f'stills/{{w}}/{stop}.webp' for stop in STOPS},
+        'moves': [{
+            'from': src, 'to': dst,
+            'frames': n - 1,
+            'ms': round(n * 1000 / sc.render.fps),
+            'src': f'moves/{{w}}/{name}/{{n}}.webp',
+        } for src, dst, name, n in MOVES],
+    }
+    with open(os.path.join(out, 'manifest.json'), 'w') as fh:
+        json.dump(manifest, fh, indent=2)
+    print(f'wrote {os.path.join(out, "manifest.json")}')
 
 
 if __name__ == '__main__':

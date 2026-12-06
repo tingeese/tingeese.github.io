@@ -87,6 +87,8 @@ used only for development checks; the page has no runtime dependencies.
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash
   redirects). It also serves the git-ignored `frames/` at `/frames/`, standing in for the bucket.
   `npm run frames:test` writes numbered test frames and their manifest there.
+  `npm run serve -- --frames DIR` serves another folder at `/frames/` instead, such as the
+  blockout frames in `renders/blockout/frames`.
 - **Check it:** once, `npm ci` and `npx playwright install chromium firefox webkit`; then
   `npm run check`. Playwright makes the test frames first (`tests/global-setup.mjs`). That runs
   two checks:
@@ -131,7 +133,10 @@ before opening a PR and before each later push with new work, and say in the PR 
   `npm run blockout` runs it headless (Blender from `$BLENDER`, else `/Applications/Blender.app`)
   and writes to the git-ignored `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with
   each stop's frame, each move's frame range and whether each stop's subject sits in the safe box.
-  `-- --save` also saves the `.blend`; the script's docstring lists the other options. Its design,
+  `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames and the
+  stills as WebP into `renders/blockout/frames/`, with a manifest the frame player reads, to play
+  the blockout in the page with `npm run serve -- --frames renders/blockout/frames`. The script's
+  docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
   model and camera path). There is no automated check for it: read its safe-box report and look at
   the stills.
