@@ -52,13 +52,14 @@ From the brief and `CLAUDE.md`:
 On screen at every stage.
 
 **Brief:** company name, one line on what the company does, the contact link, "drawn by" with
-Robert's name (linking to the portfolio site, #20), sheet number and revision letter.
+Robert's name as plain text, not a link (#20), sheet number and revision letter.
 
 **Decided** (Robert, 2026-12-06):
 
 - The one-line description, below.
 - The contact address is hello@tingeese.dev. The runway paints the same address.
 - The name after "Drawn by" reads "R. Chambers".
+- "R. Chambers" is plain text, not a link, until Robert revisits it (#20).
 
 **Placeholder:**
 
