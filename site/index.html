@@ -8,6 +8,8 @@
     <link rel="canonical" href="https://tingeese.dev/">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/css/site.css">
+    <!-- overlays.js first: it listens for the stopchange event that stops.js fires on arrival. -->
+    <script type="module" src="/js/overlays.js"></script>
     <script type="module" src="/js/stops.js"></script>
   </head>
   <body>
@@ -50,10 +52,37 @@
         </ol>
       </nav>
 
-      <!-- The scene box. Empty until the frame player (#23) draws frames into it. Each stop
-           carries its own text alternative for the scene, below. -->
+      <!-- The scene box. Each stop carries its own text alternative for the scene, below.
+           The frame player (#23) draws frames at the back of .scene, before the overlays. The
+           overlays (#25), back to front: the blue, the grid, the dimension lines and view labels,
+           and the camera caption. js/overlays.js sets data-stage and data-rest. -->
       <div class="ac" aria-hidden="true">
-        <div class="scene"></div>
+        <div class="scene" data-stage="0" data-rest="0">
+          <div class="blue"></div>
+          <div class="grid"></div>
+          <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by
+               1000 and its 3:2 safe box runs from (120, 100) to (1320, 900). Cropped as the frame
+               is. Positions are provisional, from the published 5-AT-B span and length; the
+               blockout (#26, #27) sets them to the rendered aircraft. -->
+          <svg class="dims" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
+            <g class="dim dim-a">
+              <path class="datum" d="M720 180V830"/>
+              <path d="M270 148V315 M1170 148V315 M270 160H1170 M760 210H1252 M800 791H1252 M1240 210V791"/>
+              <path class="head" d="M270 160l14 -5v10z M1170 160l-14 -5v10z M1240 210l-5 14h10z M1240 791l-5 -14h10z"/>
+              <text x="720" y="146" text-anchor="middle">Span</text>
+              <text transform="translate(1228 500) rotate(-90)" text-anchor="middle">Length</text>
+              <text class="view" x="1290" y="852" text-anchor="end">Plan view</text>
+            </g>
+            <g class="dim dim-b">
+              <path class="datum" d="M170 662H1270"/>
+              <path d="M240 600V752 M1200 560V752 M240 740H1200"/>
+              <path class="head" d="M240 740l14 -5v10z M1200 740l-14 -5v10z"/>
+              <text x="720" y="726" text-anchor="middle">Length</text>
+              <text class="view" x="1290" y="852" text-anchor="end">Side elevation</text>
+            </g>
+          </svg>
+          <p class="cap"><b data-cap-k>Camera A</b> <span data-cap-t>Plan view. Lines only</span></p>
+        </div>
       </div>
 
       <div class="rule"></div>
