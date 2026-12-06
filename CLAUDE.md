@@ -9,6 +9,8 @@ files in `site/`, with a holding page until the redesign's layout lands (issue #
   designing, building or writing anything for the page.**
 - `design/implementation-plan.md`: how the work is split, with the GitHub issue for each step
   (#7 to #39, milestones M0 to M6). Read it before starting an issue.
+- `design/copy.md`: the page's copy, one section per stop and the title block, with what each must
+  say and the facts Robert has to confirm. Only its **Copy** blocks are Robert's words.
 - `design/page-flow-mockup.html`: the agreed layout and scroll behaviour. Its scenes and copy are
   placeholders and none of them ship.
 

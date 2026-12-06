@@ -165,7 +165,8 @@ Robert writes the real copy.
    any camera move is rendered.~~ Decided: the first release is the full site, with the stills and
    every camera move rendered from the finished model; there is no stills-only release first
    (Robert, 2026-12-06). See the plan.
-8. Write the copy.
+8. ~~Write the copy.~~ Decided: the copy is settled as the page is built. Decisions so far, the
+   drafts and the placeholders are in `design/copy.md` (Robert, 2026-12-06).
 9. ~~Design the wordmark and choose the lettering typeface.~~ Decided: the wordmark is "Tin
    Geese" set in Josefin Sans SemiBold; the frame lettering is Barlow Condensed and the body text
    Barlow (Robert, 2026-12-06). Claude set typeset options for Robert to choose from, in

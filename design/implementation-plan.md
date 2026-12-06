@@ -162,7 +162,7 @@ The About page's text stays in git history for the portfolio site.
 | #16 | Scope of the first release (item 7). Decided: the full site, stills and every camera move; no stills-only release first (Robert, 2026-12-06); see the top of this plan | Robert | |
 | #17 | Who draws the nose art (item 11). Decided: the nose art is the wordmark, drawn under #18 (Robert, 2026-12-06) | Robert | |
 | #18 | Wordmark and lettering typeface (item 9). Decided: wordmark in Josefin Sans SemiBold, frame lettering in Barlow Condensed, body text in Barlow (Robert, 2026-12-06), chosen from typeset options in `design/wordmark-options.html`; the wordmark is also the nose art; font files in `site/fonts/` | Robert, Claude sets options | |
-| #19 | Copy for the six stages, the takeoff and the title block (item 8) | Robert | |
+| #19 | Copy for the six stages, the takeoff and the title block (item 8). Decided: settled as the page is built, decisions in `design/copy.md` (Robert, 2026-12-06) | Robert | |
 | #20 | Link target for "drawn by" (item 12) | Robert | portfolio site |
 
 ### M2. Page shell (test frames, no aircraft)
@@ -205,7 +205,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #35 | Render pipeline: stills and frames per resolution tier, encode to WebP or AVIF, write the manifest, measure the size | Claude | #12, #28, #29, #30, #31, #32, #33, #34 |
 | #38 | Camera-move frames between stops, including the takeoff and its scroll-back, rendered and in the manifest; part of the first release (#16) | Claude | #35 |
 | #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35, #38 |
-| #37 | First release: real copy in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |
+| #37 | First release: Robert's copy from `design/copy.md` in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |
 
 ### M6. After the first release
 
