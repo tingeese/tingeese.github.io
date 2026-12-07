@@ -139,7 +139,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   builds the aircraft, its surroundings and the camera path, and renders a still at every stop
   with Cycles on the GPU. Parts not yet built at a stop are drawn as white lines by Freestyle, on
   blueprint blue at A and B; a new part goes in the build group of the stop where it is built
-  (the plan, Drawn and real).
+  (the plan, Drawn and real). The one exception is the flight deck's finished skin and glazing:
+  they are in a collection of their own outside the build groups (`BUILD`) and fade in on the
+  systems group's schedule over the push in, as the drawn fuselage's forward piece fades out.
   `npm run blockout` runs it headless (Blender from `$BLENDER`, else `/Applications/Blender.app`)
   and writes to the git-ignored `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with
   each stop's frame, each move's and each loop's frame range and whether each stop's subject sits
@@ -165,7 +167,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   and placards), `materials.py` and `check.py`. `blender/flight_deck/preview.py` builds the scene
   with one component (or `--part all`) and renders it at C and in a close-up; `--check` also
   checks that its parts are inside the fuselage and clear of camera C. Its docstring lists the
-  options. The instrument faces, needles, placards and the plate are drawn by
+  options. It does not draw the faces: run `npm run faces` first, or it leaves the parts whose
+  images are missing plain, where a full build of `aircraft.py` stops with an error. The
+  environment variable `PANEL_FACES` names another folder of faces. The instrument faces, needles, placards and the plate are drawn by
   `scripts/instrument-faces.mjs` as SVG and rendered by Playwright's Chromium into the git-ignored
   `renders/faces/`, with masks and `faces.json`; `npm run faces` makes them (`-- --sheet FILE` also
   writes a contact sheet), and `npm run blockout` makes them first when they are missing or older
