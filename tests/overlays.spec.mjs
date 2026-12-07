@@ -24,11 +24,12 @@ const overlays = (page) =>
     };
   });
 
-// The blue covers the scene box at A and B, then thins stage by stage to a band at the edge.
+// At A and B the frames are blueprint blue themselves, so the blue is a band at the edge that
+// leaves the lines clear (#28); from C it spreads in from the edge, then thins stage by stage to
+// the band again.
 function expectStage(o, i) {
   if (i <= 1) {
-    // 75vmax: wider than the scene box, so the blue covers it.
-    expect(o.spread).toBeGreaterThan(500);
+    expect(o.spread).toBe(0);
     expect(o.grid).toBe(1);
   } else if (i <= 4) {
     expect(o.spread).toBeGreaterThan(0);
@@ -91,7 +92,12 @@ test('the overlays fade without reduced motion and change at once with it', asyn
   expect(await page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.scene')).toHaveAttribute('data-stage', '2');
-  expect((await overlays(page)).spread).toBeGreaterThan(200);
+  // The blue spreads in from the edge as a fade, not at once.
+  expect(
+    await page.evaluate(() =>
+      document.getAnimations().some((a) => a.transitionProperty === 'box-shadow'),
+    ),
+  ).toBe(true);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => {

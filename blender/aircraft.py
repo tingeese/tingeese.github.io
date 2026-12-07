@@ -4,6 +4,10 @@ Blockout (issue #26): every part is a simple shape at the published size of the 
 5-AT-B, named so later issues can replace it, and the camera flies the whole route from A to the
 takeoff and back. The design is in design/implementation-plan.md, "Blockout model and camera path".
 
+Drawn and real (issue #28): a part not yet built at a stop renders as white lines, drawn by
+Freestyle, and a built part as material; each part is in the build group (BUILD) of the stop where
+it is built. The design is in the plan's "Drawn and real".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -90,6 +94,19 @@ DISC_SPEED = 2  # streaks passing a point each second
 DISC_STEP = 2 * math.pi / DISC_STREAKS * DISC_SPEED / 24  # radians a frame, at 24 frames a second
 DISC_SWIRL = 2.2  # how far a streak curves from hub to tip, in radians
 
+# --- Drawn and real (issue #28) ---------------------------------------------------------------------
+# A part not yet built is white lines; a built part is rendered material; both are the same model
+# (brief, How the scene changes). Each build group is built at its stop: on the way into it the
+# material fades in over the move's second half and the lines fade out. The frames and truss are
+# built at B (#13) and come with #29; until then the structure group is empty.
+BUILD = {'structure': 'structure', 'systems': 'systems', 'skin': 'skin', 'engines': 'engines'}
+LINE = (0xdf / 255, 0xe9 / 255, 0xfb / 255)  # the page's --line, as sRGB
+PAPER = (0x1c / 255, 0x3f / 255, 0x7d / 255)  # the page's --paper, as sRGB
+LINE_PX = 1.4  # visible edges, in pixels at the 1000-pixel frame height, as the dimension lines
+HIDDEN_PX = 1.0  # hidden edges, dashed
+DASH = (7.0, 5.0)  # a hidden edge's dash and gap, in pixels at the 1000-pixel frame height
+HIDDEN_ALPHA = 0.7  # hidden edges against visible ones
+
 # --- Small helpers ---------------------------------------------------------------------------------
 
 
@@ -170,8 +187,8 @@ def material(name, rgb):
 def outside_only(m):
     """Render only the outside faces: from inside, the surface is clear and lets light through.
 
-    For the skin, which is drawn as lines until D (brief, Stops), so the push in from B to C can
-    pass through it into a lit flight deck, as it will once #28 draws unbuilt skin as lines.
+    For the skin, so a built skin seen from inside never closes off the view, and parts that meet
+    render no faces inside one another.
     """
     nt = m.node_tree
     out = nt.nodes['Material Output']
@@ -321,6 +338,98 @@ def wing_loft(name, sections, coll, mat, parent=None):
     return mesh_object(name, me, coll, mat, parent)
 
 
+def srgb(c):
+    """An sRGB colour in Blender's linear scene colour, so it renders back to the same value."""
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
+
+
+def buildable(groups):
+    """Gives each build group's parts materials of their own that fade in from clear: a value
+    node 'built' in each, 0 clear and 1 opaque, which main() animates per group. A material shared
+    by two groups is copied for the second, so each group fades on its own."""
+    owner = {}
+    for g, coll in groups.items():
+        for o in coll.all_objects:
+            if o.type != 'MESH':
+                continue
+            for slot in o.material_slots:
+                m = slot.material
+                if m is None:
+                    continue
+                if owner.setdefault(m.name, g) != g:
+                    copy = bpy.data.materials.get(f'{m.name} ({g})') or m.copy()
+                    copy.name = f'{m.name} ({g})'
+                    owner[copy.name] = g
+                    slot.link = 'OBJECT'
+                    slot.material = copy
+    for name, g in owner.items():
+        nt = bpy.data.materials[name].node_tree
+        out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
+        shader = out.inputs['Surface'].links[0].from_socket
+        built = nt.nodes.new('ShaderNodeValue')
+        built.name = built.label = 'built'
+        built.outputs[0].default_value = 1.0
+        clear = nt.nodes.new('ShaderNodeBsdfTransparent')
+        mix = nt.nodes.new('ShaderNodeMixShader')
+        nt.links.new(built.outputs[0], mix.inputs['Fac'])
+        nt.links.new(clear.outputs[0], mix.inputs[1])
+        nt.links.new(shader, mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs['Surface'])
+    return owner
+
+
+def line_styles(sc, lines):
+    """Freestyle line sets for each build group's drawn parts: visible edges solid, hidden edges
+    dashed. Unbuilt faces render clear but still hide the lines behind them, so the drawing reads
+    as a solid. Returns each group's line styles, whose alpha main() animates."""
+    sc.render.use_freestyle = True
+    sc.render.line_thickness_mode = 'ABSOLUTE'
+    fs = sc.view_layers[0].freestyle_settings
+    fs.mode = 'EDITOR'
+    fs.crease_angle = math.radians(140)  # the fuselage's chamfered corners are 135 degrees
+    for ls in list(fs.linesets):
+        fs.linesets.remove(ls)
+    styles = {}
+    for g, coll in lines.items():
+        styles[g] = []
+        for kind in ('visible', 'hidden'):
+            ls = fs.linesets.new(f'{g} {kind}')
+            ls.select_by_visibility = True
+            ls.visibility = kind.upper()
+            ls.select_by_edge_types = True
+            ls.select_silhouette = ls.select_border = ls.select_crease = True
+            ls.select_by_collection = True
+            ls.collection = coll
+            ls.show_render = bool(coll.objects)  # the structure group is empty until #29
+            if g == 'systems':
+                # The flight deck is in none of the general drawings, so it has no hidden edges,
+                # and on the push in its lines show through the drawn skin round it: up to two
+                # surfaces deep, such as the cabin wall and a seat in front.
+                if kind == 'hidden':
+                    ls.show_render = False
+                else:
+                    ls.visibility = 'RANGE'
+                    ls.qi_start, ls.qi_end = 0, 2
+            style = bpy.data.linestyles.new(f'{g} {kind}')
+            style.color = srgb(LINE)
+            style.use_dashed_line = kind == 'hidden'
+            style.chaining = 'PLAIN'
+            ls.linestyle = style
+            styles[g].append(style)
+    return styles
+
+
+def line_scale(sc):
+    """Line widths and dashes for the render's height: they are set for a 1000-pixel frame."""
+    k = sc.render.resolution_y / FRAME[1]
+    sc.render.line_thickness = 1.0
+    for style in bpy.data.linestyles:
+        hidden = style.use_dashed_line
+        style.thickness = (HIDDEN_PX if hidden else LINE_PX) * k
+        if hidden:
+            style.dash1, style.gap1 = (round(v * k) for v in DASH)
+
+
 # --- The scene -------------------------------------------------------------------------------------
 
 
@@ -359,8 +468,28 @@ def reset(width, samples):
     sc.view_settings.view_transform = 'Standard'
     world = bpy.data.worlds.new('world')
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.32, 0.34, 0.38, 1)
-    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 1.0
+    nt = world.node_tree
+    light = nt.nodes['Background']
+    light.inputs['Color'].default_value = (0.32, 0.34, 0.38, 1)
+    light.inputs['Strength'].default_value = 1.0
+    # What the camera sees of the world: blueprint blue at A and B, where the scene is all
+    # blueprint, so the lines show on it; main() animates the value node 'blueprint' (#28). It
+    # lights nothing: other rays see the grey.
+    paper = nt.nodes.new('ShaderNodeBackground')
+    paper.inputs['Color'].default_value = (*srgb(PAPER), 1)
+    path = nt.nodes.new('ShaderNodeLightPath')
+    blueprint = nt.nodes.new('ShaderNodeValue')
+    blueprint.name = blueprint.label = 'blueprint'
+    blueprint.outputs[0].default_value = 1.0
+    seen = nt.nodes.new('ShaderNodeMath')
+    seen.operation = 'MULTIPLY'
+    nt.links.new(path.outputs['Is Camera Ray'], seen.inputs[0])
+    nt.links.new(blueprint.outputs[0], seen.inputs[1])
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(seen.outputs[0], mix.inputs['Fac'])
+    nt.links.new(light.outputs[0], mix.inputs[1])
+    nt.links.new(paper.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], nt.nodes['World Output'].inputs['Surface'])
     sc.world = world
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
     sun.data.energy = 3.5
@@ -405,7 +534,12 @@ def fuselage_mesh():
 
 
 def build_aircraft():
+    """The aircraft, its parts sorted into build groups (BUILD): each group's collection holds the
+    parts built at its stop, and LINES[group] the parts drawn in lines until then."""
     coll = collection('aircraft')
+    groups = {g: collection(g, coll) for g in BUILD}
+    drawn = collection('lines')
+    lines = {g: collection(f'{g} lines', drawn) for g in BUILD}
     metal = outside_only(material('aluminium', (0.62, 0.64, 0.66)))
     dark = material('interior', (0.16, 0.17, 0.18))
     black = material('panel', (0.03, 0.03, 0.03))
@@ -413,6 +547,17 @@ def build_aircraft():
     mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
     blade = blade_material()
     blur = disc_material()
+    clear = bpy.data.materials.new('drawn')  # the drawn engines' faces: never seen, only their lines
+    clear.use_nodes = True
+    clear.node_tree.nodes.remove(clear.node_tree.nodes['Principled BSDF'])
+    clear.node_tree.links.new(clear.node_tree.nodes.new('ShaderNodeBsdfTransparent').outputs[0],
+                              clear.node_tree.nodes['Material Output'].inputs['Surface'])
+
+    def part(o, group, drawn_too=True):
+        """Puts o in its build group, and in that group's lines unless drawn_too is False."""
+        if drawn_too:
+            lines[group].objects.link(o)
+        return o
 
     root = bpy.data.objects.new('aircraft', None)  # moves only in the takeoff
     coll.objects.link(root)
@@ -422,59 +567,75 @@ def build_aircraft():
     att.matrix_basis = (Matrix.Translation((0, 0, WHEEL_R)) @ Matrix.Rotation(PITCH, 4, 'X')
                         @ Matrix.Translation((0, 0, -WHEEL_R)))
 
-    mesh_object('fuselage', fuselage_mesh(), coll, metal, att)
+    skin = groups['skin']
+    part(mesh_object('fuselage', fuselage_mesh(), skin, metal, att), 'skin')
     # The wing sits on the cabin roof, its centre section over the flight deck.
     tip = (-0.55, 2.3, 3.40, 0.35)
-    wing_loft('wing', [(-SPAN / 2, *tip), (0.0, -0.25, 4.3, 3.30, 0.70), (SPAN / 2, *tip)], coll, metal, att)
-    box('tailplane', (9.0, 2.0, 0.18), (0, -9.3, 3.00), coll, metal, att)
-    box('fin', (0.15, 2.0, 2.5), (0, -9.4, 4.35), coll, metal, att)
+    part(wing_loft('wing', [(-SPAN / 2, *tip), (0.0, -0.25, 4.3, 3.30, 0.70), (SPAN / 2, *tip)], skin, metal, att), 'skin')
+    part(box('tailplane', (9.0, 2.0, 0.18), (0, -9.3, 3.00), skin, metal, att), 'skin')
+    part(box('fin', (0.15, 2.0, 2.5), (0, -9.4, 4.35), skin, metal, att), 'skin')
 
-    # Engines, hidden until the move from D to E: an engine object each, holding its parts.
+    # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
+    # slide down into their drawn outlines, which are the same meshes, in place from A.
+    eng_coll = groups['engines']
     engine_parts = {}
     for name, x, y, z in (('nose', 0.0, 4.35, 2.15), ('left', -ENGINE_X, 3.5, 2.30), ('right', ENGINE_X, 3.5, 2.30)):
         eng = bpy.data.objects.new(f'engine_{name}', None)
-        coll.objects.link(eng)
+        eng_coll.objects.link(eng)
         eng.parent = att
         eng.location = (x, y, z)
-        parts = [cylinder(f'engine_{name}_cylinders', 0.66, 0.6, coll, dark, eng)]
+        parts = [cylinder(f'engine_{name}_cylinders', 0.66, 0.6, eng_coll, dark, eng)]
         if name != 'nose':
-            parts.append(box(f'nacelle_{name}', (0.9, 2.6, 0.9), (0, -1.5, 0), coll, metal, eng))
+            parts.append(box(f'nacelle_{name}', (0.9, 2.6, 0.9), (0, -1.5, 0), eng_coll, metal, eng))
         prop = bpy.data.objects.new(f'prop_{name}', None)
-        coll.objects.link(prop)
+        eng_coll.objects.link(prop)
         prop.parent = eng
         prop.location = (0, 0.55, 0)
-        parts.append(box(f'prop_{name}_blades', (2 * PROP_R, 0.06, 0.22), (0, 0, 0), coll, blade, prop))
-        parts.append(cylinder(f'prop_{name}_hub', 0.18, 0.3, coll, metal, prop))
+        parts.append(box(f'prop_{name}_blades', (2 * PROP_R, 0.06, 0.22), (0, 0, 0), eng_coll, blade, prop))
+        parts.append(cylinder(f'prop_{name}_hub', 0.18, 0.3, eng_coll, metal, prop))
+        # The drawn engine: the same meshes at the engine's place, blades level, faces clear.
+        outline = []
+        for o in parts:
+            d = bpy.data.objects.new(f'drawn {o.name}', o.data)
+            lines['engines'].objects.link(d)
+            d.parent = att
+            d.matrix_basis = Matrix.Translation((x, y, z)) @ (o.parent.matrix_basis if o.parent is prop else Matrix()) @ o.matrix_basis
+            d.material_slots[0].link = 'OBJECT'
+            d.material_slots[0].material = clear
+            outline.append(d)
         # The disc the blades fade into as they speed up. It turns on its own, slowly.
         spinner = bpy.data.objects.new(f'disc_{name}', None)
-        coll.objects.link(spinner)
+        eng_coll.objects.link(spinner)
         spinner.parent = eng
         spinner.location = prop.location
-        parts.append(disc(f'prop_{name}_disc', PROP_R, coll, blur, spinner))
-        engine_parts[name] = (eng, prop, parts)
+        parts.append(disc(f'prop_{name}_disc', PROP_R, eng_coll, blur, spinner))
+        engine_parts[name] = (eng, prop, parts, outline)
 
-    # Landing gear: main wheels under the wing engines, and a tailwheel.
+    # Landing gear: main wheels under the wing engines, and a tailwheel. Built with the skin, at D
+    # (Robert, 2026-12-07).
     for side, name in ((-1, 'left'), (1, 'right')):
-        cylinder(f'wheel_{name}', WHEEL_R, 0.3, coll, tyre, att, axis='X').location = (side * ENGINE_X, 0, WHEEL_R)
-        box(f'gear_{name}', (0.12, 0.12, 1.9), (side * ENGINE_X, 0.3, WHEEL_R + 0.95), coll, dark, att)
+        part(cylinder(f'wheel_{name}', WHEEL_R, 0.3, skin, tyre, att, axis='X'), 'skin').location = (side * ENGINE_X, 0, WHEEL_R)
+        part(box(f'gear_{name}', (0.12, 0.12, 1.9), (side * ENGINE_X, 0.3, WHEEL_R + 0.95), skin, dark, att), 'skin')
     # The tailwheel touches the ground once the airframe is pitched up.
     tail_y = -9.5
     tail_z = WHEEL_R + (-tail_y * math.sin(PITCH) + 0) / math.cos(PITCH)
-    cylinder('tailwheel', 0.2, 0.12, coll, tyre, att, axis='X').location = (0, tail_y, tail_z + 0.2)
+    part(cylinder('tailwheel', 0.2, 0.12, skin, tyre, att, axis='X'), 'skin').location = (0, tail_y, tail_z + 0.2)
 
     # Flight deck: panel, seats and control wheels; camera C looks at the panel.
-    box('panel', (1.4, 0.12, 0.5), (0, 2.95, 2.25), coll, black, att)
-    box('floor', (1.6, 2.0, 0.08), (0, 2.1, 1.55), coll, dark, att)
+    sys_coll = groups['systems']
+    part(box('panel', (1.4, 0.12, 0.5), (0, 2.95, 2.25), sys_coll, black, att), 'systems')
+    part(box('floor', (1.6, 2.0, 0.08), (0, 2.1, 1.55), sys_coll, dark, att), 'systems')
     for side in (-1, 1):
         n = 'left' if side < 0 else 'right'
-        box(f'seat_{n}', (0.5, 0.5, 0.9), (side * 0.4, 1.7, 1.95), coll, dark, att)
+        part(box(f'seat_{n}', (0.5, 0.5, 0.9), (side * 0.4, 1.7, 1.95), sys_coll, dark, att), 'systems')
         wheel = bpy.data.objects.new(f'control_wheel_{n}', bpy.data.meshes.new(f'control_wheel_{n}'))
         bm = bmesh.new()
         bmesh.ops.create_circle(bm, segments=24, radius=0.17)
         bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
         bm.to_mesh(wheel.data)
         bm.free()
-        coll.objects.link(wheel)
+        sys_coll.objects.link(wheel)
+        part(wheel, 'systems')
         wheel.parent = att
         wheel.location = (side * 0.4, 2.6, 2.3)
         wheel.data.materials.append(dark)
@@ -483,7 +644,8 @@ def build_aircraft():
             v.radius = (0.025, 0.025)
 
     # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34).
-    # Each is one face, facing out to port, so it is clear from inside like the skin.
+    # Each is one face, facing out to port, so it is clear from inside like the skin. They are
+    # paint, built with the skin, and not drawn: the drawing shows the airframe, not its markings.
     for name, (y0, y1), (z0, z1), x in (('lettering', (-1.5, 2.9), (1.8, 2.6), -0.87),
                                         ('nose_art', (3.05, 3.85), (1.85, 2.45), -0.74)):
         bm = bmesh.new()
@@ -491,9 +653,10 @@ def build_aircraft():
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
         bm.free()
-        mesh_object(name, me, coll, mark, att)
+        mesh_object(name, me, skin, mark, att)
 
-    return coll, root, att, engine_parts
+    owners = buildable(groups)
+    return coll, root, att, engine_parts, groups, lines, owners
 
 
 def build_surroundings():
@@ -648,6 +811,12 @@ def move_shot(kind, a, b, t, ctx):
 # --- Animation -------------------------------------------------------------------------------------
 
 
+def go_to(sc, frame):
+    """Sets the scene to frame for a render: Freestyle only while some part is drawn."""
+    sc.frame_set(frame)
+    sc.render.use_freestyle = frame < sc.get('lines_until', frame + 1)
+
+
 def key_visible(objs, frame, visible):
     for o in objs:
         o.hide_render = o.hide_viewport = not visible
@@ -658,12 +827,14 @@ def key_visible(objs, frame, visible):
 def main():
     a = args()
     sc = reset(a.width, a.samples)
-    coll, root, att, engines = build_aircraft()
+    coll, root, att, engines, _, lines, owners = build_aircraft()
+    styles = line_styles(sc, lines)
+    line_scale(sc)
     groups = build_surroundings()
     bpy.context.view_layer.update()
     att_m = att.matrix_world.copy()
 
-    aircraft_objs = [o for o in coll.objects if o.type == 'MESH']
+    aircraft_objs = [o for o in coll.all_objects if o.type == 'MESH']
     aircraft_pts = points(aircraft_objs)
     shots, centre = stops_shots(att_m, aircraft_pts)
 
@@ -681,7 +852,7 @@ def main():
     }
     subject_pts = {k: (label, points(objs)) for k, (label, objs) in subjects.items()}
     # The propeller discs, whichever way the blades point.
-    for name, (eng, prop, parts) in engines.items():
+    for name, (eng, prop, parts, outline) in engines.items():
         m = prop.matrix_world
         subject_pts['engines'][1].extend(m @ Vector((PROP_R * math.cos(i * math.pi / 16), 0, PROP_R * math.sin(i * math.pi / 16)))
                                          for i in range(32))
@@ -777,7 +948,7 @@ def main():
         blade_alpha.keyframe_insert('default_value', frame=f)
     blades_off = next(f for f in range(de['first'], de['last'] + 2) if blade_fade(f) <= 0.0)
 
-    for k, (name, (eng, prop, parts)) in enumerate(engines.items()):
+    for k, (name, (eng, prop, parts, outline)) in enumerate(engines.items()):
         rest = eng.location.copy()
         spinner = bpy.data.objects[f'disc_{name}']
         blades = [o for o in parts if o.name == f'prop_{name}_blades']
@@ -811,6 +982,71 @@ def main():
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
 
+    # Drawn and real (#28): each group's material fades in over the second half of the move into
+    # the stop where it is built, and its lines fade out. The flight deck is left out of the
+    # general drawings at A and B (Robert, 2026-12-07): its lines fade in over the first part of
+    # the push in, before it is built at C. The engines are built as they slide down, and their
+    # drawn outlines fade as they land in them. Hidden edges belong to the general drawings at A
+    # and B: they fade out over the first half of the push in, so from C on no dashed line is
+    # drawn over the built parts and the scene.
+    bc = fr['structure-systems']
+
+    def hidden_share(f):
+        if f < bc['first']:
+            return 1.0
+        if f > bc['last']:
+            return 0.0
+        return 1 - smooth(progress('structure-systems', f) / 0.5)
+
+    def schedule(group):
+        """The group's (built, lines, hidden lines) at each frame of the route, 0 to 1."""
+        into = next(m for m in move_ranges if m['to'] == BUILD[group] and m['name'] != 'return')
+        out = {}
+        for f in range(1, route_end + 1):
+            if f < into['first']:
+                t = 0.0
+            elif f > into['last']:
+                t = 1.0
+            else:
+                t = progress(into['name'], f)
+            if group == 'engines':
+                built, drawn = smooth(t / 0.3), 1 - smooth((t - 0.4) / 0.2)
+            else:
+                built = smooth((t - 0.5) / 0.5)
+                drawn = 1 - built
+            if group == 'systems':
+                drawn *= smooth((t - 0.05) / 0.35)
+            out[f] = (built, drawn, drawn * hidden_share(f))
+        return out
+
+    def key_value(socket, f, v):
+        socket.default_value = v
+        socket.keyframe_insert('default_value', frame=f)
+
+    def key_alpha(group, f, drawn, hidden):
+        for style in styles[group]:
+            style.alpha = hidden * HIDDEN_ALPHA if style.use_dashed_line else drawn
+            style.keyframe_insert('alpha', frame=f)
+
+    built_sockets = {g: [bpy.data.materials[name].node_tree.nodes['built'].outputs[0]
+                         for name, owner in owners.items() if owner == g] for g in BUILD}
+    for g in BUILD:
+        plan = schedule(g)
+        for f, now in plan.items():
+            if f > 1 and plan[f - 1] == now and plan.get(f + 1) == now:
+                continue  # only the frames where it changes, and either side of them
+            for socket in built_sockets[g]:
+                key_value(socket, f, now[0])
+            key_alpha(g, f, now[1], now[2])
+    # The drawn engines go once they are built: they would only add clear layers.
+    landed = next(f for f, (_, drawn, _) in schedule('engines').items() if f > de['first'] and drawn <= 0.0)
+    for name, (eng, prop, parts, outline) in engines.items():
+        key_visible(outline, 1, True)
+        key_visible(outline, landed, False)
+    # Nothing is drawn from then on, so go_to() turns Freestyle off, saving its time on every
+    # later frame (it cannot be animated).
+    sc['lines_until'] = landed
+
     # Surroundings: none at A and B; the workshop late in the push in to C, the hangar halfway from
     # D to E, the runway halfway from E to F.
     bc, ef = fr['structure-systems'], fr['engines-complete']
@@ -823,6 +1059,12 @@ def main():
         key_visible(groups[name], on, True)
         if off:
             key_visible(groups[name], off, False)
+    # The blueprint blue the camera sees gives way to the workshop as it appears (a hard cut, as
+    # the surroundings' are in the blockout; #33 fades them).
+    blueprint = sc.world.node_tree.nodes['blueprint'].outputs[0]
+    key_value(blueprint, 1, 1.0)
+    key_value(blueprint, workshop_on - 1, 1.0)
+    key_value(blueprint, workshop_on, 0.0)
     # Each loop in its stop's surroundings: the hangar at E, the runway at F.
     for lp in loop_ranges:
         for name in ('hangar', 'runway'):
@@ -926,7 +1168,7 @@ def main():
         stills = os.path.join(a.out, 'stills')
         os.makedirs(stills, exist_ok=True)
         for stop in a.stops:
-            sc.frame_set(stop_frame[stop])
+            go_to(sc, stop_frame[stop])
             sc.render.filepath = os.path.join(stills, f'{stop}.png')
             bpy.ops.render.render(write_still=True)
             print(f'wrote {sc.render.filepath}')
@@ -935,7 +1177,7 @@ def main():
         write_frames(sc, a, stop_frame, fr, loop_ranges)
 
     if a.save:
-        sc.frame_set(1)
+        go_to(sc, 1)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
 
 
@@ -956,10 +1198,11 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
     def size(width):
         sc.render.resolution_x = width
         sc.render.resolution_y = round(width / ASPECT / 2) * 2
+        line_scale(sc)
 
     def render(frame, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        sc.frame_set(frame)
+        go_to(sc, frame)
         sc.render.filepath = path
         bpy.ops.render.render(write_still=True)
         print(f'wrote {path}')

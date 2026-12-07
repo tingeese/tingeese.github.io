@@ -80,10 +80,15 @@ Robert writes the real copy.
 
 - **Drawn and real:** a part that is not yet built appears as white lines. A part that is built
   appears as rendered material. Both come from the same model. The build starts at B: the frames
-  and truss are rendered material there, not lines (Robert, 2026-12-06, issue #13).
+  and truss are rendered material there, not lines (Robert, 2026-12-06, issue #13). The landing
+  gear is built at D, with the skin. On the way into the stop where a part is built, its material
+  fades in and its lines fade out. The general drawings at A and B show hidden edges as dashed
+  lines, and leave out detail such as the flight deck (Robert, 2026-12-07, issue #28).
 - **Blue and grid:** these are layers over the view, not a sheet in the scene. They feather out of
   the scene box as the aircraft is built, at separate speeds. By F, a band of a few tens of pixels
-  of blue remains inside the box's edge and the rest shows the scene.
+  of blue remains inside the box's edge and the rest shows the scene. At A and B the frames
+  themselves are blueprint blue behind the lines, so the blue layer does not cover the lines
+  there (Robert, 2026-12-07, issue #28).
 - **Dimension lines and view labels:** they appear when the camera rests at A and B and fade when it
   moves.
 - **Surroundings** (Robert, 2026-12-06):
