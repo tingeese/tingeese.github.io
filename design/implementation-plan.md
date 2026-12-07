@@ -759,13 +759,42 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   leather on the wheels' rims; polished metal hubs; red paint on the crank and mixture lever;
   fabric on the seats; steel cables. Every part varies a little, as the structure does (#65).
 - **Light.** The flight deck is lit through its glazing, by the scene's light. If stills show it
-  too dark, the structure's lights (#65) are extended to it. #33 owns the
+  too dark, the structure's lights (#65) are extended to it, as they were (below). #33 owns the
   scene's lighting and may replace them.
 - **How it is built** (Robert's suggestion, 2026-12-07). Each component is a module of its own in
   `blender/flight_deck/`, which `aircraft.py` imports, so separate agents can build them in
   parallel and test-render each on its own before they are combined in the scene. One shared
   module holds the flight deck's layout (the panel's plane, the floor, the seats' and columns'
   places), written first, so the parts fit together.
+- **What the build settled** (Claude, 2026-12-07, for Robert's review of the stills):
+  - **Camera C** stands at (0, 1.74, 2.50), looking at (0, 2.984, 2.378), 5.6° below level, with
+    a 14 mm lens (104° across): laid over the photograph at C, the wheels, the panel, the pedals,
+    the switch box, the crank and the hatch's placards fall where the photograph has them, so it
+    was left there (`layout.py`). The panel's box in the safe-box report is [445, 450, 995, 618].
+  - **The nose reshape** (Task 11): the windscreen's sill on the centreline at y 3.42, z 2.50, its
+    head at y 3.22, z 3.00, its corners 0.10 m aft of the centre post in a V; the side windows'
+    rear posts at y 2.45 and sills at z 2.26; the nose's top lowered to 2.40 at y 4.00 and 2.47 at
+    y 3.55 (from 2.56 and 2.80); the roof glazed from the windscreen's head back to the wing's
+    leading edge. The nose art moves down under the side windows, to z 1.66 to 2.20.
+  - **The bulkheads.** The bulkhead behind the seats is a sheet on the light frame at y 1.483, a
+    third of the way from frame 1.80 to frame 0.85, with a doorway 0.56 m wide up to 2.72 m above
+    the floor's top and two holes for the ailerons' cables. The forward bulkhead, which the rudder
+    pedals' cross tubes bear on, is at y 3.15 (`FIREWALL_Y`), up to the panel's foot.
+  - **The deck pulleys** under the flight deck's floor beams are 0.032 m in radius, not #66's
+    0.045, and hang 0.038 m below the beams, so their rims clear both the beams and the reshaped
+    bottom skin; the cables' route reads each pulley's own radius.
+  - **The handwheel overhead** is 0.18 m across: at 0.22 m, under this fuselage's lower roof, it
+    looked half as large again as the photograph's.
+  - **The flight deck's screws** are painted with what they are driven into, black on the panel
+    and switch box and grey on the hood and pedestal, as in the photograph, and bare elsewhere.
+  - **The light.** The scene's light through the glazing alone left C dim, so the structure's key
+    and sky lights (#65) light the flight deck too; the rim light, which would reach it only
+    through the cabin's still-clear skin, does not. They go over the move from C to D, as before.
+  - **Render times** on Robert's machine (Apple GPU, Metal), with the lines composited: the
+    stills at 1280 px and 64 samples take 15 s at A, 93 s at B, 38 s at C, 61 s at D and 7 to 9 s
+    at E, F and the contact; C at 2560 px and 128 samples takes 2 min 40 s; frames of the push in
+    at 1280 px 43 to 53 s, of the move from C to D 68 to 71 s. Building the scene takes 5 s, and
+    drawing the faces, when they are stale, 1.5 min.
 - **Review.** Robert reviews stills of C, of the push in from B, and of the move to D, with
   close-ups of the panel and a sheet of the faces, before the PR. The safe-box report passes at
   every stop.
