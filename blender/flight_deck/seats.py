@@ -42,7 +42,7 @@ from aircraft import BOLT, FIREWALL_Y, LEDGE, SKIN_GAP, Nodes, frame_ys, inset_r
 from .controls import Mesh
 from . import controls, pedals
 from .layout import BULKHEAD_Y, COLUMN_FOOT, CORNER_POST, FLOOR_Z, PEDESTAL, SEAT, SEAT_W, SILL_LEDGE
-from .materials import finish
+from .materials import FINISHES, finish
 from .pedals import sweep
 
 # ---------------------------------------------------------------------------------------------
@@ -198,7 +198,8 @@ def floor_material():
     seams, which are in the object's own (airframe) coordinates."""
     def make():
         m = bpy.data.materials.new('floor plate')
-        m.diffuse_color = (0.30, 0.32, 0.33, 1)
+        grey = FINISHES['grey_paint'][0]  # the flight deck's grey paint
+        m.diffuse_color = (*grey, 1)
         m.use_nodes = True
         nt = m.node_tree
         n = Nodes(nt)
@@ -206,7 +207,7 @@ def floor_material():
         member = n.new('ShaderNodeAttribute', attribute_name='member', attribute_type='GEOMETRY').outputs['Fac']
         rnd = n.new('ShaderNodeObjectInfo').outputs['Random']
         vary = n.math('SUBTRACT', n.math('FRACT', n.math('ADD', member, rnd)), 0.5)
-        paint = n.scale((0.30, 0.32, 0.33, 1), n.math('ADD', 1.0, n.math('MULTIPLY', vary, 0.16)))
+        paint = n.scale((*grey, 1), n.math('ADD', 1.0, n.math('MULTIPLY', vary, 0.16)))
         pos = n.new('ShaderNodeSeparateXYZ', ((0, n.new('ShaderNodeTexCoord').outputs['Object']),))
         x, y = pos.outputs[0], pos.outputs[1]
         ax = n.math('ABSOLUTE', x)

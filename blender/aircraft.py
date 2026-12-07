@@ -2711,8 +2711,7 @@ def brackets(coll, mat, fibre, fast, parent):
 # linear; aluminium reflects about 0.91 of the light, dulled here by its oxide film and its use.
 METAL = (0.58, 0.59, 0.60)  # bare duralumin, a little darker than the skin
 OXIDE = (0.50, 0.50, 0.49)  # its dull grey-white oxide, where it has weathered
-PAINT = (0.29, 0.31, 0.33)  # the flight deck's paint (#30): the photograph's light blue-grey, as grey_paint's
-PAINT_ROUGH = 0.44  # satin
+PAINT_ROUGH = 0.44  # the flight deck's paint (#30) on the structure: satin; its colour is deck_paint()'s
 HANDS = (1.75, 2.55)  # metres up the airframe where hands touch the cabin walls: waist to head
 FEET = (1.20, 1.45)  # and where feet and tools touch, along the floor
 
@@ -2788,10 +2787,11 @@ def structure_material():
     their bevel modifiers (bevelled()).
 
     Forward of the bulkhead behind the flight deck's seats (#30) the structure is painted, as the
-    reference photograph's is: the light blue-grey satin of the flight deck's grey paint (PAINT),
-    worn through to the metal here and there along the edges. The paint is chosen by position, so a
-    member through the bulkhead is painted only forward of it."""
+    reference photograph's is: the light blue-grey satin of the flight deck's grey paint
+    (deck_paint()), worn through to the metal here and there along the edges. The paint is chosen
+    by position, so a member through the bulkhead is painted only forward of it."""
     from flight_deck.layout import BULKHEAD_Y  # here, not at the top: it imports from this module
+    paint_rgb = deck_paint()
     m = bpy.data.materials.new('structure')
     m.diffuse_color = (*METAL, 1)
     m.use_nodes = True
@@ -2855,7 +2855,7 @@ def structure_material():
     paint_shade = n.math('SUBTRACT', n.math('ADD', 0.94, n.math('ADD', n.math('MULTIPLY', member, 0.08),
                                                                  n.math('MULTIPLY', tone, 0.05))),
                          n.math('MULTIPLY', joint, 0.30))
-    colour = n.mix(colour, n.scale((*PAINT, 1), paint_shade), paint)
+    colour = n.mix(colour, n.scale((*paint_rgb, 1), paint_shade), paint)
     rough = n.mix(rough, n.math('ADD', PAINT_ROUGH - 0.03, n.math('MULTIPLY', member, 0.06)), paint)
     metallic = n.mix(metallic, 0.0, paint)
     anisotropic = n.mix(anisotropic, 0.0, paint)
@@ -2891,14 +2891,23 @@ def fastener_material(name, rgb, rough, metallic=1.0):
 # painted over with the part where it is painted, as the reference photograph's are, black on the
 # panel and the switch box, grey on the hood and the pedestal, and bare metal elsewhere. Their
 # materials are the flight deck's own, so they fade in with it over the push in; the structure's
-# fastener materials are opaque from B. (finish: (base colour, roughness, metallic))
+# fastener materials are opaque from B. (finish: (base colour, roughness, metallic); a colour of
+# None is the flight deck's grey paint, deck_paint())
 DECK_FASTENER_FINISHES = {
     'black': ((0.026, 0.026, 0.027), 0.40, 0.0),
-    'grey': ((0.30, 0.32, 0.33), 0.42, 0.0),
+    'grey': (None, 0.42, 0.0),
     'bare': None,  # the structure's: duralumin rivets, cadmium-plated bolts and nuts
 }
 DECK_FASTENER_PAINT = {'black paint': 'black', 'black paint worn': 'black', 'rubber': 'black', 'grey paint': 'grey'}
 DECK_FASTENER_REACH = 0.01  # metres: a fastener further than this from every surface is bare
+
+
+def deck_paint():
+    """The flight deck's grey paint's colour (linear), from its materials (flight_deck.materials,
+    grey_paint): the one source for the hood, the pedestal, the floor, the painted structure and
+    the screws in them."""
+    from flight_deck.materials import FINISHES  # here, not at the top: it imports from this module
+    return FINISHES['grey_paint'][0]
 
 
 def deck_fasteners(fast, coll, objs, parent):
@@ -2935,7 +2944,7 @@ def deck_fasteners(fast, coll, objs, parent):
             plated = fastener_material('flight deck cadmium plate', (0.66, 0.64, 0.58), 0.34)
             mats = {'rivets': fastener_material('flight deck rivet', (0.62, 0.62, 0.62), 0.36), 'bolts': plated, 'nuts': plated}
         else:
-            painted = fastener_material(f'flight deck {f} screw', spec[0], spec[1], metallic=spec[2])
+            painted = fastener_material(f'flight deck {f} screw', spec[0] or deck_paint(), spec[1], metallic=spec[2])
             mats = dict.fromkeys(('rivets', 'bolts', 'nuts'), painted)
         out += fastener_objects(sets[f], coll, mats, parent, f'flight_deck_{f}')
     return out
@@ -3499,7 +3508,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
     fasteners = collection('fasteners', groups['structure'])
     bare, painted = painted_fasteners(fast)
     fastener_objects(bare, fasteners, finishes, att)
-    paint = fastener_material('painted rivet', PAINT, PAINT_ROUGH, metallic=0.0)
+    paint = fastener_material('painted rivet', deck_paint(), PAINT_ROUGH, metallic=0.0)
     fastener_objects(painted, fasteners, dict.fromkeys(('rivets', 'bolts', 'nuts'), paint), att, 'structure_painted')
     lit = structure_lights(groups['structure'])
 
