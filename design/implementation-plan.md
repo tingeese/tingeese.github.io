@@ -410,7 +410,11 @@ is in `blender/aircraft.py`.
 - **The outer shapes are corrected to the photos here** (Claude's call): the fuselage's flat sides,
   flat floor and arched roof, its taper in plan and elevation to the tail, the windscreen and nose;
   the thick wing, a rectangular centre section on the cabin roof with outer panels that taper in
-  chord and depth; the tailplane and fin outlines with their elevators and rudder. The structure
+  chord and depth; the tail as the cutaways and the Wylam plan draw it (Robert, 2026-12-07): a
+  square tailplane with full-span elevators, a fin with a swept leading edge and a flat top, and a
+  large rudder with a straight trailing edge and a flat top, a horn balance reaching forward over
+  the fin, and running down below the tailplane behind the end of the fuselage. The rear
+  fuselage's top passes just under the tailplane, which sits on it. The structure
   has to fit inside the skin, and the drawings at A and B are mostly these outlines. #31 corrugates
   the skin over the same shapes.
 - **What the structure is.** Heavy box sections, spaced widely, as the cutaways show them
@@ -435,8 +439,9 @@ is in `blender/aircraft.py`.
     2026-12-07), between the second and third spars. The spars and ribs round the bay are its
     walls, lined with sheet, and its door in the underside, framed and braced corner to corner, is
     shown closed, as the cabin door is.
-  - Tail: the tailplane and fin built the same way, with two spars each, and the elevators and
-    rudder as framed surfaces behind them.
+  - Tail: the tailplane and fin with two spars each and ribs, in box section. The elevators and
+    rudder are framed by a flat strip set in from their outlines, with ribs across, so the
+    rudder's hinge edge stays straight and its frame steps round the horn (Robert, 2026-12-07).
   - Material: bare aluminium alloy, a little darker and less glossy than the skin.
 - **The structure is left out of the drawing at A** (Claude's call), as the flight deck is: the
   whole lattice as dashed hidden lines through the skin would bury the general drawing. It is

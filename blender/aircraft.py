@@ -498,8 +498,8 @@ FUSELAGE = [
     (-1.75, 0.81, 0.70, 1.25, 3.05, 0.0),
     (-3.40, 0.77, 0.65, 1.36, 3.03, 0.12),
     (-5.60, 0.60, 0.48, 1.74, 2.99, 0.15),
-    (-8.00, 0.36, 0.27, 2.24, 2.95, 0.12),
-    (-9.78, 0.08, 0.06, 2.68, 2.90, 0.03),
+    (-8.00, 0.36, 0.27, 2.24, 2.78, 0.10),  # the top passes just under the tailplane
+    (-9.78, 0.08, 0.06, 2.62, 2.84, 0.03),
 ]
 CHAMFER = 0.07  # the floor's corners
 SILL, HEAD = 0.45, 0.80  # the cabin windows' sill and head, as shares of the side's height
@@ -521,13 +521,23 @@ DIHEDRAL = math.radians(2.5)  # of the outer panels' underside
 STRAIGHT = 0.20  # the chord share kept straight across the span; the taper is either side of it
 TIP_ROUND = 0.95  # metres over which the tips round off in plan
 
-# Tail: (leading edge y, root chord, tip chord, half span or height, thickness share)
-TAILPLANE = (-8.15, 1.30, 0.95, 2.85, 0.09)
-ELEVATOR = (0.62, 0.55)  # chord at root and tip, behind the tailplane
-FIN = (-8.35, 1.40, 0.85, 1.45, 0.09)
-RUDDER = (0.60, 0.50)
-TAIL_GAP = 0.03  # between a fixed surface and its control surface
-TAIL_Z = 2.92  # the tailplane's underside, on the top of the rear fuselage
+# Tail: each surface's outline in plan, as (along, y) corners, `along` being metres out from the
+# root (the tailplane's centreline, the fin's root on the tailplane), with the radius each corner
+# is rounded to. Fitted to the cutaways and the Wylam plan (Robert, 2026-12-07): a square
+# tailplane with full-span elevators; a fin with a swept leading edge and a flat top; a large
+# rudder with a straight trailing edge and a flat top, a horn balance reaching forward over the
+# fin, and running down below the tailplane behind the end of the fuselage.
+TAIL_OUTLINES = {
+    ('tailplane', False): [((0.0, -8.15), 0), ((2.85, -8.15), 0.30), ((2.85, -9.45), 0), ((0.0, -9.45), 0)],
+    ('tailplane', True): [((0.12, -9.48), 0), ((2.85, -9.48), 0), ((2.85, -10.10), 0.25), ((0.12, -10.10), 0)],
+    ('fin', False): [((0.0, -8.35), 0), ((1.30, -9.20), 0.12), ((1.30, -9.75), 0), ((0.0, -9.75), 0)],
+    ('fin', True): [((-0.45, -9.78), 0), ((1.33, -9.78), 0), ((1.33, -9.25), 0), ((1.56, -9.25), 0.10),
+                    ((1.56, -10.45), 0.18), ((-0.30, -10.45), 0.20), ((-0.45, -10.25), 0)],
+}
+TAIL_THICK = 0.09  # the fixed surfaces' depth, as a share of their chord
+CONTROL_DEPTH = {'tailplane': 0.07, 'fin': 0.08}  # the elevators' and rudder's depth at the hinge
+TAIL_Z = 2.89  # the tailplane's underside, on the top of the rear fuselage
+TAIL_ROOT = TAIL_Z + 0.5 * TAIL_THICK * 1.30  # the tailplane's mid-depth at its root: the fin's root
 
 
 def pchip(xs, ys):
@@ -713,10 +723,13 @@ def loft(name, sections, coll, mat, parent=None, smooth=True, close_ends=True):
             k = (j + 1) % n
             bm.faces.new((a[j], a[k], b[k], b[j]))
     if close_ends:
-        bm.faces.new(rings[0])
-        bm.faces.new(list(reversed(rings[-1])))
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # The faces are built in one order round every ring, so they all face the same way; turn them
+    # all outward if they face in. (Recalculating normals can flip a region of a thin surface.)
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -749,63 +762,129 @@ def wing_mesh(coll, mat, parent):
 
 
 
+def rounded(corners, arc=6):
+    """An outline's points, each corner rounded to its radius: corners are ((u, v), radius)."""
+    pts = [Vector(c) for c, _ in corners]
+    out = []
+    n = len(pts)
+    for i, (_, r) in enumerate(corners):
+        p, prev, nxt = pts[i], pts[i - 1], pts[(i + 1) % n]
+        if not r:
+            out.append(p)
+            continue
+        u1, u2 = (prev - p).normalized(), (nxt - p).normalized()
+        half = math.acos(max(-1.0, min(1.0, u1.dot(u2)))) / 2
+        d = r / math.tan(half)
+        centre = p + (u1 + u2).normalized() * r / math.sin(half)
+        a0, a1 = p + u1 * d - centre, p + u2 * d - centre
+        t0, t1 = math.atan2(a0.y, a0.x), math.atan2(a1.y, a1.x)
+        sweep = (t1 - t0 + math.pi) % (2 * math.pi) - math.pi
+        out += [centre + Vector((math.cos(t0 + sweep * k / arc), math.sin(t0 + sweep * k / arc))) * r for k in range(arc + 1)]
+    return out
+
+
+_tail_outlines = {k: rounded(v) for k, v in TAIL_OUTLINES.items()}
+
+
+def tail_span(kind, control=False):
+    """The range of `along` a tail surface covers."""
+    us = [p.x for p in _tail_outlines[(kind, control)]]
+    return min(us), max(us)
+
+
+def crossings(pts, u):
+    """The v of every point where a closed outline of (u, v) points crosses u."""
+    vs = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        if (p.x - u) * (q.x - u) <= 0 and p.x != q.x:
+            vs.append(lerp(p.y, q.y, (u - p.x) / (q.x - p.x)))
+    return vs
+
+
+def tail_chord(kind, control, along):
+    """Where a tail surface's outline crosses `along`: its front and back y."""
+    lo, hi = tail_span(kind, control)
+    ys = crossings(_tail_outlines[(kind, control)], min(max(along, lo + 0.004), hi - 0.004))
+    return max(ys), min(ys)
+
+
+def inset_outline(pts, d):
+    """A closed outline of (u, v) points moved in by d, each point along its corner's bisector."""
+    area = sum(p.x * q.y - q.x * p.y for p, q in zip(pts, pts[1:] + pts[:1]))
+    turn = 1 if area > 0 else -1  # which side is inside
+    out = []
+    n = len(pts)
+    for i in range(n):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % n]
+        normals = []
+        for e in (p1 - p0, p2 - p1):
+            if e.length > 1e-9:
+                normals.append(Vector((-e.y, e.x)).normalized() * turn)
+        m = (normals[0] + normals[-1]).normalized()
+        out.append(p1 + m * d / max(0.35, m.dot(normals[-1])))
+    return out
+
+
+_widest_chords = {}
+
+
+def _widest(kind):
+    """The widest chord of the elevator or rudder."""
+    if kind not in _widest_chords:
+        lo, hi = tail_span(kind, True)
+        _widest_chords[kind] = max(f - b for f, b in (tail_chord(kind, True, lerp(lo, hi, i / 40)) for i in range(41)))
+    return _widest_chords[kind]
+
+
 def tail_point(kind, along, share, surface, control=False):
     """A point on the tailplane or the fin, `along` metres out from the root, at chord share and
     surface as wing_point. With control, on the elevator or rudder behind it instead, whose shares
-    run from its hinge back."""
-    spec, ctrl = (TAILPLANE, ELEVATOR) if kind == 'tailplane' else (FIN, RUDDER)
-    le, c0, c1, half, tk = spec
-    t = min(along / half, 1.0)
-    k = 1.0  # the tip rounds off over the last 30%
-    if t > 0.7:
-        u = (t - 0.7) / 0.3
-        k = max(0.12, math.sqrt(max(0.0, 1 - u * u)))
-    hinge = le - c0  # the hinge line is square to the root; the leading edge sweeps back
-    depth = tk * c0 * (1 - 0.35 * t) * max(k, 0.35)
+    run from its hinge back; a control surface is thickest at its hinge and thins to its edge."""
+    front, back = tail_chord(kind, control, along)
+    c = front - back
     if control:
-        c = lerp(ctrl[0], ctrl[1], t) * k
-        y0 = hinge - TAIL_GAP
-        half_depth = 0.5 * depth * 0.8 * (1 - 0.92 * share)  # thickest at the hinge, thin at the edge
+        widest = _widest(kind)
+        half_depth = 0.5 * CONTROL_DEPTH[kind] * (1 - 0.9 * share) * min(1.0, math.sqrt(c / widest))
     else:
-        c = lerp(c0, c1, t) * k
-        y0 = hinge + c
-        half_depth = 0.5 * depth * _naca(share)
+        half_depth = 0.5 * TAIL_THICK * c * _naca(share)
     if surface == 'upper':
         off = half_depth
     elif surface == 'lower':
         off = -half_depth
     else:
         off = (2 * surface - 1) * half_depth
-    y = y0 - share * c
-    root = TAIL_Z + 0.5 * tk * TAILPLANE[1]  # the tailplane's mid-depth at its root
+    y = front - share * c
     if kind == 'tailplane':
-        return Vector((along, y, root + off))
-    return Vector((off, y, root + along))
+        return Vector((along, y, TAIL_ROOT + off))
+    return Vector((off, y, TAIL_ROOT + along))
 
 
-def tail_stations(half):
-    xs = [half * i / 6 for i in range(5)]
-    xs += [half * (0.7 + 0.3 * math.sin(math.pi / 2 * i / 6)) for i in range(1, 7)]
-    return sorted(set(round(x, 4) for x in xs))
+def tail_stations(kind, control):
+    """Positions of a tail surface's sections: evenly across it, and just either side of its
+    outline's corners, so a step such as the rudder's horn is sharp."""
+    lo, hi = tail_span(kind, control)
+    us = [lerp(lo, hi, i / 24) for i in range(25)]
+    us += [p.x + e for p in _tail_outlines[(kind, control)] for e in (-0.004, 0.004)]
+    return sorted(set(round(min(max(u, lo + 0.004), hi - 0.004), 4) for u in us))
 
 
 def tail_meshes(coll, mat, parent):
     """The tailplane and fin, and the elevators (one each side of the rudder) and the rudder."""
     out = []
     for kind, control in (('tailplane', False), ('tailplane', True), ('fin', False), ('fin', True)):
-        half = (TAILPLANE if kind == 'tailplane' else FIN)[3]
-        xs = tail_stations(half)
+        xs = tail_stations(kind, control)
         if kind == 'tailplane' and control:  # either side of the rudder
-            xs = [x for x in xs if x > 0.12] or xs
-            xs = [0.12] + xs
             sides = (('elevator_left', -1), ('elevator_right', 1))
         elif kind == 'tailplane':
-            xs = [-x for x in reversed(xs) if x > 0] + xs
+            xs = [-x for x in reversed(xs)] + xs
             sides = (('tailplane', 1),)
         else:
             sides = (('rudder' if control else 'fin', 1),)
         for name, sign in sides:
-            rings = [airfoil_ring(lambda s, f, x=x: _mirror(tail_point(kind, abs(x), s, f, control), sign * x)) for x in xs]
+            if kind == 'tailplane':  # x across the span, mirrored to port
+                rings = [airfoil_ring(lambda s, f, x=x: _mirror(tail_point(kind, abs(x), s, f, control), sign * x)) for x in xs]
+            else:  # the fin's height, which runs below its root for the rudder: never mirrored
+                rings = [airfoil_ring(lambda s, f, x=x: tail_point(kind, x, s, f, control)) for x in xs]
             if sign < 0:
                 rings.reverse()
             out.append(loft(name, rings, coll, mat, parent))
@@ -835,7 +914,7 @@ SPAR_CHORD, SPAR_WEB = 0.060, 0.035  # the spars' chords and their posts and dia
 SPAR_BAY = 0.90  # the spars' bays along the span
 RIB_CAP, RIB_WEB = (0.040, 0.030), 0.025  # a rib's caps (across, deep) and web
 EDGE = 0.035  # the leading- and trailing-edge members
-TAIL_BOX = 0.024
+TAIL_BOX = 0.018
 
 
 def channel(w, d, t):
@@ -862,10 +941,16 @@ def members(name, lines, profile, coll, mat, parent=None, extend=0.0):
     """One mesh of members: profile swept along each line. A line is (a, b) or (a, b, towards):
     the profile's v axis points towards `towards` (a point), else up. Each member is its own closed
     shell, its ends capped; extend lengthens each at both ends, so a run of members bending
-    through its joints shows no gaps there."""
+    through its joints shows no gaps there. A member given twice is built once: two in the same
+    place render dark."""
     bm = bmesh.new()
+    seen = set()
     for line in lines:
         a, b = Vector(line[0]), Vector(line[1])
+        key = frozenset((tuple(round(c, 4) for c in a), tuple(round(c, 4) for c in b)))
+        if key in seen:
+            continue
+        seen.add(key)
         d = b - a
         if d.length < 1e-4:
             continue
@@ -1223,10 +1308,9 @@ def wing_structure(coll, mat, parent):
 def tail_structure(coll, mat, parent):
     """The tailplane and fin: two spars each, ribs, and a frame round each elevator and the
     rudder with its own ribs."""
-    lines = []
+    lines, strips = [], []
     inset = TAIL_BOX * 0.71 + 0.004  # half the box's diagonal, whichever way it turns
     for kind in ('tailplane', 'fin'):
-        half = (TAILPLANE if kind == 'tailplane' else FIN)[3]
         signs = (-1, 1) if kind == 'tailplane' else (1,)
         for sign in signs:
             def at(along, share, surface, control=False):
@@ -1238,24 +1322,39 @@ def tail_structure(coll, mat, parent):
                     p = mid + d.normalized() * max(0.0, d.length - inset) if d.length > 1e-6 else mid
                 return p
             m = 5
-            alongs = [half * 0.80 * i / m for i in range(m + 1)]
-            for s in (0.25, 0.90):
+            lo, hi = tail_span(kind)
+            if kind == 'fin':  # the fin's structure starts above the tailplane, which it sits in
+                lo += 0.5 * TAIL_THICK * 1.30 + inset
+            alongs = [lerp(lo, hi - 0.25, i / m) for i in range(m + 1)]
+            for s in (0.25, 0.70):  # the rear spar where the surface is still deep enough
                 c, w = lattice([at(a, s, 'upper') for a in alongs], [at(a, s, 'lower') for a in alongs])
                 lines += c + w
-            shares = (0.08, 0.25, 0.6, 0.90)
+            shares = (0.08, 0.25, 0.48, 0.70)
             for a in alongs[::2]:
                 row_u = [at(a, s, 'upper') for s in shares]
                 row_l = [at(a, s, 'lower') for s in shares]
                 lines += [(row_u[j], row_u[j + 1]) for j in range(3)] + [(row_l[j], row_l[j + 1]) for j in range(3)]
                 lines += [(row_u[j], row_l[j]) for j in range(4)]
-            # The control surface: a frame round it, and ribs.
-            lo = 0.16 if kind == 'tailplane' else 0.03
-            c_alongs = [lo + (half * 0.80 - lo) * i / m for i in range(m + 1)]
-            hinge = [at(a, 0.06, 0.5, True) for a in c_alongs]
-            trail = [at(a, 0.75, 0.5, True) for a in c_alongs]
-            lines += [(hinge[i], hinge[i + 1]) for i in range(m)] + [(trail[i], trail[i + 1]) for i in range(m)]
-            lines += [(hinge[i], trail[i]) for i in range(m + 1)]
-    return [members('tail_structure', lines, square(TAIL_BOX), coll, mat, parent)]
+            # The control surface: a frame following its outline, set in from it, so its hinge edge
+            # stays straight and it steps round the rudder's horn; and ribs across. Flat strips in
+            # the surface's mid-plane, which fit its thin trailing edge.
+            outline = inset_outline(_tail_outlines[(kind, True)], 0.06)
+
+            def mid(u, v):
+                return _mirror(Vector((u, v, TAIL_ROOT)) if kind == 'tailplane' else Vector((0, v, TAIL_ROOT + u)), sign)
+            across = _mirror(Vector((1, 0, 0)) if kind == 'tailplane' else Vector((0, 0, 1)), sign)
+            ring = [mid(p.x, p.y) for p in outline]
+            centre = sum(ring, Vector()) / len(ring)
+            strips += [(ring[i], ring[(i + 1) % len(ring)], centre) for i in range(len(ring))]
+            lo, hi = min(p.x for p in outline), max(p.x for p in outline)
+            for i in range(1, 2 * m):
+                u = lerp(lo, hi, i / (2 * m))
+                vs = crossings(outline, u)
+                if len(vs) >= 2:
+                    a, b = mid(u, max(vs)), mid(u, min(vs))
+                    strips.append((a, b, (a + b) / 2 + across))
+    return [members('tail_structure', lines, square(TAIL_BOX), coll, mat, parent),
+            members('tail_control_frames', strips, rect(0.010, 0.030), coll, mat, parent, extend=0.004)]
 
 
 def structure_material():
