@@ -23,6 +23,11 @@ tailplane slides into, and the tail is mounted as on the real 5-AT-B (tail post,
 jack, struts and wires); runs of members are swept as single bent sections. The design is in the
 plan's "The tail's mounting and the frames' bends (#68)".
 
+The structure's fittings (issue #66): rows of rivets along the built-up members, plates riveted
+over the joints, the wing's bolted joints and fittings on the fuselage, and the door hinges,
+latches, pulleys and fairleads, the rivets and bolts as instances. The design is in the plan's
+"The structure's fittings (#66)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -57,7 +62,7 @@ import sys
 import bpy
 import bmesh
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 # --- Frame format (design/implementation-plan.md) -------------------------------------------------
 
@@ -1163,9 +1168,10 @@ def sweep(bm, layers, pts, hints, closed, profile, extend):
             faces.append(f)
     for f in faces:
         f[rnd] = r
+    return frames
 
 
-def members(name, lines, profile, coll, mat, parent=None, extend=0.0, bend=None):
+def members(name, lines, profile, coll, mat, parent=None, extend=0.0, bend=None, rivets=None):
     """One mesh of members: profile swept along each line. A line is (a, b) or (a, b, towards):
     the profile's v axis points towards `towards` (a point), else up. Each member is its own closed
     shell, its ends capped; extend lengthens each at both ends. A member given twice is built
@@ -1174,13 +1180,17 @@ def members(name, lines, profile, coll, mat, parent=None, extend=0.0, bend=None)
 
     With bend, lines that meet end to end are one run (chains()), swept as one shell whose
     corners are rounded to bend metres, as a formed section is bent, rather than straight members
-    overlapping at the joints (#68); extend then lengthens only a run's open ends."""
+    overlapping at the joints (#68); extend then lengthens only a run's open ends.
+
+    With rivets (a Rows), each member or run gets its rows of rivets (#66)."""
     if bend is not None:
         bm = bmesh.new()
         layers = finish_layers(bm)
         for pts, hints, closed in chains(lines):
             pts, hints = rounded_run(pts, hints, closed, bend)
-            sweep(bm, layers, pts, hints, closed, profile, extend)
+            frames = sweep(bm, layers, pts, hints, closed, profile, extend)
+            if rivets:
+                rivets.along(pts, frames, closed)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
@@ -1205,6 +1215,7 @@ def members(name, lines, profile, coll, mat, parent=None, extend=0.0, bend=None)
         if d.length < 1e-4:
             continue
         d.normalize()
+        a0, b0 = a, b
         a, b = a - d * extend, b + d * extend
         if len(line) > 2:
             hint = Vector(line[2]) - (a + b) / 2
@@ -1215,6 +1226,8 @@ def members(name, lines, profile, coll, mat, parent=None, extend=0.0, bend=None)
             up = Vector((1, 0, 0)) - d * d.x
         up.normalize()
         side = d.cross(up)
+        if rivets:
+            rivets.along([a0, b0], [(d, up, side)], False)
         ends = [[bm.verts.new(p + side * u + up * v) for u, v in profile] for p in (a, b)]
         length = (b - a).length
         r = member_random(a, b)
@@ -1272,6 +1285,213 @@ def plates(name, polys, thick, coll, mat, parent=None):
     return bevelled(mesh_object(name, me, coll, mat, parent), thick)
 
 
+# --- Rivets, fittings and brackets (issue #66) -------------------------------------------------------
+# The structure is riveted duralumin (plan, "The structure's fittings (#66)"): rows of rivets along
+# its built-up members, plates riveted over its joints, and fittings and brackets bolted on. Sizes
+# are those of the period's aircraft practice, fitted by eye: round-headed rivets of 3/16 and 5/32
+# in (Robert found smaller ones too small, 2026-12-07), bolts of 1/4 in on brackets and 1/2 in at the wing's joints.
+
+RIVET = 0.0088  # a heavy member's rivet head across: a 3/16 in rivet's round head
+SMALL_RIVET = 0.0072  # on plates, clips and brackets: a 5/32 in rivet's
+RIVET_PITCH = 0.045  # along a built-up member
+BOLT = 0.012  # a bracket's bolt head across its corners, with its washer under it
+BIG_BOLT = 0.021  # the wing's joint bolts
+GUSSET = 0.003  # the plates' thickness
+
+
+class Fasteners:
+    """Rivets, bolt heads and nuts, gathered as places (where, facing, size) while the structure
+    is built and made at the end as instances (fastener_objects()). A rivet placed within half a
+    head of one already there is the same rivet."""
+
+    def __init__(self):
+        self.kinds = {'rivets': [], 'bolts': [], 'nuts': []}
+        self._cells = {}
+
+    def rivet(self, p, facing, size=SMALL_RIVET):
+        p = Vector(p)
+        cell = tuple(math.floor(c / 0.006) for c in p)
+        near = [q for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)
+                for q in self._cells.get((cell[0] + dx, cell[1] + dy, cell[2] + dz), ())]
+        if any((q - p).length < size * 0.5 for q in near):
+            return
+        self._cells.setdefault(cell, []).append(p)
+        self.kinds['rivets'].append((p, Vector(facing).normalized(), size))
+
+    def bolt(self, head, axis, grip, size=BOLT):
+        """A bolt through grip metres of metal along axis: its head at head, facing back along
+        the axis, and its nut and the end of its thread on the far side."""
+        head, axis = Vector(head), Vector(axis).normalized()
+        self.kinds['bolts'].append((head, -axis, size))
+        self.kinds['nuts'].append((head + axis * grip, axis, size))
+
+
+class Rows:
+    """Rows of rivets along members, for members(): at each place on the profile, (u, v, nu, nv),
+    a rivet facing (nu, nv), every pitch along the member and no nearer its ends than margin; or
+    with ends, only that many at each end, as where a member is riveted into a joint."""
+
+    def __init__(self, fast, places, pitch=RIVET_PITCH, size=RIVET, margin=0.03, ends=None):
+        self.fast, self.places, self.pitch, self.size, self.margin, self.ends = fast, places, pitch, size, margin, ends
+
+    def along(self, pts, frames, closed):
+        """The rivets along a run of points, each line of it with its frame (direction, up, side)
+        as sweep() makes them."""
+        m = len(pts)
+        seg = m if closed else m - 1
+        lengths = [(pts[(i + 1) % m] - pts[i]).length for i in range(seg)]
+        total = sum(lengths)
+        if closed:
+            n = max(1, round(total / self.pitch))
+            at = [total * k / n for k in range(n)]
+        else:
+            usable = total - 2 * self.margin
+            if usable < 0:
+                return
+            if self.ends and 2 * (self.ends - 1) * self.pitch < usable:
+                at = [self.margin + k * self.pitch for k in range(self.ends)]
+                at += [total - s for s in at]
+            else:
+                n = max(1, round(usable / self.pitch))
+                at = [self.margin + usable * k / n for k in range(n + 1)]
+        i, start = 0, 0.0
+        for s in sorted(at):
+            while i < seg - 1 and start + lengths[i] < s:
+                start += lengths[i]
+                i += 1
+            d, up, side = frames[i]
+            p = pts[i] + d * (s - start)
+            for u, v, nu, nv in self.places:
+                self.fast.rivet(p + side * u + up * v, side * nu + up * nv, self.size)
+
+
+def hull(points):
+    """The convex hull of 2D points, anticlockwise (Andrew's monotone chain)."""
+    pts = sorted(set((round(x, 6), round(y, 6)) for x, y in points))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def gusset(node, arms, normal, offset, width, fast, size=SMALL_RIVET):
+    """A plate over a joint, flat on the members' faces: a strip `width` wide along each arm,
+    (direction, reach) in the plate's plane, out to its reach from the node, and the hull round
+    them, set off from the node by offset along normal. Two rows of two rivets along each arm,
+    into the member under it. Returns the plate's outline, for plates()."""
+    n = Vector(normal).normalized()
+    c = Vector(node) + n * offset
+    dirs = []
+    for a, reach in arms:
+        a = Vector(a) - n * Vector(a).dot(n)
+        if a.length < 1e-6:
+            continue
+        a.normalize()
+        if any(a.dot(b) > 0.995 for b, _ in dirs):
+            continue
+        dirs.append((a, reach))
+    e1 = dirs[0][0]
+    e2 = n.cross(e1)
+    corners, face = [], c + n * GUSSET / 2
+    for a, reach in dirs:
+        perp = n.cross(a)
+        for q in (perp * width / 2, -perp * width / 2, a * reach + perp * width / 2, a * reach - perp * width / 2):
+            corners.append((q.dot(e1), q.dot(e2)))
+        for along in (0.45, 0.80):
+            for lat in (-width / 4, width / 4):
+                fast.rivet(face + a * (reach * along) + perp * lat, n, size)
+    return [c + e1 * x + e2 * y for x, y in hull(corners)]
+
+
+def _gn(nt, kind, inputs=None, **props):
+    """A geometry node: inputs by socket name, each a socket or a value."""
+    node = nt.nodes.new(kind)
+    for k, v in props.items():
+        setattr(node, k, v)
+    for name, v in (inputs or {}).items():
+        if isinstance(v, bpy.types.NodeSocket):
+            nt.links.new(v, node.inputs[name])
+        else:
+            node.inputs[name].default_value = v
+    return node
+
+
+def _placed(nt, geometry, z, scale=(1.0, 1.0, 1.0)):
+    return _gn(nt, 'GeometryNodeTransform', {'Geometry': geometry, 'Translation': (0, 0, z), 'Scale': scale}).outputs[0]
+
+
+def _cylinder(nt, vertices, radius, depth, z):
+    """A cylinder standing on z = z, on its axis."""
+    cyl = _gn(nt, 'GeometryNodeMeshCylinder', {'Vertices': vertices, 'Radius': radius, 'Depth': depth}).outputs['Mesh']
+    return _placed(nt, cyl, z + depth / 2)
+
+
+def _prototype(nt, kind):
+    """A fastener a unit across, standing on the origin and facing up z: a rivet's round head; a
+    bolt's hex head on its washer; or a nut on its washer with the end of the thread through it."""
+    if kind == 'rivets':
+        dome = _gn(nt, 'GeometryNodeMeshUVSphere', {'Segments': 10, 'Rings': 6, 'Radius': 0.5}).outputs['Mesh']
+        dome = _placed(nt, dome, 0.0, (1.0, 1.0, 0.62))
+        return _gn(nt, 'GeometryNodeSetShadeSmooth', {'Geometry': dome}).outputs[0]
+    parts = [_cylinder(nt, 20, 0.72, 0.08, 0.0), _cylinder(nt, 6, 0.5, 0.36 if kind == 'bolts' else 0.44, 0.08)]
+    if kind == 'nuts':
+        parts.append(_cylinder(nt, 12, 0.24, 0.22, 0.52))
+    join = _gn(nt, 'GeometryNodeJoinGeometry')
+    for p in reversed(parts):
+        nt.links.new(p, join.inputs[0])
+    return join.outputs[0]
+
+
+FASTENER_TURN = math.radians(360)  # each fastener is turned at random about its axis, up to this
+
+
+def fastener_objects(fast, coll, materials, parent):
+    """Each kind of fastener as one object: a mesh of points with each one's turn and size,
+    whose geometry nodes put an instance of the kind's prototype at each, so the hundreds of
+    thousands of them cost little to build and render."""
+    out = []
+    for kind, places in fast.kinds.items():
+        if not places:
+            continue
+        rng = random.Random(kind)
+        me = bpy.data.meshes.new(kind)
+        me.from_pydata([tuple(p) for p, _, _ in places], [], [])
+        turns, sizes = [], []
+        for _, facing, size in places:
+            q = Vector((0, 0, 1)).rotation_difference(facing) @ Quaternion((0, 0, 1), rng.random() * FASTENER_TURN)
+            turns.extend(q.to_euler('XYZ'))
+            sizes.append(size)
+        me.attributes.new('turn', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', turns)
+        me.attributes.new('size', 'FLOAT', 'POINT').data.foreach_set('value', sizes)
+        mat = materials[kind]
+        o = mesh_object(f'structure_{kind}', me, coll, mat, parent)
+        nt = bpy.data.node_groups.new(f'{kind} instances', 'GeometryNodeTree')
+        nt.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+        nt.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+        source = nt.nodes.new('NodeGroupInput').outputs[0]
+        proto = _gn(nt, 'GeometryNodeSetMaterial', {'Geometry': _prototype(nt, kind), 'Material': mat}).outputs[0]
+        turn = _gn(nt, 'GeometryNodeInputNamedAttribute', {'Name': 'turn'}, data_type='FLOAT_VECTOR').outputs['Attribute']
+        size = _gn(nt, 'GeometryNodeInputNamedAttribute', {'Name': 'size'}, data_type='FLOAT').outputs['Attribute']
+        rotation = _gn(nt, 'FunctionNodeEulerToRotation', {'Euler': turn}).outputs[0]
+        inst = _gn(nt, 'GeometryNodeInstanceOnPoints', {'Points': source, 'Instance': proto, 'Rotation': rotation, 'Scale': size})
+        nt.links.new(inst.outputs[0], nt.nodes.new('NodeGroupOutput').inputs[0])
+        o.modifiers.new('fasteners', 'NODES').node_group = nt
+        out.append(o)
+        print(f'{len(places):7} {kind}')
+    return out
+
+
 def inset_ring(y, gap):
     """The fuselage's section at y, moved in by gap along each corner's bisector, as 3D points."""
     pts, at = fuselage_section(y)
@@ -1290,22 +1510,33 @@ def inset_ring(y, gap):
     return out, at
 
 
-def door_frame(gap, segments=12):
-    """The cabin door's frame on the starboard side wall, set in from the skin by gap, as member
-    lines: straight sides and round top and bottom, and two stiffeners across between the
-    straight sides. Also returns a test of whether a point is inside the opening."""
+def door_shape(gap):
+    """The cabin door's centre y, radius, the z of the centres of its round bottom and top, and
+    a point on the starboard side wall at (y, z), set in from the skin by gap and `deeper`, with
+    the wall's inward direction there."""
     yc = sum(DOOR) / 2
     w, h = DOOR_SIZE
     r = w / 2
     zb = _fus[2](yc)
-    z0 = zb + CHAMFER + DOOR_SILL + r  # the centres of the round bottom and top
+    z0 = zb + CHAMFER + DOOR_SILL + r
     z1 = zb + CHAMFER + DOOR_SILL + h - r
 
     def on_wall(y, z, deeper=0.0):
         hb, ht, zb_, zt, _ = (f(y) for f in _fus)
         slope = (ht - hb) / (zt - zb_)  # the side leans in as it rises
         inward = Vector((-1, 0, slope)).normalized()
-        return fuselage_side(y, z, 1) + inward * (gap + deeper)
+        return fuselage_side(y, z, 1) + inward * (gap + deeper), inward
+    return yc, r, z0, z1, on_wall
+
+
+def door_frame(gap, segments=12):
+    """The cabin door's frame on the starboard side wall, set in from the skin by gap, as member
+    lines: straight sides and round top and bottom, and two stiffeners across between the
+    straight sides. Also returns a test of whether a point is inside the opening."""
+    yc, r, z0, z1, wall = door_shape(gap)
+
+    def on_wall(y, z, deeper=0.0):
+        return wall(y, z, deeper)[0]
     outline = [(yc + r * math.cos(math.pi * i / segments), z1 + r * math.sin(math.pi * i / segments)) for i in range(segments + 1)]
     outline += [(yc - r * math.cos(math.pi * i / segments), z0 - r * math.sin(math.pi * i / segments)) for i in range(segments + 1)]
     pts = [on_wall(y, z) for y, z in outline]
@@ -1369,16 +1600,17 @@ def frame_ys():
     return ys
 
 
-def fuselage_structure(coll, mat, parent):
+def fuselage_structure(coll, mat, parent, fast):
     """Heavy box frames about a metre apart with light formed frames between them, longerons,
-    the side walls' diagonal bracing, floor beams and gussets, inside the skin."""
+    the side walls' diagonal bracing, floor beams, and the plates and clips riveted over their
+    joints, inside the skin; their rivets go to fast (#66)."""
     ys = frame_ys()
     gap = frame_gap
     rings = [inset_ring(y, gap(y)) for y in ys]  # the frames, against the skin
     # The light frames: whole rings round the section, between the heavy ones, aft of the
     # windscreen, with gaps where the windows are (the windows' own frames are #31's).
-    light = []
-    for y0, y1 in zip(ys, ys[1:]):
+    light, light_rings = [], []
+    for f0, (y0, y1) in enumerate(zip(ys, ys[1:])):
         for k in range(1, LIGHT_FRAMES + 1):
             y = y0 + (y1 - y0) * k / (LIGHT_FRAMES + 1)
             if y > WINDSCREEN[0] - 0.05:
@@ -1386,18 +1618,22 @@ def fuselage_structure(coll, mat, parent):
             ring, at = inset_ring(y, gap(y))
             c = sum(ring, Vector()) / len(ring)
             windows = DOOR[1] < y < WINDSCREEN[0]  # the cabin and flight deck have windows
+            present = set()
             for j in range(len(ring)):
                 if windows and (at['sill starboard'] <= j < at['head starboard']
                                 or at['head port'] <= j < at['sill port']):
                     continue
                 light.append((ring[j], ring[(j + 1) % len(ring)], c))
+                present.add(j)
+            light_rings.append((y, f0, k / (LIGHT_FRAMES + 1), ring, at, present))
     # The longerons pass through the frames, and the bracing lies inside the longerons.
     rails = [inset_ring(y, gap(y) + 0.004 + LONGERON / 2)[0] for y in ys]
     lower = [inset_ring(y, gap(y) + 0.004 + LOWER_LONGERON / 2)[0] for y in ys]
     webs = [inset_ring(y, gap(y) + 0.004 + LONGERON + BRACE / 2)[0] for y in ys]
     centre = lambda ring: sum(ring, Vector()) / len(ring)  # noqa: E731
     frames, longerons, lowers, braces, beams, gussets = [], [], [], [], [], []
-    for y, (ring, at) in zip(ys, rings):
+    present = set()  # (frame, segment) where a heavy frame is built
+    for f0, (y, (ring, at)) in enumerate(zip(ys, rings)):
         c = centre(ring)
         n = len(ring)
         top0, top1 = at['arch']
@@ -1409,6 +1645,7 @@ def fuselage_structure(coll, mat, parent):
             if top0 <= j < top1 and WINDSCREEN[0] < y < WINDSCREEN[1]:
                 continue
             frames.append((ring[j], ring[k], c))
+            present.add((f0, j))
         if -4.0 < y < 2.9:  # floor beams across the cabin and flight deck
             lp, rp = ring[at['bottom port']], ring[at['bottom starboard']]
             z = ring[at['floor port']].z + 0.13
@@ -1454,31 +1691,89 @@ def fuselage_structure(coll, mat, parent):
         if ym < -3.9:
             p, q = (r0[a0['floor port']], r1[a1['floor starboard']]) if flip else (r1[a1['floor port']], r0[a0['floor starboard']])
             braces.append((p, q, (centre(r0) + centre(r1)) / 2))
-    # Gussets where the longerons cross the frames, from the wing's trailing edge forward: small
-    # square plates against the skin, square to the frame and the longeron.
-    for y, (ring, at), rail in zip(ys, rings, rails):
-        if not -2.2 < y < 3.3:  # aft of the wing nothing is seen close; the nose narrows too fast
-            continue
-        n = len(ring)
-        for name in names[2:6]:  # at the sills and heads, where the camera looks
-            i = at[name]
-            p = ring[i] + (rail[i] - ring[i]).normalized() * 0.010
-            u = (ring[(i + 1) % n] - ring[i - 1]).normalized() * 0.045
-            v = Vector((0, 0.045, 0))
-            gussets.append([p + u + v, p - u + v, p - u - v, p + u - v])
     # The round cabin door, starboard behind the wing: a box-section frame in the side wall with
     # two stiffeners across it, and whatever crosses the opening ends at the frame.
     door, stiffeners, inside_door = door_frame(gap(sum(DOOR) / 2))
     frames, light, longerons, lowers = (clip_lines(lines, inside_door) for lines in (frames, light, longerons, lowers))
-    out = [members('fuselage_frames', frames, box_section(*FRAME_BOX), coll, mat, parent, extend=0.006, bend=0.15),
-           members('fuselage_door_frame', door, box_section(0.055, 0.075), coll, mat, parent, extend=0.008, bend=0.10),
-           members('fuselage_door_stiffeners', stiffeners, rect(0.040, 0.030), coll, mat, parent),
+    # The joints (#66). Where a longeron passes through a heavy frame, a plate on each face of the
+    # frame round it, riveted to the frame along its arms (at a corner of the frame it fills the
+    # bend, as a gusset), and a clip from the frame along the longeron's inner face; where it
+    # passes through a light frame, a clip on the longeron. The light frames are single formed
+    # channels and the skin's rivets come with the skin, so they have no rows of their own.
+    clips = []
+
+    def clip(centre_line, along, inward, y0, y1, w):
+        """A clip on a longeron's inner face from y0 to y1, w wide, with two rivets."""
+        face = centre_line + inward * (w + GUSSET) / 2
+        across = along.cross(inward).normalized() * 0.0175
+        at_y = lambda y: face + along * ((y - face.y) / along.y)  # noqa: E731
+        clips.append([at_y(y0) + across, at_y(y1) + across, at_y(y1) - across, at_y(y0) - across])
+        for t in (0.3, 0.75):
+            fast.rivet(at_y(lerp(y0, y1, t)) + inward * GUSSET / 2, inward)
+
+    def longeron_at(name, f0, t):
+        """The centre of a longeron, its direction and its inward direction, t of the way from frame
+        f0 to the next, and its section's width."""
+        heavy = name.startswith('floor')
+        rows = lower if heavy else rails
+        f1 = min(f0 + 1, len(ys) - 1)
+        i = rings[f0][1][name]
+        a, b = rows[f0][i], rows[f1][i]
+        along = (b - a).normalized() if f1 != f0 else Vector((0, 1, 0))
+        p = a.lerp(b, t)
+        inward = cs[f0].lerp(cs[f1], t) - p
+        inward = (inward - along * inward.dot(along)).normalized()
+        return p, along, inward, LOWER_LONGERON if heavy else LONGERON
+    for f0, (y, (ring, at)) in enumerate(zip(ys, rings)):
+        n = len(ring)
+        for name in names:
+            i = at[name]
+            p = ring[i]
+            if inside_door(p):
+                continue
+            arms = []
+            for j, k in ((i, (i + 1) % n), ((i - 1) % n, (i - 1) % n)):
+                if (f0, j) in present:
+                    arms.append((ring[k] - p, min(0.11, 0.4 * (ring[k] - p).length)))
+            if not arms:
+                continue
+            centre_line, along, inward, w = longeron_at(name, f0, 0.0)
+            node = p + (centre_line - p).normalized() * FRAME_BOX[1] / 2
+            for sign in (-1, 1):
+                gussets.append(gusset(node, arms, Vector((0, sign, 0)), (FRAME_BOX[0] + GUSSET) / 2, 0.07, fast))
+                y0 = y + sign * FRAME_BOX[0] / 2
+                if (sign > 0 and f0 > 0) or (sign < 0 and f0 < len(ys) - 1):
+                    clip(centre_line, along, inward, y0, y0 + sign * 0.07, w)
+    for y, f0, t, ring, at, lit in light_rings:
+        n = len(ring)
+        for name in names:
+            i = at[name]
+            if i in lit or (i - 1) % n in lit:
+                if not inside_door(ring[i]):
+                    centre_line, along, inward, w = longeron_at(name, f0, t)
+                    clip(centre_line, along, inward, y - 0.03, y + 0.03, w)
+
+    def inner(w, d, rows=(-1, 1)):
+        """Rows along a member's inner face, d in from its line, a third of its width apart."""
+        return [(k * w / 3.5, d, 0, 1) for k in rows]
+    out = [members('fuselage_frames', frames, box_section(*FRAME_BOX), coll, mat, parent, extend=0.006, bend=0.15,
+                   rivets=Rows(fast, inner(FRAME_BOX[0], FRAME_BOX[1]))),
+           members('fuselage_door_frame', door, box_section(0.055, 0.075), coll, mat, parent, extend=0.008, bend=0.10,
+                   rivets=Rows(fast, inner(0.055, 0.075))),
+           members('fuselage_door_stiffeners', stiffeners, rect(0.040, 0.030), coll, mat, parent,
+                   rivets=Rows(fast, [(0, 0.015, 0, 1)], pitch=0.02, size=SMALL_RIVET, margin=0.012, ends=2)),
            members('fuselage_light_frames', light, channel(*LIGHT_FRAME), coll, mat, parent, extend=0.006, bend=0.10),
-           members('fuselage_longerons', longerons, square(LONGERON), coll, mat, parent, extend=LONGERON / 2, bend=1.0),
-           members('fuselage_lower_longerons', lowers, square(LOWER_LONGERON), coll, mat, parent, extend=LOWER_LONGERON / 2, bend=1.0),
-           members('fuselage_bracing', braces, square(BRACE), coll, mat, parent),
-           members('floor_beams', beams, rect(0.045, 0.090), coll, mat, parent),
-           plates('fuselage_gussets', gussets, 0.003, coll, mat, parent)]
+           members('fuselage_longerons', longerons, square(LONGERON), coll, mat, parent, extend=LONGERON / 2, bend=1.0,
+                   rivets=Rows(fast, inner(LONGERON, LONGERON / 2))),
+           members('fuselage_lower_longerons', lowers, square(LOWER_LONGERON), coll, mat, parent, extend=LOWER_LONGERON / 2, bend=1.0,
+                   rivets=Rows(fast, inner(LOWER_LONGERON, LOWER_LONGERON / 2))),
+           members('fuselage_bracing', braces, square(BRACE), coll, mat, parent,
+                   rivets=Rows(fast, [(0, BRACE / 2, 0, 1)], pitch=0.028, size=SMALL_RIVET, margin=0.05, ends=3)),
+           members('floor_beams', beams, rect(0.045, 0.090), coll, mat, parent,
+                   rivets=Rows(fast, [(s * 0.0225, h, s, 0) for s in (-1, 1) for h in (-0.022, 0.022)],
+                               pitch=0.028, size=SMALL_RIVET, margin=0.03, ends=2)),
+           plates('fuselage_gussets', gussets, GUSSET, coll, mat, parent),
+           plates('fuselage_clips', clips, GUSSET, coll, mat, parent)]
     return out
 
 
@@ -1495,9 +1790,12 @@ def lattice(upper, lower):
     return chords, web
 
 
-def wing_structure(coll, mat, parent):
+def wing_structure(coll, mat, parent, fast):
     """Four girder spars across the span, truss ribs across them at every bay, a leading-edge
-    member and formed nose ribs, and a trailing-edge member: box sections throughout."""
+    member and formed nose ribs, and a trailing-edge member: box sections throughout. With them
+    (#66) the plates over the spars' joints, the bolted joints between the outer panels and the
+    centre section, the centre section's fittings on the fuselage's frames and the luggage
+    doors' hinges and latches; their rivets and bolts go to fast."""
     half = SPAN / 2
     end = half - TIP_ROUND  # the tips' bows take over where they round off
     n = max(2, round(2 * end / SPAR_BAY))
@@ -1517,10 +1815,27 @@ def wing_structure(coll, mat, parent):
             normal.negate()
         depth = (wing_point(x, share, 'upper') - wing_point(x, share, 'lower')).length
         return p + normal * min(inset, 0.45 * depth)  # where the wing is thin, nearly on its mid-depth
+    spar_rows = {}
+    gussets = []
     for s in SPARS:
-        c, w = lattice([at(x, s, 'upper') for x in xs], [at(x, s, 'lower') for x in xs])
+        rows = [at(x, s, 'upper') for x in xs], [at(x, s, 'lower') for x in xs]
+        spar_rows[s] = rows
+        c, w = lattice(*rows)
         chords += c
         web += w
+        # A plate on each face of the spar over every joint of its chords, posts and diagonals,
+        # which also takes the rib crossing there (#66).
+        touching = {}
+        for p, q in w:
+            touching.setdefault(_key(p), []).append(q - p)
+            touching.setdefault(_key(q), []).append(p - q)
+        for row in rows:
+            for i, p in enumerate(row):
+                arms = [(d, 0.10) for d in touching.get(_key(p), [])]
+                arms += [(row[j] - p, 0.10) for j in (i - 1, i + 1) if 0 <= j < len(row)]
+                normal = (row[min(i + 1, len(row) - 1)] - row[max(i - 1, 0)]).cross(Vector((0, 0, 1)))
+                for sign in (-1, 1):
+                    gussets.append(gusset(p, arms, normal * sign, (SPAR_CHORD + GUSSET) / 2, 0.05, fast))
     # Ribs: a truss across the spars at every bay, its caps following the section.
     rib_caps, rib_web, noses = [], [], []
     shares = [0.04] + list(SPARS) + [0.92]
@@ -1553,6 +1868,7 @@ def wing_structure(coll, mat, parent):
     # closed, is hinged at its forward edge.
     s0, s1 = SPARS[1], SPARS[2]
     liners, door, door_web = [], [], []
+    leaves, knuckles, catches = [], [], []
     for sign in (-1, 1):
         x0 = min(x for x in xs if x > ENGINE_X + 0.55)
         x1 = min(x for x in xs if x > x0)
@@ -1579,8 +1895,80 @@ def wing_structure(coll, mat, parent):
         up = Vector((0, 0, 1))
         door += [(q[i], q[(i + 1) % 4], q[i] + up) for i in range(4)]
         door_web += [(q[0], q[2], q[0] + up), (q[1], q[3], q[1] + up)]
-    return [members('wing_spar_chords', chords, square(SPAR_CHORD), coll, mat, parent, extend=SPAR_CHORD / 2, bend=1.0),
+        # Its hinges (#66), two on the forward edge: a leaf bolted on the door's frame, the pin,
+        # and a leaf bolted to the face of the spar ahead. And a latch at the middle of the aft
+        # edge: a plate on the frame with a catch reaching back to the spar behind.
+        e = (q[1] - q[0]).normalized()
+        f = up.cross(e)
+        f = f if f.y > 0 else -f  # forward
+        top = 0.015 + GUSSET / 2  # the door frame's upper face, above its line
+        for t in (0.25, 0.75):
+            h = q[0].lerp(q[1], t)
+            leaves.append([h + up * top + e * a + f * b for a, b in ((-0.03, -0.02), (0.03, -0.02), (0.03, 0.022), (-0.03, 0.022))])
+            leaves.append([h + f * (m / 2 - GUSSET / 2) + e * a + up * z for a, z in ((-0.03, -0.012), (0.03, -0.012), (0.03, 0.045), (-0.03, 0.045))])
+            knuckles.append((h + f * 0.026 - e * 0.034, h + f * 0.026 + e * 0.034))
+            for a in (-0.018, 0.018):
+                fast.bolt(h + up * (top + GUSSET / 2) + e * a, -up, 0.033)
+                fast.bolt(h + f * (m / 2 - GUSSET) + e * a + up * 0.025, f, SPAR_CHORD + GUSSET)
+        h = q[2].lerp(q[3], 0.5)
+        leaves.append([h + up * top + e * a + f * b for a, b in ((-0.035, -0.02), (0.035, -0.02), (0.035, 0.02), (-0.035, 0.02))])
+        catches.append((h + up * (top + 0.008), h + up * (top + 0.008) - f * (m - SPAR_CHORD / 2)))
+        for a in (-0.022, 0.022):
+            fast.bolt(h + up * (top + GUSSET / 2) + e * a, -up, 0.033)
+    # The joints between the outer panels and the centre section (#66), at its ends: on every
+    # spar chord and on the leading- and trailing-edge members, a fitting each side of the joint,
+    # with a gap between, bolted across through the member.
+    joints, edge_joints, ties = [], [], []
+
+    def on_run(row, x):
+        """The point of a run of member points (one at each of xs) at span x."""
+        i = max(k for k in range(len(xs) - 1) if xs[k] <= x)
+        return row[i].lerp(row[i + 1], (x - xs[i]) / (xs[i + 1] - xs[i])), (row[i + 1] - row[i]).normalized()
+    edge_rows = [[wing_point(x, share, 0.5) for x in xs] for share in (0.03, 0.90)]
+    for sign in (-1, 1):
+        for row, size, out in ([(r, SPAR_CHORD + 0.022, joints) for rows in spar_rows.values() for r in rows]
+                               + [(r, EDGE + 0.016, edge_joints) for r in edge_rows]):
+            p, d = on_run(row, sign * CENTRE)
+            across = d.cross(Vector((0, 0, 1))).normalized()
+            for k in (-1, 1):
+                out.append((p + d * k * 0.004, p + d * k * 0.125))
+                for a in ((0.035, 0.09) if out is joints else (0.06,)):
+                    fast.bolt(p + d * k * a - across * size / 2, across, size, BIG_BOLT if out is joints else BOLT)
+    # The centre section's fittings on the fuselage (#66): at each spar, each side of the cabin
+    # roof's middle, a Z-shaped fitting from the top of the heavy frame nearest the spar to the
+    # spar's lower chord, bolted down through each.
+    frames_y = frame_ys()
+    for s, (_, low) in spar_rows.items():
+        y_s = low[len(xs) // 2].y
+        yf = min(frames_y, key=lambda v: abs(v - y_s))
+        k = math.copysign(1, y_s - yf)
+        ring, rat = inset_ring(yf, frame_gap(yf))
+        zf = ring[(rat['arch'][0] + rat['arch'][1]) // 2].z  # the frame's top face, under the roof
+        for x in (-0.50, 0.50):
+            c, _ = on_run(low, x)
+            zc = c.z - SPAR_CHORD / 2 - GUSSET / 2  # under the chord
+            yw = y_s - k * (SPAR_CHORD / 2 + 0.012)  # the fitting's web
+            lo = zf + GUSSET / 2
+            box = lambda y0, y1, z: [Vector((x - 0.05, y0, z)), Vector((x + 0.05, y0, z)),  # noqa: E731
+                                     Vector((x + 0.05, y1, z)), Vector((x - 0.05, y1, z))]
+            ties.append(box(yf - k * 0.03, yw, lo))
+            ties.append(box(yw, y_s + k * 0.035, zc))
+            ties.append([Vector((x - 0.05, yw, lo)), Vector((x + 0.05, yw, lo)), Vector((x + 0.05, yw, zc)), Vector((x - 0.05, yw, zc))])
+            down = Vector((0, 0, -1))
+            for dx in (-0.025, 0.025):
+                fast.bolt(Vector((x + dx, y_s, c.z + SPAR_CHORD / 2)), down, SPAR_CHORD + GUSSET)
+                fast.bolt(Vector((x + dx, yf, zf + GUSSET)), down, FRAME_BOX[1] + GUSSET)
+    return [members('wing_spar_chords', chords, square(SPAR_CHORD), coll, mat, parent, extend=SPAR_CHORD / 2, bend=1.0,
+                    rivets=Rows(fast, [(SPAR_CHORD / 2, 0, 1, 0), (-SPAR_CHORD / 2, 0, -1, 0),
+                                       (0, SPAR_CHORD / 2, 0, 1), (0, -SPAR_CHORD / 2, 0, -1)], pitch=0.05)),
             members('wing_spar_web', web, square(SPAR_WEB), coll, mat, parent),
+            plates('wing_gussets', gussets, GUSSET, coll, mat, parent),
+            members('wing_joints', joints, square(SPAR_CHORD + 0.022), coll, mat, parent),
+            members('wing_edge_joints', edge_joints, square(EDGE + 0.016), coll, mat, parent),
+            plates('wing_fuselage_fittings', ties, 0.005, coll, mat, parent),
+            plates('wing_compartment_hinges', leaves, GUSSET, coll, mat, parent),
+            members('wing_compartment_hinge_pins', knuckles, oval(0.014, 0.014), coll, mat, parent),
+            members('wing_compartment_catches', catches, square(0.014), coll, mat, parent),
             plates('wing_compartment_lining', liners, 0.003, coll, mat, parent),
             members('wing_compartment_doors', door, rect(0.045, 0.030), coll, mat, parent),
             members('wing_compartment_door_braces', door_web, rect(0.035, 0.020), coll, mat, parent),
@@ -1736,6 +2124,109 @@ def tail_mounting(coll, mat, parent):
             members('tail_wires', wires, oval(WIRE, WIRE, 8), coll, mat, parent)]
 
 
+PULLEY_R = 0.045  # a control-cable pulley's radius
+
+
+def brackets(coll, mat, fibre, fast, parent):
+    """The bolted brackets (#66): the cabin door's hinges and latch, and the control cables'
+    pulleys and fairleads. The cables themselves are the controls', built at C with them (#30):
+    at B the airframe stands as it left the jig, brackets on and nothing run through them."""
+    cheeks, leaves, pins, wheels, blocks, bars = [], [], [], [], [], []
+    up, ahead, across = Vector((0, 0, 1)), Vector((0, 1, 0)), Vector((1, 0, 0))
+
+    def pulley(c, axis, base_at, into, grip):
+        """A pulley turning on axis at c, between two cheeks reaching to a base plate on a
+        member's face at base_at, bolted through grip metres of it; into points into the member."""
+        axis, into = axis.normalized(), into.normalized()
+        wheels.append((c - axis * 0.009, c + axis * 0.009))
+        side = axis.cross(into).normalized()
+        reach = (base_at - c).dot(into) - GUSSET
+        for k in (-1, 1):
+            o = c + axis * k * 0.0155
+            cheeks.append([o + into * reach + side * 0.022, o + side * 0.05, o + side * 0.03 - into * 0.055,
+                           o - side * 0.03 - into * 0.055, o - side * 0.05, o + into * reach - side * 0.022])
+        base = base_at - into * GUSSET / 2
+        cheeks.append([base + axis * a * 0.032 + side * b * 0.022 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        fast.bolt(c - axis * 0.017, axis, 0.034)  # the axle
+        for a in (-0.022, 0.022):
+            fast.bolt(base - into * GUSSET / 2 + axis * a, into, grip + GUSSET)
+
+    # The cabin door's hinges, two on its forward side, as a door opening into the airflow would
+    # not be, and its latch at the middle of its aft side: on the inner face of its frame.
+    gap = frame_gap(sum(DOOR) / 2)
+    yc, r, z0, z1, wall = door_shape(gap)
+    deep = 0.075  # the door frame's depth
+    for t in (0.12, 0.88):
+        z = lerp(z0, z1, t)
+        p, inward = wall(yc + r, z, deep + GUSSET / 2)
+        for dy in (1, -1):
+            leaves.append([p + ahead * dy * a + up * b for a, b in ((0.009, -0.032), (0.05, -0.032), (0.05, 0.032), (0.009, 0.032))])
+            for b in (-0.016, 0.016):
+                fast.bolt(p + inward * GUSSET / 2 + ahead * dy * 0.032 + up * b, -inward, deep + GUSSET)
+        pins.append((p + inward * 0.008 - up * 0.034, p + inward * 0.008 + up * 0.034))
+    p, inward = wall(yc - r, (z0 + z1) / 2, deep + GUSSET / 2)
+    leaves.append([p + ahead * a + up * b for a, b in ((-0.022, -0.05), (0.022, -0.05), (0.022, 0.05), (-0.022, 0.05))])
+    for b in (-0.035, 0.035):
+        fast.bolt(p + inward * GUSSET / 2 + up * b, -inward, deep + GUSSET)
+    knob = p + inward * 0.03
+    bars.append((p, knob))  # the latch's spindle, and its handle reaching across the door
+    bars.append((knob, knob + ahead * 0.13))
+
+    # The control cables run aft from the flight deck under the floor, through a fairlead in each
+    # of the cabin's floor beams, and turn up and out to the fuselage's sides behind the cabin;
+    # the ailerons' cables rise to the front spar and turn outboard along the wing, through a
+    # fairlead in every rib. Fairleads are blocks of fibre, bolted on.
+    ys = frame_ys()
+    floor_ys = [y for y in ys if -4.0 < y < 2.9]
+    for y in floor_ys:
+        ring, at = inset_ring(y, frame_gap(y))
+        zb = ring[at['floor port']].z + 0.13  # the beam's line (fuselage_structure)
+        if y < 2.0:  # in the cabin: a fairlead each side of the middle, on the beam's aft face
+            for x0, x1 in ((-0.27, -0.05), (0.05, 0.27)):
+                face = y - 0.0225 - 0.006
+                blocks.append([Vector((x0, face, zb - 0.018)), Vector((x1, face, zb - 0.018)),
+                               Vector((x1, face, zb + 0.018)), Vector((x0, face, zb + 0.018))])
+                for x in (x0 + 0.02, x1 - 0.02):
+                    fast.bolt(Vector((x, face - 0.006, zb)), ahead, 0.057)
+        else:  # under the flight deck: the pulleys where the cables turn aft from the controls
+            for x in (-0.22, -0.08, 0.08, 0.22):
+                c = Vector((x, y, zb - 0.045 - 0.065))
+                pulley(c, across, Vector((x, y, zb - 0.045)), up, 0.090)
+    # Behind the cabin, the turning pulleys at the floor's corners, on the frame's forward face.
+    y = max(v for v in ys if v < -4.2)
+    ring, at = inset_ring(y, frame_gap(y))
+    for name in ('floor port', 'floor starboard'):
+        corner = ring[at[name]]
+        x = corner.x - math.copysign(0.14, corner.x)
+        for dz in (0.08, 0.20):
+            c = Vector((x, y + 0.0225 + 0.075, corner.z + dz))
+            pulley(c, up, Vector((x, y + 0.0225, corner.z + dz)), -ahead, FRAME_BOX[0])
+    # The ailerons': a pulley each side under the front spar's lower chord, over the cabin, and
+    # a fairlead on the lower cap of every rib out to the ailerons.
+    y_s = WING_LE - SPARS[0] * WING_CHORD
+    for x in (-0.30, 0.30):
+        under = wing_point(x, SPARS[0], 'lower') + up * SKIN_GAP  # the chord's lower face
+        c = Vector((x, y_s, under.z - 0.07))
+        pulley(c, ahead, Vector((x, y_s, under.z)), up, SPAR_CHORD)
+    half = SPAN / 2 - TIP_ROUND
+    n = max(2, round(2 * half / SPAR_BAY))
+    for i in range(n + 1):
+        x = -half + 2 * half * i / n
+        if not 1.5 < abs(x) < 10.5:
+            continue
+        cap = wing_point(x, 0.71, 'lower') + up * (SKIN_GAP + SPAR_CHORD / 2)  # the rib's lower cap (wing_structure)
+        foot = cap + up * (RIB_CAP[1] / 2)
+        blocks.append([foot + ahead * a + up * b for a, b in ((-0.035, 0), (0.035, 0), (0.035, 0.04), (-0.035, 0.04))])
+        for a in (-0.02, 0.02):
+            fast.bolt(foot + ahead * a + up * 0.04, -up, 0.04 + RIB_CAP[1])
+    return [plates('pulley_brackets', cheeks, GUSSET, coll, mat, parent),
+            members('pulleys', wheels, oval(2 * PULLEY_R, 2 * PULLEY_R, 24), coll, mat, parent),
+            plates('fairleads', blocks, 0.012, coll, fibre, parent),
+            plates('door_hinges', leaves, GUSSET, coll, mat, parent),
+            members('door_hinge_pins', pins, oval(0.016, 0.016), coll, mat, parent),
+            members('door_latch', bars, oval(0.014, 0.014), coll, mat, parent)]
+
+
 # The structure's metal (#65): bare duralumin, rolled and formed, handled in the factory. Colours are
 # linear; aluminium reflects about 0.91 of the light, dulled here by its oxide film and its use.
 METAL = (0.58, 0.59, 0.60)  # bare duralumin, a little darker than the skin
@@ -1875,6 +2366,29 @@ def structure_material():
     return m
 
 
+def fastener_material(name, rgb, rough, metallic=1.0):
+    """A plain finish for the fasteners and fittings that are not the structure's duralumin (#66):
+    each instance a little different in tone and roughness."""
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*rgb, 1)
+    m.use_nodes = True
+    n = Nodes(m.node_tree)
+    bsdf = m.node_tree.nodes['Principled BSDF']
+    rnd = n.new('ShaderNodeObjectInfo').outputs['Random']
+    n.put(bsdf.inputs['Base Color'], n.scale((*rgb, 1), n.math('ADD', 0.9, n.math('MULTIPLY', rnd, 0.2))))
+    n.put(bsdf.inputs['Roughness'], n.math('ADD', rough - 0.06, n.math('MULTIPLY', rnd, 0.12)))
+    n.put(bsdf.inputs['Metallic'], metallic)
+    return m
+
+
+def fastener_materials():
+    """The rivets are duralumin, their heads a little brighter than the members for being driven;
+    the bolts and nuts are cadmium-plated steel; the fairleads are fibre (#66)."""
+    plated = fastener_material('cadmium plate', (0.66, 0.64, 0.58), 0.34)
+    return {'rivets': fastener_material('rivet', (0.62, 0.62, 0.62), 0.36), 'bolts': plated, 'nuts': plated,
+            'fibre': fastener_material('fibre', (0.07, 0.035, 0.025), 0.5, metallic=0.0)}
+
+
 # Lights for the structure (#65): soft boxes that light only the structure, through light linking,
 # so it can be judged as metal at B while the blueprint at A and B, and the lighting of everything
 # else, stay as they are. A metal shows what it reflects, and the world's even grey gives it
@@ -1946,11 +2460,16 @@ def build_aircraft():
     # The structure inside the skin, built at B (#13): rendered material from B on, and in no
     # drawing, so it is not drawn at A (plan, "Airframe (#29)").
     frame = structure_material()
-    for build in (fuselage_structure, wing_structure, tail_structure):
-        build(groups['structure'], frame, att)
+    fast = Fasteners()  # the rivets and bolts, gathered as the structure is built (#66)
+    for build in (fuselage_structure, wing_structure):
+        build(groups['structure'], frame, att, fast)
+    tail_structure(groups['structure'], frame, att)
     # The tail's mounting (#68). Its struts and wires are outside the skin but are structure,
     # in no drawing like the rest of it.
     tail_mounting(groups['structure'], frame, att)
+    finishes = fastener_materials()
+    brackets(groups['structure'], frame, finishes['fibre'], fast, att)
+    fastener_objects(fast, groups['structure'], finishes, att)
     structure_lights(groups['structure'])
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
