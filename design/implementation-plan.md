@@ -414,7 +414,7 @@ is in `blender/aircraft.py`.
   square tailplane with full-span elevators, a fin with a swept leading edge and a flat top, and a
   large rudder with a straight trailing edge and a flat top, a horn balance reaching forward over
   the fin, and running down below the tailplane behind the end of the fuselage. The rear
-  fuselage's top passes just under the tailplane, which sits on it. The structure
+  fuselage's top rises into the tailplane as its decking (#68). The structure
   has to fit inside the skin, and the drawings at A and B are mostly these outlines. #31 corrugates
   the skin over the same shapes.
 - **What the structure is.** Heavy box sections, spaced widely, as the cutaways show them
@@ -461,8 +461,8 @@ is in `blender/aircraft.py`.
 - **Review.** Robert reviewed stills of every stop and frames of the push in from B: a good first
   pass (Robert, 2026-12-07). From the cutaways he then had the frames made heavier and sparser, and
   the round door and the wings' luggage compartments added, as above. Runs of members that bend
-  through their joints (frames round the section, longerons, spar chords, the wing's edges) overlap
-  there a little, so the joints show no gaps. The structure's material needs much more work to read
+  through their joints (frames round the section, longerons, spar chords, the wing's edges) were
+  straight members overlapping there a little; #68 sweeps each run as one bent section. The structure's material needs much more work to read
   as real metal, with fasteners, brackets and fittings; that is follow-up work, not part of #29
   (Robert, 2026-12-07): the metal's finish is #65, the rivets, fittings and brackets #66. The
   structure is riveted duralumin, so its detail is rivet rows, gusset and fitting plates, bolted
@@ -507,6 +507,52 @@ frames of the push in from B to C, and approved the finish, wear, edges and ligh
   overlapping at the joints), which show at C on the windscreen frame, and the tail, which floats
   about 10 cm above the fuselage with nothing joining them, are #29's geometry, not the finish:
   both are #68 (Robert, 2026-12-07).
+
+## The tail's mounting and the frames' bends (#68)
+
+Written by Claude for issue #68 (2026-12-07). The code is in `blender/aircraft.py`
+(`decking()`, `tail_mounting()`, `chains()`, `rounded_run()`, `sweep()`). Robert reviewed stills
+of B and C, before and after, with close-ups of the tail, and approved them (Robert, 2026-12-07).
+
+- **How the 5-AT-B's tail is built** (Robert asked for the real aircraft's arrangement, not a
+  design, 2026-12-07). From the 1929 Ford *Book of Instruction* (public domain; the transcription
+  at pdfcoffee.com) and NASM's CC0 photograph 2020-02454 of its 5-AT-B:
+  - The tailplane, built on two spars with diagonal trussing, "slides into the fuselage decking"
+    and is hinged to its front by two hinges.
+  - It is adjustable in flight: its rear end is joined through a link to a screw jack (a worm and
+    a double-threaded screw) bolted to the fuselage's tail post, driven by a crank above the
+    pilots' entrance through a chain, sprocket and a shaft along the fuselage's side.
+  - Its front beam is braced by a diagonal tube each side to the lower side of the fuselage,
+    bolted to a bulkhead fitting there and with a ball socket at the tailplane, and a drag wire
+    runs from the fuselage to that ball joint. The photograph shows one streamlined strut each side.
+  - The fin is bolted to the tail post and to a vertical fitting on the decking, rigged square to
+    the tailplane, with wires from its top into the tailplane. The rudder hangs on the fin post.
+  - The book gives no dimensions for any of this; positions are fitted by eye as in #29.
+- **What changed** (Claude's call, following the above). The tailplane stays where it was and the
+  fuselage was wrong: from 5.6 m aft its top rises smoothly into the tailplane's underside, which
+  it meets at a tenth of the root chord and follows to the tail post, its arch flattening. The
+  structure follows the skin, so the top longerons and frames come up under the tailplane. Added:
+  the tail post, from the fuselage's floor up through the decking to the fin's top, in the gap
+  between the fin and the rudder, with every longeron run on to it from the last frame; the
+  tailplane's hinge lugs and pins on the top longerons under its front spar; the screw jack on the
+  tail post and the link from a horn under the rear spar; the fin's front fitting from the frame
+  beneath it; and outside, a streamlined strut each side from the fuselage's lower side at a frame
+  to the front spar 1 m out, its drag wire forward to the next frame, and a wire each side from
+  near the fin's top into the tailplane over the strut. The tailplane's two halves' spars meet at
+  the centreline as one spar.
+- **Left out:** the jack's drive shaft along the fuselage and its crank (the crank is in the flight
+  deck, #30), bolts and fittings' detail (#66), the external control cables along the fuselage
+  and the tailwheel's shock cords. The struts and wires are structure: built at B, in no drawing,
+  and seen outside the skin from D on.
+- **Formed bends.** A run of members that meets end to end (two lines at a point, turning by less
+  than 120°) is now swept as one shell, mitred at every joint and with its corners rounded as a
+  formed section bends: the heavy and light frames round the section and the door's frame, the
+  longerons, the wing's and tail's spar chords, the rib caps, the wing's edges and tip bows, and the
+  elevators' and rudder's frames. The radius depends on the run: 0.15 m for the heavy frames,
+  0.10 m for the light frames and the door, 1 m for the longerons and spar chords, smaller where
+  the run's lines are short.
+- **Checked.** Every structure vertex inside the skin except the struts and wires, tested against
+  the nearest skin of each surface; every stop's subject inside the safe box.
 
 ## Milestones and issues
 
