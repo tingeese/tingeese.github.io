@@ -435,7 +435,7 @@ def indicator(deck):
     for sx in (-1, 1):
         deck.fast.bolt(plate + Vector((sx * 0.017, 0.002, 0.015)), (0, -1, 0), 0.012, BOLT * 0.55)
     # The face, the needle and the glass.
-    folder = os.environ.get('PANEL_FACES') or deck.faces
+    folder = deck.faces
     stem = 'stab_indicator'
     face = face_material('stabilizer indicator face', folder, stem)
     if face is None:

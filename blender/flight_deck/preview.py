@@ -68,7 +68,8 @@ def render(sc, cam, path):
 
 def main():
     a = args()
-    scene = aircraft.build_scene(a.width, a.samples, deck_parts=None if a.part == 'all' else [a.part])
+    scene = aircraft.build_scene(a.width, a.samples, deck_parts=None if a.part == 'all' else [a.part],
+                                 need_faces=False)
     sc = scene.sc
     aircraft.go_to(sc, scene.stop_frame['systems'])
     objs = [o for o in scene.groups['systems'].all_objects if o.type == 'MESH']

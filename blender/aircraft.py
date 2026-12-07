@@ -3078,7 +3078,7 @@ def doorway_outline(segments=6):
     return pts
 
 
-def flight_deck_skin(coll, parent, fast):
+def flight_deck_skin(coll, parent, fast, faces):
     """The flight deck's finished skin and glazing in coll: 'flight deck skin', the skin forward of
     the bulkhead with the bulkhead and its doorway and the forward bulkhead (FIREWALL_Y) under the
     panel, both faces seen, a millimetre inside the drawn fuselage so its lines are not hidden as
@@ -3088,10 +3088,11 @@ def flight_deck_skin(coll, parent, fast):
     posts), 'flight deck sill ledges', 'flight deck roof frames' (the arch, the rails and the back
     member), 'flight deck spine' (the pull ring's), 'flight deck hatch frame', and the open sashes,
     'flight deck sashes' and their 'flight deck sash panes'; 'flight deck canopy', the roof's sheet
-    with its windows (canopy_sheet()); and the hatch's placards on the arch.
+    with its windows (canopy_sheet()); and the hatch's placards on the arch, their images read from
+    the folder faces (the Deck's).
     The frames' rivets go to fast. The materials are copies of the flight deck's
     (materials.make()), faded on their own (build_scene()). Returns the objects."""
-    from flight_deck import FACES, materials
+    from flight_deck import materials
     from flight_deck.layout import BULKHEAD_Y, PANEL_Z
     mats = {}
     for key, m in materials.make().items():
@@ -3210,7 +3211,7 @@ def flight_deck_skin(coll, parent, fast):
         me = bpy.data.meshes.new(pid)
         bm.to_mesh(me)
         bm.free()
-        out.append(mesh_object(pid, me, coll, placard_material(pid, os.path.join(FACES, f'{pid}.png'), mats), parent))
+        out.append(mesh_object(pid, me, coll, placard_material(pid, os.path.join(faces, f'{pid}.png'), mats), parent))
     return out
 
 
@@ -3426,10 +3427,11 @@ def placard_material(pid, path, mats):
     return m
 
 
-def build_aircraft(deck_parts=None, split=True):
+def build_aircraft(deck_parts=None, split=True, need_faces=True):
     """The aircraft, its parts sorted into build groups (BUILD): each group's collection holds the
     parts built at its stop, and LINES[group] the parts drawn in lines until then. deck_parts limits
-    the flight deck to those of its components, for its preview; None builds them all.
+    the flight deck to those of its components, for its preview; None builds them all. need_faces
+    makes a missing set of instrument faces an error (flight_deck.Deck); the preview builds without.
 
     The flight deck's finished skin and glazing (#30) are in a collection of their own, 'flight
     deck skin', outside the build groups, and fade in with the systems (build_scene()). The drawn
@@ -3550,9 +3552,9 @@ def build_aircraft(deck_parts=None, split=True):
     # The flight deck (#30): its components, from blender/flight_deck/, built at C. Its screws and
     # bolts are fasteners of its own, built at C with it, not with the structure at B.
     import flight_deck  # here, not at the top: its modules import from this one
-    deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners())
+    deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners(), need_faces)
     flight_deck.build(deck, deck_parts)
-    finished = flight_deck_skin(collection('flight deck skin', coll), att, deck.fast) if split else []
+    finished = flight_deck_skin(collection('flight deck skin', coll), att, deck.fast, deck.faces) if split else []
     deck_fasteners(deck.fast, collection('flight deck fasteners', groups['systems']),
                    list(groups['systems'].all_objects) + finished, att)
     # The flight deck is lit through its glazing by the scene's light, which alone leaves it dim
@@ -3757,14 +3759,15 @@ def key_visible(objs, frame, visible):
         o.keyframe_insert('hide_viewport', frame=frame)
 
 
-def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=True):
+def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=True, need_faces=True):
     """The whole scene: the aircraft, its surroundings, the lines, every stop's camera and the
     timeline of stills, moves and loops, animated. Returns what main() and the flight deck's
     preview (flight_deck/preview.py) need. deck_parts limits the flight deck to those of its
     components (flight_deck.PARTS), for the preview; None builds them all. split=False builds the
-    drawn fuselage whole, with no finished flight deck, for check_split()."""
+    drawn fuselage whole, with no finished flight deck, for check_split(). need_faces=False, for
+    the preview, leaves parts plain whose face images are missing, instead of failing."""
     sc = reset(width, samples)
-    coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(deck_parts, split)
+    coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(deck_parts, split, need_faces)
     styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
     groups = build_surroundings()

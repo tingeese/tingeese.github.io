@@ -270,7 +270,7 @@ def worn(black):
 
 
 def faces_dir(deck):
-    return os.environ.get('PANEL_FACES') or deck.faces
+    return deck.faces
 
 
 def print_image(n, file, colour, uv, extension='EXTEND', interpolation='Cubic'):
