@@ -674,9 +674,12 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     a switch box with three ignition switches labelled for the left, centre and right engines, a
     red mixture lever with its RICH and LEAN placard, and below them the brake lever.
   - Rudder pedals as perforated plates on a frame of tubes, and the tube framework under the panel.
-  - A red handwheel overhead at the top of the windscreen, which works the stabilizer, with its
-    chain running aft. **We put the crank there, as the photo does**, not on the bulkhead over the
-    entrance where the 1929 book puts it: it adds interest and detail (Robert, 2026-12-07).
+  - **A red pull ring** hangs from the roof's centre spine just behind the windscreen's header,
+    its cable running aft along the spine to the hatch's latch: pulled aft, it pops the emergency
+    hatch, as the placards say. Claude first read it as the stabilizer's crank, and Robert's OK
+    to an overhead crank rested on that reading; corrected in Robert's review of the stills
+    (Robert, 2026-12-07). **The stabilizer crank** goes where the 1929 book puts it, on the
+    bulkhead over the entrance behind the seats, with its indicator above it, out of C's view.
   - The compass on the windscreen's centre post.
   - Low seats with fabric cushions, at the bottom of the frame.
   - **Kept, though the 1929 aircraft lacked them:** the attitude indicator, for its colour (Robert,
@@ -684,8 +687,27 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     places on the panel take period instruments instead (Claude's call).
   - **The registration plate** at the top of the panel reads **NC2021**, the tail number Robert
     chose (Robert, 2026-12-07, in #30). #31 uses the same registration outside.
-  - **The pen** tucked on the left between a frame and the skin is replicated: a pen pushed in
-    behind the frame on the left wall, beside the pilot (Robert, 2026-12-07). It is seen only at C.
+  - **The pen** tucked on the left between a frame and the skin is replicated: a pen on the sill
+    ledge, tucked behind the left corner post of the windscreen where the post comes down to the
+    sill (Robert, 2026-12-07). It is seen only at C.
+  - **The cockpit's glazing and frames, as the photo has them** (read by Claude in Robert's review
+    of the stills and confirmed by him, 2026-12-07):
+    - A heavy riveted header beam across the top of the windscreen, the cockpit's full width, and
+      a centre spine running aft from it along the roof's centreline.
+    - Behind the header, a curved arch across the roof, carrying the hatch's placards. Between the
+      header and the arch, two triangular panes, one each side of the spine, wide at the spine and
+      pointed at their outer ends where the arch comes down to the header.
+    - Aft of the arch, two diagonal members running back and outward; between them the hatch's
+      two panes with rounded corners, and outside them an outer pane each side curving down to
+      the side windows.
+    - The windscreen: two wide flat panes meeting at the centre post, which carries the compass,
+      out to corner posts near the edges of C's frame.
+    - The side windows, outboard of the corner posts, running aft out of C's frame on both sides,
+      shown open, with grey sashes (Robert, 2026-12-07), over a flat sill ledge along the wall.
+    - The grey skin under the windscreen sweeps down and aft round the panel on both sides, as
+      riveted cheeks that meet the side walls; the black panel sits within it.
+    - The cockpit's interior, its structure included, is painted grey as in the photo (Robert,
+      2026-12-07); the structure aft of the bulkhead stays bare metal.
 - **What the 1929 Ford book adds** (*Book of Instruction*, as in #68), where the photo is silent:
   the columns stand in bearings on the floor, joined by a cross tube carrying the elevator horns,
   and swing fore and aft; the wheel's marked spoke stands at the top with the ailerons neutral; the
@@ -710,7 +732,8 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - The rudder pedals and their tubes.
   - The pedestal with its throttles, mixture lever, switch box and placards, and the brake lever.
   - The seats, the floor and its step.
-  - The stabilizer crank overhead, its indicator, chain and sprocket; the compass.
+  - The hatch's red pull ring and its cable; the compass; the stabilizer crank and its indicator
+    on the bulkhead over the entrance.
   - The centre engine's fuel valve on the left wall, and the light switches on the left seat.
   - The control cables, from the columns and pedals under the floor, round #66's pulleys, through
     its fairleads along the cabin floor and out to the tail, and the ailerons' up to the front spar
@@ -756,7 +779,7 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   print awkward; faces made by hand in an image editor, which cannot be re-run.
 - **Materials.** Black-painted metal for the panel, worn at the edges where hands reach; the
   grey paint of the photo on the hood, pedestal and the flight deck's parts; black rubber or
-  leather on the wheels' rims; polished metal hubs; red paint on the crank and mixture lever;
+  leather on the wheels' rims; polished metal hubs; red paint on the pull ring, the crank and the mixture lever;
   fabric on the seats; steel cables. Every part varies a little, as the structure does (#65).
 - **Light.** The flight deck is lit through its glazing, by the scene's light. If stills show it
   too dark, the structure's lights (#65) are extended to it, as they were (below). #33 owns the
@@ -783,8 +806,6 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - **The deck pulleys** under the flight deck's floor beams are 0.032 m in radius, not #66's
     0.045, and hang 0.038 m below the beams, so their rims clear both the beams and the reshaped
     bottom skin; the cables' route reads each pulley's own radius.
-  - **The handwheel overhead** is 0.18 m across: at 0.22 m, under this fuselage's lower roof, it
-    looked half as large again as the photograph's.
   - **The flight deck's screws** are painted with what they are driven into, black on the panel
     and switch box and grey on the hood and pedestal, as in the photograph, and bare elsewhere.
   - **The light.** The scene's light through the glazing alone left C dim, so the structure's key
