@@ -29,8 +29,8 @@ latches, pulleys and fairleads, the rivets and bolts as instances. The design is
 "The structure's fittings (#66)".
 
 The flight deck (issue #30): the instrument panel and its instruments, the control columns and
-wheels, the rudder pedals, the pedestal, the seats and floor, the overhead stabilizer crank and
-compass, the pen and the control cables, built at C in the systems group by the modules in
+wheels, the rudder pedals, the pedestal, the seats and floor, the hatch's pull ring overhead, the
+stabilizer crank on the bulkhead, the compass, the pen and the control cables, built at C in the systems group by the modules in
 blender/flight_deck/ (one per component, sharing its layout.py), with the instrument faces drawn by
 scripts/instrument-faces.mjs. The forward fuselage is reshaped to the reference photograph of
 NC8407's cockpit (a low nose deck running back along the walls to the windscreen's corner posts, a
@@ -3005,7 +3005,7 @@ def structure_lights(structure):
 # systems group's schedule, over the push in's second half (build_scene(); Robert, 2026-12-07).
 
 SKIN_THICK = 0.0015  # the flight deck's sheet
-DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, top above the floor's top z, corner radius
+DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, its top's z (1.22 m above FLOOR_Z), corner radius
 FIREWALL_Y = 3.15  # the forward bulkhead's aft face, where the rudder pedals' cross tubes bear (#30)
 CABLE_HOLE = 0.035  # the holes in the bulkhead where the ailerons' cables pass forward to their pulleys
 INSIDE_DRAWN = 0.001  # metres the finished skin lies inside the drawn fuselage
@@ -4262,5 +4262,5 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
 
 
 if __name__ == '__main__':
-    sys.modules.setdefault('aircraft', sys.modules['__main__'])  # flight_deck's modules import from it
+    sys.modules['aircraft'] = sys.modules['__main__']  # flight_deck's modules import from it
     main()

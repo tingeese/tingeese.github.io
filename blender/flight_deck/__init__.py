@@ -1,5 +1,6 @@
 """The flight deck (#30): the panel and its instruments, the controls, the pedestal, the seats, the
-overhead crank and compass, and the control cables, built at C in the systems group.
+hatch's pull ring overhead, the stabilizer crank on the bulkhead, the compass, and the control
+cables, built at C in the systems group.
 
 Each component is a module of its own here, with a build(deck) that adds its objects through the
 Deck, so the components can be built and previewed on their own (preview.py) before they meet in
@@ -27,9 +28,10 @@ FACES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 're
 
 
 class Deck:
-    """What a component needs to build: the systems collection (coll), the 'attitude' empty every
-    part hangs from (parent), the Fasteners its screws and bolts go to (fast), the materials (mats,
-    from materials.make()) and the folder of instrument faces and placards (faces)."""
+    """What a component needs to build: the systems collection (coll), the systems lines collection
+    its drawn parts also go in (lines), the 'attitude' empty every part hangs from (parent), the
+    Fasteners its screws and bolts go to (fast), the materials (mats, from materials.make()) and
+    the folder of instrument faces and placards (faces)."""
 
     def __init__(self, coll, lines, parent, fast):
         self.coll, self.lines, self.parent, self.fast = coll, lines, parent, fast
