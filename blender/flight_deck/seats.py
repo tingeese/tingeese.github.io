@@ -15,13 +15,14 @@ From the photograph of NC8407 and the 1929 Ford book of instruction:
   go down: under each column's bearing, each elevator horn and each rudder horn. A worn walkway
   down the middle is in its material, as the structure's wear is.
 - The centre engine's fuel valve is on the port wall beside the pilot's seat: a brass plug cock on
-  a bracket, with a red lever, the supply line running up the wall and the outlet down and forward.
+  a bracket, with a red lever, the supply line running up the wall and aft under the sill ledge,
+  clear of the open side window, into the skin, and the outlet down and forward.
 - The light switches are on a black plate on a bracket at the port seat's outer rear post, facing
   aft, with their wire running to the wall.
-- The pen is a capped fountain pen (a dark barrel with a shine, a chrome clip and cap bands) pushed
-  in behind the side window's rear post at PEN, as in the photograph: lying on the sill's longeron
-  against the skin, its tip behind the post, its clip end out in the cabin, angled as if pushed in
-  and left.
+- The pen is a capped fountain pen (a dark barrel with a shine, a chrome clip and cap bands) left on
+  the sill ledge, as in the photograph: against the skin, its cap end tucked in behind the left
+  corner post where the post comes down to the sill (layout.CORNER_POST, SILL_LEDGE), so the post
+  hides it from camera C, its point forward along the ledge.
 
 Objects: 'seat left', 'seat right', 'seat belt left', 'seat belt right', 'deck floor', 'fuel
 valve', 'light switches' and 'pen'. Left is port, at -x.
@@ -35,11 +36,12 @@ import bpy
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
-from aircraft import BOLT, FIREWALL_Y, SKIN_GAP, Nodes, frame_ys, inset_ring
+import aircraft
+from aircraft import BOLT, FIREWALL_Y, LEDGE, SKIN_GAP, Nodes, frame_ys, inset_ring
 
 from .controls import Mesh
 from . import controls, pedals
-from .layout import BULKHEAD_Y, COLUMN_FOOT, FLOOR_Z, PEDESTAL, PEN, SEAT, SEAT_W, SIDE_WINDOW
+from .layout import BULKHEAD_Y, COLUMN_FOOT, CORNER_POST, FLOOR_Z, PEDESTAL, SEAT, SEAT_W, SILL_LEDGE
 from .materials import finish
 from .pedals import sweep
 
@@ -553,6 +555,11 @@ def rivet_floor(deck, front, lo, hi, cable):
 # ---------------------------------------------------------------------------------------------
 # The fuel valve and the light switches.
 
+SUPPLY_UNDER = 0.030  # the fuel valve's supply line runs aft this far below the sill ledge's underside
+SUPPLY_AFT = 0.27  # and turns out into the skin this far aft of the valve
+SUPPLY_OFF = 0.064  # its run's axis off the wall, inboard of the light frame it passes
+
+
 def fuel_valve(deck):
     mats = extra_materials()
     BRASS, STEELM, RED, GREY_ = range(4)
@@ -583,28 +590,34 @@ def fuel_valve(deck):
     m.revolve([(0.0, -0.013), (0.011, -0.009), (0.013, 0.0), (0.011, 0.009), (0.0, 0.013)], top + lever * 0.098,
               (0, 0, 1), RED)
     m.revolve([(0.0, 0.0), (0.011, 0.0), (0.011, 0.004), (0, 0.004)], top + Vector((0, 0, 0.0035)), (0, 0, 1), STEELM)
-    # the lines: the supply up the wall from the aft port, the outlet down and forward from the other
-    def line(points):
-        return [Vector((wall_x(y, z, 0.0) + 0.050, y, z)) for y, z in points]
+    # the lines: the supply aft along the wall from the aft port, the outlet down and forward
+    def line(points, off=0.050):
+        return [Vector((wall_x(y, z, 0.0) + off, y, z)) for y, z in points]
 
     r = 0.0095
-    # The supply comes from the tanks in the wing: it runs up the wall to the top of the side and
-    # turns out through the skin there, at a flanged fitting.
-    top_y, top_z = vy - 0.07, 2.84
-    wall = Vector((wall_x(top_y, top_z, 0.0) - 0.002, top_y, top_z))
-    sweep(m, [Vector((vx, vy - 0.054, vz))] + fillet(line([(vy - 0.11, vz), (vy - 0.11, vz + 0.3), (top_y, back_top + 0.31),
-                                                           (top_y, top_z)]) + [wall], 0.06),
+    # The supply comes from the tanks in the wing: it rises up the wall to run aft under the sill
+    # ledge, clear of the open side window above it, and turns out to a flanged bulkhead fitting,
+    # where it passes out through the skin to go up inside the wall. The fitting's flange stands at
+    # the structure's distance inside the skin (SKIN_GAP), as everything inside does.
+    run_z = SILL_LEDGE[0] - LEDGE[0] - SUPPLY_UNDER
+    out_y = vy - SUPPLY_AFT
+    wall = Vector((wall_x(out_y, run_z + r + 0.012, 0.0) + 0.002, out_y, run_z))  # clear of the wall at its top, which leans in
+    sweep(m, [Vector((vx, vy - 0.054, vz))] + fillet(line([(vy - 0.11, vz), (vy - 0.11, run_z - 0.05)])
+                                                     + line([(vy - 0.13, run_z), (out_y + 0.06, run_z)], SUPPLY_OFF)
+                                                     + [Vector((wall_x(out_y, run_z, 0.0) + 0.020, out_y, run_z)), wall], 0.05),
           r, STEELM)
     m.revolve([(0.0, 0.0), (r + 0.010, 0.0), (r + 0.010, 0.004), (r + 0.003, 0.006), (r + 0.003, 0.016), (0.0, 0.016)],
-              wall + Vector((0.002, 0, 0)), (1, 0, 0), BRASS)
+              wall, (1, 0, 0), BRASS)
+    for a in (math.pi / 4 + k * math.pi / 2 for k in range(4)):  # the flange's screws
+        deck.fast.rivet(wall + Vector((0.004, math.cos(a) * (r + 0.006), math.sin(a) * (r + 0.006))), (1, 0, 0), 0.005)
     sweep(m, [Vector((vx, vy + 0.054, vz))] + fillet(line([(vy + 0.10, vz), (vy + 0.10, FLOOR_Z + 0.12), (PEDESTAL[0] + 0.02, FLOOR_Z + 0.12)]), 0.06),
           r, STEELM)
-    for y, z in ((vy - 0.11, vz + 0.12), (vy - 0.11, vz + 0.37), (top_y, top_z - 0.12), (vy + 0.10, FLOOR_Z + 0.20),
-                 (vy + 0.35, FLOOR_Z + 0.12)):  # clips on stand-offs
-        x = wall_x(y, z, 0.0) + 0.050
-        cuboid(m, (x - 0.021, y, z), (0.05, 0.012, 0.012), GREY_)
-        m.revolve([(r, -0.007), (r + 0.003, -0.007), (r + 0.003, 0.007), (r, 0.007)], (x, y, z),
-                  (0, 1, 0) if z < vz and y > vy else (0, 0, 1), STEELM)
+    for y, z, along, off in ((vy - 0.11, vz + 0.12, (0, 0, 1), 0.050), (vy - 0.11, (vz + run_z) / 2, (0, 0, 1), 0.050),
+                             ((vy - 0.13 + out_y + 0.06) / 2, run_z, (0, 1, 0), SUPPLY_OFF),
+                             (vy + 0.10, FLOOR_Z + 0.20, (0, 0, 1), 0.050), (vy + 0.35, FLOOR_Z + 0.12, (0, 1, 0), 0.050)):
+        x = wall_x(y, z, 0.0) + off  # clips on stand-offs
+        cuboid(m, (x - off / 2 + 0.004, y, z), (off, 0.012, 0.012), GREY_)
+        m.revolve([(r, -0.007), (r + 0.003, -0.007), (r + 0.003, 0.007), (r, 0.007)], (x, y, z), along, STEELM)
     o = m.finish('fuel valve', deck.coll, [mats['brass'], deck.mats['steel'], deck.mats['red_paint'],
                                           deck.mats['grey_paint']], deck.parent)
     o.data.shade_smooth()
@@ -652,26 +665,49 @@ def light_switches(deck):
 
 PEN_LENGTH = 0.135
 PEN_R = 0.0058
+PEN_YAW = math.radians(7)  # its point turned this far in from along the wall
+
+
+_ledge_tree = None
 
 
 def ledge(x, y):
-    """The height of the first upward-facing surface below PEN's height, at (x, y) in the level
-    airframe's frame, by a ray cast down from just above it: the sill longeron's top. None if the
-    ray hits nothing there."""
+    """The height of the first upward-facing surface under (x, y) in the level airframe's frame
+    below SILL_LEDGE's height, by rays cast down from just above it: onto the scene as built so
+    far (the structure, whose sill longeron runs along the ledge), and onto the sill ledge's top
+    faces as aircraft.cockpit_frames() lays them out (box_section(*LEDGE) along each of its lines,
+    its depth inwards), since the ledge is built after the flight deck. None if both miss."""
+    global _ledge_tree
+    if _ledge_tree is None:
+        verts, faces = [], []
+        for a, b, towards in aircraft.cockpit_frames()['ledges']:
+            a, b = Vector(a), Vector(b)
+            mid = (a + b) / 2
+            inward = Vector(towards) - mid
+            inward = (inward - (b - a).normalized() * inward.dot((b - a).normalized())).normalized()
+            up = Vector((0, 0, LEDGE[0] / 2))
+            k = len(verts)
+            verts += [a + up, b + up, b + up + inward * LEDGE[1], a + up + inward * LEDGE[1]]
+            faces.append((k, k + 1, k + 2, k + 3))
+        _ledge_tree = BVHTree.FromPolygons(verts, faces)
+    start = Vector((x, y, SILL_LEDGE[0] + 0.05))
+    hits = []
+    hit, _, _, _ = _ledge_tree.ray_cast(start, Vector((0, 0, -1)), 0.12)
+    if hit is not None:
+        hits.append(hit.z)
     att = bpy.data.objects['attitude'].matrix_world
     bpy.context.view_layer.update()
     deps = bpy.context.evaluated_depsgraph_get()
-    down = att.to_3x3() @ Vector((0, 0, -1))
-    hit, loc, normal, _, _, _ = bpy.context.scene.ray_cast(deps, att @ Vector((x, y, PEN.z + 0.05)), down, distance=0.12)
-    if not hit or (att.to_3x3().inverted() @ normal).z < 0.3:
-        return None
-    return (att.inverted() @ loc).z
+    ok, loc, normal, _, _, _ = bpy.context.scene.ray_cast(deps, att @ start, att.to_3x3() @ Vector((0, 0, -1)), distance=0.12)
+    if ok and (att.to_3x3().inverted() @ normal).z > 0.3:
+        hits.append((att.inverted() @ loc).z)
+    return max(hits) if hits else None
 
 
 def pen(deck):
     """A capped fountain pen: finial, cap with two bands and a clip, barrel and section tapering to
-    the tip. Built along +y with its middle at the origin, the clip end aft, then pushed in behind
-    the side window's post."""
+    the tip. Built along +y with its middle at the origin, the clip end aft, then laid on the sill
+    ledge with its cap end behind the left corner post."""
     LAC, CHROME = 0, 1
     m = Mesh()
     h = PEN_LENGTH / 2
@@ -692,21 +728,20 @@ def pen(deck):
               (0, 1, 0), CHROME, segments=12)
     m.prism([(-0.0017, r - 0.0004), (0.0017, r - 0.0004), (0.0017, r + 0.0016), (-0.0017, r + 0.0016)],
             (o.y + 0.0085, o.y + 0.0135), CHROME)
-    # pushed in and left: lying on the sill's longeron against the skin, its tip behind the window's
-    # rear post, its clip end out in the cabin, a little rolled. Where the longeron's top is comes
-    # from rays cast down onto it at the pen's two ends, so it follows whatever is built there.
-    tip_y = SIDE_WINDOW[0] + 0.012
-    rear_y = tip_y - 2 * h * 0.97
-    rear_x, tip_x = PEN.x + 0.018, PEN.x - 0.002
-    mid_y = (rear_y + tip_y) / 2
-    hits = [ledge(rear_x, rear_y), ledge((rear_x + tip_x) / 2, mid_y)]
+    # pushed in and left on the sill ledge, against the skin, its cap end tucked in behind the left
+    # corner post where the post comes down to the sill (the post hides it from camera C), its
+    # point forward along the ledge, a little turned out and rolled. Where the ledge's top is comes
+    # from rays cast down onto it at the pen's two ends, so it follows the ledge.
+    post, _, (post_w, _) = CORNER_POST
+    rear_y = post.y + post_w / 2 + 0.0015
+    tip_y = rear_y + 2 * h * math.cos(PEN_YAW)
+    rear_x = wall_x(rear_y, SILL_LEDGE[0] + r, r + 0.0015)
+    tip_x = rear_x + 2 * h * math.sin(PEN_YAW)
+    hits = [ledge(rear_x, rear_y), ledge(tip_x, tip_y)]
     if None in hits:
-        print(f'pen: no ledge found under PEN {tuple(round(c, 3) for c in PEN)}; using PEN\'s height')
-        z0, slope = PEN.z, 0.0
-        rear_z = tip_z = z0
-    else:
-        slope = (hits[1] - hits[0]) / (mid_y - rear_y)
-        rear_z, tip_z = hits[0] + r, hits[0] + slope * (tip_y - rear_y) + r
+        print(f'pen: no ledge found at y {rear_y:.3f} to {tip_y:.3f}; using SILL_LEDGE\'s height')
+        hits = [SILL_LEDGE[0]] * 2
+    rear_z, tip_z = hits[0] + r, hits[1] + r
     rear = Vector((rear_x, rear_y, rear_z))
     tip = Vector((tip_x, tip_y, tip_z))
     along = (tip - rear).normalized().to_track_quat('Y', 'Z').to_matrix().to_4x4()

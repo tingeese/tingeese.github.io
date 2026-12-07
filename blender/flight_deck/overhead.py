@@ -1,26 +1,33 @@
-"""Overhead: the stabilizer's handwheel, its indicator, chain and sprocket, and the compass (#30).
+"""Overhead and on the bulkhead: the hatch's pull ring and its cable, the stabilizer's crank and
+indicator, and the compass (#30).
 
 As in the reference photograph of NC8407 (top centre), and the 1929 Ford book of instruction:
 
-- The stabilizer's handwheel is a red spoked wheel lying flat under the roof's centreline at the
-  top of the windscreen, on a vertical shaft that turns in a bearing plate on the roof. It has a
-  handle on its rim. A sprocket on the shaft, above the wheel, drives the chain, which runs aft
-  along the roof's centreline, a few centimetres below it, to an idler at the wing's leading edge
-  and back, and so to the tail's screw jack (not built: it is behind the cabin's roof).
-- The indicator hangs from the roof just ahead of the wheel on a strap, its face turned down and
-  aft to the pilots: a small dial reading NOSE DOWN to NOSE UP, from the faces script's images
-  (renders/faces/stab_indicator*.png). With no image the face is left a plain dark disc.
+- The pull ring is a red T-handle: a ring lying nearly flat with a short bar across it, hung on a
+  short bracket from the roof's centre spine (layout.SPINE), where the photograph's falls from
+  camera C. Its release cable runs aft under the spine, through a small guide, to the hatch's latch
+  (layout.HATCH_LATCH), where it ends at a small latch fitting. Pulled aft, it pops the hatch.
+- The stabilizer's crank is on the forward face of the bulkhead behind the seats, over the doorway
+  (layout.BULKHEAD_Y, aircraft.DOORWAY), facing the pilots, who reach it over their shoulders: a
+  red crank arm with a turning grip, on a shaft in a bearing on a plate on the bulkhead. The shaft
+  runs aft through the bulkhead to a bevel box on its aft face, whose cross shaft carries the
+  chain's sprocket; the chain runs up and aft from it into a fairlead in the cabin's roof, and so
+  to the tail's screw jack (not built: it is above the cabin's roof).
+- The indicator is directly above the crank, on a bracket on the bulkhead, its face turned forward
+  and a little down to the pilots: a small dial reading NOSE DOWN to NOSE UP, from the faces
+  script's images (renders/faces/stab_indicator*.png). With no image the face is left a plain
+  dark disc.
 - The compass hangs on the windscreen's centre post: a black housing with a round window on its
   aft face, a card behind the glass and a lubber line.
 
-Everything is placed from layout.CRANK_C, CRANK_D and COMPASS_C, and the roof's height from the
-fuselage's inner surface (aircraft.inset_ring), so it follows Task 11's changes to them. Until the
-windscreen's frame is built, the compass hangs free.
+Everything is placed from the layout's constants and the fuselage's inner surface
+(aircraft.inset_ring), so it follows changes to them.
 
-Objects: 'stabilizer crank' (handwheel, shaft and bearing plate), 'stabilizer chain' (chain,
-sprocket, idler and hangers), 'stabilizer indicator' (case, bezel, strap), with 'stabilizer
-indicator face', '... needle' and '... glass'; 'compass' (housing, bezel, bracket, lubber line)
-with 'compass card' and 'compass glass'. The bolts go through deck.fast.
+Objects: 'pull ring' (ring, bar, hub and bracket), 'pull ring cable' (cable, guide and latch
+fitting); 'stabilizer crank' (crank, grip, shaft, bearing, plate, bevel box and sprocket),
+'stabilizer chain', 'stabilizer indicator' (case, bezel) with 'stabilizer indicator bracket',
+'... face', '... needle' and '... glass'; 'compass' (housing, bezel, bracket, lubber line) with
+'compass card' and 'compass glass'. The bolts go through deck.fast.
 """
 
 import json
@@ -31,29 +38,45 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from aircraft import BOLT, SKIN_GAP, WING_LE, Nodes, bevelled, inset_ring, material
+from aircraft import BOLT, DOORWAY, LIGHT_FRAME, SKIN_GAP, SKIN_THICK, Nodes, bevelled, inset_ring, material
 
 from .controls import Mesh
-from .layout import COMPASS_C, COMPASS_OFF, CRANK_C, CRANK_D, EYE_C
+from .layout import BULKHEAD_Y, COMPASS_C, COMPASS_OFF, HATCH_LATCH, SPINE
 
 RED, STEEL, POLISHED, BLACK, GREY = range(5)  # slots, in the order of mats()
 
-# The handwheel.
-RIM_R = 0.0085  # the rim's tube
-SPOKES = 6
-HANDLE_AT = math.radians(215)  # the handle's angle round the rim, from +x, towards the aft-port
-SHAFT_R = 0.0075
-BEARING_PLATE = 0.07  # the plate on the roof, square
+# The pull ring: where it hangs along the spine, which puts it where the photograph's falls from
+# camera C (about halfway from the header to the arch: a ring of its size any further forward
+# would have to hang above the roof to fall there), and how far below the spine's underside its
+# middle hangs, on its bracket. The ring is RING_W across and RING_D fore and aft, of RING_R tube.
+RING_Y = 2.78
+RING_DROP = 0.05
+RING_W, RING_D, RING_R = 0.15, 0.052, 0.0055
+CABLE_R = 0.0017
 
-# The chain: a half-inch roller chain on a 16-tooth sprocket and idler, DROP below the roof.
+# The bulkhead behind the seats: its sheet's forward and aft faces.
+BULKHEAD_FWD = BULKHEAD_Y + LIGHT_FRAME[0] / 2 + SKIN_THICK + 0.001
+BULKHEAD_AFT = BULKHEAD_Y + LIGHT_FRAME[0] / 2 - SKIN_THICK - 0.001
+
+# The stabilizer's crank: its shaft's axis, on the bulkhead's forward face over the doorway's top,
+# the crank arm turning CRANK_OUT ahead of the face. The arm is CRANK_ARM long to the grip's axis,
+# and stands at CRANK_AT (from +x, seen from the seats); its whole sweep clears the doorway.
+CRANK_OUT = 0.062
+CRANK_ARM = 0.080
+CRANK_AT = math.radians(235)
+CRANK_C = Vector((0.0, BULKHEAD_FWD + CRANK_OUT, DOORWAY[1] + CRANK_ARM + 0.032))
+
+# The indicator, directly above the crank, its face tipped TIP down from upright, towards the seats.
+DIAL_D = 0.05
+DIAL_ABOVE = 0.125  # its centre above the crank's axis
+TIP = math.radians(14)
+
+# The chain: a half-inch roller chain on a 12-tooth sprocket, rising aft at CHAIN_RISE from the
+# horizontal, from the sprocket on the bevel box's cross shaft to the roof.
 PITCH = 0.0127
-TEETH = 16
-DROP = 0.042
-IDLER_Y = WING_LE + 0.04
-
-# The indicator, ahead of the wheel and hung from the roof by a strap.
-DIAL_D = 0.06
-DIAL_AHEAD = 0.115  # its centre's distance ahead of the wheel's rim
+TEETH = 12
+CHAIN_RISE = math.radians(52)
+SPROCKET_X = 0.052  # the sprocket's plane, to starboard of the crank's axis
 
 # The compass's centre is this far aft of the windscreen's centre post, which it hangs on.
 POST_OFF = COMPASS_OFF
@@ -72,9 +95,10 @@ def roof_z(y, x=0.0):
     return max(zs)
 
 
-def under(y, hx, hy):
-    """The lowest the roof comes over a plate hx either side of the centreline and hy either side of y."""
-    return min(roof_z(y + sy * hy, hx) for sy in (-1, 0, 1))
+def spine_z(y):
+    """The spine's underside on the centreline at y, between its ends (layout.SPINE)."""
+    a, b, _ = SPINE
+    return a.z + (b.z - a.z) * (y - a.y) / (b.y - a.y)
 
 
 def box(bm, centre, size, mat, yaw=0.0, tilt=None):
@@ -88,149 +112,220 @@ def box(bm, centre, size, mat, yaw=0.0, tilt=None):
         f.material_index = mat
 
 
-def slab(bm, outline, z0, z1, mat):
-    """A prism of an (x, y) outline between heights z0 and z1: a plate, a gear."""
-    low = [bm.verts.new((x, y, z0)) for x, y in outline]
-    high = [bm.verts.new((x, y, z1)) for x, y in outline]
-    faces = [bm.faces.new(low[::-1]), bm.faces.new(high)]
-    n = len(outline)
-    faces += [bm.faces.new((low[i], low[(i + 1) % n], high[(i + 1) % n], high[i])) for i in range(n)]
-    for f in faces:
-        f.material_index = mat
-
-
 def finish(mesh, name, deck, mat_list):
     o = mesh.finish(name, deck.coll, mat_list, deck.parent)
     deck.add(o)
     return o
 
 
-# --- The handwheel -----------------------------------------------------------------------------
+def sweep(m, pts, r, mat, segments=10):
+    """A round wire along the polyline pts, its rings carried along by the smallest turn, capped."""
+    bm = m.bm
+    pts = [Vector(p) for p in pts]
+    n = len(pts)
+    tang = [((pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)])).normalized() for i in range(n)]
+    up = tang[0].orthogonal().normalized()
+    rings = []
+    for i in range(n):
+        if i:
+            up = tang[i - 1].rotation_difference(tang[i]) @ up
+            up = (up - tang[i] * up.dot(tang[i])).normalized()
+        side = tang[i].cross(up)
+        rings.append([bm.verts.new(pts[i] + (up * math.cos(2 * math.pi * k / segments)
+                                             + side * math.sin(2 * math.pi * k / segments)) * r)
+                      for k in range(segments)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(segments):
+            f = bm.faces.new((a[k], a[(k + 1) % segments], b[(k + 1) % segments], b[k]))
+            f.material_index, f.smooth = mat, True
+    for ring, rev in ((rings[0], True), (rings[-1], False)):
+        bm.faces.new(ring[::-1] if rev else ring).material_index = mat
 
-def crank(deck):
-    c = Vector(CRANK_C)
+
+def bezier(a, c, b, n=8):
+    """A quadratic curve from a to b about c, as n + 1 points."""
+    return [(1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b for t in (k / n for k in range(n + 1))]
+
+
+# --- The pull ring -----------------------------------------------------------------------------
+
+def pull_ring(deck):
+    """The red T-handle ring on its bracket under the spine, and its cable aft to the latch."""
+    top = spine_z(RING_Y)
+    c = Vector((0.0, RING_Y, top - RING_DROP))
     up = Vector((0, 0, 1))
-    r = CRANK_D / 2 - RIM_R
-    roof = roof_z(c.y)
+    hang = Matrix.Rotation(math.radians(-8), 3, 'X')  # pulled a little aft at its forward edge
     m = Mesh()
-    # The rim, a round tube.
-    ring = [(r + RIM_R * math.cos(a), RIM_R * math.sin(a)) for a in (2 * math.pi * k / 14 for k in range(14))]
-    m.revolve(ring, c, up, RED, closed=True, segments=72)
-    # The hub: a boss with a flange, the spokes' roots, and a nut on top, on the shaft.
-    hub = [(0.0, -0.016), (0.020, -0.016), (0.022, -0.012), (0.022, 0.004), (0.016, 0.008), (0.016, 0.018), (0.0, 0.018)]
-    m.revolve(hub, c, up, RED)
-    m.revolve([(0.0, 0.018), (0.013, 0.018), (0.013, 0.028), (0.0, 0.028)], c, up, STEEL, segments=6)
-    # The spokes: round bars from the hub to the rim.
-    for k in range(SPOKES):
-        a = 2 * math.pi * k / SPOKES + math.radians(15)
-        d = Vector((math.cos(a), math.sin(a), 0))
-        m.tube(c + d * 0.018, c + d * (r - 0.002), 0.0055, RED, segments=12)
-    # The handle: a stalk standing up from the rim, with a grip on it.
-    d = Vector((math.cos(HANDLE_AT), math.sin(HANDLE_AT), 0))
-    foot = c + d * r
-    m.tube(foot + up * 0.004, foot + up * 0.078, 0.0045, STEEL, segments=10)
-    m.revolve([(0.0, 0.0), (0.0120, 0.0), (0.0125, 0.003), (0.0125, 0.050), (0.0105, 0.056), (0.0, 0.058)],
-              foot + up * 0.018, up, RED)
-    m.revolve([(0.0, 0.0), (0.009, 0.0), (0.009, 0.007), (0.0, 0.007)], foot - up * 0.0, up, STEEL, segments=12)
-    # The shaft, up to a bearing on the roof, and the bearing's plate.
-    m.tube(c + up * 0.018, Vector((c.x, c.y, roof - 0.014)), SHAFT_R, STEEL)
-    m.revolve([(0.0, 0.0), (0.021, 0.0), (0.021, 0.007), (0.013, 0.010), (0.013, 0.012), (0.0, 0.012)],
-              Vector((c.x, c.y, roof - 0.014)), up, STEEL, segments=24)
-    plate = Vector((c.x, c.y, under(c.y, BEARING_PLATE / 2, BEARING_PLATE / 2) - 0.003))
-    box(m.bm, plate, (BEARING_PLATE, BEARING_PLATE, 0.004), STEEL)
-    o = finish(m, 'stabilizer crank', deck, mats(deck))
-    bevelled(o, 0.004)
+    # The ring: an oval loop of tube, its long axis across.
+    n = 64
+    loop = [c + hang @ Vector((RING_W / 2 * math.cos(2 * math.pi * k / n), RING_D / 2 * math.sin(2 * math.pi * k / n), 0))
+            for k in range(n)]
+    sweep(m, loop + loop[:1], RING_R, RED, segments=12)
+    # The bar across it, fore and aft through the hub, and the hub: a red block on the bar.
+    m.tube(c + hang @ Vector((0, -RING_D / 2, 0)), c + hang @ Vector((0, RING_D / 2, 0)), 0.0045, RED, segments=12)
+    box(m.bm, c + up * 0.006, (0.026, 0.020, 0.020), RED, tilt=hang)
+    # The bracket: a strap up from the hub to two lugs on a plate bolted to the spine, and the pin.
+    lug_z = top - 0.012
+    m.tube(c + up * 0.014, Vector((0, RING_Y, lug_z - 0.004)), 0.004, STEEL, segments=10)
+    m.revolve([(0.0, -0.007), (0.0065, -0.007), (0.0065, 0.007), (0.0, 0.007)], Vector((0, RING_Y, lug_z - 0.004)),
+              (1, 0, 0), STEEL, segments=14)  # the eye, round the pin
     for sx in (-1, 1):
-        for sy in (-1, 1):
-            deck.fast.bolt(plate - up * 0.002 + Vector((sx, sy, 0)) * 0.025, up, 0.006, BOLT * 0.7)
-    return o
+        box(m.bm, Vector((sx * 0.010, RING_Y, lug_z + 0.002)), (0.003, 0.018, 0.020), STEEL)
+    m.tube(Vector((-0.014, RING_Y, lug_z - 0.004)), Vector((0.014, RING_Y, lug_z - 0.004)), 0.0022, STEEL, segments=8)
+    box(m.bm, Vector((0, RING_Y, top - 0.0035)), (0.036, 0.040, 0.004), STEEL)
+    o = finish(m, 'pull ring', deck, mats(deck))
+    bevelled(o, 0.002)
+    for sy in (-1, 1):
+        deck.fast.bolt(Vector((0, RING_Y + sy * 0.014, top - 0.004)), (0, 0, 1), 0.008, BOLT * 0.6)
+
+    # The cable: from the hub's aft face up under the spine, through a guide, aft to the latch.
+    latch = Vector(HATCH_LATCH)
+    run_z = lambda y: spine_z(y) - 0.008  # noqa: E731  its run, just under the spine
+    start = c + hang @ Vector((0, -0.010, 0.010))
+    turn = Vector((0, RING_Y - 0.030, run_z(RING_Y - 0.030)))
+    end = Vector((0, latch.y + 0.016, run_z(latch.y + 0.016)))
+    path = bezier(start, Vector((0, start.y - 0.004, turn.z)), turn, 10) + [end]
+    k = Mesh()
+    sweep(k, path, CABLE_R, STEEL)
+    guide_y = (turn.y + end.y) / 2
+    gz = run_z(guide_y)
+    k.revolve([(CABLE_R + 0.0006, -0.004), (0.0048, -0.004), (0.0048, 0.004), (CABLE_R + 0.0006, 0.004)],
+              Vector((0, guide_y, gz)), (0, 1, 0), STEEL, closed=True, segments=16)  # the guide's eye
+    box(k.bm, Vector((0, guide_y, (gz + spine_z(guide_y)) / 2 + 0.002)), (0.004, 0.008, spine_z(guide_y) - gz), STEEL)
+    # the latch fitting: a block under the spine with the bolt the cable draws, and its spring
+    box(k.bm, Vector((0, latch.y, latch.z - 0.009)), (0.030, 0.034, 0.016), GREY)
+    k.tube(Vector((0, latch.y + 0.017, run_z(latch.y + 0.017))), Vector((0, latch.y + 0.024, run_z(latch.y + 0.024))),
+           0.0032, STEEL, segments=10)  # the cable's swaged end
+    k.tube(Vector((0, latch.y - 0.017, latch.z - 0.009)), Vector((0, latch.y - 0.030, latch.z - 0.009)), 0.004, STEEL, segments=10)
+    cable = finish(k, 'pull ring cable', deck, mats(deck))
+    for sx in (-1, 1):
+        deck.fast.bolt(Vector((sx * 0.010, latch.y, latch.z - 0.017)), (0, 0, 1), 0.017, BOLT * 0.55)
+    return o, cable
 
 
-# --- The chain ---------------------------------------------------------------------------------
+# --- The stabilizer's crank, on the bulkhead -----------------------------------------------------
 
-def gear(bm, centre, pitch_r, teeth, thickness):
-    """A sprocket in bm, lying flat, centred at centre: a tooth for each roller, with its boss."""
+def gear(bm, centre, axis, pitch_r, teeth, thickness, mat):
+    """A sprocket in bm about the axis through centre: a tooth for each roller, and its boss."""
+    a = Vector(axis).normalized()
+    e1 = a.orthogonal().normalized()
+    e2 = a.cross(e1)
     tip, root = pitch_r + 0.0045, pitch_r - 0.0048
     pts = []
     for k in range(teeth):
-        a = 2 * math.pi * k / teeth
+        ang0 = 2 * math.pi * k / teeth
         s = 2 * math.pi / teeth
         for share, rad in ((-0.36, root), (-0.17, tip), (0.17, tip), (0.36, root)):
-            ang = a + share * s
-            pts.append((centre.x + rad * math.cos(ang), centre.y + rad * math.sin(ang)))
-    slab(bm, pts, centre.z - thickness / 2, centre.z + thickness / 2, STEEL)
-    boss = [(centre.x + 0.011 * math.cos(2 * math.pi * k / 20), centre.y + 0.011 * math.sin(2 * math.pi * k / 20))
-            for k in range(20)]
-    slab(bm, boss, centre.z + thickness / 2, centre.z + thickness / 2 + 0.006, STEEL)
+            ang = ang0 + share * s
+            pts.append(e1 * rad * math.cos(ang) + e2 * rad * math.sin(ang))
+    lo = [bm.verts.new(centre + p - a * thickness / 2) for p in pts]
+    hi = [bm.verts.new(centre + p + a * thickness / 2) for p in pts]
+    faces = [bm.faces.new(lo[::-1]), bm.faces.new(hi)]
+    n = len(pts)
+    faces += [bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i])) for i in range(n)]
+    for f in faces:
+        f.material_index = mat
 
 
-def chain(deck):
-    """The chain's loop between the sprocket on the wheel's shaft and an idler at the wing's
-    leading edge, with the sprocket, the idler and the hangers that hold it to the roof."""
-    s_y, i_y = CRANK_C.y, IDLER_Y
+def crank(deck):
+    """The crank on the bulkhead's forward face: its plate, bearing, shaft, red arm and grip; and,
+    on the aft face, the bevel box the shaft drives and the sprocket on its cross shaft."""
+    c = Vector(CRANK_C)
+    fwd = Vector((0, 1, 0))
+    face = Vector((0, BULKHEAD_FWD, c.z))
+    m = Mesh()
+    # The plate on the bulkhead, and the bearing standing out from it.
+    box(m.bm, face + Vector((0, 0.0025, 0)), (0.120, 0.005, 0.090), GREY)
+    m.revolve([(0.0, 0.005), (0.040, 0.005), (0.040, 0.010), (0.028, 0.014), (0.026, 0.038), (0.020, 0.044),
+               (0.0, 0.044)], face, fwd, GREY, segments=40)
+    # The shaft, and the crank's hub on it, held by a nut.
+    m.tube(face + fwd * 0.040, c + fwd * 0.012, 0.009, STEEL, segments=16)
+    m.revolve([(0.0, -0.008), (0.019, -0.008), (0.021, -0.005), (0.021, 0.005), (0.019, 0.008), (0.0, 0.008)],
+              c, fwd, RED, segments=32)
+    m.revolve([(0.0, 0.008), (0.010, 0.008), (0.010, 0.015), (0.0, 0.015)], c, fwd, STEEL, segments=6)
+    # The arm: a flat bar, tapering, from the hub to the grip's boss.
+    d = Vector((math.cos(CRANK_AT), 0, math.sin(CRANK_AT)))
+    side = fwd.cross(d)
+    end = c + d * CRANK_ARM
+    outline = []
+    for t, w in ((0.0, 0.013), (CRANK_ARM, 0.009)):
+        outline.append((t, w))
+    bm = m.bm
+    quad = [c + d * t + side * s * w for (t, w), s in ((outline[0], -1), (outline[1], -1), (outline[1], 1), (outline[0], 1))]
+    lo = [bm.verts.new(p - fwd * 0.005) for p in quad]
+    hi = [bm.verts.new(p + fwd * 0.005) for p in quad]
+    for f in [bm.faces.new(lo[::-1]), bm.faces.new(hi)] + [bm.faces.new((lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]))
+                                                           for i in range(4)]:
+        f.material_index = RED
+    m.revolve([(0.0, -0.006), (0.013, -0.006), (0.013, 0.006), (0.0, 0.006)], end, fwd, RED, segments=24)
+    # The grip, turning on its pin, standing out towards the pilots.
+    m.tube(end, end + fwd * 0.016, 0.0045, STEEL, segments=10)
+    m.revolve([(0.0, 0.0), (0.0105, 0.0), (0.0125, 0.010), (0.0130, 0.040), (0.0115, 0.060), (0.0080, 0.066),
+               (0.0, 0.068)], end + fwd * 0.008, fwd, RED, segments=24)
+
+    # Aft of the bulkhead: a plate, the bevel box on the shaft, the cross shaft and the sprocket.
+    back = Vector((0, BULKHEAD_AFT, c.z))
+    aft = -fwd
+    box(m.bm, back + aft * 0.0025, (0.120, 0.005, 0.090), GREY)
+    m.revolve([(0.0, 0.005), (0.034, 0.005), (0.034, 0.010), (0.030, 0.012), (0.030, 0.050), (0.026, 0.054),
+               (0.0, 0.054)], back, aft, GREY, segments=40)
+    gear_c = back + aft * 0.032
+    m.revolve([(0.0, -0.010), (0.018, -0.010), (0.022, -0.006), (0.022, 0.034), (0.0, 0.034)], gear_c, (1, 0, 0),
+              GREY, segments=32)  # the cross shaft's housing, to starboard
+    sprocket = Vector((SPROCKET_X, gear_c.y, gear_c.z))
+    m.tube(gear_c + Vector((0.034, 0, 0)), sprocket + Vector((0.010, 0, 0)), 0.008, STEEL, segments=14)
     rp = PITCH / (2 * math.sin(math.pi / TEETH))
-    heights = {y: roof_z(y) - DROP for y in (i_y, s_y)}
+    gear(m.bm, sprocket, (1, 0, 0), rp, TEETH, 0.007, STEEL)
+    m.revolve([(0.0, 0.0035), (0.012, 0.0035), (0.012, 0.010), (0.0, 0.010)], sprocket, (1, 0, 0), STEEL, segments=20)
+    o = finish(m, 'stabilizer crank', deck, mats(deck))
+    bevelled(o, 0.002)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            deck.fast.bolt(face + Vector((sx * 0.046, 0.005, sz * 0.032)), aft, BULKHEAD_FWD - BULKHEAD_AFT + 0.010,
+                           BOLT * 0.7)
+    return o, sprocket, rp
 
-    def z_at(y):
-        t = (y - i_y) / (s_y - i_y)
-        return heights[i_y] + (heights[s_y] - heights[i_y]) * t
 
-    # The loop's path, as a polyline: out on the starboard strand, round the idler, back on port.
-    sweep = 40
-    # From x = -rp round the sprocket's forward side to +rp, then down the starboard strand
-    # (the polyline's straight run) round the idler's aft side and back.
-    path = [(rp * math.cos(a), s_y + rp * math.sin(a)) for a in (math.pi - math.pi * k / sweep for k in range(sweep + 1))]
-    path += [(rp * math.cos(a), i_y + rp * math.sin(a)) for a in (0 - math.pi * k / sweep for k in range(sweep + 1))]
-    path.append(path[0])
-    lengths = [math.dist(p, q) for p, q in zip(path, path[1:])]
+def chain(deck, sprocket, rp):
+    """The chain's two strands from the sprocket up and aft into a fairlead in the cabin's roof, a
+    roller and its plates at every pitch, wrapped round the sprocket's lower side; and the
+    fairlead."""
+    d = Vector((0, -math.cos(CHAIN_RISE), math.sin(CHAIN_RISE)))  # up and aft
+    n = Vector((0, d.z, -d.y))  # across the strands, in the chain's plane (forward and up)
+    # where the strands reach the roof
+    length = 0.0
+    while sprocket.z + d.z * (length + 0.01) < roof_z(sprocket.y + d.y * (length + 0.01)) - 0.016:
+        length += 0.01
+    path = [sprocket - n * rp + d * length * (1 - k / 10) for k in range(10)]  # down the aft strand
+    path += [sprocket + (-n * math.cos(a) - d * math.sin(a)) * rp for a in (math.pi * k / 16 for k in range(17))]
+    path += [sprocket + n * rp + d * length * k / 10 for k in range(1, 11)]  # and up the forward one
+    lengths = [(q - p).length for p, q in zip(path, path[1:])]
     total = sum(lengths)
-    n = round(total / PITCH)
-    step = total / n
+    count = int(total / PITCH)
     pins, k, acc = [], 0, 0.0
-    for i in range(n):
-        want = i * step
-        while acc + lengths[k] < want - 1e-12:
+    for i in range(count + 1):
+        want = i * PITCH
+        while k < len(lengths) - 1 and acc + lengths[k] < want:
             acc += lengths[k]
             k += 1
-        t = (want - acc) / lengths[k]
-        x = path[k][0] + (path[k + 1][0] - path[k][0]) * t
-        y = path[k][1] + (path[k + 1][1] - path[k][1]) * t
-        pins.append(Vector((x, y, z_at(y))))
-
+        pins.append(path[k].lerp(path[k + 1], min(1.0, (want - acc) / lengths[k])))
     m = Mesh()
-    roller_h, plate_t = 0.0072, 0.0012
-    for i, p in enumerate(pins):
-        q = pins[(i + 1) % n]
-        m.tube(p - Vector((0, 0, roller_h / 2)), p + Vector((0, 0, roller_h / 2)), 0.0037, STEEL, segments=8)
-        mid = (p + q) / 2
-        d = q - p
-        yaw = math.atan2(d.y, d.x)
-        for side in (-1, 1):
-            box(m.bm, mid + Vector((0, 0, side * (roller_h / 2 + plate_t / 2))),
-                (d.length + 0.0072, 0.0062, plate_t), STEEL, yaw=yaw)
-        # The pins' heads, riveted over the plates.
-        for side in (-1, 1):
-            m.tube(p + Vector((0, 0, side * (roller_h / 2 + plate_t))), p + Vector((0, 0, side * (roller_h / 2 + plate_t + 0.0008))),
-                   0.0022, STEEL, segments=6)
-    for y in (s_y, i_y):
-        gear(m.bm, Vector((0, y, z_at(y))), rp, TEETH, 0.007)
-    # The idler's pin, up to a bracket on the roof; the sprocket's is the wheel's shaft.
-    roof_i = roof_z(i_y)
-    zi = z_at(i_y)
-    m.tube(Vector((0, i_y, zi)), Vector((0, i_y, roof_i - 0.003)), 0.0055, STEEL, segments=10)
-    box(m.bm, Vector((0, i_y, under(i_y, 0.025, 0.025) - 0.003)), (0.05, 0.05, 0.004), STEEL)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            deck.fast.bolt(Vector((sx * 0.018, i_y + sy * 0.018, roof_i - 0.005)), (0, 0, 1), 0.006, BOLT * 0.6)
-    # Hangers, clips under the roof straddling both strands, every 0.15 m or so.
-    for y in [s_y - 0.16 * (j + 1) for j in range(int((s_y - i_y - 0.1) / 0.16))]:
-        roof, zc = roof_z(y), z_at(y)
-        box(m.bm, Vector((0, y, under(y, rp + 0.016, 0.011) - 0.003)), (2 * (rp + 0.016), 0.022, 0.004), STEEL)
-        for sx in (-1, 1):
-            box(m.bm, Vector((sx * (rp + 0.011), y, (roof + zc) / 2 - 0.004)), (0.003, 0.012, roof - zc - 0.004), STEEL)
-            box(m.bm, Vector((sx * (rp + 0.0035), y, zc - 0.0066)), (0.016, 0.012, 0.003), STEEL)
-            deck.fast.bolt(Vector((sx * (rp + 0.011), y, roof - 0.005)), (0, 0, 1), 0.006, BOLT * 0.6)
+    x = Vector((1, 0, 0))
+    roller_w, plate_t = 0.0072, 0.0012
+    for p, q in zip(pins, pins[1:]):
+        m.tube(p - x * roller_w / 2, p + x * roller_w / 2, 0.0037, STEEL, segments=8)
+        along = (q - p).normalized()
+        frame = Matrix((x, along, x.cross(along))).transposed()
+        for s in (-1, 1):
+            box(m.bm, (p + q) / 2 + x * s * (roller_w / 2 + plate_t / 2), (plate_t, (q - p).length + 0.0072, 0.0062),
+                STEEL, tilt=frame)
+    # the fairlead: a block on the roof with a slot the strands run up into
+    top = sprocket + d * length
+    tz = roof_z(top.y)
+    box(m.bm, Vector((sprocket.x, top.y, tz - 0.010)), (0.030, 0.060, 0.018), GREY)
     o = finish(m, 'stabilizer chain', deck, mats(deck))
+    for sy in (-1, 1):
+        deck.fast.bolt(Vector((sprocket.x, top.y + sy * 0.022, tz - 0.019)), (0, 0, 1), 0.018, BOLT * 0.6)
     return o
 
 
@@ -314,12 +409,11 @@ def disc_mesh(r, z, n=64):
 
 
 def indicator(deck):
-    """The stabilizer indicator, hung from the roof ahead of the wheel and turned to the pilots."""
-    at = Vector((0, CRANK_C.y + CRANK_D / 2 + DIAL_AHEAD, 0))
-    roof = roof_z(at.y)
-    at.z = roof - 0.02 - DIAL_D / 2 - 0.004
-    normal = (EYE_C - at).normalized()
+    """The stabilizer indicator, directly above the crank on a bracket on the bulkhead, turned
+    forward and a little down to the pilots."""
+    normal = Vector((0, math.cos(TIP), -math.sin(TIP)))
     R = DIAL_D / 2
+    at = Vector((0, BULKHEAD_FWD + 0.030, CRANK_C.z + DIAL_ABOVE))
     axis = Vector((0, 0, 1))
     # The case and its bezel, in the local frame: black paint and polished metal.
     m = Mesh()
@@ -328,17 +422,18 @@ def indicator(deck):
     m.revolve([(R - 0.002, 0.0), (R + 0.0045, 0.0), (R + 0.0045, 0.006), (R + 0.001, 0.0075), (R - 0.001, 0.0065)],
               Vector(), axis, POLISHED, closed=True, segments=64)
     o = place(finish(m, 'stabilizer indicator', deck, mats(deck)), at, normal)
-    # The strap from the case's back up to a plate on the roof, in the airframe's frame.
-    top = Vector((0, at.y, under(at.y, 0.02, 0.02) - 0.003))
-    back = at - normal * 0.024
-    d = (top - back).normalized()
-    tilt = Matrix((Vector((1, 0, 0)), d.cross(Vector((1, 0, 0))), d)).transposed()
+    # The bracket: a plate on the bulkhead and a strap out under the case's back.
     s = Mesh()
-    box(s.bm, back.lerp(top, 0.5), (0.016, 0.003, (top - back).length), STEEL, tilt=tilt)
-    box(s.bm, top, (0.04, 0.04, 0.004), STEEL)
-    bevelled(finish(s, 'stabilizer indicator strap', deck, mats(deck)), 0.003)
+    plate = Vector((0, BULKHEAD_FWD + 0.002, at.z - 0.004))
+    box(s.bm, plate, (0.050, 0.004, 0.050), GREY)
+    back = at - normal * 0.026
+    box(s.bm, Vector((0, (plate.y + back.y) / 2 + 0.001, back.z - R * 0.55)), (0.018, back.y - plate.y + 0.004, 0.003), GREY)
+    # and the drive from the crank's bearing up to it: a small steel tube
+    s.tube(Vector((0, BULKHEAD_FWD + 0.022, CRANK_C.z + 0.028)), Vector((0, BULKHEAD_FWD + 0.022, back.z - R * 0.55 - 0.002)),
+           0.0035, STEEL, segments=10)
+    bevelled(finish(s, 'stabilizer indicator bracket', deck, mats(deck)), 0.002)
     for sx in (-1, 1):
-        deck.fast.bolt(Vector((sx * 0.014, top.y, roof - 0.005)), (0, 0, 1), 0.006, BOLT * 0.6)
+        deck.fast.bolt(plate + Vector((sx * 0.017, 0.002, 0.015)), (0, -1, 0), 0.012, BOLT * 0.55)
     # The face, the needle and the glass.
     folder = os.environ.get('PANEL_FACES') or deck.faces
     stem = 'stab_indicator'
@@ -363,8 +458,8 @@ def indicator(deck):
         uv = nd.bm.loops.layers.uv.new('UVMap')
         corners = [(0, 0), (w, 0), (w, h), (0, h)]  # image pixels from the strip's top left, y down
         vs = [nd.bm.verts.new(((cx - px) * k, (py - cy) * k, 0.0)) for cx, cy in corners]
-        face = nd.bm.faces.new(vs[::-1])
-        for loop, (cx, cy) in zip(face.loops, corners[::-1]):
+        f = nd.bm.faces.new(vs[::-1])
+        for loop, (cx, cy) in zip(f.loops, corners[::-1]):
             loop[uv].uv = (cx / w, 1 - cy / h)
         bmesh.ops.rotate(nd.bm, verts=nd.bm.verts, matrix=Matrix.Rotation(-math.radians(angle), 3, 'Z'))
         bmesh.ops.translate(nd.bm, vec=(0, 0, 0.0008), verts=nd.bm.verts)
@@ -437,7 +532,8 @@ def compass(deck):
 
 
 def build(deck):
-    crank(deck)
-    chain(deck)
+    pull_ring(deck)
+    _, sprocket, rp = crank(deck)
+    chain(deck, sprocket, rp)
     indicator(deck)
     compass(deck)

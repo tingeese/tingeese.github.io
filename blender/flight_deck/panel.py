@@ -1,14 +1,17 @@
-"""The instrument panel, its hood, the plate and the panel's placards, the primers' knobs and the
-panel lights (#30).
+"""The instrument panel, the grey skin round it (its sheet, hood and cheeks), the plate and the
+panel's placards, the primers' knobs and the panel lights (#30).
 
 As in the reference photograph of NC8407's cockpit: a black-painted board, PANEL_W across, with a
 raised centre section and, at its top, a narrower raised part carrying the registration plate,
 every corner rounded, the shoulders either side lower. Each instrument sits in a hole a little
 larger than its bezel (instruments.json), and the board is screwed to a grey sheet behind it,
 which closes the nose off from the flight deck and runs up into the hood. The hood rises from
-the sheet's top to the windscreen's sill (layout.SILL). The lower row of fuel-pressure gauges is
-on a small board of its own below the main one. The board's paint is worn at its edges where
-hands reach, its lower edges and outer corners, and chipped to the metal here and there.
+the sheet's top to the windscreen's sill (layout.SILL). Either side, a curved, riveted cheek
+sweeps down and aft from under the nose deck round the board's end to the sill ledge, an arched
+rib along its edge, and back along the wall to the corner post, as in the photograph; the board
+sits within the arch. The lower row of fuel-pressure gauges is on a small board of its own below
+the main one. The board's paint is worn at its edges where hands reach, its lower edges and outer
+corners, and chipped to the metal here and there.
 
 The plate and the placards are thin plates on the board, printed with the faces script's images
 (renders/faces/<id>.png, with -paint and -age masks); the environment variable PANEL_FACES names
@@ -23,9 +26,10 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from aircraft import SKIN_GAP, Nodes, inset_ring, mesh_object, rounded
+import aircraft
+from aircraft import FRAME_BOX, LONGERON, POSTS, SKIN_GAP, Nodes, frame_gap, frame_ys, inset_ring, mesh_object, rounded
 
-from .layout import PANEL_H, PANEL_UV, PANEL_W, PANEL_Y, PANEL_Z, SILL
+from .layout import CHEEK, EYE_C, PANEL_H, PANEL_UV, PANEL_W, PANEL_Y, PANEL_Z, SILL
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -45,7 +49,21 @@ R_FOOT, R_SHOULDER, R_CENTRE, R_TOP, R_FILLET = 0.012, 0.035, 0.04, 0.06, 0.015
 # The fuel-pressure gauges' board, (u0, u1, v0, v1) in PANEL_UV's terms, behind the left wheel.
 LOWER = (-0.560, -0.062, -0.29, -0.032)
 SHEET_FOOT = 0.30  # the grey sheet reaches this far below PANEL_Z
-HOOD_LIP = 0.02  # the hood's aft edge, this far above the centre section's top
+
+# The cheeks: the arch round the board clears its outline by ARCH_CLEAR, stands ARCH_AFT behind
+# the sheet and meets the nose deck ARCH_TOP_IN inboard of the centre section's corner; its edge
+# rolls forward into the sheet over LIP_R. Each cheek runs forward from CHEEK_AFT, at the corner
+# post's forward face, in CHEEK_N points aft of the heavy frame by the wheels and forward of it.
+FRAME_CLEAR = 0.004  # the cheeks stand this far inboard of the longerons
+ARCH_CLEAR = 0.028
+ARCH_AFT = 0.014
+ARCH_TOP_IN = 0.09
+LIP_R = 0.007
+CHEEK_AFT = POSTS[1] + 0.003
+CHEEK_N = (10, 18)
+RIB = (0.020, 0.0022)  # the cheeks' rib: a flat strip, width and thickness
+RIB_IN = 0.035  # the rib's middle, back from the arch along the cheek
+RIB_PITCH = 0.032
 
 CORNER_R = 0.05  # the paint chips most within this of the boards' outer corners
 SCREW = 0.006  # the board's round-headed screws
@@ -370,23 +388,111 @@ def board_screws(fast):
     return n
 
 
+def catmull(pts, ends, steps=8):
+    """A smooth curve through pts (Vectors), each span cut into steps, its ends' directions set by
+    the phantom points ends = (before the first, after the last)."""
+    ctrl = [ends[0], *pts, ends[1]]
+    out = []
+    for i in range(1, len(ctrl) - 2):
+        p0, p1, p2, p3 = ctrl[i - 1:i + 3]
+        for k in range(steps):
+            t = k / steps
+            out.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                              + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    return out + [pts[-1]]
+
+
+def clear_of_frames(y, z):
+    """The port x of a line along the wall clear of the longerons inside the skin, which the cheeks
+    must stand inboard of: the fuselage's flat side at (y, z) less their depth from the skin."""
+    return -(aircraft.wall_x(y, z) - (frame_gap(y) + 0.004 + LONGERON + FRAME_CLEAR))
+
+
+def arch(y_sheet, z_top):
+    """The port cheek's inboard edge, the arch round the board, as points from its foot on the sill
+    ledge's front end (CHEEK[2]) up and in, clear of the shoulder's and the centre section's top
+    corners, to its top under the nose deck at z_top, ARCH_AFT behind the sheet. The foot stands
+    a little further aft, at the ledge's front end. The arch keeps inboard of the longerons."""
+    foot = CHEEK[2]
+    fz = foot.z + 0.001
+    p0 = Vector((clear_of_frames(foot.y, fz), foot.y, fz))
+    y = y_sheet - ARCH_AFT
+    z1 = PANEL_Z + SHOULDER_Z + ARCH_CLEAR
+    p1 = Vector((max(-(PANEL_W / 2 + ARCH_CLEAR), clear_of_frames(y, z1)), y, z1))
+    p2 = Vector((-(CENTRE_X + ARCH_CLEAR), y, min(PANEL_Z + CENTRE_Z + ARCH_CLEAR, z_top - 0.012)))
+    p3 = Vector((-(CENTRE_X - ARCH_TOP_IN), y, z_top))
+    return catmull([p0, p1, p2, p3], (p0 - Vector((0, 0, 0.06)), p3 + Vector((0.10, 0, 0))))
+
+
+def cheek_grid(edge, y_sheet):
+    """The port cheek's points: rows from its foot to its top, each row level and the same length,
+    from the corner post (CHEEK_AFT) forward round to the arch, then curling forward over LIP_R
+    into a flange back to the sheet's plane. It lies along the wall, inboard of the longerons
+    (clear_of_frames), and turns in harder towards the arch, so it is concave seen from the seats.
+    The heavy frame by the wheels stands through it: each row has a point at the frame's aft and
+    forward faces, and cheeks() leaves out the faces between them. At the corner post each row
+    first turns out towards the wall. Also each row's point on the cheek RIB_IN back from the
+    arch, for the rib."""
+    fy = frame_ys()[1]
+    gap = (fy - FRAME_BOX[0] / 2 - 0.002, fy + FRAME_BOX[0] / 2 + 0.002)
+    ring, at_ = inset_ring(CHEEK_AFT, frame_gap(CHEEK_AFT) + 0.004 + LONGERON / 2)
+    under_longeron = ring[at_['head port']].z - LONGERON / 2  # the top longeron's underside
+    rows, rib = [], []
+    for a in edge:
+        z = a.z
+        da = a.x - clear_of_frames(a.y, z)  # the arch's distance in from the line along the wall
+
+        def at(y):
+            s_ = (y - CHEEK_AFT) / (a.y - CHEEK_AFT)
+            return Vector((clear_of_frames(y, z) + da * s_ ** 2, y, z))
+        t = (at(a.y) - at(a.y - 0.002)).normalized()  # along the cheek at the arch
+        y_end = a.y - t.y * LIP_R
+        aft = [at(gap[0] + (CHEEK_AFT - gap[0]) * (1 - k / CHEEK_N[0])) for k in range(CHEEK_N[0] + 1)]
+        fwd = [at(gap[1] + (y_end - gap[1]) * k / CHEEK_N[1]) for k in range(CHEEK_N[1] + 1)]
+        f = a + Vector((0, LIP_R, 0))
+        curl = [(1 - k) ** 2 * fwd[-1] + 2 * k * (1 - k) * a + k * k * f for k in (j / 4 for j in range(1, 5))]
+        # at the corner post the cheek turns out towards the wall, behind the post, below the top
+        # longeron, so no gap shows between them
+        out_x = -half_width(CHEEK_AFT, z) if z < under_longeron - 0.004 else aft[0].x - 0.004
+        rows.append([Vector((out_x, CHEEK_AFT, z))] + aft + fwd + curl + [Vector((a.x, y_sheet, a.z))])
+        rib.append(a - t * RIB_IN)
+    return rows, rib
+
+
 def hood(deck, fast):
-    """The grey sheet behind the board, from SHEET_FOOT below it to the hood, with openings
-    behind the boards ('panel hood sheet'), and the hood rising from its top forward to the
-    windscreen's sill ('panel hood'). The board's raised top stands above the sheet, in front of
-    the hood."""
+    """The grey skin round the board, as the photograph has it: the flat sheet behind the board
+    ('panel sheet'), the hood over it forward to the windscreen's sill ('panel hood'), and the
+    curved, riveted cheeks either side ('panel cheeks'), each carrying an arched rib ('panel cheek
+    ribs'). Each cheek sweeps down and aft from under the nose deck round the board's end to the
+    sill ledge: its inboard edge an arch round the board, rolled forward into the sheet, its
+    outboard edge along the wall from the nose deck down to the ledge (layout.CHEEK). The sheet
+    fills the arch and runs wall to wall below the ledge; the black board sits within it."""
     grey = deck.mats['grey_paint']
-    y = PANEL_Y + BOARD_T
-    top = CENTRE_Z + HOOD_LIP
-    # the sheet's outline: up the starboard wall, across the top, down the port wall
-    zs = [-SHEET_FOOT + (top + SHEET_FOOT) * k / 12 for k in range(13)]
+    y = PANEL_Y + BOARD_T  # the sheet's aft face
+    # the hood's aft edge, under the nose deck where the arch's top meets it
+    x_top = -(CENTRE_X - ARCH_TOP_IN)
+    z_top = roof(y, x_top) - SHEET_T - 0.004
+    edge = arch(y, z_top)
+    for x, z in board_outline(top=False):  # the board's ends stand clear inside the arch
+        if x < 0 and PANEL_Z + z >= edge[0].z:
+            ex = min((a for a in edge), key=lambda a: abs(a.z - (PANEL_Z + z))).x
+            assert ex < x - 0.004, f'the arch ({ex:.3f}) does not clear the board ({x:.3f}) at z {PANEL_Z + z:.3f}'
+
+    # the sheet: up the starboard wall to the ledge, round the arches, down the port wall
+    ledge_z = edge[0].z - PANEL_Z
+    zs = [-SHEET_FOOT + (ledge_z + SHEET_FOOT) * k / 8 for k in range(9)]
     side = [(half_width(y, PANEL_Z + z), z) for z in zs]
-    outer = [(-x, z) for x, z in reversed(side)][-1:] + side + [(-x, z) for x, z in reversed(side)][:-1]
+    arch_xz = [(a.x, a.z - PANEL_Z) for a in edge]  # port, foot to top
+    outer = ([(-side[0][0], side[0][1])] + side[:-1] + [(-x, z) for x, z in arch_xz]
+             + list(reversed(arch_xz)) + [(-x, z) for x, z in reversed(side[1:-1])])
     openings = [board_outline(EDGE_IN, top=False), rect_outline(*LOWER, 0.01, 0.008)]
-    deck.add(sheet('panel hood sheet', [outer] + openings, y, SHEET_T, deck.coll, grey))
+    deck.add(sheet('panel sheet', [outer] + openings, y, SHEET_T, deck.coll, grey))
+    for x, z in side[1:-1]:  # riveted to the frames down its sides
+        for s in (-1, 1):
+            fast.rivet((s * (x - 0.012), y - 0.0005, PANEL_Z + z), AFT)
 
     # the hood: lofted from the sheet's top edge forward to the sill, rising and flattening out
-    y0, z0 = y + SHEET_T, PANEL_Z + top
+    y0, z0 = y + SHEET_T, z_top
     y1, z1 = SILL
     nx, ny = 48, 14
     bm = bmesh.new()
@@ -396,7 +502,7 @@ def hood(deck, fast):
         # a quadratic curve: starts rising, ends level at the sill
         cy = (1 - t) ** 2 * y0 + 2 * t * (1 - t) * (y0 + 0.4 * (y1 - y0)) + t * t * y1
         cz = min((1 - t) ** 2 * z0 + 2 * t * (1 - t) * z1 + t * t * z1, roof(cy, 0.0) - 0.01)
-        w = half_width(cy, cz) - SHEET_T
+        w = min(half_width(cy, cz) - SHEET_T, -clear_of_frames(cy, cz))  # inboard of the longerons
         row = []
         for i in range(nx + 1):
             x = w * (2 * i / nx - 1)  # under the skin where it curves down over the hood
@@ -409,7 +515,7 @@ def hood(deck, fast):
     if bm.faces[0].normal.z < 0:
         for f in bm.faces:
             f.normal_flip()
-    edge = [v.co.copy() for v in grid[-2]]  # one row short of the forward edge
+    front = [v.co.copy() for v in grid[-2]]  # one row short of the forward edge
     me = bpy.data.meshes.new('panel hood')
     bm.to_mesh(me)
     bm.free()
@@ -417,14 +523,96 @@ def hood(deck, fast):
     solid = o.modifiers.new('thickness', 'SOLIDIFY')
     solid.thickness, solid.offset = SHEET_T, -1.0
     deck.add(edged(o, SHEET_T))
-
-    # rivets: along the hood's forward edge, and down the sheet's sides into the frames
-    for v in edge[2:-2:2]:
+    for v in front[2:-2:2]:
         fast.rivet(v + Vector((0, 0, 0.0005)), (0, 0, 1))
-    for x, z in side[1:-1] + [(-x, z) for x, z in side[1:-1]]:
-        s = 1 if x > 0 else -1
-        fast.rivet((x - s * 0.012, y - 0.0005, PANEL_Z + z), AFT)
+
+    cheeks(deck, fast, edge, y)
     return o
+
+
+def cheeks(deck, fast, edge, y_sheet):
+    """The two cheeks, built on the port side and mirrored, and their ribs, riveted along the ribs,
+    along the cheeks' top edge and their foot, up their aft edge at the corner post and either
+    side of the heavy frame."""
+    grid, rib_line = cheek_grid(edge, y_sheet)
+    cut = CHEEK_N[0] + 1  # the frame stands between grid[r][cut] and grid[r][cut + 1]
+    eye = Vector(EYE_C)
+
+    def mirror(v):
+        return Vector((-v.x, v.y, v.z))
+    bm = bmesh.new()
+    for flip in (lambda v: v, mirror):
+        vs = [[bm.verts.new(flip(p)) for p in r] for r in grid]
+        for a, b in zip(vs, vs[1:]):
+            for i in range(len(a) - 1):
+                if i == cut:
+                    continue
+                f = bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+                f.normal_update()
+                if f.normal.dot(eye - f.calc_center_median()) < 0:  # faces the seats
+                    f.normal_flip()
+    me = bpy.data.meshes.new('panel cheeks')
+    bm.to_mesh(me)
+    bm.free()
+    o = mesh_object('panel cheeks', me, deck.coll, deck.mats['grey_paint'])
+    solid = o.modifiers.new('thickness', 'SOLIDIFY')
+    solid.thickness, solid.offset, solid.use_even_offset = SHEET_T, -1.0, True
+    deck.add(edged(o, SHEET_T))
+
+    def normal_at(r, i):
+        """The cheek's normal towards the seats at grid point (r, i)."""
+        j0, j1 = (i, i + 1) if i in (0, 1, cut + 1) else (i - 1, i) if i in (cut, len(grid[r]) - 1) else (i - 1, i + 1)
+        du = grid[r][j1] - grid[r][j0]
+        dv = grid[min(r + 1, len(grid) - 1)][i] - grid[max(r - 1, 0)][i]
+        n = du.cross(dv).normalized()
+        return n if n.dot(eye - grid[r][i]) > 0 else -n
+
+    def inset(r, i, towards, d=0.010):
+        """Grid point (r, i) moved d along the cheek towards grid point towards, on its face."""
+        p = grid[r][i]
+        return p + (grid[towards[0]][towards[1]] - p).normalized() * d + normal_at(r, i) * 0.0003
+
+    # the rib: a flat strip along the arch, RIB_IN back from it on the cheek, riveted along it
+    nearest = [min(range(cut + 1, len(grid[r])), key=lambda i: (grid[r][i] - p).length) for r, p in enumerate(rib_line)]
+    normals = [normal_at(r, i) for r, i in enumerate(nearest)]
+    line = [p + n * SHEET_T * 0.2 for p, n in zip(rib_line, normals)]
+    rivets, walked = [(line[0] + normals[0] * RIB[1], normals[0])], 0.0
+    for k in range(1, len(line)):
+        walked += (line[k] - line[k - 1]).length
+        if walked >= RIB_PITCH:
+            rivets.append((line[k] + normals[k] * RIB[1], normals[k]))
+            walked = 0.0
+    top, last = len(grid) - 1, CHEEK_N[0] + CHEEK_N[1] + 1
+    for i in list(range(2, cut, 2)) + list(range(cut + 2, last - 2, 2)):  # the top edge and the foot
+        rivets.append((inset(top, i, (top - 1, i)), normal_at(top, i)))
+        rivets.append((inset(0, i, (1, i)), normal_at(0, i)))
+    for r in range(1, top, 3):  # up the aft edge, and either side of the frame
+        for i, j in ((1, 2), (cut, cut - 1), (cut + 1, cut + 2)):
+            rivets.append((inset(r, i, (r, j)), normal_at(r, i)))
+    rbm = bmesh.new()
+    for flip in (lambda v: v, mirror):
+        strip(rbm, [flip(p) for p in line], [flip(n) for n in normals], RIB[0], RIB[1])
+        for p, n in rivets:
+            fast.rivet(flip(p), flip(n))
+    me = bpy.data.meshes.new('panel cheek ribs')
+    rbm.to_mesh(me)
+    rbm.free()
+    deck.add(edged(mesh_object('panel cheek ribs', me, deck.coll, deck.mats['grey_paint']), RIB[1]))
+
+
+def strip(bm, line, normals, width, thick):
+    """A flat strip, width across and thick, lying along the line of points on the surface whose
+    normals are given, closed at its ends."""
+    rings, faces = [], []
+    for k, (p, n) in enumerate(zip(line, normals)):
+        t = (line[min(k + 1, len(line) - 1)] - line[max(k - 1, 0)]).normalized()
+        s = t.cross(n).normalized()
+        rings.append([bm.verts.new(p + s * a + n * b) for a, b in
+                      ((-width / 2, 0), (width / 2, 0), (width / 2, thick), (-width / 2, thick))])
+    for a, b in zip(rings, rings[1:]):
+        faces += [bm.faces.new((a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i])) for i in range(4)]
+    faces += [bm.faces.new(rings[0][::-1]), bm.faces.new(rings[-1])]
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
 
 
 def placards(deck):
