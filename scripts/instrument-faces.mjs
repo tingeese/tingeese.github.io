@@ -27,8 +27,12 @@ const LIST = JSON.parse(readFileSync(join(ROOT, 'blender', 'flight_deck', 'instr
 const OUT = join(ROOT, 'renders', 'faces');
 const FONT_DIR = join(ROOT, 'site', 'fonts', 'barlow-condensed');
 // The panel's width, from layout.py, to place the engine headers over their columns.
-const PANEL_W = Number(/^PANEL_W = ([\d.]+)/m.exec(
-  readFileSync(join(ROOT, 'blender', 'flight_deck', 'layout.py'), 'utf8'))[1]);
+const PANEL_W = (() => {
+  const layout = readFileSync(join(ROOT, 'blender', 'flight_deck', 'layout.py'), 'utf8');
+  const found = /^PANEL_W = ([\d.]+)/m.exec(layout);
+  if (!found) throw new Error('instrument-faces: no "PANEL_W = <metres>" line in blender/flight_deck/layout.py');
+  return Number(found[1]);
+})();
 
 export const SIZE = 4096; // the colour faces and placards, on the long side
 export const MASK = 2048; // the masks and needles: Blender holds every image as 8-bit RGBA (R16)
@@ -813,10 +817,14 @@ async function sheet(manifest, outDir, file) {
 
 if (process.argv[1] === import.meta.filename) {
   const args = process.argv.slice(2);
+  const at = args.indexOf('--sheet');
+  if (at >= 0 && (!args[at + 1] || args[at + 1].startsWith('--'))) {
+    console.error('instrument-faces: --sheet needs the file to write, as in --sheet renders/faces-sheet.png');
+    process.exit(2);
+  }
   const ids = [...LIST.instruments, ...LIST.placards].map((i) => i.id);
   const manifest = await render(ids, OUT);
   console.log(`Wrote ${ids.length} faces and placards to ${OUT}`);
-  const at = args.indexOf('--sheet');
   if (at >= 0) {
     const file = resolve(args[at + 1]);
     mkdirSync(resolve(file, '..'), { recursive: true });

@@ -1,6 +1,7 @@
 // Checks the instrument faces script (scripts/instrument-faces.mjs): every instrument and placard in
 // blender/flight_deck/instruments.json has a drawing, a face renders at full size with alpha, the
-// plate reads NC2021 and no drawing carries a maker's name. Run with `node --test scripts/`.
+// plate reads NC2021 and no drawing carries a maker's name. Run with `npm run check:faces`
+// (`node --test "scripts/*.test.mjs"`).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
