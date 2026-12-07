@@ -557,6 +557,57 @@ of B and C, before and after, with close-ups of the tail, and approved them (Rob
 - **Checked.** Every structure vertex inside the skin except the struts and wires, tested against
   the nearest skin of each surface; every stop's subject inside the safe box.
 
+## The structure's fittings (#66)
+
+Written by Claude for issue #66 (2026-12-07); the choices are Claude's calls unless marked.
+Robert reviewed stills of B, the push in and C, before and after, with close-ups of the fittings,
+and approved them (Robert, 2026-12-07). The code is in `blender/aircraft.py` (`Fasteners`, `Rows`, `gusset()`,
+`fastener_objects()`, `brackets()`, and the joints in `fuselage_structure()` and
+`wing_structure()`).
+
+- **Rivets and bolts are geometry,** not shading: at C a rivet head is several pixels across. They
+  are gathered as places while the structure is built and made as geometry-node instances of one
+  head each (a round rivet head; a hex bolt head on its washer; a nut with the thread's end), about
+  31 000 rivets and 230 bolts. Each is turned at random about its axis and varies a little in tone.
+  Cycles renders them quickly, but Freestyle, which builds its view of every surface on each frame
+  that draws lines (A to E), is slowed by them where much of the structure is in view: at 1280 px on
+  the M1 Max, B's still takes about 10 minutes (40 s before), push-in frames 40 to 80 s, and C is
+  unchanged. Render time is not a constraint on a showpiece site, so the rivets stay as they are
+  (Robert, 2026-12-07); a lower-poly head was tried and was no faster. Development renders will
+  draw the lines on a layer of their own without the fasteners, and the final render goes back to
+  drawing them in one pass: #71 (Robert, 2026-12-07). Rivet heads are 8.8 mm across on
+  the members and 7.2 mm on plates and clips, the heads of 3/16 and 5/32 in rivets; a first pass at
+  5.8 and 4.6 mm was too small (Robert, 2026-12-07).
+- **Rows along the built-up members.** Two rows along the inner face of the heavy frames, the
+  longerons and the door's frame, about 45 mm apart along them; a row along each face of the wing's
+  spar chords. The bracing, floor beams and door stiffeners are riveted only at their ends. The
+  light frames are single formed channels, and the skin's rivets come with the skin at D (#31),
+  so they have none of their own; nor do the outer faces of the frames and longerons, which the
+  skin covers.
+- **Plates over the joints.** Where a longeron passes through a heavy frame, a plate on each face
+  of the frame, riveted along the frame, which fills the bend at a corner as a gusset, and a clip
+  from it along the longeron; where it passes through a light frame, a clip. These replace #29's
+  small square gussets. On the wing, a plate on each face of every spar joint, over the chords,
+  posts and diagonals, which also takes the rib crossing there.
+- **The wing's joints.** At the ends of the centre section, a fitting each side of the joint on
+  every spar chord and on the leading- and trailing-edge members, with a gap between them, bolted
+  across with 1/2 in bolts. The centre section is held to the fuselage at each spar, either side
+  of the roof's middle, by a Z-shaped fitting from the top of the nearest heavy frame to the spar's
+  lower chord, bolted down through both.
+- **Brackets.** The cabin door's two hinges on its forward side and its latch on its aft side;
+  the luggage doors' two hinges on their forward edges and a latch with a catch on their aft
+  edges. The control cables' pulleys (under the flight deck where the cables turn aft, at the
+  floor's corners behind the cabin where they turn out, under the front spar over the cabin for
+  the ailerons) and fairleads of fibre (one each side on every cabin floor beam, and on every rib
+  out to the ailerons). **The cables are not run:** they are the controls', built at C with #30;
+  at B the airframe stands as it left the jig.
+- **Left out:** the tail has no rows or plates, as it is only seen from a distance. No welds or heat
+  colour: the structure is riveted. Bolts and nuts are cadmium-plated steel, the rest the
+  structure's duralumin.
+- **Checked.** Every stop's subject is inside the safe box, with the same extents as before. Stills
+  of B, the push in and C, and close-ups of the door, the wing's joints, the ceiling, the pulleys
+  and a luggage door, were looked at.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
