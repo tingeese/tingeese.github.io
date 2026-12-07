@@ -28,11 +28,17 @@ over the joints, the wing's bolted joints and fittings on the fuselage, and the 
 latches, pulleys and fairleads, the rivets and bolts as instances. The design is in the plan's
 "The structure's fittings (#66)".
 
-The flight deck's skin and glazing (issue #30): the forward fuselage is reshaped to the reference
-photograph of NC8407's cockpit (a low nose deck, a V windscreen raked up to the roof, low side
-windows and glazing in the roof with its hatch), and the flight deck forward of the bulkhead behind
-the seats is finished at C, fading in over the push in with the rest of the flight deck as the
-drawn fuselage's forward piece fades out. The design is in the plan's "The flight deck (#30)".
+The flight deck (issue #30): the instrument panel and its instruments, the control columns and
+wheels, the rudder pedals, the pedestal, the seats and floor, the overhead stabilizer crank and
+compass, the pen and the control cables, built at C in the systems group by the modules in
+blender/flight_deck/ (one per component, sharing its layout.py), with the instrument faces drawn by
+scripts/instrument-faces.mjs. The forward fuselage is reshaped to the reference photograph of
+NC8407's cockpit (a low nose deck, a V windscreen raked up to the roof, low side windows and glazing
+in the roof with its hatch), and the flight deck forward of the bulkhead behind the seats is
+finished at C, fading in over the push in with the rest of the flight deck as the drawn fuselage's
+forward piece fades out. Its screws take the finish of what they are driven into, and the
+structure's key and sky lights light it through its glazing. Camera C stands where the photograph
+was taken. The design is in the plan's "The flight deck (#30)".
 
 Run it with `npm run blockout`, or directly:
 
