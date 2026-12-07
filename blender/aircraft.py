@@ -2732,8 +2732,18 @@ STRUCTURE_LIGHTS = [
 ]
 
 
+# The structure's lights that also light the flight deck (#30): the key and the sky, which reach it
+# through its glazing. The rim, from behind, would reach it only through the cabin, whose skin is
+# clear until D, so it lights the structure alone.
+DECK_LIT = ('key', 'sky')
+
+
 def structure_lights(structure):
-    """The structure's lights, each linked to light the structure collection only."""
+    """The structure's lights, each linked to light only the structure collection, except those
+    in DECK_LIT, which light what is in the collection 'lit by the structure lights': the structure,
+    and the flight deck once build_aircraft() adds it (#30). Returns that collection."""
+    lit = bpy.data.collections.new('lit by the structure lights')  # not in the scene: a list for the links
+    lit.children.link(structure)
     for name, (w, h), pos, at, watts in STRUCTURE_LIGHTS:
         light = bpy.data.lights.new(f'structure {name}', 'AREA')
         light.shape = 'RECTANGLE'
@@ -2744,7 +2754,8 @@ def structure_lights(structure):
         o.location = pos
         o.rotation_euler = look(Vector(pos), Vector(at)).to_euler()
         o.visible_camera = False
-        o.light_linking.receiver_collection = structure
+        o.light_linking.receiver_collection = lit if name in DECK_LIT else structure
+    return lit
 
 
 # --- The flight deck's skin and glazing (#30) ------------------------------------------------------
@@ -3043,7 +3054,7 @@ def build_aircraft(deck_parts=None, split=True):
     brackets(groups['structure'], frame, finishes['fibre'], fast, att)
     # The fasteners in a collection of their own, which the lines layer leaves out (#71).
     fastener_objects(fast, collection('fasteners', groups['structure']), finishes, att)
-    structure_lights(groups['structure'])
+    lit = structure_lights(groups['structure'])
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
     # slide down into their drawn outlines, which are the same meshes, in place from A.
@@ -3099,6 +3110,12 @@ def build_aircraft(deck_parts=None, split=True):
     finished = flight_deck_skin(collection('flight deck skin', coll), att) if split else []
     deck_fasteners(deck.fast, collection('flight deck fasteners', groups['systems']),
                    list(groups['systems'].all_objects) + finished, att)
+    # The flight deck is lit through its glazing by the scene's light, which alone leaves it dim
+    # at C, so the structure's lights (#65) light it too (plan, "The flight deck (#30)"); they go
+    # over the move from C to D, as the skin is built. #33 owns the lighting and may replace them.
+    lit.children.link(groups['systems'])
+    if split:
+        lit.children.link(bpy.data.collections['flight deck skin'])
 
     # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34): below the
     # windows, on the skin. Each is a sheet just off the side, facing out to port, so it is clear
