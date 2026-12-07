@@ -87,8 +87,10 @@ def mats(deck):
     return [m['red_paint'], m['steel'], m['polished'], m['black_paint'], m['grey_paint']]
 
 
-def roof_z(y, x=0.0):
-    """The height of the fuselage's inner surface at y, x metres off the centreline."""
+def inner_roof_z(x, y):
+    """The height of the fuselage's inner surface over (x, y), anywhere along it (the cabin's roof
+    included), its arguments in aircraft.roof_z's order; aircraft.roof_z is the flight deck's roof
+    skin only."""
     ring, _ = inset_ring(y, SKIN_GAP)
     zs = [a.z + (x - a.x) * (b.z - a.z) / (b.x - a.x) for a, b in zip(ring, ring[1:] + ring[:1])
           if a.x != b.x and min(a.x, b.x) <= x <= max(a.x, b.x)]
@@ -294,7 +296,7 @@ def chain(deck, sprocket, rp):
     n = Vector((0, d.z, -d.y))  # across the strands, in the chain's plane (forward and up)
     # where the strands reach the roof
     length = 0.0
-    while sprocket.z + d.z * (length + 0.01) < roof_z(sprocket.y + d.y * (length + 0.01)) - 0.016:
+    while sprocket.z + d.z * (length + 0.01) < inner_roof_z(0.0, sprocket.y + d.y * (length + 0.01)) - 0.016:
         length += 0.01
     path = [sprocket - n * rp + d * length * (1 - k / 10) for k in range(10)]  # down the aft strand
     path += [sprocket + (-n * math.cos(a) - d * math.sin(a)) * rp for a in (math.pi * k / 16 for k in range(17))]
@@ -321,7 +323,7 @@ def chain(deck, sprocket, rp):
                 STEEL, tilt=frame)
     # the fairlead: a block on the roof with a slot the strands run up into
     top = sprocket + d * length
-    tz = roof_z(top.y)
+    tz = inner_roof_z(0.0, top.y)
     box(m.bm, Vector((sprocket.x, top.y, tz - 0.010)), (0.030, 0.060, 0.018), GREY)
     o = finish(m, 'stabilizer chain', deck, mats(deck))
     for sy in (-1, 1):
