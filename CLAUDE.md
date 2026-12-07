@@ -75,7 +75,9 @@ it does nothing. The first stop's still is an `<img class="first">` in the scene
 with the page; its `srcset` names the manifest's first still, and its `sizes` follows the scene
 box's CSS, so change them with `data-frames` or the layout.
 While it runs it sets `data-player` and `data-rest` on `.scene`, so the dimension lines wait
-for a move to end.
+for a move to end. At E and F it plays the manifest's engine loops while the scene rests there,
+and shows the scene's Pause button (`.loop-toggle`, the one part of the scene box not hidden from
+assistive technology); with reduced motion it shows neither.
 `site/js/overlays.js` drives the overlays on the scene (the blue and grid feathering by stage, the
 dimension lines and view labels at A and B, the camera caption) by setting `data-stage`,
 `data-rest` and `data-fade` on `.scene`; their look and fades are CSS, and the dimension lines
@@ -112,10 +114,12 @@ used only for development checks; the page has no runtime dependencies.
     motion. `tests/frames.spec.mjs` checks the frame player against the test frames:
     stills on arrival, moves forwards and backwards, the takeoff and its own return, cross-fades
     on jumps, the newest stop during a move, the tier chosen, stills only with reduced motion, an
-    empty scene box with no manifest, and the dimension lines waiting for a move to end.
+    empty scene box with no manifest, the dimension lines waiting for a move to end, and the
+    engine loops at E and F: the loop, the Pause button by keyboard and with axe, reduced motion,
+    and leaving a loop.
     `tests/loading.spec.mjs` checks the loading order: the first still in the HTML matches the
     manifest, shows without script and is taken over by the player, the stills load nearest
-    first, then every fourth frame, then the rest, and the nearest loaded frame is drawn.
+    first, then every fourth frame, then the rest, then the loops, and the nearest loaded frame is drawn.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 
@@ -133,9 +137,11 @@ before opening a PR and before each later push with new work, and say in the PR 
   with Cycles on the GPU.
   `npm run blockout` runs it headless (Blender from `$BLENDER`, else `/Applications/Blender.app`)
   and writes to the git-ignored `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with
-  each stop's frame, each move's frame range and whether each stop's subject sits in the safe box.
-  `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames and the
-  stills as WebP into `renders/blockout/frames/`, with a manifest the frame player reads, to play
+  each stop's frame, each move's and each loop's frame range and whether each stop's subject sits
+  in the safe box.
+  `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames, the
+  engine loops at E and F and the stills as WebP into `renders/blockout/frames/`, with a manifest
+  the frame player reads, to play
   the blockout in the page with `npm run serve -- --frames renders/blockout/frames --bare`. The script's
   docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout

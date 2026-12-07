@@ -412,6 +412,40 @@ body:has(main > .stop:target:not(:first-child)) .first {
   font-weight: 600;
 }
 
+/* The Pause button for the engines' loop at E and F (#61), in the lower right corner. The frame
+   player shows it; it is hidden at other stops and with reduced motion. */
+.loop-toggle {
+  inset: auto 10px 8px auto;
+  width: auto;
+  height: auto;
+  min-width: 64px;
+  min-height: 28px;
+  padding: 3px 10px 2px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: rgb(28 63 125 / 80%);
+  color: var(--ink);
+  font: 600 12px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.loop-toggle[hidden] {
+  display: none;
+}
+
+.loop-toggle:hover {
+  border-color: var(--pencil);
+  color: var(--pencil);
+}
+
+.loop-toggle:focus-visible {
+  outline: 2px solid var(--pencil);
+  outline-offset: 2px;
+}
+
 /* The overlays change at their own pace, except with reduced motion, where every change is
    instant. The fades start with the visitor's first move (data-fade, from js/overlays.js), so a
    link to a later stop opens on its overlays at once. The dimension lines fade quickly when the

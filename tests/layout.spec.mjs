@@ -46,7 +46,13 @@ test.describe('scene box', () => {
 
   test('is hidden from assistive technology, and every stop describes its scene', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.ac')).toHaveAttribute('aria-hidden', 'true');
+    // Every layer of the scene is hidden; only the Pause button for the engines' loop (#61) is not.
+    const exposed = await page.evaluate(() =>
+      [...document.querySelectorAll('.scene > *')]
+        .filter((el) => el.getAttribute('aria-hidden') !== 'true' && !(el.matches('img') && el.getAttribute('alt') === ''))
+        .map((el) => el.className),
+    );
+    expect(exposed).toEqual(['loop-toggle']);
     for (const id of stops) {
       const alt = page.locator(`#${id} .scene-alt`);
       await expect(alt).toHaveCount(1);

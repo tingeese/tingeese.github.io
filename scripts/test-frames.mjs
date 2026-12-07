@@ -1,7 +1,7 @@
 // Makes numbered test frames and their manifest in frames/ (git-ignored), for viewing the frame
 // player locally and for the checks. `npm run serve` serves the folder at /frames/, where the page
 // looks for its manifest. Each frame is a small SVG naming what it is: the stop's still, or the
-// move and frame number, with the tier's width and the frame's 3:2 safe box outlined.
+// move or loop and frame number, with the tier's width and the frame's 3:2 safe box outlined.
 //
 // Usage: node scripts/test-frames.mjs [folder]   (default frames/)
 
@@ -23,6 +23,10 @@ const aspect = 1.44;
 const tiers = { still: [1280, 1920, 2560], move: [960, 1440] };
 const frames = 12;
 const ms = 960;
+// The engines' loops at E and F (#61), at the still tiers.
+const loops = ['engines', 'complete'];
+const loopFrames = 8;
+const loopMs = 800;
 
 // Forward moves between neighbouring stops, plus the return from the takeoff along the runway,
 // which is its own move and not the takeoff played backwards.
@@ -75,6 +79,17 @@ export async function makeTestFrames(folder = resolve(import.meta.dirname, '..',
       for (let n = 1; n <= frames; n++) {
         const h = hue(a) + ((hue(b) - hue(a)) * n) / (frames + 1);
         await write(`moves/${w}/${move.name}/${pad(n)}.svg`, svg(w, `hsl(${h} 30% 24%)`, [`${move.name}`, `${n} of ${frames} · ${w}`]));
+      }
+    }
+  }
+
+  manifest.loops = [];
+  for (const stop of loops) {
+    const i = stops.findIndex(([id]) => id === stop);
+    manifest.loops.push({ stop, frames: loopFrames, ms: loopMs, src: `loops/{w}/${stop}/{n}.svg` });
+    for (const w of tiers.still) {
+      for (let n = 1; n <= loopFrames; n++) {
+        await write(`loops/${w}/${stop}/${pad(n)}.svg`, svg(w, `hsl(${hue(i)} 55% ${28 + (n % 2) * 6}%)`, [`${stop} loop`, `${n} of ${loopFrames} · ${w}`]));
       }
     }
   }

@@ -76,7 +76,8 @@ function onScroll() {
 
 // Move to stop i. The scroll is smooth or instant as the CSS's scroll-behavior says, which is
 // instant with reduced motion. Focus follows when it was left in another stop, so the next Tab
-// starts from the stop on screen rather than scrolling back to the old one.
+// starts from the stop on screen rather than scrolling back to the old one, and when it was on
+// the scene's Pause button (#61), which shows only at some stops.
 function go(i) {
   i = Math.max(0, Math.min(stops.length - 1, i));
   const stop = stops[i];
@@ -89,7 +90,7 @@ function go(i) {
   aim = i;
   window.scrollTo({ top: stop.offsetTop, behavior: hold ? 'instant' : undefined });
   const focused = document.activeElement;
-  if (focused && focused !== document.body && !stop.contains(focused) && focused.closest('main')) {
+  if (focused && focused !== document.body && !stop.contains(focused) && focused.closest('main, .scene')) {
     stop.focus({ preventScroll: true });
   }
   // An instant scroll has already arrived: mark the stop now, before the next key press can
@@ -139,7 +140,9 @@ function onFocus(e) {
 function onKey(e) {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const target = e.target;
-  if (target instanceof Element && target.closest('input, textarea, select, button, [contenteditable]')) return;
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) return;
+  // A button keeps Space and Enter to press it; the other keys still move between stops.
+  if (target instanceof Element && target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
   const from = aim ?? current;
   switch (e.key) {
     case 'ArrowDown':
