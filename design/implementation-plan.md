@@ -170,12 +170,13 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
 - **Loops** (#61). `loops` is optional. A loop belongs to one stop and plays while the scene rests
   there, over and over: its frames 1 to `frames`, evenly in `ms`, then 1 again. The engine-running
   loops at E and F are the only ones. Loop frames are seen at rest, so they use the still tiers,
-  and `{w}` is a still tier's width (Claude, 2026-12-06, for Robert's review). A loop starts once
+  and `{w}` is a still tier's width (Robert, 2026-12-07). A loop starts once
   all its frames at the tier in use have loaded; until then, and while paused, the stop's still
   shows.
   - **Pause control.** At a stop with a loop, the scene box shows a Pause button, in its lower
     right corner. It stops the loop on the still and becomes Play, which starts it again (WCAG
-    2.2.2). Paused stays paused for the rest of the visit, at E and at F. The button is hidden at
+    2.2.2). Paused stays paused for the rest of the visit, at E and at F (Robert, 2026-12-07). It
+    comes next after the revision table in the tab order (Robert, 2026-12-07). The button is hidden at
     other stops, with no manifest, and with reduced motion. The arrow keys, Page Up, Page Down,
     Home and End still move between stops while it has focus, and focus moves to the stop with
     them; Space and Enter press it.
@@ -305,8 +306,8 @@ script: later issues replace its blockout parts and keep its cameras.
   for each loop, E's then F's, so the route's frames are unchanged. In each the camera holds the
   stop's view and turns by up to 0.04°, the aircraft shakes on its wheels by up to 15 mm, and
   the propeller discs turn on. The shakes are sums of sines with whole cycles over the loop, and
-  the discs turn by whole streaks, so the loop repeats without a jump. The sizes are blockout guesses for Robert's
-  review (Claude, 2026-12-06). The loop frames render at the still width. #32 replaces them with
+  the discs turn by whole streaks, so the loop repeats without a jump. The sizes are blockout
+  guesses, accepted for the blockout (Robert, 2026-12-07). The loop frames render at the still width. #32 replaces them with
   the real engines and blurred propellers.
 - **Surroundings.** Placeholder boxes, only to judge the moves; #33 makes the real ones. No
   surroundings at A and B. The workshop appears late in the push in from B to C, once the flight
