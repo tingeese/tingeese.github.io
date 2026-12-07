@@ -80,6 +80,7 @@ import bpy
 import bmesh
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 # The flight deck's modules (blender/flight_deck/, #30) are a package beside this script, and import
 # their helpers from it as `aircraft`.
@@ -528,7 +529,10 @@ def reset(width, samples):
     sc.render.engine = 'CYCLES'
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
-    sc.cycles.transparent_max_bounces = 32  # rays seen through the skin from inside pass several layers
+    # Rays seen through the skin from inside pass several layers, and at A and B a ray through the
+    # flight deck, not yet built and so clear (#30), passes its hundreds of small parts and screws:
+    # one that runs out of bounces stops dark, as specks on the blueprint.
+    sc.cycles.transparent_max_bounces = 128
     prefs = bpy.context.preferences.addons['cycles'].preferences
     for kind in ('METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
         try:
@@ -2654,6 +2658,60 @@ def fastener_material(name, rgb, rough, metallic=1.0):
     return m
 
 
+# The flight deck's screws and bolts (#30) take the finish of the surface they are driven into:
+# painted over with the part where it is painted, as the reference photograph's are, black on the
+# panel and the switch box, grey on the hood and the pedestal, and bare metal elsewhere. Their
+# materials are the flight deck's own, so they fade in with it over the push in; the structure's
+# fastener materials are opaque from B. (finish: (base colour, roughness, metallic))
+DECK_FASTENER_FINISHES = {
+    'black': ((0.026, 0.026, 0.027), 0.40, 0.0),
+    'grey': ((0.30, 0.32, 0.33), 0.42, 0.0),
+    'bare': None,  # the structure's: duralumin rivets, cadmium-plated bolts and nuts
+}
+DECK_FASTENER_PAINT = {'black paint': 'black', 'black paint worn': 'black', 'rubber': 'black', 'grey paint': 'grey'}
+DECK_FASTENER_REACH = 0.01  # metres: a fastener further than this from every surface is bare
+
+
+def deck_fasteners(fast, coll, objs, parent):
+    """The flight deck's fasteners, as fastener_objects() makes the structure's, one set for each
+    finish in DECK_FASTENER_FINISHES, each fastener sorted by the material of the nearest face of
+    objs (the flight deck's parts and its finished skin)."""
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    to_level = parent.matrix_world.inverted()
+    pts, faces, finish = [], [], []
+    for o in objs:
+        if o.type != 'MESH' or o.name.startswith('control cables'):
+            continue
+        ev = o.evaluated_get(deps)
+        me = ev.to_mesh()
+        m = to_level @ ev.matrix_world
+        base = len(pts)
+        pts.extend(m @ v.co for v in me.vertices)
+        slots = [s.material.name.split(' (')[0] if s.material else '' for s in ev.material_slots]
+        for p in me.polygons:
+            faces.append(tuple(base + i for i in p.vertices))
+            name = slots[p.material_index] if p.material_index < len(slots) else ''
+            finish.append(DECK_FASTENER_PAINT.get(name, 'bare'))
+        ev.to_mesh_clear()
+    tree = BVHTree.FromPolygons(pts, faces) if faces else None
+    sets = {f: Fasteners() for f in DECK_FASTENER_FINISHES}
+    for kind, places in fast.kinds.items():
+        for place in places:
+            hit = tree.find_nearest(place[0], DECK_FASTENER_REACH) if tree else (None,)
+            sets['bare' if hit[0] is None else finish[hit[2]]].kinds[kind].append(place)
+    out = []
+    for f, spec in DECK_FASTENER_FINISHES.items():
+        if spec is None:
+            plated = fastener_material('flight deck cadmium plate', (0.66, 0.64, 0.58), 0.34)
+            mats = {'rivets': fastener_material('flight deck rivet', (0.62, 0.62, 0.62), 0.36), 'bolts': plated, 'nuts': plated}
+        else:
+            painted = fastener_material(f'flight deck {f} screw', spec[0], spec[1], metallic=spec[2])
+            mats = dict.fromkeys(('rivets', 'bolts', 'nuts'), painted)
+        out += fastener_objects(sets[f], coll, mats, parent, f'flight_deck_{f}')
+    return out
+
+
 def fastener_materials():
     """The rivets are duralumin, their heads a little brighter than the members for being driven;
     the bolts and nuts are cadmium-plated steel; the fairleads are fibre (#66)."""
@@ -3038,8 +3096,9 @@ def build_aircraft(deck_parts=None, split=True):
     import flight_deck  # here, not at the top: its modules import from this one
     deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners())
     flight_deck.build(deck, deck_parts)
-    fastener_objects(deck.fast, collection('flight deck fasteners', groups['systems']), finishes, att, 'flight_deck')
     finished = flight_deck_skin(collection('flight deck skin', coll), att) if split else []
+    deck_fasteners(deck.fast, collection('flight deck fasteners', groups['systems']),
+                   list(groups['systems'].all_objects) + finished, att)
 
     # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34): below the
     # windows, on the skin. Each is a sheet just off the side, facing out to port, so it is clear
