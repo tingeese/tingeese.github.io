@@ -34,8 +34,7 @@ from mathutils import Matrix, Vector
 from aircraft import BOLT, SKIN_GAP, WING_LE, Nodes, bevelled, inset_ring, material
 
 from .controls import Mesh
-from . import layout
-from .layout import COMPASS_C, CRANK_C, CRANK_D, EYE_C
+from .layout import COMPASS_C, COMPASS_OFF, CRANK_C, CRANK_D, EYE_C
 
 RED, STEEL, POLISHED, BLACK, GREY = range(5)  # slots, in the order of mats()
 
@@ -57,7 +56,7 @@ DIAL_D = 0.06
 DIAL_AHEAD = 0.115  # its centre's distance ahead of the wheel's rim
 
 # The compass's centre is this far aft of the windscreen's centre post, which it hangs on.
-POST_OFF = getattr(layout, 'COMPASS_OFF', 0.10)
+POST_OFF = COMPASS_OFF
 
 
 def mats(deck):
@@ -97,7 +96,7 @@ def slab(bm, outline, z0, z1, mat):
     n = len(outline)
     faces += [bm.faces.new((low[i], low[(i + 1) % n], high[(i + 1) % n], high[i])) for i in range(n)]
     for f in faces:
-        f.material_index = STEEL
+        f.material_index = mat
 
 
 def finish(mesh, name, deck, mat_list):

@@ -84,9 +84,10 @@ SIDE_WINDOW = aircraft.SIDE_WINDOW
 # The stabilizer's handwheel, its centre: overhead on the roof's centreline, hung below the roof
 # glazing's centre member (aircraft.py), at x 1013, y 268 in the photograph. The photograph's roof
 # is higher above the eye than this fuselage's, so the wheel is on the same line of sight but
-# nearer, and looks larger.
+# nearer; at 0.22 m across it looked half as large again as the photograph's, so it is 0.18 m,
+# which matches the photograph's at C, laid over it.
 CRANK_C = Vector((0.0, 2.69, 2.92))
-CRANK_D = 0.22
+CRANK_D = 0.18
 
 # The compass, on the windscreen's centre post, at x 1007, y 485 in the photograph: hung on the
 # post's inner face, its centre COMPASS_OFF aft of the post's line through the panes.
