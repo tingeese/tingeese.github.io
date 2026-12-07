@@ -13,7 +13,7 @@ others' from the plane they stand in). Positions in the photograph below are pix
 from mathutils import Vector
 
 import aircraft
-from aircraft import (CORNER_Y, CORNER_Z, FRAME_INSET, FRAME_STEP, HEADER_BEAM, HEADER_DEPTH, LEDGE, LEDGE_FRONT,
+from aircraft import (CORNER_Y, CORNER_Z, FRAME_INSET, FRAME_STEP, LEDGE, LEDGE_FRONT,
                       POST, POST_FOOT, POSTS, SKIN_THICK, SPINE as _SPINE, WINDSCREEN_HEAD, WINDSCREEN_SILL, arch_y,
                       frame_ys, roof_z, spine_line, wall_x, windscreen_inwards, windscreen_line)
 
@@ -92,13 +92,6 @@ CORNER_POST = (Vector((-(wall_x(CORNER_Y, POST_FOOT) - FRAME_INSET - POST[1] / 2
                Vector((-(wall_x(CORNER_Y, CORNER_Z[1]) - FRAME_INSET - POST[1] / 2), CORNER_Y, CORNER_Z[1])),
                POST)
 
-# The header beam, on the centreline: (y of its aft face, z of its underside, its depth up the
-# panes). From there it runs out and back in a V along the panes' head to the corner posts' tops
-# (CORNER_POST[1]); in the photograph its underside is at y 260 on the centreline and y 244 at the
-# corner posts.
-_head, (_, _centre_in) = windscreen_line('head')(0), windscreen_inwards()
-HEADER = (_head.y + _centre_in.y * (FRAME_INSET + HEADER_BEAM), _head.z + _centre_in.z * FRAME_INSET, HEADER_DEPTH)
-
 # The roof's centre spine: (start, end), its underside on the centreline, from the header's aft
 # face aft along the roof to the arch, where the hatch begins; and its width across. The pull ring
 # hangs from it just behind the header, and its cable runs aft under it to HATCH_LATCH.
@@ -135,25 +128,15 @@ CHEEK = ([_inner(y, _top_of_side(y)) for y in _cheek_ys],
          [_inner(y, aircraft.SIDE_WINDOW[1]) for y in _cheek_ys],
          _inner(LEDGE_FRONT, aircraft.SIDE_WINDOW[1]))
 
-# The stabilizer's handwheel, its centre, where the overhead crank was before Robert's review of
-# the stills (2026-12-07): read by overhead.py until it moves the crank to the bulkhead over the
-# entrance (plan, "The flight deck (#30)"), which brings a constant of its own.
-CRANK_C = Vector((0.0, 2.69, 2.92))
-CRANK_D = 0.18
-
 # The compass, on the windscreen's centre post, at x 640, y 298 in the 1280 x 888 copy of the
 # photograph: hung on the post's aft face, its centre COMPASS_OFF aft of it, where the housing
 # clears the panes closing in on the post.
 COMPASS_OFF = 0.08
+_centre_in = windscreen_inwards()[1]
 _z = 2.80
 _post = windscreen_line('foot')(0).lerp(windscreen_line('head')(0),
                                        (_z - WINDSCREEN_SILL[1]) / (WINDSCREEN_HEAD[1] - WINDSCREEN_SILL[1]))
 COMPASS_C = Vector((0.0, _post.y + _centre_in.y * (FRAME_INSET + POST[1] + COMPASS_OFF), _z))
-
-# The pen, its middle: on the port wall beside the pilot, just under the side window's sill, its
-# forward end pushed in behind the side window's forward post, the corner post (SIDE_WINDOW): x 155
-# to 210, y 975 to 995 in the photograph.
-PEN = Vector((-0.70, 2.40, 2.20))
 
 # Camera C: on the centreline, just behind and above the seat backs, about where a seated pilot's
 # head is, 1.0 m above the floor and 1.0 m behind the wheels, looking a little down at the panel
