@@ -814,8 +814,8 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     plates, rivets and bolts take the photograph's light blue-grey satin paint, worn at the edges,
     chosen by position in the structure's material; aft of it the structure stays bare metal.
   - **The bulkheads.** The bulkhead behind the seats is a sheet on the light frame at y 1.483, a
-    third of the way from frame 1.80 to frame 0.85, with a doorway 0.56 m wide up to 2.72 m above
-    the floor's top and two holes for the ailerons' cables. The forward bulkhead, which the rudder
+    third of the way from frame 1.80 to frame 0.85, with a doorway 0.56 m wide up to z 2.72, 1.22 m
+    above the floor's top and two holes for the ailerons' cables. The forward bulkhead, which the rudder
     pedals' cross tubes bear on, is at y 3.15 (`FIREWALL_Y`), up to the panel's foot.
   - **The deck pulleys** under the flight deck's floor beams are 0.032 m in radius, not #66's
     0.045, and hang 0.038 m below the beams, so their rims clear both the beams and the reshaped
