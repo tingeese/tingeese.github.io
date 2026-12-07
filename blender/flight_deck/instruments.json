@@ -30,7 +30,7 @@
     {"id": "plate", "w": 0.095, "h": 0.025, "text": "NC2021", "where": "panel", "u": 0.013, "v": 0.952},
     {"id": "speeds", "w": 0.08, "h": 0.026, "text": "NEVER EXCEED 145 M.P.H.\nCRUISING 120 M.P.H.", "where": "panel", "u": -0.394, "v": 0.86},
     {"id": "fuel_caution", "w": 0.084, "h": 0.029, "text": "CAUTION: FUEL QUANTITY\nINDICATION ACCURATE IN\nFLIGHT ATTITUDE ONLY", "where": "panel", "u": -0.702, "v": 0.517},
-    {"id": "inlet", "w": 0.055, "h": 0.02, "text": "CARB. INLET AIR\nMAX. 40 C", "where": "panel", "u": 0.692, "v": 0.219},
+    {"id": "inlet", "w": 0.055, "h": 0.02, "text": "CARB. INLET AIR\nMAX. 40 °C", "where": "panel", "u": 0.692, "v": 0.219},
     {"id": "engine_headers", "w": 0.256, "h": 0.016, "text": "ENGINE 1|ENGINE 2|ENGINE 3", "where": "panel", "u": 0.43, "v": 0.776},
     {"id": "switch_box", "w": 0.2, "h": 0.025, "text": "LEFT ENGINE|CENTER ENGINE|RIGHT ENGINE", "where": "pedestal"},
     {"id": "mixture", "w": 0.05, "h": 0.1, "text": "RICH|LEAN", "where": "pedestal"},
