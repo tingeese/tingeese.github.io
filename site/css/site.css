@@ -291,9 +291,12 @@ body:has(main > .stop:target:not(:first-child)) .first {
 /* ---------- Overlays on the scene (#25) ---------- */
 
 /* The blue and the grid are layers over the view, not a sheet in the scene. They feather out of
-   the scene box as the aircraft is built, at separate speeds: at A and B they cover the box;
-   by F a band of blue remains inside the box's edge and the grid is gone. js/overlays.js sets
-   data-stage to the current stop, 0 (A) to 6 (the takeoff). */
+   the scene box as the aircraft is built, at separate speeds: at A and B the frames themselves
+   are blueprint blue behind the lines, so the blue layer is only the band at the box's edge
+   (#28), and the grid covers the box; from C the blue spreads in from the edge as the frames'
+   blue gives way to the workshop, then thins stage by stage; by F a band of blue remains inside
+   the box's edge and the grid is gone. js/overlays.js sets data-stage to the current stop, 0 (A)
+   to 6 (the takeoff). */
 @property --grid-hole {
   syntax: "<percentage>";
   inherits: true;
@@ -301,8 +304,8 @@ body:has(main > .stop:target:not(:first-child)) .first {
 }
 
 .scene {
-  --blue-spread: 75vmax;
-  --blue-blur: 0px;
+  --blue-spread: 0px;
+  --blue-blur: 44px;
   --grid-hole: 0%;
   --grid-opacity: 1;
 }

@@ -91,7 +91,7 @@ used only for development checks; the page has no runtime dependencies.
   `npm run frames:test` writes numbered test frames and their manifest there.
   `npm run serve -- --frames DIR` serves another folder at `/frames/` instead, such as the
   blockout frames in `renders/blockout/frames`; add `--bare` to leave the blue and grid off the
-  scene, which at A and B would hide the frames.
+  scene, to see the frames whole.
 - **Check it:** once, `npm ci` and `npx playwright install chromium firefox webkit`; then
   `npm run check`. Playwright makes the test frames first (`tests/global-setup.mjs`). That runs
   two checks:
@@ -134,7 +134,9 @@ before opening a PR and before each later push with new work, and say in the PR 
 - **The model script renders every stop.** It is `blender/aircraft.py` (Blender 4.5). Parts not yet
   detailed stay as blockout shapes, so the whole sequence can be rendered after any issue. It
   builds the aircraft, its surroundings and the camera path, and renders a still at every stop
-  with Cycles on the GPU.
+  with Cycles on the GPU. Parts not yet built at a stop are drawn as white lines by Freestyle, on
+  blueprint blue at A and B; a new part goes in the build group of the stop where it is built
+  (the plan, Drawn and real).
   `npm run blockout` runs it headless (Blender from `$BLENDER`, else `/Applications/Blender.app`)
   and writes to the git-ignored `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with
   each stop's frame, each move's and each loop's frame range and whether each stop's subject sits

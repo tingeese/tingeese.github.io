@@ -273,10 +273,9 @@ script: later issues replace its blockout parts and keep its cameras.
   the panel, seats and control wheels. The nose points +Y, the span is along X, metres throughout.
   The aircraft sits nose-up on its tailwheel at a blockout guess of 10°. The skin (fuselage,
   wing, tail and the lettering and nose-art areas) renders only its outside faces: seen from
-  inside it is clear and lets the light in, so the push in from B to C can pass through it into a
-  lit flight deck, as it will once #28 draws the skin as lines until D. Parts that meet are built
-  without faces inside them (the wing is one piece, tip to tip), because two faces in the same
-  place render as noise from inside.
+  inside it is clear and lets the light in. Until D it is drawn in lines, clear from either side
+  (#28). Parts that meet are built without faces inside them (the wing is one piece, tip to tip),
+  because two faces in the same place render as noise from inside.
 - **Timeline.** One camera on one timeline, with a marker at each stop. Each move is a function of
   its eased progress, baked to a keyframe on every frame, so paths can arc round the aircraft
   instead of cutting through it. Blockout lengths at 24 frames a second: A–B 32, B–C 40, C–D 36,
@@ -300,8 +299,8 @@ script: later issues replace its blockout parts and keep its cameras.
   speed up the blades fade into translucent discs with curved streaks, and from then on only the
   discs show. All three discs turn slowly at the same rate, so the streaks suggest the spin
   without the blades strobing (Robert, 2026-12-06, in the review of #61). The blockout renders without motion blur, which would smear the stills at the cut
-  after B; the blurred propellers at E are #32's. Until #28 draws unbuilt parts as lines, the
-  stills before E have no engines.
+  after B; the blurred propellers at E are #32's. Until then the engines are drawn in lines
+  in their places (#28).
 - **Engine-running loops** (#61). After the return the timeline holds one block of 24 frames
   for each loop, E's then F's, so the route's frames are unchanged. In each the camera holds the
   stop's view and turns by up to 0.04°, the aircraft shakes on its wheels by up to 15 mm, and
@@ -353,6 +352,43 @@ length runs from the nose to the fin, which the 10° attitude tips aft in plan v
   - D to E, and E: the three engines, their cowlings, propellers and hubs, the nacelles, struts
     and mounts, the main gear from the front, the wing's leading edge and the nose.
   - Only at a distance: the tail surfaces, the tailwheel, the rear fuselage and the wingtips.
+
+## Drawn and real (#28)
+
+Written by Claude for issue #28 (2026-12-07); the choices marked are Robert's (Robert,
+2026-12-07). The code is in `blender/aircraft.py`.
+
+- **Build groups.** Each part belongs to one group, built at one stop: structure at B (the
+  frames and truss, #13; empty until #29 builds them), systems at C (the panel, floor, seats and
+  control wheels), skin at D (fuselage, wing, tail, the lettering and nose-art areas, and the
+  landing gear, which is built with the skin: Robert's choice), engines at E (engines, nacelles,
+  propellers). A group's parts are in a collection of its name; the parts it draws are also in
+  `<group> lines`.
+- **Lines.** Blender's Freestyle draws the lines, after Cycles renders the frame, in the page's
+  line colour `#dfe9fb`: visible edges solid, 1.4 px at the 1000-pixel frame height, as the
+  dimension lines; hidden edges dashed, 1 px, at 70%. Widths and dashes scale with the render's
+  height. Freestyle draws the same with the orthographic camera and the perspective camera 10 km
+  out: B and the frame after it differ in 0.09% of their pixels, along the lines. Unbuilt faces
+  render clear and cast no shadow, but still hide the lines behind them, so the drawing reads as a
+  solid. The lettering and nose-art areas are paint, not drawn.
+- **Hidden edges belong to the general drawings** at A and B (Robert's choice). They fade out over
+  the first half of the push in, so from C on no dashed line crosses a built part or the scene.
+- **The flight deck is left out of the general drawings** (Robert's choice). Its lines fade in
+  over the push in from B, and show through the drawn skin round it (Freestyle's visibility up to
+  two surfaces deep), so it is seen as lines through the cabin wall before it is built at C.
+- **The change from lines to material** (Robert's choice: a cross-fade). On the move into the stop
+  where a group is built, its material fades in from clear over the move's second half and its
+  lines fade out. Each group's materials are its own copies, with a value node `built` animated
+  from 0 to 1. The engines are built as they slide down, over the move's first 30%, into their
+  drawn outlines, which stay in place from A (the same meshes, with clear faces) and fade as the
+  engines land.
+- **Blueprint blue in the frames at A and B** (Robert's choice). What the camera sees of the world
+  is the page's blue, `#1c3f7d`, until the workshop appears late in the push in (a hard cut with
+  the surroundings, which #33 fades); it lights nothing. The page's blue layer at A and B is the
+  band at the box's edge that F has, so it no longer covers the frames; from C it spreads in from
+  the edge as the frames' blue gives way to the workshop.
+- **Render time.** Freestyle is turned off on frames after the engines land, where nothing is
+  drawn. Blockout stills take 4 to 9 s each on the M1 Max, and move frames about 2.5 s at 960 px.
 
 ## Milestones and issues
 
