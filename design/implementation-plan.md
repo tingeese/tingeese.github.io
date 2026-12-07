@@ -632,6 +632,142 @@ Written by Claude for issue #71 (2026-12-07). The choice of two ways is Robert's
   and the strokes' edges may blend a shade differently. Accepted for review renders only, and why
   the final render switches back (Robert, 2026-12-07).
 
+## The flight deck (#30)
+
+Written by Claude for issue #30 (2026-12-07), from a design conversation with Robert, and
+approved (Robert, 2026-12-07); the choices are Robert's where marked and Claude's calls otherwise. The code is in `blender/aircraft.py` and
+the modules it imports from `blender/flight_deck/`, and the instrument faces are drawn by
+`scripts/instrument-faces.mjs`.
+
+- **The aim.** C is the one close-up of the interior, and the camera never comes back inside after
+  it. The flight deck has to read as a real, used aircraft at a wide camera. **Realism is the goal,
+  and historic accuracy is secondary** (Robert, 2026-12-07): where a restored Trimotor's cockpit
+  looks better than the 1929 fit, we follow the restoration. This is a showpiece, so the work is
+  done right, not quickly (Robert, 2026-12-07).
+- **Text in the renders** (Robert, 2026-12-07). The brief's rule that only "Tin Geese", the nose
+  art and the address appear in the renders is relaxed: text goes wherever the real object carries
+  it, such as dial scales and legends, placards and the registration plate. The rules on markings
+  stand: no Ford logo or name, no real airline's markings, no surviving aircraft's registration.
+- **The reference.** A photograph Robert supplied of EAA's restored 4-AT-E NC8407, taken from the
+  centreline just behind the seats with a very wide lens. It is used for reference only and is not
+  kept in the repository. What it shows, and what we keep:
+  - A black instrument panel with a raised centre section and rounded shoulders, in a grey-painted
+    hood that meets the windscreen sill. Flight instruments on the left, the engine instruments in
+    three columns headed ENGINE 1, 2 and 3 on the right, and a lower row of small engine gauges
+    behind the wheels. Most of the panel sits between and above the two wheels.
+  - **The instruments**, from the photo with the modern sets replaced (Claude's call):
+    - Left group, top row: two small fuel-quantity gauges (left and right tanks), the airspeed
+      under its placard of limiting speeds, the attitude indicator, the altimeter. Second row:
+      the turn and bank, the rate of climb, a suction gauge, the clock, under a placard on fuel
+      quantity. Where the photo has radios and a GPS: an ammeter, an outside-air thermometer and
+      a carburettor-air thermometer.
+    - Right group: three columns headed ENGINE 1, 2 and 3, each a tachometer over an oil-pressure
+      gauge over an oil-temperature gauge, with a placard on inlet temperature below.
+    - Lower row behind the wheels: three fuel-pressure gauges, labelled for the engines.
+    - Below the panel's centre, the three primers' black knobs.
+    - Placards: the speeds over the airspeed, fuel quantity, inlet temperature, the engine
+      headers, the switch box's labels, RICH and LEAN on the mixture, OPEN and CLOSED on the
+      throttles.
+  - Two control columns rising from the floor, each with a black three-spoke wheel and a polished
+    domed hub. **The hubs are plain:** the restoration's Ford badges go (brief, Markings).
+  - A control pedestal on the centreline, up to the foot of the panel: three ball-topped throttles,
+    a switch box with three ignition switches labelled for the left, centre and right engines, a
+    red mixture lever with its RICH and LEAN placard, and below them the brake lever.
+  - Rudder pedals as perforated plates on a frame of tubes, and the tube framework under the panel.
+  - A red handwheel overhead at the top of the windscreen, which works the stabilizer, with its
+    chain running aft. **We put the crank there, as the photo does**, not on the bulkhead over the
+    entrance where the 1929 book puts it: it adds interest and detail (Robert, 2026-12-07).
+  - The compass on the windscreen's centre post.
+  - Low seats with fabric cushions, at the bottom of the frame.
+  - **Kept, though the 1929 aircraft lacked them:** the attitude indicator, for its colour (Robert,
+    2026-12-07). **Left out:** the headsets (Robert, 2026-12-07), the GPS and the radios, whose
+    places on the panel take period instruments instead (Claude's call).
+  - **The registration plate** at the top of the panel reads **NC2021**, the tail number Robert
+    chose (Robert, 2026-12-07, in #30). #31 uses the same registration outside.
+  - **The pen** tucked on the left between a frame and the skin is replicated: a pen pushed in
+    behind the frame on the left wall, beside the pilot (Robert, 2026-12-07). It is seen only at C.
+- **What the 1929 Ford book adds** (*Book of Instruction*, as in #68), where the photo is silent:
+  the columns stand in bearings on the floor, joined by a cross tube carrying the elevator horns,
+  and swing fore and aft; the wheel's marked spoke stands at the top with the ailerons neutral; the
+  aileron cables run inside the columns, and the rudder and elevator cables run through fairleads
+  outside the fuselage; the pedals are linked by cross tubes on the engine bulkhead; the brake
+  lever is pulled back for both brakes, or back and to one side for one; the centre engine's fuel
+  valve is on the left wall beside the pilot's seat, and the light switches on the left seat's side.
+- **Camera C moves** to the reference's position (Robert, 2026-12-07): on the centreline, just
+  behind and above the seat backs, about where a seated pilot's head is, roughly 1 m behind the
+  wheels, with a lens of about 14 mm (about 100° across). It sees the ceiling and the windscreen,
+  the panel, both wheels, the pedestal, the pedals and the tops of the seats. The exact position
+  and lens are set against the photo once the seats and panel exist. The subject in the safe box
+  stays the instrument panel. The push in from B ends on the new C, and the move from C to D starts
+  there; both are checked for passing through the seats, the columns or the crank.
+- **What is built at C** (the systems group; everything here is drawn in lines until C, fading in
+  over the push in, as the flight deck already is):
+  - The instrument panel, its hood and the plate, the instruments, the primers' knobs and the panel
+    lights.
+  - The instruments: bezels with their screws, glass, needles and knobs modelled; the faces are
+    images (below). The attitude indicator has a sky-and-ground ball behind its face.
+  - The columns, the cross tube, and the wheels.
+  - The rudder pedals and their tubes.
+  - The pedestal with its throttles, mixture lever, switch box and placards, and the brake lever.
+  - The seats, the floor and its step.
+  - The stabilizer crank overhead, its indicator, chain and sprocket; the compass.
+  - The centre engine's fuel valve on the left wall, and the light switches on the left seat.
+  - The control cables, from the columns and pedals under the floor, round #66's pulleys, through
+    its fairleads along the cabin floor and out to the tail, and the ailerons' up to the front spar
+    and along the wing. **The cables are in no drawing** (Claude's call): drawn, they would sweep
+    long lines past the camera through the cabin on the push in. Like the structure, they only
+    fade in as material, over the push in's second half.
+  - The pen.
+  - The wing engines' gauges on their nacelle struts, read through the windscreen, are the
+    engines' (#32).
+- **The flight deck is finished at C** (Robert, 2026-12-07). In C's view the cockpit is complete:
+  its skin, the windscreen, the side windows, the roof's glazing and the hatch with its placards,
+  and their frames, so nothing built hangs on a line drawing. This replaces the brief's "skin and
+  glass still lines" at C, for the flight deck only.
+  - **What it covers:** the fuselage's skin from the bulkhead behind the seats, with its door, to
+    the nose, and the glazing and frames in it. The rest of the skin (the cabin, the wing, the tail,
+    the gear and the markings) is still built over the move from C to D.
+  - **How it appears:** at once, not faded in, on a frame of the push in from B where the camera
+    cannot see it, about where it passes behind the wing. The frame is found by checking what the
+    camera sees on each frame of the push in, and shown to Robert in the review. Until then the
+    flight deck's skin is drawn in lines as part of the fuselage, as now. The drawn fuselage is
+    split where the finished part begins without drawing a line at the split.
+  - **Placeholder materials** (Robert, 2026-12-07): plain painted metal for the skin, inside and
+    out, and clear glass. #31 replaces them with the corrugated skin and real glazing, with the
+    rest of the skin. Glass is thin and lets the light in, so the flight deck is lit through it.
+  - **From inside,** the flight deck's skin renders both faces, so its walls and roof are seen at
+    C; the rest of the skin stays clear from inside until D.
+  - **The move from C to D** leaves the flight deck through its port side window, not through the
+    wall, so no frame shows the wall from inside at close range.
+- **Instrument faces** (Robert's choice of approach, 2026-12-07). The faces carry no makers'
+  names, only their scales and legends (Robert, 2026-12-07). A Node script,
+  `scripts/instrument-faces.mjs`, draws each face as SVG, with its scales, numbers, legends,
+  colours and the attitude indicator's sky and ground, and renders it with Chromium (through
+  Playwright, already a development dependency) at 4096 px. For each face it also writes masks,
+  so the printed paint, the luminous marks and the aged areas each catch the light differently.
+  The faces are written to the git-ignored `renders/faces/`; `npm run faces` makes them, and
+  `npm run blockout` makes them first if they are missing or older than the script. The type is
+  Barlow Condensed to start with; another open-licence face may be added if a gauge needs one
+  (Robert, 2026-12-07). Fonts used only in renders live in `blender/fonts/`, one folder per family
+  with its licence. Faces as images also keep their print out of the lines, since Freestyle draws
+  only geometry. Set aside: faces and text as Blender geometry, which makes fine scales and worn
+  print awkward; faces made by hand in an image editor, which cannot be re-run.
+- **Materials.** Black-painted metal for the panel, worn at the edges where hands reach; the
+  grey paint of the photo on the hood, pedestal and the flight deck's parts; black rubber or
+  leather on the wheels' rims; polished metal hubs; red paint on the crank and mixture lever;
+  fabric on the seats; steel cables. Every part varies a little, as the structure does (#65).
+- **Light.** The flight deck is lit through its glazing, by the scene's light. If stills show it
+  too dark, the structure's lights (#65) are extended to it. #33 owns the
+  scene's lighting and may replace them.
+- **How it is built** (Robert's suggestion, 2026-12-07). Each component is a module of its own in
+  `blender/flight_deck/`, which `aircraft.py` imports, so separate agents can build them in
+  parallel and test-render each on its own before they are combined in the scene. One shared
+  module holds the flight deck's layout (the panel's plane, the floor, the seats' and columns'
+  places), written first, so the parts fit together.
+- **Review.** Robert reviews stills of C, of the push in from B, and of the move to D, with
+  close-ups of the panel and a sheet of the faces, before the PR. The safe-box report passes at
+  every stop.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
