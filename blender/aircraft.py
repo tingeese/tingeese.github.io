@@ -2514,6 +2514,8 @@ def brackets(coll, mat, fibre, fast, parent):
 # linear; aluminium reflects about 0.91 of the light, dulled here by its oxide film and its use.
 METAL = (0.58, 0.59, 0.60)  # bare duralumin, a little darker than the skin
 OXIDE = (0.50, 0.50, 0.49)  # its dull grey-white oxide, where it has weathered
+PAINT = (0.29, 0.31, 0.33)  # the flight deck's paint (#30): the photograph's light blue-grey, as grey_paint's
+PAINT_ROUGH = 0.44  # satin
 HANDS = (1.75, 2.55)  # metres up the airframe where hands touch the cabin walls: waist to head
 FEET = (1.20, 1.45)  # and where feet and tools touch, along the floor
 
@@ -2586,7 +2588,13 @@ def structure_material():
     finish varies along each, with a fine grain along the member as it was rolled. Its oxide shows
     in dull patches, heavier in the joints, and it is dulled and marked where hands touch the
     cabin's walls and where feet and tools touch along the floor. The members' rounded edges are
-    their bevel modifiers (bevelled())."""
+    their bevel modifiers (bevelled()).
+
+    Forward of the bulkhead behind the flight deck's seats (#30) the structure is painted, as the
+    reference photograph's is: the light blue-grey satin of the flight deck's grey paint (PAINT),
+    worn through to the metal here and there along the edges. The paint is chosen by position, so a
+    member through the bulkhead is painted only forward of it."""
+    from flight_deck.layout import BULKHEAD_Y  # here, not at the top: it imports from this module
     m = bpy.data.materials.new('structure')
     m.diffuse_color = (*METAL, 1)
     m.use_nodes = True
@@ -2636,11 +2644,29 @@ def structure_material():
     rough = n.mix(rough, 0.48, n.math('MULTIPLY', smudge, 0.8))
     rough = n.mix(rough, 0.2, scratch)
     metallic = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', oxide, 0.3))
+    anisotropic = n.math('MULTIPLY', n.math('SUBTRACT', 1.0, oxide), 0.5)
+
+    # The flight deck's paint (#30), forward of the bulkhead sheet on its light frame's forward
+    # face: each member's tone a little different, darker in the joints, and worn to the metal
+    # where its edges stand out and the wear's blotches fall.
+    y = n.new('ShaderNodeSeparateXYZ', ((0, pos),)).outputs[1]
+    sheet = BULKHEAD_Y + LIGHT_FRAME[0] / 2
+    painted = n.ramp(y, sheet - 0.002, sheet + 0.002)
+    edge = n.ramp(n.new('ShaderNodeNewGeometry').outputs['Pointiness'], 0.53, 0.60)
+    worn = n.math('MULTIPLY', edge, n.ramp(n.noise(pos, 11.0, detail=4.0, roughness=0.6), 0.52, 0.64))
+    paint = n.math('MULTIPLY', painted, n.math('SUBTRACT', 1.0, worn))
+    paint_shade = n.math('SUBTRACT', n.math('ADD', 0.94, n.math('ADD', n.math('MULTIPLY', member, 0.08),
+                                                                 n.math('MULTIPLY', tone, 0.05))),
+                         n.math('MULTIPLY', joint, 0.30))
+    colour = n.mix(colour, n.scale((*PAINT, 1), paint_shade), paint)
+    rough = n.mix(rough, n.math('ADD', PAINT_ROUGH - 0.03, n.math('MULTIPLY', member, 0.06)), paint)
+    metallic = n.mix(metallic, 0.0, paint)
+    anisotropic = n.mix(anisotropic, 0.0, paint)
 
     n.put(bsdf.inputs['Base Color'], colour)
     n.put(bsdf.inputs['Roughness'], rough)
     n.put(bsdf.inputs['Metallic'], metallic)
-    n.put(bsdf.inputs['Anisotropic'], n.math('MULTIPLY', n.math('SUBTRACT', 1.0, oxide), 0.5))
+    n.put(bsdf.inputs['Anisotropic'], anisotropic)
     tangent = n.new('ShaderNodeTangent', direction_type='UV_MAP', uv_map='grain').outputs[0]
     n.put(bsdf.inputs['Tangent'], tangent)
     height = n.math('ADD', n.math('MULTIPLY', grain, 0.6), n.math('MULTIPLY', scratch, -0.8))
@@ -2716,6 +2742,17 @@ def deck_fasteners(fast, coll, objs, parent):
             mats = dict.fromkeys(('rivets', 'bolts', 'nuts'), painted)
         out += fastener_objects(sets[f], coll, mats, parent, f'flight_deck_{f}')
     return out
+
+
+def painted_fasteners(fast):
+    """fast's fasteners in two sets, (bare, painted): those forward of the bulkhead behind the
+    flight deck's seats are painted over with the structure there (#30)."""
+    from flight_deck.layout import BULKHEAD_Y  # here, not at the top: it imports from this module
+    sets = (Fasteners(), Fasteners())
+    for kind, places in fast.kinds.items():
+        for place in places:
+            sets[place[0].y > BULKHEAD_Y + LIGHT_FRAME[0] / 2].kinds[kind].append(place)
+    return sets
 
 
 def fastener_materials():
@@ -3058,8 +3095,13 @@ def build_aircraft(deck_parts=None, split=True):
     tail_mounting(groups['structure'], frame, att)
     finishes = fastener_materials()
     brackets(groups['structure'], frame, finishes['fibre'], fast, att)
-    # The fasteners in a collection of their own, which the lines layer leaves out (#71).
-    fastener_objects(fast, collection('fasteners', groups['structure']), finishes, att)
+    # The fasteners in a collection of their own, which the lines layer leaves out (#71); those
+    # forward of the flight deck's bulkhead painted over with the structure there (#30).
+    fasteners = collection('fasteners', groups['structure'])
+    bare, painted = painted_fasteners(fast)
+    fastener_objects(bare, fasteners, finishes, att)
+    paint = fastener_material('painted rivet', PAINT, PAINT_ROUGH, metallic=0.0)
+    fastener_objects(painted, fasteners, dict.fromkeys(('rivets', 'bolts', 'nuts'), paint), att, 'structure_painted')
     lit = structure_lights(groups['structure'])
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
