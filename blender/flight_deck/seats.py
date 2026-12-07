@@ -588,11 +588,19 @@ def fuel_valve(deck):
         return [Vector((wall_x(y, z, 0.0) + 0.050, y, z)) for y, z in points]
 
     r = 0.0095
-    sweep(m, [Vector((vx, vy - 0.054, vz))] + fillet(line([(vy - 0.11, vz), (vy - 0.11, vz + 0.3), (vy - 0.07, back_top + 0.31)]), 0.06),
+    # The supply comes from the tanks in the wing: it runs up the wall to the top of the side and
+    # turns out through the skin there, at a flanged fitting.
+    top_y, top_z = vy - 0.07, 2.84
+    wall = Vector((wall_x(top_y, top_z, 0.0) - 0.002, top_y, top_z))
+    sweep(m, [Vector((vx, vy - 0.054, vz))] + fillet(line([(vy - 0.11, vz), (vy - 0.11, vz + 0.3), (top_y, back_top + 0.31),
+                                                           (top_y, top_z)]) + [wall], 0.06),
           r, STEELM)
+    m.revolve([(0.0, 0.0), (r + 0.010, 0.0), (r + 0.010, 0.004), (r + 0.003, 0.006), (r + 0.003, 0.016), (0.0, 0.016)],
+              wall + Vector((0.002, 0, 0)), (1, 0, 0), BRASS)
     sweep(m, [Vector((vx, vy + 0.054, vz))] + fillet(line([(vy + 0.10, vz), (vy + 0.10, FLOOR_Z + 0.12), (PEDESTAL[0] + 0.02, FLOOR_Z + 0.12)]), 0.06),
           r, STEELM)
-    for y, z in ((vy - 0.11, vz + 0.12), (vy - 0.11, vz + 0.37), (vy + 0.10, FLOOR_Z + 0.20), (vy + 0.35, FLOOR_Z + 0.12)):  # clips on stand-offs
+    for y, z in ((vy - 0.11, vz + 0.12), (vy - 0.11, vz + 0.37), (top_y, top_z - 0.12), (vy + 0.10, FLOOR_Z + 0.20),
+                 (vy + 0.35, FLOOR_Z + 0.12)):  # clips on stand-offs
         x = wall_x(y, z, 0.0) + 0.050
         cuboid(m, (x - 0.021, y, z), (0.05, 0.012, 0.012), GREY_)
         m.revolve([(r, -0.007), (r + 0.003, -0.007), (r + 0.003, 0.007), (r, 0.007)], (x, y, z),
