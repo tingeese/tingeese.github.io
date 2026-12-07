@@ -8,6 +8,12 @@ Drawn and real (issue #28): a part not yet built at a stop renders as white line
 Freestyle, and a built part as material; each part is in the build group (BUILD) of the stop where
 it is built. The design is in the plan's "Drawn and real".
 
+Airframe (issue #29): the fuselage, wing and tail are shaped to photographs of 5-AT-Bs, and the
+structure inside them (box-section fuselage frames with light frames between, longerons, braced
+side walls and the round cabin door's frame; the wing's girder spars, truss ribs and luggage
+compartments; the tail's spars and ribs) is built from lists of member lines by members(), in the structure group, built
+at B and in no drawing. The design is in the plan's "Airframe (#29)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -315,29 +321,6 @@ def cylinder(name, radius, depth, coll, mat, parent=None, axis='Y', segments=32)
     return mesh_object(name, me, coll, mat, parent)
 
 
-def wing_loft(name, sections, coll, mat, parent=None):
-    """A wing lofted through its sections, tip to tip, in one piece with no faces inside it.
-
-    Each section is (x, y centre, chord, z centre, thickness), a rectangle in the YZ plane.
-    """
-    bm = bmesh.new()
-    rings = []
-    for x, y, chord, z, thick in sections:
-        rings.append([bm.verts.new((x, y + dy * chord / 2, z + dz * thick / 2))
-                      for dy, dz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-    for a, b in zip(rings, rings[1:]):
-        for j in range(4):
-            k = (j + 1) % 4
-            bm.faces.new((a[j], a[k], b[k], b[j]))
-    bm.faces.new(rings[0])
-    bm.faces.new(list(reversed(rings[-1])))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # outward, for outside_only()
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    return mesh_object(name, me, coll, mat, parent)
-
-
 def srgb(c):
     """An sRGB colour in Blender's linear scene colour, so it renders back to the same value."""
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
@@ -400,7 +383,7 @@ def line_styles(sc, lines):
             ls.select_silhouette = ls.select_border = ls.select_crease = True
             ls.select_by_collection = True
             ls.collection = coll
-            ls.show_render = bool(coll.objects)  # the structure group is empty until #29
+            ls.show_render = bool(coll.objects)  # the structure is in no drawing (#29)
             if g == 'systems':
                 # The flight deck is in none of the general drawings, so it has no hidden edges,
                 # and on the push in its lines show through the drawn skin round it: up to two
@@ -499,30 +482,164 @@ def reset(width, samples):
     return sc
 
 
+# --- The airframe (issue #29) -----------------------------------------------------------------------
+# Shapes and structure fitted by eye to photographs of 5-AT-Bs and to the published span and length
+# (plan, "Airframe (#29)"). All in the level airframe's frame, under 'attitude'.
+
+# Fuselage stations: (y, half width at the floor, half width at the top, floor z, top z, crown).
+# Flat sides leaning in a little, a flat floor, and a top that is flat under the wing and arched
+# behind it, rising by `crown` above the top of the sides.
+FUSELAGE = [
+    (4.00, 0.50, 0.42, 1.78, 2.56, 0.10),
+    (3.55, 0.64, 0.54, 1.52, 2.80, 0.12),
+    (3.00, 0.76, 0.64, 1.34, 2.98, 0.10),
+    (2.40, 0.80, 0.68, 1.27, 3.05, 0.05),
+    (1.60, 0.81, 0.70, 1.25, 3.05, 0.0),
+    (-1.75, 0.81, 0.70, 1.25, 3.05, 0.0),
+    (-3.40, 0.77, 0.65, 1.36, 3.03, 0.12),
+    (-5.60, 0.60, 0.48, 1.74, 2.99, 0.15),
+    (-8.00, 0.36, 0.27, 2.24, 2.78, 0.10),  # the top passes just under the tailplane
+    (-9.78, 0.08, 0.06, 2.62, 2.84, 0.03),
+]
+CHAMFER = 0.07  # the floor's corners
+SILL, HEAD = 0.45, 0.80  # the cabin windows' sill and head, as shares of the side's height
+WINDSCREEN = (2.45, 3.02)  # y range of the open windscreen, so camera C sees out (glazing is #31)
+ROOF_OPEN = (-1.72, 1.52)  # y range where the wing's flat underside is the cabin roof
+DOOR = (-3.90, -2.95)  # the frame bay of the cabin door, on the starboard side
+DOOR_SIZE = (0.70, 1.24)  # the door's width and height: straight sides, round top and bottom
+DOOR_SILL = 0.08  # the door's bottom above the floor
+DOOR_STIFFENERS = 0.40  # the door's two stiffeners apart, as a share of its straight sides (Robert, 2026-12-07)
+
+# The wing: a rectangular centre section on the cabin roof, outer panels tapering in chord and
+# depth to rounded tips, and a thick section with a flat underside.
+WING_LE = 2.10  # the centre section's leading edge
+WING_CHORD, WING_THICK = 3.80, 0.68
+WING_LOW = 3.05  # the centre section's underside: the cabin roof
+CENTRE = 4.90  # half span of the centre section
+TIP_CHORD, TIP_THICK = 2.05, 0.26
+DIHEDRAL = math.radians(2.5)  # of the outer panels' underside
+STRAIGHT = 0.20  # the chord share kept straight across the span; the taper is either side of it
+TIP_ROUND = 0.95  # metres over which the tips round off in plan
+
+# Tail: each surface's outline in plan, as (along, y) corners, `along` being metres out from the
+# root (the tailplane's centreline, the fin's root on the tailplane), with the radius each corner
+# is rounded to. Fitted to the cutaways and the Wylam plan (Robert, 2026-12-07): a square
+# tailplane with full-span elevators; a fin with a swept leading edge and a flat top; a large
+# rudder with a straight trailing edge and a flat top, a horn balance reaching forward over the
+# fin, and running down below the tailplane behind the end of the fuselage.
+TAIL_OUTLINES = {
+    ('tailplane', False): [((0.0, -8.15), 0), ((2.85, -8.15), 0.30), ((2.85, -9.45), 0), ((0.0, -9.45), 0)],
+    ('tailplane', True): [((0.12, -9.48), 0), ((2.85, -9.48), 0), ((2.85, -10.10), 0.25), ((0.12, -10.10), 0)],
+    ('fin', False): [((0.0, -8.35), 0), ((1.30, -9.20), 0.12), ((1.30, -9.75), 0), ((0.0, -9.75), 0)],
+    ('fin', True): [((-0.45, -9.78), 0), ((1.33, -9.78), 0), ((1.33, -9.25), 0), ((1.56, -9.25), 0.10),
+                    ((1.56, -10.45), 0.18), ((-0.30, -10.45), 0.20), ((-0.45, -10.25), 0)],
+}
+TAIL_THICK = 0.09  # the fixed surfaces' depth, as a share of their chord
+CONTROL_DEPTH = {'tailplane': 0.07, 'fin': 0.08}  # the elevators' and rudder's depth at the hinge
+TAIL_Z = 2.89  # the tailplane's underside, on the top of the rear fuselage
+TAIL_ROOT = TAIL_Z + 0.5 * TAIL_THICK * 1.30  # the tailplane's mid-depth at its root: the fin's root
+
+
+def pchip(xs, ys):
+    """A smooth curve through the points, with no overshoot between them (Fritsch-Carlson)."""
+    n = len(xs)
+    h = [xs[i + 1] - xs[i] for i in range(n - 1)]
+    d = [(ys[i + 1] - ys[i]) / h[i] for i in range(n - 1)]
+    m = [d[0]] + [0.0] * (n - 2) + [d[-1]]
+    for i in range(1, n - 1):
+        if d[i - 1] * d[i] > 0:
+            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
+
+    def f(x):
+        if x <= xs[0]:
+            return ys[0]
+        if x >= xs[-1]:
+            return ys[-1]
+        i = max(k for k in range(n - 1) if xs[k] <= x)
+        t = (x - xs[i]) / h[i]
+        return ((2 * t ** 3 - 3 * t ** 2 + 1) * ys[i] + (t ** 3 - 2 * t ** 2 + t) * h[i] * m[i]
+                + (-2 * t ** 3 + 3 * t ** 2) * ys[i + 1] + (t ** 3 - t ** 2) * h[i] * m[i + 1])
+    return f
+
+
+_ys = [s[0] for s in reversed(FUSELAGE)]
+_fus = [pchip(_ys, [s[k] for s in reversed(FUSELAGE)]) for k in range(1, 6)]
+SIDE_POINTS = (SILL, HEAD)  # points up the side, besides its ends
+ARCH = 10  # segments across the top
+
+
+def fuselage_section(y):
+    """The fuselage's outline at y, as (x, z) points round from the floor's port corner: the same
+    number of points at every y, so the sections loft. Also returns the index of each named point."""
+    hb, ht, zb, zt, crown = (f(y) for f in _fus)
+    rise = max(crown, 0.0)
+    shoulder = 0.10 * smooth(rise / 0.05)  # the arch's corners round over the top of the sides
+    z_side = zt - rise - shoulder
+    pts, at = [], {}
+    at['floor port'] = len(pts); pts.append((-hb + CHAMFER, zb))
+    at['floor starboard'] = len(pts); pts.append((hb - CHAMFER, zb))
+
+    def side(sign, share):
+        z = lerp(zb + CHAMFER, z_side, share)
+        return (sign * lerp(hb, ht, (z - zb) / max(zt - zb, 1e-6)), z)
+    names = ('bottom', 'sill', 'head')
+    for name, share in zip(names, (0.0, *SIDE_POINTS)):
+        at[f'{name} starboard'] = len(pts); pts.append(side(1, share))
+    x_top = side(1, 1.0)[0]
+    for i in range(ARCH + 1):
+        a = math.pi * i / ARCH
+        c, s = math.cos(a), math.sin(a)
+        p = 3.0  # a rounded-off box arch
+        x = x_top * math.copysign(abs(c) ** (2 / p), c)
+        z = z_side + (rise + shoulder) * abs(s) ** (2 / p) if rise + shoulder > 0 else z_side
+        if i == 0:
+            at['top starboard'] = len(pts)
+        if i == ARCH:
+            at['top port'] = len(pts)
+        pts.append((x, z))
+    for name, share in reversed(list(zip(names, (0.0, *SIDE_POINTS)))):
+        at[f'{name} port'] = len(pts); pts.append(side(-1, share))
+    at['arch'] = (at['top starboard'], at['top port'])
+    return pts, at
+
+
+def fuselage_ys(step):
+    """Ring positions from nose to tail, about `step` apart, with every station among them."""
+    out = []
+    for (y0, *_), (y1, *_) in zip(FUSELAGE, FUSELAGE[1:]):
+        n = max(1, round((y0 - y1) / step))
+        out.extend(y0 + (y1 - y0) * i / n for i in range(n))
+    out.append(FUSELAGE[-1][0])
+    return out
+
+
 def fuselage_mesh():
-    """A loft of rounded-box sections, nose to tail, open at the windscreen."""
-    # (y, half width, bottom, top), in the aircraft's level frame
-    stations = [
-        (4.0, 0.60, 1.60, 2.70),
-        (3.0, 0.80, 1.45, 3.10),
-        (1.8, 0.85, 1.40, 3.35),
-        (-2.5, 0.85, 1.40, 3.35),
-        (-6.5, 0.55, 1.90, 3.20),
-        (-10.2, 0.12, 2.60, 3.10),
-    ]
+    """The fuselage's skin, lofted through its sections nose to tail. It is open at the
+    windscreen, so camera C sees out, and on top where the wing's underside is the cabin roof."""
     bm = bmesh.new()
-    rings = []
-    for y, hw, zb, zt in stations:
-        c = min(0.15, hw * 0.5)
-        pts = [(-hw, zb + c), (-hw + c, zb), (hw - c, zb), (hw, zb + c),
-               (hw, zt - c), (hw - c, zt), (-hw + c, zt), (-hw, zt - c)]
+    ys = fuselage_ys(0.12)
+    rings, ats = [], []
+    for y in ys:
+        pts, at = fuselage_section(y)
         rings.append([bm.verts.new((x, y, z)) for x, z in pts])
+        ats.append(at)
+    n = len(rings[0])
     for i in range(len(rings) - 1):
         a, b = rings[i], rings[i + 1]
-        for j in range(8):
-            k = (j + 1) % 8
-            if i == 0 and j == 5:
-                continue  # the windscreen: open, so camera C sees out
+        ym = (ys[i] + ys[i + 1]) / 2
+        at = ats[i]
+        top0, top1 = at['arch']
+        for j in range(n):
+            k = (j + 1) % n
+            on_top = top0 <= j < top1
+            if on_top and ROOF_OPEN[0] < ym < ROOF_OPEN[1]:
+                continue
+            upper = at['head starboard'] <= j < at['head port']
+            if upper and WINDSCREEN[0] < ym < WINDSCREEN[1] and not on_top:
+                continue  # the windscreen's side panes
+            if on_top and WINDSCREEN[0] < ym < WINDSCREEN[1] and (j - top0) not in (0, ARCH - 1):
+                continue  # and its front
             bm.faces.new((a[j], a[k], b[k], b[j]))
     bm.faces.new(rings[0])
     bm.faces.new(list(reversed(rings[-1])))
@@ -530,7 +647,723 @@ def fuselage_mesh():
     me = bpy.data.meshes.new('fuselage')
     bm.to_mesh(me)
     bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
     return me
+
+
+def fuselage_side(y, z, side=-1):
+    """The point on the fuselage's flat side at y and height z: port by default."""
+    hb, ht, zb, zt, _ = (f(y) for f in _fus)
+    return Vector((side * lerp(hb, ht, (z - zb) / (zt - zb)), y, z))
+
+
+# Airfoils: shares of the chord from the leading edge, and the depth above the underside as a
+# share of the thickness.
+CHORD_SAMPLES = [0.5 * (1 - math.cos(math.pi * i / 16)) for i in range(17)]
+
+
+def _naca(x):
+    """A NACA four-digit thickness form, scaled so its greatest depth is 1."""
+    return (0.2969 * math.sqrt(x) - 0.1260 * x - 0.3516 * x ** 2 + 0.2843 * x ** 3 - 0.1036 * x ** 4) / 0.1002
+
+
+def wing_lower(x):
+    """The thick wing's underside: flat from 15% of the chord, curving up to the nose."""
+    return 0.22 * max(0.0, 1 - x / 0.15) ** 2
+
+
+def wing_upper(x):
+    return wing_lower(x) + _naca(x)
+
+
+
+def wing_at(x):
+    """The wing's (leading-edge y, chord, underside z, thickness) at span position x."""
+    ax = abs(x)
+    half = SPAN / 2
+    if ax <= CENTRE:
+        chord, thick, low = WING_CHORD, WING_THICK, WING_LOW
+    else:
+        t = (ax - CENTRE) / (half - CENTRE)
+        chord, thick = lerp(WING_CHORD, TIP_CHORD, t), lerp(WING_THICK, TIP_THICK, t)
+        low = WING_LOW + (ax - CENTRE) * math.tan(DIHEDRAL)
+    straight_y = WING_LE - STRAIGHT * WING_CHORD
+    if ax > half - TIP_ROUND:  # the tip rounds off in plan and thins
+        u = min(1.0, (ax - (half - TIP_ROUND)) / TIP_ROUND)
+        k = math.sqrt(max(0.0, 1 - u * u))
+        k = max(k, 0.12)
+        low += thick * 0.5 * (1 - k)  # keep the tip's mid-depth on the panel's line
+        chord, thick = chord * k, thick * k
+    return straight_y + STRAIGHT * chord, chord, low, thick
+
+
+def wing_point(x, share, surface):
+    """A point on the wing at span x, chord share `share`, on the 'upper' or 'lower' surface, or
+    at a given share of the depth (a number)."""
+    y_le, chord, low, thick = wing_at(x)
+    if surface == 'upper':
+        d = wing_upper(share)
+    elif surface == 'lower':
+        d = wing_lower(share)
+    else:
+        d = lerp(wing_lower(share), wing_upper(share), surface)
+    return Vector((x, y_le - share * chord, low + d * thick))
+
+
+
+
+def loft(name, sections, coll, mat, parent=None, smooth=True, close_ends=True):
+    """A closed surface through rings of points, each ring the same length: one piece."""
+    bm = bmesh.new()
+    rings = [[bm.verts.new(p) for p in ring] for ring in sections]
+    n = len(rings[0])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(n):
+            k = (j + 1) % n
+            bm.faces.new((a[j], a[k], b[k], b[j]))
+    if close_ends:
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    # The faces are built in one order round every ring, so they all face the same way; turn them
+    # all outward if they face in. (Recalculating normals can flip a region of a thin surface.)
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = smooth
+    return mesh_object(name, me, coll, mat, parent)
+
+
+def airfoil_ring(point):
+    """A section round an airfoil: point(share, surface) for each chord sample, upper surface from
+    the trailing edge forward, then the lower surface back."""
+    up = [point(s, 'upper') for s in reversed(CHORD_SAMPLES)]
+    low = [point(s, 'lower') for s in CHORD_SAMPLES[1:-1]]
+    return up + low
+
+
+def wing_stations():
+    """Span positions of the wing's sections: denser where the tips round off."""
+    half = SPAN / 2
+    xs = [0.0, CENTRE]
+    xs += [CENTRE + (half - TIP_ROUND - CENTRE) * i / 4 for i in range(1, 5)]
+    xs += [half - TIP_ROUND * (1 - math.sin(math.pi / 2 * i / 8)) for i in range(1, 9)]
+    xs = sorted(set(round(x, 4) for x in xs))
+    return [-x for x in reversed(xs) if x > 0] + xs
+
+
+def wing_mesh(coll, mat, parent):
+    return loft('wing', [airfoil_ring(lambda s, f, x=x: wing_point(x, s, f)) for x in wing_stations()], coll, mat, parent)
+
+
+
+
+def rounded(corners, arc=6):
+    """An outline's points, each corner rounded to its radius: corners are ((u, v), radius)."""
+    pts = [Vector(c) for c, _ in corners]
+    out = []
+    n = len(pts)
+    for i, (_, r) in enumerate(corners):
+        p, prev, nxt = pts[i], pts[i - 1], pts[(i + 1) % n]
+        if not r:
+            out.append(p)
+            continue
+        u1, u2 = (prev - p).normalized(), (nxt - p).normalized()
+        half = math.acos(max(-1.0, min(1.0, u1.dot(u2)))) / 2
+        d = r / math.tan(half)
+        centre = p + (u1 + u2).normalized() * r / math.sin(half)
+        a0, a1 = p + u1 * d - centre, p + u2 * d - centre
+        t0, t1 = math.atan2(a0.y, a0.x), math.atan2(a1.y, a1.x)
+        sweep = (t1 - t0 + math.pi) % (2 * math.pi) - math.pi
+        out += [centre + Vector((math.cos(t0 + sweep * k / arc), math.sin(t0 + sweep * k / arc))) * r for k in range(arc + 1)]
+    return out
+
+
+_tail_outlines = {k: rounded(v) for k, v in TAIL_OUTLINES.items()}
+
+
+def tail_span(kind, control=False):
+    """The range of `along` a tail surface covers."""
+    us = [p.x for p in _tail_outlines[(kind, control)]]
+    return min(us), max(us)
+
+
+def crossings(pts, u):
+    """The v of every point where a closed outline of (u, v) points crosses u."""
+    vs = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        if (p.x - u) * (q.x - u) <= 0 and p.x != q.x:
+            vs.append(lerp(p.y, q.y, (u - p.x) / (q.x - p.x)))
+    return vs
+
+
+def tail_chord(kind, control, along):
+    """Where a tail surface's outline crosses `along`: its front and back y."""
+    lo, hi = tail_span(kind, control)
+    ys = crossings(_tail_outlines[(kind, control)], min(max(along, lo + 0.004), hi - 0.004))
+    return max(ys), min(ys)
+
+
+def inset_outline(pts, d):
+    """A closed outline of (u, v) points moved in by d, each point along its corner's bisector."""
+    area = sum(p.x * q.y - q.x * p.y for p, q in zip(pts, pts[1:] + pts[:1]))
+    turn = 1 if area > 0 else -1  # which side is inside
+    out = []
+    n = len(pts)
+    for i in range(n):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % n]
+        normals = []
+        for e in (p1 - p0, p2 - p1):
+            if e.length > 1e-9:
+                normals.append(Vector((-e.y, e.x)).normalized() * turn)
+        m = (normals[0] + normals[-1]).normalized()
+        out.append(p1 + m * d / max(0.35, m.dot(normals[-1])))
+    return out
+
+
+_widest_chords = {}
+
+
+def _widest(kind):
+    """The widest chord of the elevator or rudder."""
+    if kind not in _widest_chords:
+        lo, hi = tail_span(kind, True)
+        _widest_chords[kind] = max(f - b for f, b in (tail_chord(kind, True, lerp(lo, hi, i / 40)) for i in range(41)))
+    return _widest_chords[kind]
+
+
+def tail_point(kind, along, share, surface, control=False):
+    """A point on the tailplane or the fin, `along` metres out from the root, at chord share and
+    surface as wing_point. With control, on the elevator or rudder behind it instead, whose shares
+    run from its hinge back; a control surface is thickest at its hinge and thins to its edge."""
+    front, back = tail_chord(kind, control, along)
+    c = front - back
+    if control:
+        widest = _widest(kind)
+        half_depth = 0.5 * CONTROL_DEPTH[kind] * (1 - 0.9 * share) * min(1.0, math.sqrt(c / widest))
+    else:
+        half_depth = 0.5 * TAIL_THICK * c * _naca(share)
+    if surface == 'upper':
+        off = half_depth
+    elif surface == 'lower':
+        off = -half_depth
+    else:
+        off = (2 * surface - 1) * half_depth
+    y = front - share * c
+    if kind == 'tailplane':
+        return Vector((along, y, TAIL_ROOT + off))
+    return Vector((off, y, TAIL_ROOT + along))
+
+
+def tail_stations(kind, control):
+    """Positions of a tail surface's sections: evenly across it, and just either side of its
+    outline's corners, so a step such as the rudder's horn is sharp."""
+    lo, hi = tail_span(kind, control)
+    us = [lerp(lo, hi, i / 24) for i in range(25)]
+    us += [p.x + e for p in _tail_outlines[(kind, control)] for e in (-0.004, 0.004)]
+    return sorted(set(round(min(max(u, lo + 0.004), hi - 0.004), 4) for u in us))
+
+
+def tail_meshes(coll, mat, parent):
+    """The tailplane and fin, and the elevators (one each side of the rudder) and the rudder."""
+    out = []
+    for kind, control in (('tailplane', False), ('tailplane', True), ('fin', False), ('fin', True)):
+        xs = tail_stations(kind, control)
+        if kind == 'tailplane' and control:  # either side of the rudder
+            sides = (('elevator_left', -1), ('elevator_right', 1))
+        elif kind == 'tailplane':
+            xs = [-x for x in reversed(xs)] + xs
+            sides = (('tailplane', 1),)
+        else:
+            sides = (('rudder' if control else 'fin', 1),)
+        for name, sign in sides:
+            if kind == 'tailplane':  # x across the span, mirrored to port
+                rings = [airfoil_ring(lambda s, f, x=x: _mirror(tail_point(kind, abs(x), s, f, control), sign * x)) for x in xs]
+            else:  # the fin's height, which runs below its root for the rudder: never mirrored
+                rings = [airfoil_ring(lambda s, f, x=x: tail_point(kind, x, s, f, control)) for x in xs]
+            if sign < 0:
+                rings.reverse()
+            out.append(loft(name, rings, coll, mat, parent))
+    return out
+
+
+def _mirror(p, x):
+    return Vector((-p.x, p.y, p.z)) if x < 0 else p
+
+
+# --- Structure ---------------------------------------------------------------------------------------
+# Built from lists of member lines: members() sweeps a cross-section along each one, so a part is
+# one mesh with real depth (Robert, 2026-12-07). Sizes are fitted by eye to the factory photos.
+
+# Heavy box sections, spaced widely, as in published cutaways of the 5-AT (Robert, 2026-12-07).
+FIRST_FRAME = 3.70  # the foremost fuselage frame, behind the nose engine's mount
+FRAME_STEP = 0.95  # fuselage frames, metres apart: one to each window bay
+FRAME_BOX = (0.045, 0.080)  # a frame's box section: width along the fuselage, depth inwards
+LIGHT_FRAMES = 2  # light formed frames in each bay between the heavy ones, as in the cabin photo
+LIGHT_FRAME = (0.028, 0.040, 0.0025)  # their channel: flange width, depth inwards, thickness
+LONGERON = 0.050  # the longerons' box section, square
+LOWER_LONGERON = 0.065  # the heavier longerons along the floor's corners
+BRACE = 0.035  # the side walls' diagonals
+SKIN_GAP = 0.012  # between the skin and the structure inside it
+SPARS = (0.12, 0.35, 0.60, 0.82)  # the wing's lattice spars, as chord shares
+SPAR_CHORD, SPAR_WEB = 0.060, 0.035  # the spars' chords and their posts and diagonals, square
+SPAR_BAY = 0.90  # the spars' bays along the span
+RIB_CAP, RIB_WEB = (0.040, 0.030), 0.025  # a rib's caps (across, deep) and web
+EDGE = 0.035  # the leading- and trailing-edge members
+TAIL_BOX = 0.018
+
+
+def channel(w, d, t):
+    """A formed channel section, open inwards: the web against the skin, the flanges standing in."""
+    return [(-w / 2, 0), (w / 2, 0), (w / 2, d), (w / 2 - t, d), (w / 2 - t, t),
+            (-w / 2 + t, t), (-w / 2 + t, d), (-w / 2, d)]
+
+
+def square(s):
+    return rect(s, s)
+
+
+def rect(w, h):
+    """A box section, centred on the line: w across, h along the line's 'towards' direction."""
+    return [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+
+
+def box_section(w, d):
+    """A box section against the skin: w across, d deep inwards from the line."""
+    return [(-w / 2, 0), (w / 2, 0), (w / 2, d), (-w / 2, d)]
+
+
+def members(name, lines, profile, coll, mat, parent=None, extend=0.0):
+    """One mesh of members: profile swept along each line. A line is (a, b) or (a, b, towards):
+    the profile's v axis points towards `towards` (a point), else up. Each member is its own closed
+    shell, its ends capped; extend lengthens each at both ends, so a run of members bending
+    through its joints shows no gaps there. A member given twice is built once: two in the same
+    place render dark."""
+    bm = bmesh.new()
+    seen = set()
+    for line in lines:
+        a, b = Vector(line[0]), Vector(line[1])
+        key = frozenset((tuple(round(c, 4) for c in a), tuple(round(c, 4) for c in b)))
+        if key in seen:
+            continue
+        seen.add(key)
+        d = b - a
+        if d.length < 1e-4:
+            continue
+        d.normalize()
+        a, b = a - d * extend, b + d * extend
+        if len(line) > 2:
+            hint = Vector(line[2]) - (a + b) / 2
+        else:
+            hint = Vector((0, 0, 1))
+        up = hint - d * hint.dot(d)
+        if up.length < 1e-6:
+            up = Vector((1, 0, 0)) - d * d.x
+        up.normalize()
+        side = d.cross(up)
+        ends = [[bm.verts.new(p + side * u + up * v) for u, v in profile] for p in (a, b)]
+        n = len(profile)
+        for j in range(n):
+            k = (j + 1) % n
+            bm.faces.new((ends[0][j], ends[0][k], ends[1][k], ends[1][j]))
+        bm.faces.new(ends[0])
+        bm.faces.new(list(reversed(ends[1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return mesh_object(name, me, coll, mat, parent)
+
+
+def plates(name, polys, thick, coll, mat, parent=None):
+    """Flat plates: each polygon (a list of points in one plane) given thickness along its normal."""
+    bm = bmesh.new()
+    for poly in polys:
+        pts = [Vector(p) for p in poly]
+        n = Vector()  # Newell's normal: sound however the first points lie
+        for p, q in zip(pts, pts[1:] + pts[:1]):
+            n += Vector(((p.y - q.y) * (p.z + q.z), (p.z - q.z) * (p.x + q.x), (p.x - q.x) * (p.y + q.y)))
+        n.normalize()
+        lo = [bm.verts.new(p - n * thick / 2) for p in pts]
+        hi = [bm.verts.new(p + n * thick / 2) for p in pts]
+        bm.faces.new(lo)
+        bm.faces.new(list(reversed(hi)))
+        for j in range(len(pts)):
+            k = (j + 1) % len(pts)
+            bm.faces.new((lo[j], lo[k], hi[k], hi[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return mesh_object(name, me, coll, mat, parent)
+
+
+def inset_ring(y, gap):
+    """The fuselage's section at y, moved in by gap along each corner's bisector, as 3D points."""
+    pts, at = fuselage_section(y)
+    n = len(pts)
+    out = []
+    for i in range(n):
+        p0, p1, p2 = (Vector(pts[(i + k) % n]) for k in (-1, 0, 1))
+        e0, e1 = (p1 - p0), (p2 - p1)
+        # inward normals of the two edges: the outline runs anticlockwise seen from the front
+        n0 = Vector((-e0.y, e0.x)).normalized() if e0.length > 1e-9 else None
+        n1 = Vector((-e1.y, e1.x)).normalized() if e1.length > 1e-9 else None
+        m = ((n0 or n1) + (n1 or n0)).normalized()
+        cos = max(0.3, m.dot(n1 or n0))
+        q = p1 + m * gap / cos
+        out.append(Vector((q.x, y, q.y)))
+    return out, at
+
+
+def door_frame(gap, segments=12):
+    """The cabin door's frame on the starboard side wall, set in from the skin by gap, as member
+    lines: straight sides and round top and bottom, and two stiffeners across between the
+    straight sides. Also returns a test of whether a point is inside the opening."""
+    yc = sum(DOOR) / 2
+    w, h = DOOR_SIZE
+    r = w / 2
+    zb = _fus[2](yc)
+    z0 = zb + CHAMFER + DOOR_SILL + r  # the centres of the round bottom and top
+    z1 = zb + CHAMFER + DOOR_SILL + h - r
+
+    def on_wall(y, z, deeper=0.0):
+        hb, ht, zb_, zt, _ = (f(y) for f in _fus)
+        slope = (ht - hb) / (zt - zb_)  # the side leans in as it rises
+        inward = Vector((-1, 0, slope)).normalized()
+        return fuselage_side(y, z, 1) + inward * (gap + deeper)
+    outline = [(yc + r * math.cos(math.pi * i / segments), z1 + r * math.sin(math.pi * i / segments)) for i in range(segments + 1)]
+    outline += [(yc - r * math.cos(math.pi * i / segments), z0 - r * math.sin(math.pi * i / segments)) for i in range(segments + 1)]
+    pts = [on_wall(y, z) for y, z in outline]
+    n = len(pts)
+    lines = [(pts[i], pts[(i + 1) % n], Vector((0, pts[i].y, pts[i].z))) for i in range(n)]
+    for share in (0.5 - DOOR_STIFFENERS / 2, 0.5 + DOOR_STIFFENERS / 2):  # behind the frame's face
+        z = lerp(z0, z1, share)
+        a, b = on_wall(yc - r, z, 0.03), on_wall(yc + r, z, 0.03)
+        lines.append((a, b, Vector((0, yc, z))))
+    stiffeners = lines[-2:]
+
+    def inside(p):
+        if p.x < 0.2 or abs(p.y - yc) >= r:
+            return False
+        dz = max(0.0, p.z - z1, z0 - p.z)
+        return (p.y - yc) ** 2 + dz ** 2 < r * r
+    return lines[:-2], stiffeners, inside
+
+
+def clip_lines(lines, inside, steps=64):
+    """The member lines with the parts inside the door's opening cut away: a member that crosses
+    it ends at the door's frame."""
+    out = []
+    for line in lines:
+        a, b = Vector(line[0]), Vector(line[1])
+        rest = line[2:]
+        flags = [inside(a.lerp(b, i / steps)) for i in range(steps + 1)]
+        if not any(flags):
+            out.append(line)
+            continue
+        start = None
+        for i, f in enumerate(flags + [True]):
+            if not f and start is None:
+                start = i
+            elif f and start is not None:
+                t0, t1 = start / steps, min(i, steps) / steps
+                if i <= steps:  # run up to the frame's line
+                    t1 = (i - 0.5) / steps
+                if start > 0:
+                    t0 = (start - 0.5) / steps
+                if t1 - t0 > 0.02:
+                    out.append((a.lerp(b, t0), a.lerp(b, t1), *rest))
+                start = None
+    return out
+
+
+def fuselage_structure(coll, mat, parent):
+    """Heavy box frames about a metre apart with light formed frames between them, longerons,
+    the side walls' diagonal bracing, floor beams and gussets, inside the skin."""
+    ys = []
+    y = FIRST_FRAME
+    while y > FUSELAGE[-1][0] + 0.15:
+        ys.append(y)
+        y -= FRAME_STEP
+    def gap(y):
+        """The skin gap at a frame, widened where the section narrows fast (the nose), so the
+        frame's box stays inside the skin across its width."""
+        e = FRAME_BOX[0] / 2
+        steep = max(abs(f(y + e) - f(y - e)) / 2 for f in _fus[:4])
+        return SKIN_GAP + steep
+    rings = [inset_ring(y, gap(y)) for y in ys]  # the frames, against the skin
+    # The light frames: whole rings round the section, between the heavy ones, aft of the
+    # windscreen, with gaps where the windows are (the windows' own frames are #31's).
+    light = []
+    for y0, y1 in zip(ys, ys[1:]):
+        for k in range(1, LIGHT_FRAMES + 1):
+            y = y0 + (y1 - y0) * k / (LIGHT_FRAMES + 1)
+            if y > WINDSCREEN[0] - 0.05:
+                continue
+            ring, at = inset_ring(y, gap(y))
+            c = sum(ring, Vector()) / len(ring)
+            windows = DOOR[1] < y < WINDSCREEN[0]  # the cabin and flight deck have windows
+            for j in range(len(ring)):
+                if windows and (at['sill starboard'] <= j < at['head starboard']
+                                or at['head port'] <= j < at['sill port']):
+                    continue
+                light.append((ring[j], ring[(j + 1) % len(ring)], c))
+    # The longerons pass through the frames, and the bracing lies inside the longerons.
+    rails = [inset_ring(y, gap(y) + 0.004 + LONGERON / 2)[0] for y in ys]
+    lower = [inset_ring(y, gap(y) + 0.004 + LOWER_LONGERON / 2)[0] for y in ys]
+    webs = [inset_ring(y, gap(y) + 0.004 + LONGERON + BRACE / 2)[0] for y in ys]
+    centre = lambda ring: sum(ring, Vector()) / len(ring)  # noqa: E731
+    frames, longerons, lowers, braces, beams, gussets = [], [], [], [], [], []
+    for y, (ring, at) in zip(ys, rings):
+        c = centre(ring)
+        n = len(ring)
+        top0, top1 = at['arch']
+        for j in range(n):
+            k = (j + 1) % n
+            upper = at['head starboard'] <= j < at['head port']
+            if upper and WINDSCREEN[0] < y < WINDSCREEN[1] + 0.2 and not (top0 <= j < top1):
+                continue  # the windscreen's frame is its own (#31)
+            if top0 <= j < top1 and WINDSCREEN[0] < y < WINDSCREEN[1]:
+                continue
+            frames.append((ring[j], ring[k], c))
+        if -4.0 < y < 2.9:  # floor beams across the cabin and flight deck
+            lp, rp = ring[at['bottom port']], ring[at['bottom starboard']]
+            z = ring[at['floor port']].z + 0.13
+            beams.append((Vector((lp.x + 0.06, y, z)), Vector((rp.x - 0.06, y, z)), Vector((0, y, z + 1))))
+    # Heavy longerons along the floor's corners; lighter ones at the window sills and heads and
+    # along the top of the sides.
+    names = ['floor port', 'floor starboard', 'sill port', 'sill starboard', 'head port',
+             'head starboard', 'top port', 'top starboard']
+    cs = [centre(ring) for ring, _ in rings]
+    for name in names:
+        heavy = name.startswith('floor')
+        pts = [r[at[name]] for r, (_, at) in zip(lower if heavy else rails, rings)]
+        for i in range(len(pts) - 1):
+            (lowers if heavy else longerons).append((pts[i], pts[i + 1], (cs[i] + cs[i + 1]) / 2))
+    # The side walls are trusses: diagonals between the frames, below the window sills and above
+    # their heads in the cabin, and the full depth of the side behind it.
+    for i in range(len(rings) - 1):
+        (_, a0), (_, a1) = rings[i], rings[i + 1]
+        r0, r1 = webs[i], webs[i + 1]
+        ym = (ys[i] + ys[i + 1]) / 2
+        flip = i % 2
+        for side in ('port', 'starboard'):
+            if side == 'starboard' and DOOR[0] < ym < DOOR[1]:
+                continue
+            if ym > -3.9:
+                pairs = [('floor', 'sill'), ('head', 'top')]
+                if ym > WINDSCREEN[0] - 0.1:
+                    pairs = [('floor', 'sill')]
+            else:
+                pairs = [('floor', 'top')]
+            for lo, hi in pairs:
+                p, q = (r0[a0[f'{lo} {side}']], r1[a1[f'{hi} {side}']]) if flip else (r1[a1[f'{lo} {side}']], r0[a0[f'{hi} {side}']])
+                c = (centre(r0) + centre(r1)) / 2
+                braces.append((p, q, c))
+        # The floor is braced across too, under the cabin.
+        if ym < -3.9:
+            p, q = (r0[a0['floor port']], r1[a1['floor starboard']]) if flip else (r1[a1['floor port']], r0[a0['floor starboard']])
+            braces.append((p, q, (centre(r0) + centre(r1)) / 2))
+    # Gussets where the longerons cross the frames, from the wing's trailing edge forward: small
+    # square plates against the skin, square to the frame and the longeron.
+    for y, (ring, at), rail in zip(ys, rings, rails):
+        if not -2.2 < y < 3.3:  # aft of the wing nothing is seen close; the nose narrows too fast
+            continue
+        n = len(ring)
+        for name in names[2:6]:  # at the sills and heads, where the camera looks
+            i = at[name]
+            p = ring[i] + (rail[i] - ring[i]).normalized() * 0.010
+            u = (ring[(i + 1) % n] - ring[i - 1]).normalized() * 0.045
+            v = Vector((0, 0.045, 0))
+            gussets.append([p + u + v, p - u + v, p - u - v, p + u - v])
+    # The round cabin door, starboard behind the wing: a box-section frame in the side wall with
+    # two stiffeners across it, and whatever crosses the opening ends at the frame.
+    door, stiffeners, inside_door = door_frame(gap(sum(DOOR) / 2))
+    frames, light, longerons, lowers = (clip_lines(lines, inside_door) for lines in (frames, light, longerons, lowers))
+    out = [members('fuselage_frames', frames, box_section(*FRAME_BOX), coll, mat, parent, extend=0.006),
+           members('fuselage_door_frame', door, box_section(0.055, 0.075), coll, mat, parent, extend=0.008),
+           members('fuselage_door_stiffeners', stiffeners, rect(0.040, 0.030), coll, mat, parent),
+           members('fuselage_light_frames', light, channel(*LIGHT_FRAME), coll, mat, parent, extend=0.006),
+           members('fuselage_longerons', longerons, square(LONGERON), coll, mat, parent, extend=LONGERON / 2),
+           members('fuselage_lower_longerons', lowers, square(LOWER_LONGERON), coll, mat, parent, extend=LOWER_LONGERON / 2),
+           members('fuselage_bracing', braces, square(BRACE), coll, mat, parent),
+           members('floor_beams', beams, rect(0.045, 0.090), coll, mat, parent),
+           plates('fuselage_gussets', gussets, 0.003, coll, mat, parent)]
+    return out
+
+
+def lattice(upper, lower):
+    """Member lines of a girder between two rows of points: the chords, a post at every point,
+    and one diagonal in every bay, leaning the other way in the next."""
+    chords, web = [], []
+    for row in (upper, lower):
+        chords.extend((row[i], row[i + 1]) for i in range(len(row) - 1))
+    for i in range(len(upper)):
+        web.append((upper[i], lower[i]))
+        if i + 1 < len(upper):
+            web.append((upper[i], lower[i + 1]) if i % 2 else (lower[i], upper[i + 1]))
+    return chords, web
+
+
+def wing_structure(coll, mat, parent):
+    """Four girder spars across the span, truss ribs across them at every bay, a leading-edge
+    member and formed nose ribs, and a trailing-edge member: box sections throughout."""
+    half = SPAN / 2
+    end = half - TIP_ROUND  # the tips' bows take over where they round off
+    n = max(2, round(2 * end / SPAR_BAY))
+    xs = [-end + 2 * end * i / n for i in range(n + 1)]
+    inset = SKIN_GAP + SPAR_CHORD / 2
+    chords, web = [], []
+
+    def at(x, share, surface):
+        """A point inside the skin by `inset`, along the section's normal."""
+        p = wing_point(x, share, surface)
+        e = 0.004
+        a, b = wing_point(x, max(0.0, share - e), surface), wing_point(x, min(1.0, share + e), surface)
+        t = (b - a)
+        normal = Vector((0, t.z, -t.y)).normalized()  # in the section's plane
+        inside = wing_point(x, min(max(share, 0.08), 0.92), 0.5)
+        if normal.dot(inside - p) < 0:
+            normal.negate()
+        depth = (wing_point(x, share, 'upper') - wing_point(x, share, 'lower')).length
+        return p + normal * min(inset, 0.45 * depth)  # where the wing is thin, nearly on its mid-depth
+    for s in SPARS:
+        c, w = lattice([at(x, s, 'upper') for x in xs], [at(x, s, 'lower') for x in xs])
+        chords += c
+        web += w
+    # Ribs: a truss across the spars at every bay, its caps following the section.
+    rib_caps, rib_web, noses = [], [], []
+    shares = [0.04] + list(SPARS) + [0.92]
+    for x in xs:
+        up = [at(x, s, 'upper') for s in shares]
+        low = [at(x, s, 'lower') for s in shares]
+        for row in (up, low):
+            rib_caps += [(row[j], row[j + 1]) for j in range(len(row) - 1)]
+        for j in range(len(shares) - 1):
+            rib_web.append((up[j], low[j]))
+            rib_web.append((up[j], low[j + 1]) if j % 2 else (low[j], up[j + 1]))
+        rib_web.append((up[-1], low[-1]))
+        # A formed nose rib, a plate following the leading edge, at every rib.
+        nose = [at(x, s, 'upper') for s in reversed([0.0, 0.01, 0.03, 0.06, 0.09, 0.12])]
+        nose += [at(x, s, 'lower') for s in (0.01, 0.03, 0.06, 0.09, 0.12)]
+        noses.append(nose)
+    # Leading- and trailing-edge members along the span, and the tips' bows.
+    edge = []
+    for share, depth in ((0.03, 0.5), (0.90, 0.5)):
+        row = [wing_point(x, share, depth) for x in xs]
+        edge += [(row[i], row[i + 1]) for i in range(len(row) - 1)]
+    for sign in (-1, 1):
+        # From the trailing-edge member round the tip to the leading-edge member.
+        bow = [wing_point(sign * x, 0.465 + 0.435 * math.cos(math.pi * a / 8), 0.5)
+               for x, a in ((end + (half - 0.18 - end) * math.sin(math.pi * a / 8), a) for a in range(9))]
+        edge += [(bow[i], bow[i + 1]) for i in range(len(bow) - 1)]
+    # The luggage compartments, one in each wing in the bay just outboard of the nacelle (Robert,
+    # 2026-12-07), between the second and third spars, as in the photographs: the spars and ribs
+    # round the bay are its walls, lined with sheet, and a framed door in the underside, shown
+    # closed, is hinged at its forward edge.
+    s0, s1 = SPARS[1], SPARS[2]
+    liners, door, door_web = [], [], []
+    for sign in (-1, 1):
+        x0 = min(x for x in xs if x > ENGINE_X + 0.55)
+        x1 = min(x for x in xs if x > x0)
+        x0, x1 = sorted((sign * x0, sign * x1))
+        d = SPAR_CHORD / 2 + 0.006  # the lining sits just inside the spars and ribs
+        corners = {(x, s, f): at(x, s, f) for x in (x0, x1) for s in (s0, s1) for f in ('upper', 'lower')}
+        for s, dy in ((s0, -d), (s1, d)):  # front and back
+            liners.append([corners[(x0, s, 'upper')] + Vector((d, dy, 0)), corners[(x1, s, 'upper')] + Vector((-d, dy, 0)),
+                           corners[(x1, s, 'lower')] + Vector((-d, dy, 0)), corners[(x0, s, 'lower')] + Vector((d, dy, 0))])
+        for x, dx in ((x0, d), (x1, -d)):  # the sides
+            liners.append([corners[(x, s0, 'upper')] + Vector((dx, -d, 0)), corners[(x, s1, 'upper')] + Vector((dx, d, 0)),
+                           corners[(x, s1, 'lower')] + Vector((dx, d, 0)), corners[(x, s0, 'lower')] + Vector((dx, -d, 0))])
+        liners.append([corners[(x0, s0, 'upper')] + Vector((d, -d, -d)), corners[(x1, s0, 'upper')] + Vector((-d, -d, -d)),
+                       corners[(x1, s1, 'upper')] + Vector((-d, d, -d)), corners[(x0, s1, 'upper')] + Vector((d, d, -d))])
+        # The door: a frame against the underside within the bay, braced across corner to corner.
+        m = SPAR_CHORD
+
+        def low(x, s, edge):
+            """A corner of the door, on the underside (which tapers and rises here) and inside the
+            spars and ribs round the bay."""
+            chord = wing_at(x)[1]
+            return wing_point(x, s + edge * m / chord, 'lower') + Vector((0, 0, SKIN_GAP + 0.015))
+        q = [low(x0 + m, s0, 1), low(x1 - m, s0, 1), low(x1 - m, s1, -1), low(x0 + m, s1, -1)]
+        up = Vector((0, 0, 1))
+        door += [(q[i], q[(i + 1) % 4], q[i] + up) for i in range(4)]
+        door_web += [(q[0], q[2], q[0] + up), (q[1], q[3], q[1] + up)]
+    return [members('wing_spar_chords', chords, square(SPAR_CHORD), coll, mat, parent, extend=SPAR_CHORD / 2),
+            members('wing_spar_web', web, square(SPAR_WEB), coll, mat, parent),
+            plates('wing_compartment_lining', liners, 0.003, coll, mat, parent),
+            members('wing_compartment_doors', door, rect(0.045, 0.030), coll, mat, parent),
+            members('wing_compartment_door_braces', door_web, rect(0.035, 0.020), coll, mat, parent),
+            members('wing_rib_caps', rib_caps, rect(*RIB_CAP), coll, mat, parent),
+            members('wing_rib_web', rib_web, square(RIB_WEB), coll, mat, parent),
+            members('wing_edges', edge, square(EDGE), coll, mat, parent, extend=EDGE / 2),
+            plates('wing_nose_ribs', noses, 0.004, coll, mat, parent)]
+
+
+def tail_structure(coll, mat, parent):
+    """The tailplane and fin: two spars each, ribs, and a frame round each elevator and the
+    rudder with its own ribs."""
+    lines, strips = [], []
+    inset = TAIL_BOX * 0.71 + 0.004  # half the box's diagonal, whichever way it turns
+    for kind in ('tailplane', 'fin'):
+        signs = (-1, 1) if kind == 'tailplane' else (1,)
+        for sign in signs:
+            def at(along, share, surface, control=False):
+                """A point inside the surface by `inset`, or on its mid-plane where it is thin."""
+                p = _mirror(tail_point(kind, along, share, surface, control), sign)
+                if surface in ('upper', 'lower'):
+                    mid = _mirror(tail_point(kind, along, share, 0.5, control), sign)
+                    d = p - mid
+                    p = mid + d.normalized() * max(0.0, d.length - inset) if d.length > 1e-6 else mid
+                return p
+            m = 5
+            lo, hi = tail_span(kind)
+            if kind == 'fin':  # the fin's structure starts above the tailplane, which it sits in
+                lo += 0.5 * TAIL_THICK * 1.30 + inset
+            alongs = [lerp(lo, hi - 0.25, i / m) for i in range(m + 1)]
+            for s in (0.25, 0.70):  # the rear spar where the surface is still deep enough
+                c, w = lattice([at(a, s, 'upper') for a in alongs], [at(a, s, 'lower') for a in alongs])
+                lines += c + w
+            shares = (0.08, 0.25, 0.48, 0.70)
+            for a in alongs[::2]:
+                row_u = [at(a, s, 'upper') for s in shares]
+                row_l = [at(a, s, 'lower') for s in shares]
+                lines += [(row_u[j], row_u[j + 1]) for j in range(3)] + [(row_l[j], row_l[j + 1]) for j in range(3)]
+                lines += [(row_u[j], row_l[j]) for j in range(4)]
+            # The control surface: a frame following its outline, set in from it, so its hinge edge
+            # stays straight and it steps round the rudder's horn; and ribs across. Flat strips in
+            # the surface's mid-plane, which fit its thin trailing edge.
+            outline = inset_outline(_tail_outlines[(kind, True)], 0.06)
+
+            def mid(u, v):
+                return _mirror(Vector((u, v, TAIL_ROOT)) if kind == 'tailplane' else Vector((0, v, TAIL_ROOT + u)), sign)
+            across = _mirror(Vector((1, 0, 0)) if kind == 'tailplane' else Vector((0, 0, 1)), sign)
+            ring = [mid(p.x, p.y) for p in outline]
+            centre = sum(ring, Vector()) / len(ring)
+            strips += [(ring[i], ring[(i + 1) % len(ring)], centre) for i in range(len(ring))]
+            lo, hi = min(p.x for p in outline), max(p.x for p in outline)
+            for i in range(1, 2 * m):
+                u = lerp(lo, hi, i / (2 * m))
+                vs = crossings(outline, u)
+                if len(vs) >= 2:
+                    a, b = mid(u, max(vs)), mid(u, min(vs))
+                    strips.append((a, b, (a + b) / 2 + across))
+    return [members('tail_structure', lines, square(TAIL_BOX), coll, mat, parent),
+            members('tail_control_frames', strips, rect(0.010, 0.030), coll, mat, parent, extend=0.004)]
+
+
+def structure_material():
+    """Bare aluminium alloy: a little darker and less glossy than the skin."""
+    m = material('structure', (0.50, 0.52, 0.55))
+    bsdf = m.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Metallic'].default_value = 0.85
+    bsdf.inputs['Roughness'].default_value = 0.42
+    return m
 
 
 def build_aircraft():
@@ -569,11 +1402,16 @@ def build_aircraft():
 
     skin = groups['skin']
     part(mesh_object('fuselage', fuselage_mesh(), skin, metal, att), 'skin')
-    # The wing sits on the cabin roof, its centre section over the flight deck.
-    tip = (-0.55, 2.3, 3.40, 0.35)
-    part(wing_loft('wing', [(-SPAN / 2, *tip), (0.0, -0.25, 4.3, 3.30, 0.70), (SPAN / 2, *tip)], skin, metal, att), 'skin')
-    part(box('tailplane', (9.0, 2.0, 0.18), (0, -9.3, 3.00), skin, metal, att), 'skin')
-    part(box('fin', (0.15, 2.0, 2.5), (0, -9.4, 4.35), skin, metal, att), 'skin')
+    # The wing sits on the cabin roof, its leading edge above and behind the flight deck's roof.
+    part(wing_mesh(skin, metal, att), 'skin')
+    for o in tail_meshes(skin, metal, att):
+        part(o, 'skin')
+
+    # The structure inside the skin, built at B (#13): rendered material from B on, and in no
+    # drawing, so it is not drawn at A (plan, "Airframe (#29)").
+    frame = structure_material()
+    for build in (fuselage_structure, wing_structure, tail_structure):
+        build(groups['structure'], frame, att)
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
     # slide down into their drawn outlines, which are the same meshes, in place from A.
@@ -623,11 +1461,11 @@ def build_aircraft():
 
     # Flight deck: panel, seats and control wheels; camera C looks at the panel.
     sys_coll = groups['systems']
-    part(box('panel', (1.4, 0.12, 0.5), (0, 2.95, 2.25), sys_coll, black, att), 'systems')
-    part(box('floor', (1.6, 2.0, 0.08), (0, 2.1, 1.55), sys_coll, dark, att), 'systems')
+    part(box('panel', (1.2, 0.12, 0.5), (0, 2.95, 2.15), sys_coll, black, att), 'systems')
+    part(box('floor', (1.5, 2.0, 0.08), (0, 2.1, 1.42), sys_coll, dark, att), 'systems')
     for side in (-1, 1):
         n = 'left' if side < 0 else 'right'
-        part(box(f'seat_{n}', (0.5, 0.5, 0.9), (side * 0.4, 1.7, 1.95), sys_coll, dark, att), 'systems')
+        part(box(f'seat_{n}', (0.5, 0.5, 0.9), (side * 0.4, 1.7, 1.91), sys_coll, dark, att), 'systems')
         wheel = bpy.data.objects.new(f'control_wheel_{n}', bpy.data.meshes.new(f'control_wheel_{n}'))
         bm = bmesh.new()
         bmesh.ops.create_circle(bm, segments=24, radius=0.17)
@@ -637,22 +1475,31 @@ def build_aircraft():
         sys_coll.objects.link(wheel)
         part(wheel, 'systems')
         wheel.parent = att
-        wheel.location = (side * 0.4, 2.6, 2.3)
+        wheel.location = (side * 0.4, 2.6, 2.2)
         wheel.data.materials.append(dark)
         wheel.modifiers.new('tube', 'SKIN')
         for v in wheel.data.skin_vertices[0].data:
             v.radius = (0.025, 0.025)
 
-    # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34).
-    # Each is one face, facing out to port, so it is clear from inside like the skin. They are
-    # paint, built with the skin, and not drawn: the drawing shows the airframe, not its markings.
-    for name, (y0, y1), (z0, z1), x in (('lettering', (-1.5, 2.9), (1.8, 2.6), -0.87),
-                                        ('nose_art', (3.05, 3.85), (1.85, 2.45), -0.74)):
+    # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34): below the
+    # windows, on the skin. Each is a sheet just off the side, facing out to port, so it is clear
+    # from inside like the skin. They are paint, built with the skin, and not drawn: the drawing
+    # shows the airframe, not its markings.
+    for name, (y0, y1), (z0, z1) in (('lettering', (-1.3, 2.3), (1.45, 2.02)),
+                                     ('nose_art', (2.95, 3.75), (1.68, 2.30))):
         bm = bmesh.new()
-        bm.faces.new([bm.verts.new((x, y, z)) for y, z in ((y0, z0), (y0, z1), (y1, z1), (y1, z0))])
+        nu, nv = 8, 2
+        grid = [[bm.verts.new(fuselage_side(lerp(y0, y1, i / nu), lerp(z0, z1, j / nv)) - Vector((0.004, 0, 0)))
+                 for j in range(nv + 1)] for i in range(nu + 1)]
+        for i in range(nu):
+            for j in range(nv):
+                bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
         bm.free()
+        if me.polygons[0].normal.x > 0:  # face out to port
+            me.flip_normals()
         mesh_object(name, me, skin, mark, att)
 
     owners = buildable(groups)
@@ -827,7 +1674,7 @@ def key_visible(objs, frame, visible):
 def main():
     a = args()
     sc = reset(a.width, a.samples)
-    coll, root, att, engines, _, lines, owners = build_aircraft()
+    coll, root, att, engines, build_groups, lines, owners = build_aircraft()
     styles = line_styles(sc, lines)
     line_scale(sc)
     groups = build_surroundings()
@@ -1046,6 +1893,11 @@ def main():
     # Nothing is drawn from then on, so go_to() turns Freestyle off, saving its time on every
     # later frame (it cannot be animated).
     sc['lines_until'] = landed
+    # The structure is in no drawing: it is not there at all until its material starts to fade in,
+    # on the move from A to B, and skipping it saves Freestyle its edges at A.
+    structure = list(build_groups['structure'].all_objects)
+    key_visible(structure, 1, False)
+    key_visible(structure, fr['drawing-structure']['first'], True)
 
     # Surroundings: none at A and B; the workshop late in the push in to C, the hangar halfway from
     # D to E, the runway halfway from E to F.
