@@ -169,8 +169,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   checks that its parts are inside the fuselage and clear of camera C. Its docstring lists the
   options. It does not draw the faces: run `npm run faces` first, or it leaves the parts whose
   images are missing plain, where a full build of `aircraft.py` stops with an error. The
-  environment variable `PANEL_FACES` names another folder of faces. The instrument faces, needles, placards and the plate are drawn by
-  `scripts/instrument-faces.mjs` as SVG and rendered by Playwright's Chromium into the git-ignored
+  environment variable `PANEL_FACES` names another folder of faces. The instrument faces,
+  needles, placards and the plate are drawn by `scripts/instrument-faces.mjs` as SVG and rendered by Playwright's Chromium into the git-ignored
   `renders/faces/`, with masks and `faces.json`; `npm run faces` makes them (`-- --sheet FILE` also
   writes a contact sheet), and `npm run blockout` makes them first when they are missing or older
   than the script, `instruments.json`, `layout.py` or the fonts. Their type is Barlow Condensed,
