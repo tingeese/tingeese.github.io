@@ -633,7 +633,7 @@ RAIL = (0.68, 2.815)  # the roof's rail, (x, z): the outer panes' foot, along th
 # posts, where it comes down to it.
 ROOF_PROFILE = [(0.0, 3.05), (0.10, 3.046), (0.23, 3.01), (0.43, 2.94), (0.59, 2.872), (0.68, 2.815), (0.70, 2.80)]
 ARCH_LINE = [(0.0, 2.651), (0.23, 2.617), (0.43, 2.580), (0.59, 2.538), (0.70, 2.49)]
-HATCH = (2.20, 0.42)  # the hatch, aft of the arch: its aft edge (y) and its sides, the members running aft (x)
+HATCH = (2.20, 0.40)  # the hatch, aft of the arch: its aft edge (y) and its sides, the members running aft (x)
 DECK_BLEND = 1.60  # the cabin's sections from here aft; the flight deck's blend into them from SIDE_WINDOW[0]
 FUSELAGE = [
     (4.00, 0.50, 0.42, 1.78, 2.40, 0.06),
@@ -2981,12 +2981,27 @@ HEADER_BEAM = 0.035  # the header's depth inwards from the panes; its depth up t
 POST = (CORNER_W, 0.050)  # the windscreen's centre and corner posts
 WINDOW_FRAME = (0.040, 0.025)  # the windscreen's sill and the side windows' frames
 LEDGE = (0.020, 0.065)  # the sill ledges: thickness, and width inboard from the wall
-ROOF_MEMBER = (0.045, 0.035)  # the arch, the rails, the hatch's sides and the roof's back member
-SPINE = (0.090, 0.030)  # the spine: a wide riveted strap
+ROOF_MEMBER = (0.050, 0.012)  # the arch, the rails, the hatch's sides and the roof's back member: flat strips on the sheet
+SPINE = (0.090, 0.012)  # the spine: a wide riveted strap on the sheet
 POST_FOOT = 2.19  # the corner posts' foot, below the sill ledge, where the photograph's are bolted
 LEDGE_FRONT = 2.95  # the sill ledges' forward end, beside the panel, where the hood's cheeks meet them
 ARCH_TOWARDS = Vector((0.0, 1.90, 2.40))  # the arch's depth is towards the seats: its face carries the placards
 PLACARDS = {'hatch_left': -0.15, 'hatch_right': 0.21}  # their middles across the arch (x), as the photograph's
+# The canopy (#30): the roof's glazing is riveted grey sheet, CANOPY_SHEET inside the glass and
+# CANOPY_THICK thick, with a window cut in it for each pane, as the photograph has them: each
+# outline, (x, y) in plan on the starboard side with the radius its corner is rounded to, cast from
+# camera C onto the roof. The two forward panes between the header and the arch are rounded
+# triangles, wide at the spine; aft of the arch, the hatch's two panes between the spine and the
+# hatch's sides, and the outer panes between those and the rails, are rounded rectangles. The
+# strips of sheet between the windows carry the header, the arch, the spine and the hatch's sides.
+CANOPY_SHEET = 0.0022
+CANOPY_THICK = 0.0008
+CANOPY_WINDOWS = {
+    'forward': [((0.06, 2.695), 0.03), ((0.06, 3.204), 0.045), ((0.56, 2.592), 0.035)],
+    'hatch': [((0.06, 2.585), 0.03), ((0.365, 2.515), 0.045), ((0.365, 2.24), 0.045), ((0.06, 2.24), 0.045)],
+    'outer': [((0.435, 2.50), 0.045), ((0.645, 2.46), 0.04), ((0.645, 2.15), 0.04), ((0.435, 2.15), 0.04)],
+}
+CANOPY_RIVETS = (0.018, 0.045)  # the rows round the windows: in from each edge, and their pitch
 # The sashes, standing open as the photograph's do: (width along the fuselage, foot z), each in
 # the side window's forward top corner, and their frames' section.
 SASH = (0.12, 2.46)
@@ -3038,8 +3053,8 @@ def flight_deck_skin(coll, parent, fast):
     posts), 'flight deck window frames' (the windscreen's sill and the side windows' heads and aft
     posts), 'flight deck sill ledges', 'flight deck roof frames' (the arch, the rails and the back
     member), 'flight deck spine' (the pull ring's), 'flight deck hatch frame', and the open sashes,
-    'flight deck sashes' and their 'flight deck sash panes', and 'flight deck corner plates'; and
-    the hatch's placards on the arch.
+    'flight deck sashes' and their 'flight deck sash panes'; 'flight deck canopy', the roof's sheet
+    with its windows (canopy_sheet()); and the hatch's placards on the arch.
     The frames' rivets go to fast. The materials are copies of the flight deck's
     (materials.make()), faded on their own (build_scene()). Returns the objects."""
     from flight_deck import FACES, materials
@@ -3123,15 +3138,8 @@ def flight_deck_skin(coll, parent, fast):
         rows = Rows(fast, [(u, depth, 0, 1) for u in rivets[0]], pitch=rivets[1], size=SMALL_RIVET) if rivets else None
         out.append(members(name, lines[key], profile, coll, grey, parent, bend=bend, rivets=rows))
 
-    # The plates at the corners, riveted round their edges.
-    out.append(plates('flight deck corner plates', lines['corner plates'], GUSSET, coll, grey, parent))
-    for poly in lines['corner plates']:
-        n_ = (poly[1] - poly[0]).cross(poly[2] - poly[0]).normalized()
-        if n_.dot(ARCH_TOWARDS - poly[0]) < 0:
-            n_.negate()
-        for p, q in zip(poly, poly[1:] + poly[:1]):
-            for t in (0.15, 0.38, 0.62, 0.85):
-                fast.rivet(p.lerp(q, t).lerp(sum(poly, Vector()) / 3, 0.12) + n_ * GUSSET / 2, n_, SMALL_RIVET)
+    # The canopy: the sheet with its windows, riveted round them.
+    out.append(canopy_sheet(coll, grey, parent, fast))
 
     # The sashes' panes, inside their frames.
     bm = bmesh.new()
@@ -3172,6 +3180,83 @@ def flight_deck_skin(coll, parent, fast):
     return out
 
 
+def canopy_windows():
+    """The canopy's windows (CANOPY_WINDOWS) as rounded outlines in plan, (x, y), both sides."""
+    out = []
+    for corners in CANOPY_WINDOWS.values():
+        pts = rounded(corners, arc=8)
+        out.append(pts)
+        out.append([Vector((-p.x, p.y)) for p in reversed(pts)])
+    return out
+
+
+def canopy_sheet(coll, mat, parent, fast):
+    """The canopy's sheet, 'flight deck canopy': over the roof's glazing from the header's top back
+    to the wing's leading edge and from rail to rail, CANOPY_SHEET inside the glass, with its
+    windows cut out and rows of rivets round them. It follows the roof (roof_z()), cut into a grid
+    so it keeps to its curve."""
+    top = windscreen_line('top')
+    a, b = top(0.0), top(1.0)
+    outline = [Vector((RAIL[0], WING_LE)), Vector((RAIL[0], b.y)), Vector((0.0, a.y)),
+               Vector((-RAIL[0], b.y)), Vector((-RAIL[0], WING_LE))]
+    bm = bmesh.new()
+    edges = []
+    for loop in [outline] + canopy_windows():
+        vs = [bm.verts.new((p.x, p.y, 0.0)) for p in loop]
+        edges += [bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
+    bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges, normal=(0, 0, 1))
+    step = 0.04
+    for axis, lo, hi in ((0, -RAIL[0], RAIL[0]), (1, WING_LE, a.y)):
+        k = lo + step
+        while k < hi:
+            co = [0.0, 0.0, 0.0]
+            co[axis] = k
+            no = [0.0, 0.0, 0.0]
+            no[axis] = 1.0
+            geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
+            k += step
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+
+    def lift(x, y):
+        return Vector((x, y, roof_z(x, y) - CANOPY_SHEET))
+    for v in bm.verts:
+        v.co = lift(v.co.x, v.co.y)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum((f.normal.z for f in bm.faces), 0.0) < 0:
+        for f in bm.faces:
+            f.normal_flip()
+    me = bpy.data.meshes.new('flight deck canopy')
+    bm.to_mesh(me)
+    bm.free()
+    o = mesh_object('flight deck canopy', me, coll, mat, parent)
+    o.data.shade_smooth()
+    solid = o.modifiers.new('sheet', 'SOLIDIFY')
+    solid.thickness, solid.offset = CANOPY_THICK, -1.0  # inwards: its normals face out
+    # The rivets: a row round each window, CANOPY_RIVETS[0] in from its edge.
+    inset, pitch = CANOPY_RIVETS
+    for loop in canopy_windows():
+        centre = sum(loop, Vector((0.0, 0.0))) / len(loop)
+        pts = [p + (p - centre).normalized() * inset for p in loop]  # out from the window, onto the sheet
+        n = len(pts)
+        length = sum((pts[(i + 1) % n] - pts[i]).length for i in range(n))
+        count = max(3, round(length / pitch))
+        acc, i = 0.0, 0
+        seg = [(pts[(j + 1) % n] - pts[j]).length for j in range(n)]
+        for c in range(count):
+            want = length * c / count
+            while acc + seg[i] < want:
+                acc += seg[i]
+                i = (i + 1) % n
+            p = pts[i].lerp(pts[(i + 1) % n], (want - acc) / max(seg[i], 1e-9))
+            q = lift(p.x, p.y) - Vector((0, 0, CANOPY_THICK))
+            e = 0.01
+            dzdx = (roof_z(p.x + e, p.y) - roof_z(p.x - e, p.y)) / (2 * e)
+            dzdy = (roof_z(p.x, p.y + e) - roof_z(p.x, p.y - e)) / (2 * e)
+            fast.rivet(q, Vector((dzdx, dzdy, -1.0)), SMALL_RIVET)
+    return o
+
+
 def arch_point(x):
     """The point on the arch's line at x, on the skin."""
     return Vector((x, arch_y(abs(x)), roof_profile(abs(x))))
@@ -3205,8 +3290,7 @@ def cockpit_frames():
     group, 'header', 'posts', 'windows' (the windscreen's sill, the side windows' heads and aft
     posts), 'ledges' (the sill ledges), 'roof' (the arch, the rails and the back member), 'spine',
     'hatch' (its sides and aft member) and 'sashes'; and as polygons, 'sash panes', the sashes'
-    glass, and 'corner plates', where the arch meets the header. The starboard side's are built and
-    mirrored."""
+    glass. The starboard side's are built and mirrored."""
     inset = FRAME_INSET
     foot, head = windscreen_line('foot'), windscreen_line('head')
     normal, centre_in = windscreen_inwards()
@@ -3265,14 +3349,6 @@ def cockpit_frames():
         run('roof', rail, roof_in)
     back = [Vector((x, WING_LE, roof_profile(abs(x)) - inset)) for x in xs[1:-1]]
     run('roof', back, roof_in)
-    # The plates where the arch comes down to the header and the rail at each corner post, filling
-    # the triangular panes' outer points, as the photograph's.
-    top = windscreen_line('top')
-    corner = [top(0.72), top(1.0), arch_point(0.56)]
-    centre = sum(corner, Vector()) / 3
-    inward = (ARCH_TOWARDS - centre).normalized()
-    plates_ = [[p + inward * (inset + GUSSET / 2) for p in corner]]
-    out['corner plates'] = plates_ + [[mirror(p) for p in reversed(poly)] for poly in plates_]
     # The spine along the roof's middle, from the header's aft face to the arch, and on aft as the
     # hatch's middle bar to its aft edge.
     run('spine', [p + Vector((0, 0, SPINE[1])) for p in spine_line()], roof_in)
