@@ -253,6 +253,15 @@ def faces_dir(deck):
     return os.environ.get('PANEL_FACES') or deck.faces
 
 
+def print_image(n, file, colour, uv, extension='EXTEND', interpolation='Cubic'):
+    """An image texture node in the tree n (aircraft.Nodes) reading file at the uv socket: in sRGB
+    for a colour image, Non-Color for a mask."""
+    node = n.new('ShaderNodeTexImage', ((0, uv),), extension=extension, interpolation=interpolation)
+    node.image = bpy.data.images.load(file, check_existing=True)
+    node.image.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'
+    return node
+
+
 def printed(pid, folder):
     """A placard's material, from its image and masks in folder: the image's colour (over black
     paint where it is clear), the printed paint a little glossier than the plate, and the aged
@@ -267,22 +276,16 @@ def printed(pid, folder):
     bsdf = nt.nodes['Principled BSDF']
     uv = n.new('ShaderNodeUVMap', uv_map='print').outputs[0]
 
-    def image(file, colour):
-        node = n.new('ShaderNodeTexImage', ((0, uv),), extension='EXTEND', interpolation='Cubic')
-        node.image = bpy.data.images.load(file, check_existing=True)
-        node.image.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'
-        return node
-
-    face = image(path, True)
+    face = print_image(n, path, True, uv)
     colour = n.mix((0.02, 0.02, 0.021), face.outputs['Color'], face.outputs['Alpha'])
     paint, age = 0.0, 0.0
     for kind in ('paint', 'age'):
         mask = os.path.join(folder, f'{pid}-{kind}.png')
         if os.path.exists(mask):
             if kind == 'paint':
-                paint = image(mask, False).outputs['Color']
+                paint = print_image(n, mask, False, uv).outputs['Color']
             else:
-                age = image(mask, False).outputs['Color']
+                age = print_image(n, mask, False, uv).outputs['Color']
     if not isinstance(age, float):
         colour = n.mix(colour, n.new('ShaderNodeMix', ((0, 1.0), (6, colour), (7, (1.0, 0.82, 0.55, 1))),
                                      data_type='RGBA', blend_type='MULTIPLY').outputs[2], n.math('MULTIPLY', age, 0.7))
