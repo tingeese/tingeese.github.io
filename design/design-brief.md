@@ -82,9 +82,8 @@ Robert writes the real copy.
   appears as rendered material. Both come from the same model. The build starts at B: the frames
   and truss are rendered material there, not lines (Robert, 2026-12-06, issue #13). The landing
   gear is built at D, with the skin. On the way into the stop where a part is built, its material
-  fades in and its lines fade out. The one exception is the flight deck's skin and glazing: they
-  are finished at C, and appear at once during the push in from B, on a frame where the camera
-  cannot see them (Robert, 2026-12-07, issue #30). The general drawings at A and B show hidden edges as dashed
+  fades in and its lines fade out. The flight deck's skin and glazing are built at C with the
+  flight deck, ahead of the rest of the skin (Robert, 2026-12-07, issue #30). The general drawings at A and B show hidden edges as dashed
   lines, and leave out detail such as the flight deck (Robert, 2026-12-07, issue #28).
 - **Blue and grid:** these are layers over the view, not a sheet in the scene. They feather out of
   the scene box as the aircraft is built, at separate speeds. By F, a band of a few tens of pixels

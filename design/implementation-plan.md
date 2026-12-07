@@ -727,11 +727,13 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - **What it covers:** the fuselage's skin from the bulkhead behind the seats, with its door, to
     the nose, and the glazing and frames in it. The rest of the skin (the cabin, the wing, the tail,
     the gear and the markings) is still built over the move from C to D.
-  - **How it appears:** at once, not faded in, on a frame of the push in from B where the camera
-    cannot see it, about where it passes behind the wing. The frame is found by checking what the
-    camera sees on each frame of the push in, and shown to Robert in the review. Until then the
-    flight deck's skin is drawn in lines as part of the fuselage, as now. The drawn fuselage is
-    split where the finished part begins without drawing a line at the split.
+  - **How it appears:** it fades in over the push in's second half, as the flight deck's parts do,
+    and its lines fade out (Robert, 2026-12-07). The first plan was to show it at once on a frame
+    where the camera cannot see it, but the camera sees the nose on every frame of the push in,
+    through the drawn skin from outside and then the bulkhead from inside, so it would pop in.
+    Until it fades in, the flight deck's skin is drawn in lines as part of the fuselage, as now.
+    The drawn fuselage is split where the finished part begins without drawing a line at the
+    split.
   - **Placeholder materials** (Robert, 2026-12-07): plain painted metal for the skin, inside and
     out, and clear glass. #31 replaces them with the corrugated skin and real glazing, with the
     rest of the skin. Glass is thin and lets the light in, so the flight deck is lit through it.
