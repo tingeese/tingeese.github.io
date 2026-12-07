@@ -447,14 +447,15 @@ def indicator(deck):
     # The needle: its image is a tall strip cut round the needle, pivoting at a pixel of its own,
     # at a scale of pixelsPerDial pixels to the dial's diameter (faces.json); it rests at its angle,
     # clockwise from twelve o'clock.
-    needle = face_material('stabilizer indicator needle', folder, stem, needle=True)
+    needle, info = face_material('stabilizer indicator needle', folder, stem, needle=True), None
     if needle is not None:
         try:
             with open(os.path.join(folder, 'faces.json')) as fh:
                 info = json.load(fh)['instruments'][stem]['needles'][0]
-            w, h, (px, py), per, angle = info['width'], info['height'], info['pivot'], info['pixelsPerDial'], info['angle']
-        except (OSError, KeyError, ValueError):
-            w, h, (px, py), per, angle = 148, 1033, (73.7, 868.4), 2048, 0.0
+        except (OSError, KeyError, IndexError, ValueError):
+            print(f"overhead: no needle for {stem} in {folder}'s faces.json: the indicator left without one")
+    if info is not None:
+        w, h, (px, py), per, angle = info['width'], info['height'], info['pivot'], info['pixelsPerDial'], info['angle']
         k = DIAL_D / per
         nd = Mesh()
         uv = nd.bm.loops.layers.uv.new('UVMap')
