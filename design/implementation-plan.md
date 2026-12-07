@@ -183,6 +183,9 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
   - **Leaving a loop.** A move or cross-fade away starts from what is on screen: a move from the
     stop's still, a cross-fade from the loop frame showing.
   - **Reduced motion** shows the still, loads no loop frames and hides the button.
+  - **Starting.** A loop starts once all its frames and the stop's still have loaded, since it
+    stops on that still. Found by CI on #68's PR, where the loop's frames could arrive before a
+    still that was held back (Claude, 2026-12-07).
 - **Moves and directions.** Moves join neighbouring stops. A move listed in one direction only
   plays backwards for the other. A move listed in both directions has separate frames each way:
   this is how the takeoff and the return along the empty runway are given (decided in #15).

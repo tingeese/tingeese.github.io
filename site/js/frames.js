@@ -32,7 +32,8 @@
 // still in another tier if its own tier has not arrived.
 //
 // Loops (issue #61). At a stop with a loop in the manifest (the engines running at E and F), the
-// scene plays the loop's frames over and over while it rests there, once they have all loaded.
+// scene plays the loop's frames over and over while it rests there, once they and the stop's still
+// have all loaded.
 // A Pause button in the scene box stops it on the still and starts it again; paused stays paused
 // for the visit. With reduced motion the button is hidden and no loop frames load. Loop frames
 // load last, after the moves' frames.
@@ -308,10 +309,11 @@ function onLoad() {
 // ---------- Loops ----------
 
 // Whether the loop at stop i plays now: there is one, motion is allowed, the visitor has not paused
-// it, and all its frames at the tier in use have loaded.
+// it, the stop's still has loaded (the loop stops on it), and all its frames at the tier in use
+// have loaded.
 function looping(i) {
   const loop = loopAt(i);
-  if (!loop || reduced() || paused) return false;
+  if (!loop || reduced() || paused || !stillImage(i)) return false;
   for (let n = 1; n <= loop.frames; n++) if (!loaded(loopUrl(loop, n))) return false;
   return true;
 }
