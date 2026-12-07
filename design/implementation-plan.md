@@ -269,7 +269,7 @@ script: later issues replace its blockout parts and keep its cameras.
   port side until inside the cabin and turned there was tried and set aside as awkward.
 - **Model.** Simple shapes at the published sizes (length 15.32 m, span 23.72 m), each a named
   object that later issues replace: fuselage (open at the windscreen, hollow at the flight deck),
-  wing, tailplane, fin, three engines with propellers, landing gear, and a flight-deck blockout of
+  wing, tailplane, fin (the airframe's shapes and structure are now #29's), three engines with propellers, landing gear, and a flight-deck blockout of
   the panel, seats and control wheels. The nose points +Y, the span is along X, metres throughout.
   The aircraft sits nose-up on its tailwheel at a blockout guess of 10°. The skin (fuselage,
   wing, tail and the lettering and nose-art areas) renders only its outside faces: seen from
@@ -359,7 +359,7 @@ Written by Claude for issue #28 (2026-12-07); the choices marked are Robert's (R
 2026-12-07). The code is in `blender/aircraft.py`.
 
 - **Build groups.** Each part belongs to one group, built at one stop: structure at B (the
-  frames and truss, #13; empty until #29 builds them), systems at C (the panel, floor, seats and
+  frames and truss, #13, built by #29), systems at C (the panel, floor, seats and
   control wheels), skin at D (fuselage, wing, tail, the lettering and nose-art areas, and the
   landing gear, which is built with the skin: Robert's choice), engines at E (engines, nacelles,
   propellers). A group's parts are in a collection of its name; the parts it draws are also in
@@ -389,6 +389,80 @@ Written by Claude for issue #28 (2026-12-07); the choices marked are Robert's (R
   the edge as the frames' blue gives way to the workshop.
 - **Render time.** Freestyle is turned off on frames after the engines land, where nothing is
   drawn. Blockout stills take 4 to 9 s each on the M1 Max, and move frames about 2.5 s at 960 px.
+
+## Airframe (#29)
+
+Written by Claude for issue #29 (2026-12-07); approved (Robert, 2026-12-07). The code
+is in `blender/aircraft.py`.
+
+- **The aim is realism at our cameras, not engineering accuracy** (Robert, 2026-12-07). The model
+  is fitted by eye to photographs, chiefly The Henry Ford's factory photos of 1929 to 1931 (the
+  fuselage on the assembly line, the cabin interior before trim, the wing's interior structure),
+  published cutaway drawings of the 5-AT that Robert supplied, and the published span and length. The photos are used for reference only and are not kept in
+  the repository. The render shapes how visitors see the business, so quality comes before code
+  size, object count and render time (Robert, 2026-12-07).
+- **Method** (Robert, 2026-12-07). The primary structure is built from lists of member lines: one
+  helper sweeps a cross-section (a box section for most members, a formed channel for the light
+  frames) along each line, so each part is one mesh with real depth. Details are modelled where
+  the camera comes close: the gusset plates where frames meet longerons, and the cabin door's
+  frame. The flight deck's controls and instruments
+  are #30's, the engines and their mounts #32's.
+- **The outer shapes are corrected to the photos here** (Claude's call): the fuselage's flat sides,
+  flat floor and arched roof, its taper in plan and elevation to the tail, the windscreen and nose;
+  the thick wing, a rectangular centre section on the cabin roof with outer panels that taper in
+  chord and depth; the tailplane and fin outlines with their elevators and rudder. The structure
+  has to fit inside the skin, and the drawings at A and B are mostly these outlines. #31 corrugates
+  the skin over the same shapes.
+- **What the structure is.** Heavy box sections, spaced widely, as the cutaways show them
+  (Robert, 2026-12-07; a first pass of light channel frames every half metre and a tube lattice
+  wing was set aside as too dense and too fine):
+  - Fuselage: heavy box frames 0.95 m apart, one to each window bay, following the section, with
+    two light formed-channel frames in each bay between them, as in the cabin photo, stopping at
+    the window band in the cabin and flight deck. Heavy longerons along the floor's corners,
+    lighter ones at the window sills and heads and along the top of the sides. One diagonal in
+    each bay of the side walls, leaning alternately, so each wall reads as a truss. Floor beams,
+    and gussets at the joints round the flight deck and cabin.
+  - Cabin door: the round door, starboard in the bay behind the wing (it is on the right in every
+    reference), with straight sides and a round top and bottom, framed in box section in the side
+    wall. Whatever crosses the opening ends at the frame. The door is shown installed, as in the
+    cutaways: two stiffeners across it between the straight sides, 40% of their length apart
+    (Robert, 2026-12-07).
+  - Wing: four girder spars across the span, box chords with posts and one diagonal in each
+    0.9 m bay; a truss rib at every bay; formed nose ribs; leading- and trailing-edge members, and
+    bows round the tips joining them. The centre section's spars pass through the cabin roof, where
+    the camera sees them from inside on the way to C.
+  - Luggage compartments: one in each wing, in the bay just outboard of the nacelle (Robert,
+    2026-12-07), between the second and third spars. The spars and ribs round the bay are its
+    walls, lined with sheet, and its door in the underside, framed and braced corner to corner, is
+    shown closed, as the cabin door is.
+  - Tail: the tailplane and fin built the same way, with two spars each, and the elevators and
+    rudder as framed surfaces behind them.
+  - Material: bare aluminium alloy, a little darker and less glossy than the skin.
+- **The structure is left out of the drawing at A** (Claude's call), as the flight deck is: the
+  whole lattice as dashed hidden lines through the skin would bury the general drawing. It is
+  drawn in no lines at all; its material fades in over the second half of the move from A to B,
+  as every group's does, and it is rendered material at B (#13).
+- **Effects elsewhere.** The cameras frame the aircraft's extent, so A's and B's framing follows
+  the new shapes and the dimension lines in `site/index.html` still fit. The flight-deck blockout
+  is moved down onto the new floor, and the lettering and nose-art areas onto the fuselage's side,
+  below the cabin windows (their placing stays #31's and #34's); the gear is unchanged. The
+  safe-box report passes at every stop.
+- **Members stay inside the skin.** Each kind of member is set in from the skin by its own
+  depth: the frames 12 mm in, more where the section narrows fast (the nose), the longerons
+  through the frames, the bracing inside the longerons; the wing's members along the section's normal, and on its mid-depth where it is
+  thin. A part's skin over the wing's flat underside is left open, so no two faces coincide. There
+  is no automated check; while building, every structure vertex was tested against the nearest
+  skin and none lies outside it.
+- **Review.** Robert reviewed stills of every stop and frames of the push in from B: a good first
+  pass (Robert, 2026-12-07). From the cutaways he then had the frames made heavier and sparser, and
+  the round door and the wings' luggage compartments added, as above. Runs of members that bend
+  through their joints (frames round the section, longerons, spar chords, the wing's edges) overlap
+  there a little, so the joints show no gaps. The structure's material needs much more work to read
+  as real metal, with fasteners, brackets and fittings; that is follow-up work, not part of #29
+  (Robert, 2026-12-07): the metal's finish is #65, the rivets, fittings and brackets #66. The
+  structure is riveted duralumin, so its detail is rivet rows, gusset and fitting plates, bolted
+  brackets and the finish of the metal; welds belong only to steel-tube parts such as the engine
+  mounts and the gear.
 
 ## Milestones and issues
 
@@ -455,6 +529,8 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #61 | Engine-running loops at E and F, with a pause control; reduced motion shows stills | Claude, Robert reviews | #23, #24, #27 |
 | #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
 | #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |
+| #65 | The structure's metal: finish, wear and edges, so it reads as real duralumin at B, the push in and C | Claude, Robert reviews | #29 |
+| #66 | The structure's rivets, gusset and fitting plates, wing fittings and bolted brackets | Claude, Robert reviews | #29 |
 
 ### M5. Render and release
 
