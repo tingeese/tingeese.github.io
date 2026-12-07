@@ -768,7 +768,8 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   names, only their scales and legends (Robert, 2026-12-07). A Node script,
   `scripts/instrument-faces.mjs`, draws each face as SVG, with its scales, numbers, legends,
   colours and the attitude indicator's sky and ground, and renders it with Chromium (through
-  Playwright, already a development dependency) at 4096 px. For each face it also writes masks,
+  Playwright, already a development dependency): the faces and placards at 4096 px, their masks
+  and needles at 2048 px (below, What the build settled). For each face it also writes masks,
   so the printed paint, the luminous marks and the aged areas each catch the light differently.
   The faces are written to the git-ignored `renders/faces/`; `npm run faces` makes them, and
   `npm run blockout` makes them first if they are missing or older than the script. The type is
@@ -813,6 +814,23 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - **The cockpit's paint** (Robert, 2026-12-07): forward of the bulkhead the structure's members,
     plates, rivets and bolts take the photograph's light blue-grey satin paint, worn at the edges,
     chosen by position in the structure's material; aft of it the structure stays bare metal.
+  - **The cockpit's walls** (Claude, 2026-12-07, from the photograph): forward of the bulkhead the
+    side walls' structure is kept plain, as the photograph's is, rather than carrying #29's cabin
+    pattern forward. The two bays forward of the bulkhead have no diagonal braces; frames 3.70,
+    2.75 and 1.80 are a shallower section (`DECK_FRAME`, 0.045 m by 0.030 m); frame 2.75 stops at
+    the sill ledge, so its top is cut back out of the cheeks' way; and the sill longerons sit
+    flush under the sill ledges, their top level with the ledges' top. This changes the cockpit's
+    structure at B a little; nothing aft of the bulkhead changes.
+  - **The faces' sizes** (Claude, 2026-12-07): the faces and placards are drawn at 4096 px, and
+    their masks and needles at 2048 px, since Blender holds every image as 8-bit RGBA: with all
+    of them at 4096 the images took Blender about 10 GB, and with the masks and needles at 2048
+    about 3.3 GB, with no difference visible at C.
+  - **The blockout nose engine** (Claude, 2026-12-07): once the nose deck was lowered, the
+    blockout nose engine's top (2.81) stood above it at D, E and F. Until #32 replaces it, it is
+    lowered and trimmed, its centre at z 1.95 and its radius 0.55 m (`NOSE_ENGINE_Z`,
+    `NOSE_ENGINE_R`), so its top is level with the windscreen's sill, behind it, in the side and
+    front views; its propeller's disc keeps its radius, and its drawn outline at A and B moves
+    with it.
   - **The bulkheads.** The bulkhead behind the seats is a sheet on the light frame at y 1.483, a
     third of the way from frame 1.80 to frame 0.85, with a doorway 0.56 m wide up to z 2.72, 1.22 m
     above the floor's top and two holes for the ailerons' cables. The forward bulkhead, which the rudder
