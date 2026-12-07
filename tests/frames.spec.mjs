@@ -317,6 +317,19 @@ test.describe('engine loops', () => {
     }
   });
 
+  test('waits for the stop\'s still before playing its loop, however soon the loop\'s frames load', async ({ page }) => {
+    await page.route('**/frames/stills/*/engines.svg', () => {});
+    const loops = [];
+    page.on('requestfinished', (request) => {
+      if (/\/frames\/loops\/\d+\/engines\//.test(request.url())) loops.push(request.url());
+    });
+    await page.goto('/#engines', { waitUntil: 'domcontentloaded' });  // the held still holds up load
+    await expect(page.locator('.scene')).toHaveAttribute('data-rest', String(stops.indexOf('engines')));
+    await expect.poll(() => loops.length, { timeout: 10000 }).toBe(8);
+    await page.waitForTimeout(300);
+    expect(loopNumbers(await drawn(page), 'engines')).toEqual([]);
+  });
+
   for (const colorScheme of ['light', 'dark']) {
     test(`passes axe with the Pause button showing (${colorScheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
