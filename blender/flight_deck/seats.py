@@ -739,8 +739,7 @@ def pen(deck):
     tip_x = rear_x + 2 * h * math.sin(PEN_YAW)
     hits = [ledge(rear_x, rear_y), ledge(tip_x, tip_y)]
     if None in hits:
-        print(f'pen: no ledge found at y {rear_y:.3f} to {tip_y:.3f}; using SILL_LEDGE\'s height')
-        hits = [SILL_LEDGE[0]] * 2
+        raise RuntimeError(f'pen: no sill ledge under it at y {rear_y:.3f} to {tip_y:.3f}')
     rear_z, tip_z = hits[0] + r, hits[1] + r
     rear = Vector((rear_x, rear_y, rear_z))
     tip = Vector((tip_x, tip_y, tip_z))
