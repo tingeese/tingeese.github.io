@@ -33,12 +33,15 @@ wheels, the rudder pedals, the pedestal, the seats and floor, the overhead stabi
 compass, the pen and the control cables, built at C in the systems group by the modules in
 blender/flight_deck/ (one per component, sharing its layout.py), with the instrument faces drawn by
 scripts/instrument-faces.mjs. The forward fuselage is reshaped to the reference photograph of
-NC8407's cockpit (a low nose deck, a V windscreen raked up to the roof, low side windows and glazing
-in the roof with its hatch), and the flight deck forward of the bulkhead behind the seats is
-finished at C, fading in over the push in with the rest of the flight deck as the drawn fuselage's
-forward piece fades out. Its screws take the finish of what they are driven into, and the
-structure's key and sky lights light it through its glazing. Camera C stands where the photograph
-was taken. The design is in the plan's "The flight deck (#30)".
+NC8407's cockpit (a low nose deck running back along the walls to the windscreen's corner posts, a
+deep V windscreen of two flat panes under a riveted header, open side windows over sill ledges, and
+the roof's glazing with its arch, spine and hatch), with the glazing's frames placed where the
+photograph has them, and the structure forward of the bulkhead behind the seats painted grey as
+the photograph's is. The flight deck forward of that bulkhead is finished at C, fading in over the
+push in with the rest of the flight deck as the drawn fuselage's forward piece fades out. Its
+screws take the finish of what they are driven into, and the structure's key and sky lights light
+it through its glazing. Camera C stands where the photograph was taken. The design is in the plan's
+"The flight deck (#30)".
 
 Run it with `npm run blockout`, or directly:
 
@@ -131,7 +134,8 @@ LIFT_OFF = 60.0  # metres of roll before the wheels leave the runway, while it i
 CLIMB = 0.12  # the climb's gradient once it is established
 DUCK = 0.9  # metres the push in from B drops at most, to pass under the wing root
 DUCK_PEAK = 0.78  # the push in's eased progress where it is lowest: under the wing's trailing edge
-SYSTEMS_SKIN_CTRL = (-2.15, 5.95, 2.81)  # the move from C to D's control point: out through the port side window (#30)
+# The move from C to D's control point: out through the port side window, aft of its sash (#30).
+SYSTEMS_SKIN_CTRL = (-4.36, 4.25, 2.56)
 # Engine-running loops (#61): frames played over and over while the page rests at E and F. They
 # follow the whole route on the timeline, one block each, so the route's frames are unchanged.
 LOOPS = [('engines', 24), ('complete', 24)]
@@ -604,20 +608,41 @@ def reset(width, samples):
 # behind it, rising by `crown` above the top of the sides.
 #
 # The flight deck (#30) is shaped to the reference photograph of NC8407's cockpit and to photographs
-# of 5-AT-Bs: a low nose deck over the nose engine, so the pilots see over it, a windscreen raked
-# up and back from it to the roof, side windows with low sills, and glazing in the roof over the
-# pilots up to the wing's leading edge.
-WINDSCREEN_SILL = (3.42, 2.50)  # the windscreen's foot on the centreline, (y, z): the nose deck's top
-WINDSCREEN_HEAD = (3.22, 3.00)  # its head on the centreline, where the roof's glazing starts
-WINDSCREEN_V = 0.10  # metres the windscreen's corners are aft of its centre post: two panes in a V
-SIDE_WINDOW = (2.45, 2.26)  # the side windows' rear post (y) and their sill (z)
+# of 5-AT-Bs: a low nose deck over the nose engine, so the pilots see over it, and the glazing and
+# its frames as the photograph has them (plan, "The flight deck (#30)"), each placed by casting a
+# ray from camera C (flight_deck/layout.py) through its place in the photograph to the wall, the
+# roof or the windscreen it lies in. The windscreen is two wide flat panes in a deep V, from the
+# centre post on the nose deck back to corner posts on the walls beside the wheels, under a riveted
+# header beam; outboard of the panes the nose deck runs back along the walls to the corner posts,
+# at the height of the panes' foot, and the panel sits under it. Aft of the corner posts, the side
+# windows, over a sill ledge. Over the pilots, the roof's glazing, from the header to the wing's
+# leading edge: an arch across it carrying the hatch's placards, two triangular panes between the
+# header and the arch either side of a centre spine, and aft of the arch the hatch between two
+# members running aft, and an outer pane each side curving down to the side windows. The
+# fuselage's sections there are cockpit_section()'s.
+WINDSCREEN_SILL = (3.42, 2.50)  # the centre post's foot, (y, z): the nose deck's top on the centreline
+WINDSCREEN_HEAD = (3.382, 2.932)  # the centre post's top: the header's underside on the centreline
+CORNER_Y = 2.465  # the corner posts' middle along the fuselage, on the walls
+CORNER_W = 0.05  # and their width, along it and across
+CORNER_Z = (2.485, 2.72)  # the windscreen's sill and head at the corner posts: the panes' corners
+HEADER_DEPTH = 0.075  # the header beam's depth, up the windscreen's plane from the panes' head
+SIDE_WINDOW = (1.90, 2.31, 2.71)  # the side windows: their aft end (y), sill and head (z); forward, the corner posts
+RAIL = (0.68, 2.815)  # the roof's rail, (x, z): the outer panes' foot, along the side windows' head
+# The roof aft of the arch, across: (x, z) on the skin from the centreline out to the corner posts'
+# tops; and the arch's line in plan, (x, y), from the centreline out to the header at the corner
+# posts, where it comes down to it.
+ROOF_PROFILE = [(0.0, 3.05), (0.10, 3.046), (0.23, 3.01), (0.43, 2.94), (0.59, 2.872), (0.68, 2.815), (0.70, 2.80)]
+ARCH_LINE = [(0.0, 2.651), (0.23, 2.617), (0.43, 2.580), (0.59, 2.538), (0.70, 2.49)]
+HATCH = (2.20, 0.42)  # the hatch, aft of the arch: its aft edge (y) and its sides, the members running aft (x)
+DECK_BLEND = 1.60  # the cabin's sections from here aft; the flight deck's blend into them from SIDE_WINDOW[0]
 FUSELAGE = [
     (4.00, 0.50, 0.42, 1.78, 2.40, 0.06),
     (3.55, 0.64, 0.54, 1.52, 2.47, 0.06),
-    # The windscreen's foot and head shape only the top: None leaves the widths and the floor to
-    # the stations either side, as they were before the flight deck was reshaped.
+    # These two shape only the top, which is the nose deck's at the first and the walls' lean
+    # behind it: None leaves the widths and the floor to the stations either side, as they were
+    # before the flight deck was reshaped. Aft of the first the top is cockpit_section()'s.
     (WINDSCREEN_SILL[0], None, None, None, WINDSCREEN_SILL[1], 0.05),
-    (WINDSCREEN_HEAD[0], None, None, None, WINDSCREEN_HEAD[1], 0.05),
+    (3.22, None, None, None, 3.00, 0.05),
     (3.00, 0.76, 0.64, 1.34, 3.03, 0.05),
     (2.40, 0.80, 0.68, 1.27, 3.05, 0.05),
     (1.60, 0.81, 0.70, 1.25, 3.05, 0.0),
@@ -630,6 +655,7 @@ FUSELAGE = [
 CHAMFER = 0.07  # the floor's corners
 SILL, HEAD = 0.45, 0.80  # the cabin windows' sill and head, as shares of the side's height
 WINDSCREEN = (SIDE_WINDOW[0], WINDSCREEN_SILL[0])  # y range of the flight deck's glazing in the sides and top
+POSTS = (CORNER_Y - CORNER_W / 2, CORNER_Y + CORNER_W / 2)  # y range of the corner posts: the windscreen ahead
 ROOF_OPEN = (-1.72, 1.52)  # y range where the wing's flat underside is the cabin roof
 DOOR = (-3.90, -2.95)  # the frame bay of the cabin door, on the starboard side
 DOOR_SIZE = (0.70, 1.24)  # the door's width and height: straight sides, round top and bottom
@@ -726,61 +752,166 @@ ARCH = 10  # segments across the top
 
 
 def side_heights(y, zb, z_side):
-    """The heights of the side's sill and head points at y: the cabin windows' (SILL, HEAD) aft,
-    and in the flight deck the side windows' sill (SIDE_WINDOW), with the head halfway from it to
-    the top of the side, blending between them from the frame behind the side windows to their
-    rear post. The sill stays below the top of the side where the nose narrows."""
+    """The heights of the cabin's sill and head points on the side at y: its windows' (SILL, HEAD)."""
     low = zb + CHAMFER
-    cabin = (lerp(low, z_side, SILL), lerp(low, z_side, HEAD))
-    sill = min(SIDE_WINDOW[1], lerp(low, z_side, 0.9))
-    deck = (sill, (sill + z_side) / 2)
-    behind = FIRST_FRAME - 2 * FRAME_STEP  # the frame behind the side windows
-    w = smooth((y - behind) / (SIDE_WINDOW[0] - behind))
-    return tuple(lerp(c, d, w) for c, d in zip(cabin, deck))
+    return lerp(low, z_side, SILL), lerp(low, z_side, HEAD)
 
 
-def windscreen_v(x, y, z, x_top):
-    """The point (x, y, z) of the fuselage's outline moved aft into the windscreen's V: by
-    WINDSCREEN_V at its corners and on the side windows' frames, nothing at the centre post, and
-    blended out ahead of the windscreen, behind it and below the side windows' sills, so the
-    frames, the nose and the floor keep their shape. x_top is the half width of the top there."""
-    (y0, _), (y1, _) = WINDSCREEN_HEAD, WINDSCREEN_SILL
-    along = smooth((y - (y0 - 0.20)) / 0.20) * (1 - smooth((y - y1) / 0.20))
-    up = smooth((z - (SIDE_WINDOW[1] - 0.20)) / 0.18)
-    return Vector((x, y - WINDSCREEN_V * min(1.0, abs(x) / x_top) * along * up, z))
+def wall_x(y, z):
+    """The half width of the fuselage's flat side at y and height z."""
+    hb, ht, zb, zt, _ = (f(y) for f in _fus)
+    return lerp(hb, ht, (z - zb) / max(zt - zb, 1e-6))
 
 
-def fuselage_section(y):
-    """The fuselage's outline at y, as (x, z) points round from the floor's port corner: the same
-    number of points at every y, so the sections loft. Also returns the index of each named point."""
+def _profile(points):
+    """A smooth curve through (x, z) points from the centreline out (pchip) and their mirror, so it
+    crosses the centreline level, held at its ends beyond them."""
+    pts = [(-x, z) for x, z in reversed(points[1:])] + list(points)
+    return pchip(*zip(*pts))
+
+
+roof_profile = _profile(ROOF_PROFILE)
+arch_y = _profile(ARCH_LINE)
+
+
+def windscreen():
+    """The windscreen's lines, each from the centre post (share 0) out to the starboard corner post
+    (share 1), as functions of the share: its foot ('foot') along the nose deck, its head ('head'),
+    the header's underside, and the header's top ('top'), HEADER_DEPTH up the pane's plane from the
+    head. The panes are flat: the foot and the head lie in one plane, which the photograph's corner
+    posts and centre post fix."""
+    y = POSTS[1]  # the panes' outer edge, at the corner posts' forward face
+    foot0, head0 = Vector((0, *WINDSCREEN_SILL)), Vector((0, *WINDSCREEN_HEAD))
+    foot1 = Vector((wall_x(y, CORNER_Z[0]), y, CORNER_Z[0]))
+    head1 = Vector((wall_x(y, CORNER_Z[1]), y, CORNER_Z[1]))
+    up0 = (head0 - foot0).normalized()  # up the centre post
+    up1 = (head1 - foot1).normalized()  # up the corner
+    top0, top1 = head0 + up0 * HEADER_DEPTH, head1 + up1 * HEADER_DEPTH
+    return {k: (lambda a, b: (lambda s: a.lerp(b, s)))(a, b)
+            for k, (a, b) in {'foot': (foot0, foot1), 'head': (head0, head1), 'top': (top0, top1)}.items()}
+
+
+WINDSCREEN_LINES = None  # windscreen(), made when first needed
+
+
+def windscreen_line(kind):
+    """windscreen()'s line kind."""
+    global WINDSCREEN_LINES
+    if WINDSCREEN_LINES is None:
+        WINDSCREEN_LINES = windscreen()
+    return WINDSCREEN_LINES[kind]
+
+
+def windscreen_at(kind, y):
+    """The point of the windscreen's line kind on the starboard pane at y; ahead of the line's
+    centre end, the centre post's point at y, and the post's foot ahead of that."""
+    line = windscreen_line(kind)
+    a, b = line(0.0), line(1.0)
+    if y <= a.y:
+        return line(min(1.0, (a.y - y) / (a.y - b.y)))
+    foot, head = windscreen_line('foot')(0.0), windscreen_line('head')(0.0)
+    return foot.lerp(head, min(1.0, max(0.0, (foot.y - y) / (foot.y - head.y))))
+
+
+def roof_z(x, y):
+    """The height of the roof's skin at (x, y) in the flight deck: the profile across aft of the
+    arch, and between the arch and the header's top, where the triangular panes are, rising
+    straight from the arch to the header."""
+    s = abs(x)
+    z_arch, y_arch = roof_profile(s), arch_y(s)
+    if y <= y_arch:
+        return z_arch
+    line = windscreen_line('top')
+    top = line(min(1.0, s / line(1.0).x))  # the header's top at x
+    return lerp(z_arch, top.z, min(1.0, (y - y_arch) / max(top.y - y_arch, 1e-6)))
+
+
+def cockpit_section(y):
+    """The flight deck's section at y forward of DECK_BLEND, as (heights of the starboard side's
+    bottom, sill and head points, the top's starboard half as (x, z) from its outer point to the
+    centreline): the top's eleven points (ARCH) are the starboard half and its mirror.
+
+    - Ahead of the windscreen (the nose): the head at the top of the side, a point halfway across
+      the deck, the rest at the deck's middle.
+    - Beside the windscreen: the head at the top of the side, where the nose deck runs back along
+      the wall; the panes' foot, their head, the header's top, two points of the roof's triangular
+      panes and its middle.
+    - Beside the side windows: their sill and head, two points up the strip over the head to the
+      roof's rail, the rail, and points of the roof across.
+    - Between DECK_BLEND and the side windows' aft end, blended into the cabin's section."""
+    hb, ht, zb, zt, crown = (f(y) for f in _fus)
+    low = zb + CHAMFER
+    if y >= WINDSCREEN_SILL[0]:  # the nose deck, arched as before the reshape
+        rise = max(crown, 0.0)
+        shoulder = 0.10 * smooth(rise / 0.05)
+        z_side = zt - rise - shoulder
+        x_side = wall_x(y, z_side)
+        a = math.pi * 3 / ARCH  # a point of cabin_section()'s arch
+        mid = (x_side * math.cos(a) ** (2 / 3), z_side + (rise + shoulder) * math.sin(a) ** (2 / 3))
+        sill = min(SIDE_WINDOW[1], lerp(low, z_side, 0.85))
+        return (low, sill, z_side), [mid] + [(0.0, zt)] * 5
+    if y >= CORNER_Y:  # beside the windscreen
+        nose = cockpit_section(WINDSCREEN_SILL[0])[0][2]
+        z_wall = lerp(CORNER_Z[0], nose, smooth((y - 3.10) / (WINDSCREEN_SILL[0] - 3.10)))
+        foot, head, top = (windscreen_at(k, y) for k in ('foot', 'head', 'top'))
+        s = top.x
+        roof = [(s * k, roof_z(s * k, y)) if s > 1e-6 else (0.0, top.z) for k in (HATCH[1] / RAIL[0], 0.2, 0.0)]
+        sill = min(SIDE_WINDOW[1], lerp(low, z_wall, 0.85))
+        return (low, sill, z_wall), [(foot.x, foot.z), (head.x, head.z), (top.x, top.z)] + roof
+    # Beside the side windows: the strip over their head up to the rail, as the windscreen's pane
+    # and the header's skin are ahead of the corner posts, and the roof from the rail across, its
+    # points as the windscreen's roof's at the posts.
+    head = (wall_x(y, SIDE_WINDOW[2]), SIDE_WINDOW[2])
+    strip = [(lerp(head[0], RAIL[0], k / 3), lerp(head[1], RAIL[1], k / 3)) for k in (1, 2, 3)]
+    side = strip + [(s, roof_profile(s)) for s in (HATCH[1], 0.12, 0.0)]
+    heights = (low, SIDE_WINDOW[1], SIDE_WINDOW[2])
+    if y >= SIDE_WINDOW[0]:
+        return heights, side
+    # Blended into the cabin's section, the top's points into its arch's (cabin_section()).
+    w = smooth((y - DECK_BLEND) / (SIDE_WINDOW[0] - DECK_BLEND))
+    cab_heights, cab_top = cabin_section(y)
+    return (tuple(lerp(c, d, w) for c, d in zip(cab_heights, heights)),
+            [(lerp(c[0], d[0], w), lerp(c[1], d[1], w)) for c, d in zip(cab_top, side)])
+
+
+def cabin_section(y):
+    """The section's side heights and the top's starboard half, as cockpit_section() gives them,
+    aft of the flight deck: flat sides, and a top that is flat under the wing and arched behind it,
+    rounding over the top of the sides."""
     hb, ht, zb, zt, crown = (f(y) for f in _fus)
     rise = max(crown, 0.0)
     shoulder = 0.10 * smooth(rise / 0.05)  # the arch's corners round over the top of the sides
     z_side = zt - rise - shoulder
-    pts, at = [], {}
-    at['floor port'] = len(pts); pts.append((-hb + CHAMFER, zb))
-    at['floor starboard'] = len(pts); pts.append((hb - CHAMFER, zb))
-
-    def side(sign, z):
-        return (sign * lerp(hb, ht, (z - zb) / max(zt - zb, 1e-6)), z)
-    names = ('bottom', 'sill', 'head')
-    heights = (zb + CHAMFER, *side_heights(y, zb, z_side))
-    for name, z in zip(names, heights):
-        at[f'{name} starboard'] = len(pts); pts.append(side(1, z))
-    x_top = side(1, z_side)[0]
-    for i in range(ARCH + 1):
+    x_top = wall_x(y, z_side)
+    top = []
+    for i in range(ARCH // 2 + 1):
         a = math.pi * i / ARCH
         c, s = math.cos(a), math.sin(a)
         p = 3.0  # a rounded-off box arch
-        x = x_top * math.copysign(abs(c) ** (2 / p), c)
+        x = x_top * abs(c) ** (2 / p)
         z = z_side + (rise + shoulder) * abs(s) ** (2 / p) if rise + shoulder > 0 else z_side
-        if i == 0:
-            at['top starboard'] = len(pts)
-        if i == ARCH:
-            at['top port'] = len(pts)
-        pts.append((x, z))
+        top.append((x, z))
+    return (zb + CHAMFER, *side_heights(y, zb, z_side)), top
+
+
+def fuselage_section(y):
+    """The fuselage's outline at y, as (x, z) points round from the floor's port corner: the same
+    number of points at every y, so the sections loft; where the flight deck's top narrows to its
+    middle, several points fall together. Also returns the index of each named point."""
+    hb, ht, zb, zt, crown = (f(y) for f in _fus)
+    heights, half = cockpit_section(y) if y > DECK_BLEND else cabin_section(y)
+    pts, at = [], {}
+    at['floor port'] = len(pts); pts.append((-hb + CHAMFER, zb))
+    at['floor starboard'] = len(pts); pts.append((hb - CHAMFER, zb))
+    names = ('bottom', 'sill', 'head')
+    for name, z in zip(names, heights):
+        at[f'{name} starboard'] = len(pts); pts.append((wall_x(y, z), z))
+    top = half + [(-x, z) for x, z in reversed(half[:-1])]
+    at['top starboard'] = len(pts)
+    pts.extend(top)
+    at['top port'] = len(pts) - 1
     for name, z in reversed(list(zip(names, heights))):
-        at[f'{name} port'] = len(pts); pts.append(side(-1, z))
+        at[f'{name} port'] = len(pts); pts.append((-wall_x(y, z), z))
     at['arch'] = (at['top starboard'], at['top port'])
     return pts, at
 
@@ -796,11 +927,12 @@ def fuselage_ys(step):
 
 
 def fuselage_grid():
-    """The skin's rings nose to tail: their ys, their points (moved into the windscreen's V) and
-    each one's named points. A ring falls on every station, on the side windows' rear post, the
-    wing's leading edge and the bulkhead behind the flight deck, where the skin's openings end."""
+    """The skin's rings nose to tail: their ys, their points and each one's named points. A ring
+    falls on every station, on the windscreen's head at the centre post, either side of the corner
+    posts, at the side windows' aft end, the wing's leading edge and the bulkhead behind the flight
+    deck, where the skin's openings and the flight deck's sections change."""
     from flight_deck.layout import BULKHEAD_Y  # here, not at the top: it imports from this module
-    extra = (SIDE_WINDOW[0], WING_LE, BULKHEAD_Y)
+    extra = (WINDSCREEN_HEAD[0], *POSTS, SIDE_WINDOW[0], WING_LE, BULKHEAD_Y)
     stations = {s[0] for s in FUSELAGE}
     # A ring of the loft's within 2 cm of an added one goes, unless it is a station: no slivers.
     ys = [y for y in fuselage_ys(0.12) if y in stations or min(abs(y - e) for e in extra) > 0.02]
@@ -808,27 +940,38 @@ def fuselage_grid():
     rings, ats = [], []
     for y in ys:
         pts, at = fuselage_section(y)
-        x_top = pts[at['top starboard']][0]
-        rings.append([windscreen_v(x, y, z, x_top) for x, z in pts])
+        rings.append([Vector((x, y, z)) for x, z in pts])
         ats.append(at)
     return ys, rings, ats
 
 
 def skin_open(j, ym, at):
     """Whether the skin's face j round the section is open between rings either side of ym: the
-    cabin roof under the wing, and the flight deck's glazing (#30), the windscreen across the top,
-    the side windows from their sills to the top of the side, and the roof's glazing within the
-    arch's shoulders."""
+    cabin roof under the wing, and the flight deck's glazing (#30): the windscreen's panes, the side
+    windows from their sills to their heads, and the roof's glazing, from the header's top over to
+    the other's beside the windscreen and from rail to rail behind it, to the wing's leading edge.
+    Across the corner posts only the roof is open; the faces there are behind the posts."""
     top0, top1 = at['arch']
     on_top = top0 <= j < top1
     if on_top and ROOF_OPEN[0] < ym < ROOF_OPEN[1]:
         return True
-    if on_top and WINDSCREEN_HEAD[0] < ym < WINDSCREEN_SILL[0]:
-        return True  # the windscreen
-    if on_top and ROOF_GLAZING[0] < ym < ROOF_GLAZING[1] and (j - top0) not in (0, ARCH - 1):
-        return True  # the roof's glazing
-    beside = at['sill starboard'] <= j < top0 or top1 <= j < at['sill port']
-    return beside and WINDSCREEN[0] < ym < WINDSCREEN[1]  # the side windows
+    if not WINDSCREEN[0] < ym < WINDSCREEN[1]:
+        return False
+    k = j - top0  # the face's place across the top, 0 at its starboard edge
+    roof = 2 <= k < ARCH - 2  # the windscreen's roof: from one header's top to the other's
+    if ym > POSTS[1]:
+        return k in (0, ARCH - 1) or roof  # the windscreen's panes, and the roof
+    if ym < POSTS[0]:
+        if j in (at['sill starboard'], at['head port']):
+            return True  # the side windows
+        return roof and ym > ROOF_GLAZING[0]  # the roof, from rail to rail
+    return roof
+
+
+def header_skin(j, ym, at):
+    """Whether the skin's face j round the section at ym is the header's, over the windscreen's
+    head, where the header beam is behind it (#30)."""
+    return POSTS[1] < ym < WINDSCREEN_SILL[0] and j - at['top starboard'] in (1, ARCH - 2)
 
 
 def fuselage_mesh(part='all'):
@@ -857,15 +1000,19 @@ def fuselage_mesh(part='all'):
     if part != 'all':
         # The cut's edges, where the whole skin has faces both sides: where it has a face on one
         # side only, as at the front of the cabin roof's opening, the edge is a border and drawn.
-        ring = rings[cut]
+        ring = grid[cut]
         both = [j for j in range(n) if not skin_open(j, (ys[cut - 1] + ys[cut]) / 2, ats[cut - 1])
                 and not skin_open(j, (ys[cut] + ys[cut + 1]) / 2, ats[cut])]
-        marks = {frozenset((ring[j], ring[(j + 1) % n])) for j in both}
+        marks = {frozenset((_key(ring[j]), _key(ring[(j + 1) % n]))) for j in both}
     bm.verts.ensure_lookup_table()
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    # Where the flight deck's top narrows to its middle, points of a ring fall together: one
+    # vertex each, and no faces of no area.
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.edges.index_update()
-    marked = [e.index for e in bm.edges if frozenset(e.verts) in marks]
+    marked = [e.index for e in bm.edges if frozenset(_key(v.co) for v in e.verts) in marks]
     me = bpy.data.meshes.new('fuselage' if part == 'all' else f'fuselage {part}')
     bm.to_mesh(me)
     bm.free()
@@ -1682,8 +1829,17 @@ def inset_ring(y, gap):
     pts, at = fuselage_section(y)
     n = len(pts)
     out = []
+    vs = [Vector(p) for p in pts]
+
+    def distinct(i, step):
+        """The nearest point to i along the outline, stepping by step, not in the same place:
+        points fall together where the flight deck's top narrows."""
+        k = (i + step) % n
+        while (vs[k] - vs[i]).length < 1e-9 and k != i:
+            k = (k + step) % n
+        return vs[k]
     for i in range(n):
-        p0, p1, p2 = (Vector(pts[(i + k) % n]) for k in (-1, 0, 1))
+        p0, p1, p2 = distinct(i, -1), vs[i], distinct(i, 1)
         e0, e1 = (p1 - p0), (p2 - p1)
         # inward normals of the two edges: the outline runs anticlockwise seen from the front
         n0 = Vector((-e0.y, e0.x)).normalized() if e0.length > 1e-9 else None
@@ -1794,13 +1950,14 @@ def fuselage_structure(coll, mat, parent, fast):
     gap = frame_gap
     rings = [inset_ring(y, gap(y)) for y in ys]  # the frames, against the skin
     # The light frames: whole rings round the section, between the heavy ones, aft of the
-    # flight deck's side windows, with gaps where the cabin windows are (their frames are #31's).
-    # Forward of the bulkhead behind the flight deck there are no cabin windows, so they are whole.
+    # windscreen's corner posts, with gaps where the cabin windows are (their frames are #31's).
+    # Forward of the bulkhead behind the flight deck there are no cabin windows, so they are whole
+    # but for the flight deck's glazing (#30).
     light, light_rings = [], []
     for f0, (y0, y1) in enumerate(zip(ys, ys[1:])):
         for k in range(1, LIGHT_FRAMES + 1):
             y = y0 + (y1 - y0) * k / (LIGHT_FRAMES + 1)
-            if y > WINDSCREEN[0] - 0.05:
+            if y > POSTS[0] - 0.02:
                 continue
             ring, at = inset_ring(y, gap(y))
             c = sum(ring, Vector()) / len(ring)
@@ -1809,6 +1966,8 @@ def fuselage_structure(coll, mat, parent, fast):
             for j in range(len(ring)):
                 if windows and (at['sill starboard'] <= j < at['head starboard']
                                 or at['head port'] <= j < at['sill port']):
+                    continue
+                if y > BULKHEAD_Y and skin_open(j, y, at):
                     continue
                 light.append((ring[j], ring[(j + 1) % len(ring)], c))
                 present.add(j)
@@ -1823,12 +1982,10 @@ def fuselage_structure(coll, mat, parent, fast):
     for f0, (y, (ring, at)) in enumerate(zip(ys, rings)):
         c = centre(ring)
         n = len(ring)
-        top0, top1 = at['arch']
         for j in range(n):
             k = (j + 1) % n
-            beside = at['sill starboard'] <= j < top0 or top1 <= j < at['sill port']
-            if beside and WINDSCREEN[0] < y < WINDSCREEN[1]:
-                continue  # the side windows (#30): over them the frame is the roof's cross member
+            if y > BULKHEAD_Y and (skin_open(j, y, at) or header_skin(j, y, at)):
+                continue  # the flight deck's glazing and the header beam behind its skin (#30)
             frames.append((ring[j], ring[k], c))
             present.add((f0, j))
         if -4.0 < y < 2.9:  # floor beams across the cabin and flight deck
@@ -1843,20 +2000,24 @@ def fuselage_structure(coll, mat, parent, fast):
     # Behind the last frame every longeron runs on to the tail post (#68), converging on it.
     end_ring, end_at = inset_ring(TAIL_POST, frame_gap(TAIL_POST) + 0.004 + LONGERON / 2)
     end_c = centre(end_ring)
-    # In the flight deck (#30) the head longerons stop at the frame behind the side windows, which
-    # reach from the sill longerons to the top ones; the top longerons follow the top of the side
-    # down to the nose deck, leaving out the windscreen's corner posts, which are the glazing's.
-    corners = {}  # each top longeron's points at the windscreen's head and sill
+    # In the flight deck (#30) the head longerons stop at the frame behind the side windows; the
+    # top longerons run from the side windows' head forward to the corner posts, and on from their
+    # foot along the top of the side, where the nose deck meets it, to the nose, leaving out the
+    # corner posts, which are the glazing's.
+
+    def index(name, at, y):
+        """A longeron's point on the ring at y: forward of the corner posts a top longeron's is the
+        head point, the top of the side."""
+        return at[name.replace('top', 'head')] if name.startswith('top') and y > CORNER_Y else at[name]
+    corners = {}  # each top longeron's points at the corner posts: its head, and its foot
     for name in ('top port', 'top starboard'):
-        for y in (WINDSCREEN_HEAD[0], WINDSCREEN_SILL[0]):
+        for y in POSTS:
             ring, at = inset_ring(y, gap(y) + 0.004 + LONGERON / 2)
-            x_top = fuselage_section(y)[0][at['top starboard']][0]
-            q = ring[at[name]]
-            corners.setdefault(name, []).append(windscreen_v(q.x, q.y, q.z, x_top))
+            corners.setdefault(name, []).append(ring[index(name, at, y)])
     built = set()  # (name, f0): the longeron is built from frame f0 to the next
     for name in names:
         heavy = name.startswith('floor')
-        pts = [r[at[name]] for r, (_, at) in zip(lower if heavy else rails, rings)]
+        pts = [r[index(name, at, y)] for r, (_, at), y in zip(lower if heavy else rails, rings, ys)]
         p = end_ring[end_at[name]]
         z = min(max(p.z, _fus[2](TAIL_POST) + 0.075), TAIL_ROOT - 0.06)  # where the end is wide enough
         pts.append(Vector((math.copysign(0.012, p.x), TAIL_POST + 0.035, z)))
@@ -1866,7 +2027,7 @@ def fuselage_structure(coll, mat, parent, fast):
             if name.startswith('head') and pts[i].y > WINDSCREEN[0]:
                 continue
             built.add((name, i))
-            if name.startswith('top') and pts[i].y > WINDSCREEN[1] > pts[i + 1].y:
+            if name.startswith('top') and pts[i].y > CORNER_Y > pts[i + 1].y:
                 head, sill = corners[name]
                 longerons.extend([(pts[i], sill, mid), (head, pts[i + 1], mid)])
                 continue
@@ -1883,13 +2044,8 @@ def fuselage_structure(coll, mat, parent, fast):
                 continue
             if ym > -3.9:
                 pairs = [('floor', 'sill'), ('head', 'top')]
-                if ys[i] > WINDSCREEN[0]:  # beside the flight deck's side windows
+                if ys[i] > WINDSCREEN[0]:  # beside the flight deck's glazing
                     pairs = [('floor', 'sill')]
-                    if ys[i + 1] < WINDSCREEN[0]:
-                        # Above the sill, from the head longeron's end on the frame behind the
-                        # windows to the top longeron at their rear post.
-                        post, at = inset_ring(WINDSCREEN[0], gap(WINDSCREEN[0]) + 0.004 + LONGERON + BRACE / 2)
-                        braces.append((r1[a1[f'head {side}']], post[at[f'top {side}']], (centre(r1) + centre(post)) / 2))
             else:
                 pairs = [('floor', 'top')]
             for lo, hi in pairs:
@@ -1926,10 +2082,15 @@ def fuselage_structure(coll, mat, parent, fast):
         heavy = name.startswith('floor')
         rows = lower if heavy else rails
         f1 = min(f0 + 1, len(ys) - 1)
-        i = rings[f0][1][name]
-        a, b = rows[f0][i], rows[f1][i]
-        if name in corners and a.y > WINDSCREEN[1] > b.y:
-            b = corners[name][1]  # the top longeron runs down to the windscreen's sill
+        a, b = rows[f0][index(name, rings[f0][1], ys[f0])], rows[f1][index(name, rings[f1][1], ys[f1])]
+        if name in corners and a.y > CORNER_Y > b.y:
+            # The top longeron runs back to the corner post's foot, and on from its head.
+            y = lerp(ys[f0], ys[f1], t)
+            if y > CORNER_Y:
+                b = corners[name][1]
+            else:
+                a = corners[name][0]
+            t = (a.y - y) / (a.y - b.y)
         along = (b - a).normalized() if f1 != f0 else Vector((0, 1, 0))
         p = a.lerp(b, t)
         inward = cs[f0].lerp(cs[f1], t) - p
@@ -1938,7 +2099,9 @@ def fuselage_structure(coll, mat, parent, fast):
     for f0, (y, (ring, at)) in enumerate(zip(ys, rings)):
         n = len(ring)
         for name in names:
-            i = at[name]
+            if (name, f0) not in built and (name, f0 - 1) not in built:
+                continue  # no longeron here
+            i = index(name, at, y)
             p = ring[i]
             if inside_door(p):
                 continue
@@ -1958,7 +2121,7 @@ def fuselage_structure(coll, mat, parent, fast):
     for y, f0, t, ring, at, lit in light_rings:
         n = len(ring)
         for name in names:
-            i = at[name]
+            i = index(name, at, y)
             if (i in lit or (i - 1) % n in lit) and (name, f0) in built:
                 if not inside_door(ring[i]):
                     centre_line, along, inward, w = longeron_at(name, f0, t)
@@ -2812,13 +2975,22 @@ DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, top above the flo
 FIREWALL_Y = 3.15  # the forward bulkhead's aft face, where the rudder pedals' cross tubes bear (#30)
 CABLE_HOLE = 0.035  # the holes in the bulkhead where the ailerons' cables pass forward to their pulleys
 INSIDE_DRAWN = 0.001  # metres the finished skin lies inside the drawn fuselage
-# The roof hatch: its front and back (at the skin's nearest rings), and its sides, as arch points
-# from the top's corners.
-HATCH = (2.64, 2.17, 4)
-WINDOW_FRAME = (0.040, 0.025)  # the windows' frames: width against the skin, depth inwards
-POST = (0.050, 0.050)  # the windscreen's centre and corner posts
-ROOF_MEMBER = (0.040, 0.040)  # the roof glazing's members
-HATCH_FRAME = (0.050, 0.030)
+# The frames' sections, (width against the glazing or skin, depth inwards), fitted to the
+# photograph.
+HEADER_BEAM = 0.035  # the header's depth inwards from the panes; its depth up them is HEADER_DEPTH
+POST = (CORNER_W, 0.050)  # the windscreen's centre and corner posts
+WINDOW_FRAME = (0.040, 0.025)  # the windscreen's sill and the side windows' frames
+LEDGE = (0.020, 0.065)  # the sill ledges: thickness, and width inboard from the wall
+ROOF_MEMBER = (0.045, 0.035)  # the arch, the rails, the hatch's sides and the roof's back member
+SPINE = (0.090, 0.030)  # the spine: a wide riveted strap
+POST_FOOT = 2.19  # the corner posts' foot, below the sill ledge, where the photograph's are bolted
+LEDGE_FRONT = 2.95  # the sill ledges' forward end, beside the panel, where the hood's cheeks meet them
+ARCH_TOWARDS = Vector((0.0, 1.90, 2.40))  # the arch's depth is towards the seats: its face carries the placards
+PLACARDS = {'hatch_left': -0.15, 'hatch_right': 0.21}  # their middles across the arch (x), as the photograph's
+# The sashes, standing open as the photograph's do: (width along the fuselage, foot z), each in
+# the side window's forward top corner, and their frames' section.
+SASH = (0.12, 2.46)
+SASH_FRAME = (0.022, 0.014)
 
 
 def clip_below(poly, z):
@@ -2857,16 +3029,19 @@ def doorway_outline(segments=6):
     return pts
 
 
-def flight_deck_skin(coll, parent):
+def flight_deck_skin(coll, parent, fast):
     """The flight deck's finished skin and glazing in coll: 'flight deck skin', the skin forward of
     the bulkhead with the bulkhead and its doorway and the forward bulkhead (FIREWALL_Y) under the
     panel, both faces seen, a millimetre inside the drawn fuselage so its lines are not hidden as
-    it fades in; 'flight deck glazing', the panes; the frames: 'flight deck window frames' (the
-    windscreen's sill and head and the side windows'), 'flight deck posts' (the windscreen's
-    centre post, the compass's, and its corner posts), 'flight deck roof frames' (the roof
-    glazing's, with its centre member, the crank's) and 'flight deck hatch frame'; and the hatch's
-    placards. The materials are copies of the flight deck's (materials.make()), faded on their own
-    (build_scene()). Returns the objects."""
+    it fades in; 'flight deck glazing', the panes; the frames (cockpit_frames()): 'flight deck
+    header', 'flight deck posts' (the windscreen's centre post, the compass's, and its corner
+    posts), 'flight deck window frames' (the windscreen's sill and the side windows' heads and aft
+    posts), 'flight deck sill ledges', 'flight deck roof frames' (the arch, the rails and the back
+    member), 'flight deck spine' (the pull ring's), 'flight deck hatch frame', and the open sashes,
+    'flight deck sashes' and their 'flight deck sash panes', and 'flight deck corner plates'; and
+    the hatch's placards on the arch.
+    The frames' rivets go to fast. The materials are copies of the flight deck's
+    (materials.make()), faded on their own (build_scene()). Returns the objects."""
     from flight_deck import FACES, materials
     from flight_deck.layout import BULKHEAD_Y, PANEL_Z
     mats = {}
@@ -2905,105 +3080,88 @@ def flight_deck_skin(coll, parent):
     thick.offset = -1.0  # inwards: the skin's normals face out
     out.append(skin)
 
-    # The panes fill the skin's glazed openings.
+    # The panes fill the skin's glazed openings, but for the side windows, which stand open: their
+    # glass is their sashes'.
     ys, grid, ats = fuselage_grid()
-    k = {y: i for i, y in enumerate(ys)}
     n = len(grid[0])
     bm = bmesh.new()
 
     def inside(i, j):
         p = grid[i][j % n]
         return p + (sum(grid[i], Vector()) / n - p).normalized() * INSIDE_DRAWN
-    for i in range(k[WINDSCREEN[1]], k[ROOF_GLAZING[0]]):
+    for i in range(len(ys) - 1):
+        if ys[i + 1] < BULKHEAD_Y or ys[i] > WINDSCREEN_SILL[0]:
+            continue
         ym = (ys[i] + ys[i + 1]) / 2
+        side = (ats[i]['sill starboard'], ats[i]['head port']) if ym < POSTS[0] else ()
         for j in range(n):
-            if skin_open(j, ym, ats[i]):
+            if skin_open(j, ym, ats[i]) and j not in side:
                 bm.faces.new([bm.verts.new(inside(a, b)) for a, b in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges)
     me = bpy.data.meshes.new('flight deck glazing')
     bm.to_mesh(me)
     bm.free()
     out.append(mesh_object('flight deck glazing', me, coll, mats['glass'], parent))
 
-    # The frames, inside the skin, their depth towards the middle of the section.
-    def point(y, name, off=0):
-        """A point of the skin's ring at y: named, or off arch points round from the top's
-        starboard corner; set in by the sheet and a little more."""
-        i, at = k[y], ats[k[y]]
-        p = grid[i][at[name] + off]
-        c = sum(grid[i], Vector()) / n
-        return p + (c - p).normalized() * (SKIN_THICK + 0.001)
-
-    def centre(y):
-        return sum(grid[k[y]], Vector()) / n
-
-    def run(y0, y1, name, off=0):
-        """Lines along the fuselage through every ring from y0 to y1 at one point of the ring."""
-        sel = [y for y in ys if min(y0, y1) <= y <= max(y0, y1)]
-        return [(point(a, name, off), point(b, name, off), (centre(a) + centre(b)) / 2) for a, b in zip(sel, sel[1:])]
-
-    def across(y, a, b, off_a=0, off_b=0):
-        """Lines round the ring at y from point a to point b."""
-        at = ats[k[y]]
-        i0, i1 = at[a] + off_a, at[b] + off_b
-        idx = list(range(i0, i1 + 1)) if i0 <= i1 else list(range(i0, n)) + list(range(0, i1 + 1))
-        pts = [grid[k[y]][j] for j in idx]
-        c = centre(y)
-        pts = [p + (c - p).normalized() * (SKIN_THICK + 0.001) for p in pts]
-        return [(p, q, c) for p, q in zip(pts, pts[1:])]
-
-    (ws, _), (wh, _), wr = WINDSCREEN_SILL, WINDSCREEN_HEAD, WINDSCREEN[0]
-    rl = ROOF_GLAZING[0]
-    mid = ARCH // 2
-    windows, posts, roof, hatch = [], [], [], []
-    for y in (ws, wh):
-        windows += across(y, 'top starboard', 'top port')  # the windscreen's sill and head members
-    posts += run(ws, wh, 'top starboard', mid)  # the centre post
-    for side, (lo, hi) in (('starboard', ('sill starboard', 'top starboard')), ('port', ('top port', 'sill port'))):
-        posts += run(ws, wh, f'top {side}')  # the corner posts
-        windows += run(wr, ws, f'sill {side}')  # the side window's sill
-        windows += run(wr, wh, f'top {side}')  # its head
-        windows += across(wr, lo, hi)  # its rear post
-        windows += across(ws, lo, hi)  # and its foot ahead, under the corner post
-    front, back = (min(ys, key=lambda y: abs(y - v)) for v in HATCH[:2])  # the rings nearest
-    edge = HATCH[2]
-    for off in (1, ARCH - 1):
-        roof += run(wh, rl, 'top starboard', off)  # the roof glazing's sides
-    roof += across(rl, 'top starboard', 'top starboard', 1, ARCH - 1)  # its back
-    roof += run(wh, rl, 'top starboard', mid)  # the centre member
-    for y in (front, back):
-        hatch += across(y, 'top starboard', 'top starboard', edge, ARCH - edge)
-    for off in (edge, ARCH - edge):
-        hatch += run(front, back, 'top starboard', off)
+    # The frames, as the photograph has them (cockpit_frames()), inside the glazing and the skin,
+    # painted grey, and riveted.
     grey = mats['grey_paint']
-    out += [members('flight deck window frames', windows, box_section(*WINDOW_FRAME), coll, grey, parent, bend=0.01),
-            members('flight deck posts', posts, box_section(*POST), coll, grey, parent, bend=0.01),
-            members('flight deck roof frames', roof, box_section(*ROOF_MEMBER), coll, grey, parent, bend=0.01),
-            members('flight deck hatch frame', hatch, box_section(*HATCH_FRAME), coll, grey, parent, bend=0.01)]
+    lines = cockpit_frames()
+    spec = [  # (object, lines, profile, bend, rivets: (offsets across, pitch) on the inner face)
+        ('flight deck header', 'header', box_section(HEADER_DEPTH, HEADER_BEAM), 0.01, ((-0.024, 0.024), RIVET_PITCH)),
+        ('flight deck posts', 'posts', box_section(*POST), 0.01, ((0.0,), RIVET_PITCH)),
+        ('flight deck window frames', 'windows', box_section(*WINDOW_FRAME), 0.01, None),
+        ('flight deck sill ledges', 'ledges', box_section(*LEDGE), 0.01, ((-0.02,), 0.08)),
+        ('flight deck roof frames', 'roof', box_section(*ROOF_MEMBER), 0.02, ((0.0,), RIVET_PITCH)),
+        ('flight deck spine', 'spine', box_section(*SPINE), 0.01, ((-0.03, 0.03), RIVET_PITCH)),
+        ('flight deck hatch frame', 'hatch', box_section(*ROOF_MEMBER), 0.05, ((0.0,), RIVET_PITCH)),
+        ('flight deck sashes', 'sashes', box_section(*SASH_FRAME), 0.004, None),
+    ]
+    for name, key, profile, bend, rivets in spec:
+        depth = profile[2][1]
+        rows = Rows(fast, [(u, depth, 0, 1) for u in rivets[0]], pitch=rivets[1], size=SMALL_RIVET) if rivets else None
+        out.append(members(name, lines[key], profile, coll, grey, parent, bend=bend, rivets=rows))
 
-    # The hatch's placards, on the underside of its front member either side of the centre, along
-    # its curve there.
+    # The plates at the corners, riveted round their edges.
+    out.append(plates('flight deck corner plates', lines['corner plates'], GUSSET, coll, grey, parent))
+    for poly in lines['corner plates']:
+        n_ = (poly[1] - poly[0]).cross(poly[2] - poly[0]).normalized()
+        if n_.dot(ARCH_TOWARDS - poly[0]) < 0:
+            n_.negate()
+        for p, q in zip(poly, poly[1:] + poly[:1]):
+            for t in (0.15, 0.38, 0.62, 0.85):
+                fast.rivet(p.lerp(q, t).lerp(sum(poly, Vector()) / 3, 0.12) + n_ * GUSSET / 2, n_, SMALL_RIVET)
+
+    # The sashes' panes, inside their frames.
+    bm = bmesh.new()
+    for quad in lines['sash panes']:
+        bm.faces.new([bm.verts.new(p) for p in quad])
+    me = bpy.data.meshes.new('flight deck sash panes')
+    bm.to_mesh(me)
+    bm.free()
+    out.append(mesh_object('flight deck sash panes', me, coll, mats['glass'], parent))
+
+    # The hatch's placards, on the arch's face towards the seats, either side of the spine, where
+    # the photograph's lettering is: each a flat plate along the arch's chord there.
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'flight_deck', 'instruments.json')) as fh:
         placards = {p['id']: p for p in json.load(fh)['placards']}
-    for pid, sign in (('hatch_left', -1), ('hatch_right', 1)):
+    for pid, x in PLACARDS.items():
         pl = placards[pid]
-        a, b = point(front, 'top starboard', edge), point(front, 'top starboard', mid)
-        a.x *= sign
-        along = Vector((b.x - a.x, 0, b.z - a.z)).normalized()
-        if along.x < 0:
-            along.negate()  # to starboard
-        down = Vector((along.z, 0, -along.x)) if along.x > 0 else Vector((-along.z, 0, along.x))
-        if down.z > 0:
-            down.negate()
-        mid_pt = (a + b) / 2 + down * (HATCH_FRAME[1] + 0.0015)
         w, h = pl['w'], pl['h']
+        a, b = (arch_point(x + d) for d in (-w / 2, w / 2))
+        along = (b - a).normalized()
+        c = (a + b) / 2
+        face = (ARCH_TOWARDS - c)
+        face = (face - along * face.dot(along)).normalized()  # the member's depth, towards the seats
+        c += face * (FRAME_INSET + ROOF_MEMBER[1] + 0.0015)
+        up = along.cross(face).normalized()  # across the face: the text's top
+        if up.y > 0:
+            up.negate()  # read from the seats, looking forward and up: the text's foot forward
         bm = bmesh.new()
         uv = bm.loops.layers.uv.new('UVMap')
-        # Read from the seats, looking forward and up: left to right to starboard, the text's
-        # foot forward.
-        fore = Vector((0, 1, 0))
-        corners = [(mid_pt + along * (u - 0.5) * w + fore * (0.5 - v) * h, (u, v))
-                   for u, v in ((0, 1), (0, 0), (1, 0), (1, 1))]
+        corners = [(c + along * (u - 0.5) * w + up * (v - 0.5) * h, (u, v))
+                   for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))]
         f = bm.faces.new([bm.verts.new(co) for co, _ in corners])
         for loop, (_, t) in zip(f.loops, corners):
             loop[uv].uv = t
@@ -3011,6 +3169,135 @@ def flight_deck_skin(coll, parent):
         bm.to_mesh(me)
         bm.free()
         out.append(mesh_object(pid, me, coll, placard_material(pid, os.path.join(FACES, f'{pid}.png'), mats), parent))
+    return out
+
+
+def arch_point(x):
+    """The point on the arch's line at x, on the skin."""
+    return Vector((x, arch_y(abs(x)), roof_profile(abs(x))))
+
+
+FRAME_INSET = SKIN_THICK + INSIDE_DRAWN + 0.001  # the frames' outer faces, inside the glazing and the skin
+
+
+def windscreen_inwards():
+    """The starboard pane's normal, inwards (aft and inboard), and the centre post's, between the
+    panes, aft."""
+    foot, head = windscreen_line('foot'), windscreen_line('head')
+    normal = (foot(1) - foot(0)).cross(head(0) - foot(0)).normalized()
+    if normal.y > 0:
+        normal.negate()
+    return normal, Vector((0, normal.y, normal.z)).normalized()
+
+
+def spine_line():
+    """The spine's underside along the roof's middle, from the header's aft face to the arch and on
+    aft, as the hatch's middle bar, to its aft edge: points on it."""
+    _, centre_in = windscreen_inwards()
+    y0 = windscreen_line('top')(0).y + centre_in.y * (HEADER_BEAM + FRAME_INSET)
+    ys = (y0, (y0 + arch_y(0)) / 2, arch_y(0), HATCH[0])
+    return [Vector((0, y, roof_z(0, y) - FRAME_INSET - SPINE[1])) for y in ys]
+
+
+def cockpit_frames():
+    """The flight deck's frames (#30) as member lines for members(), (a, b, towards) with a on the
+    member's outer face, against the glazing or the skin, and its depth towards `towards`: by
+    group, 'header', 'posts', 'windows' (the windscreen's sill, the side windows' heads and aft
+    posts), 'ledges' (the sill ledges), 'roof' (the arch, the rails and the back member), 'spine',
+    'hatch' (its sides and aft member) and 'sashes'; and as polygons, 'sash panes', the sashes'
+    glass, and 'corner plates', where the arch meets the header. The starboard side's are built and
+    mirrored."""
+    inset = FRAME_INSET
+    foot, head = windscreen_line('foot'), windscreen_line('head')
+    normal, centre_in = windscreen_inwards()
+    up0, up1 = (head(0) - foot(0)).normalized(), (head(1) - foot(1)).normalized()
+    out = {k: [] for k in ('header', 'posts', 'windows', 'ledges', 'roof', 'spine', 'hatch', 'sashes')}
+    panes = []
+
+    def mirror(p):
+        return Vector((-p.x, p.y, p.z))
+
+    def wall(y, z, deeper=0.0):
+        """A point on the starboard wall's inner face at (y, z), deeper further in."""
+        return Vector((wall_x(y, z) - inset - deeper, y, z))
+
+    def inboard(p):
+        return Vector((0, p.y, p.z))
+
+    def run(key, pts, towards):
+        """Lines along the points, each with its depth towards towards(point)."""
+        for p, q in zip(pts, pts[1:]):
+            out[key].append((p, q, towards((p + q) / 2)))
+
+    # The header: a deep beam along the panes' head, its depth up the panes' plane, from the centre
+    # post out to the corner posts.
+    a = head(0) + up0 * HEADER_DEPTH / 2 + normal * inset
+    b = head(1) + up1 * HEADER_DEPTH / 2 + normal * inset
+    run('header', [a, b], lambda p: p + normal)
+    # The centre post, at the panes' crease, carrying the compass, and the corner posts on the
+    # walls, from their foot below the sill ledge up into the header.
+    run('posts', [foot(0) + centre_in * inset, head(0) + centre_in * inset], lambda p: p + centre_in)
+    zs = (POST_FOOT, (SIDE_WINDOW[1] + CORNER_Z[1]) / 2, CORNER_Z[1] + HEADER_DEPTH / 2)
+    run('posts', [wall(CORNER_Y, z) for z in zs], inboard)
+    # The windscreen's sill along the nose deck and its head under the header, the side windows'
+    # heads and aft posts.
+    run('windows', [foot(0) + up0 * WINDOW_FRAME[0] / 2 + normal * inset,
+                    foot(1) + up1 * WINDOW_FRAME[0] / 2 + normal * inset], lambda p: p + normal)
+    run('windows', [head(0) - up0 * WINDOW_FRAME[0] / 4 + normal * (inset + HEADER_BEAM / 2),
+                    head(1) - up1 * WINDOW_FRAME[0] / 4 + normal * (inset + HEADER_BEAM / 2)], lambda p: p + normal)
+    aft = SIDE_WINDOW[0]
+    run('windows', [wall(y, SIDE_WINDOW[2]) for y in (POSTS[0], (POSTS[0] + aft) / 2, aft)], inboard)
+    run('windows', [wall(aft, z) for z in (SIDE_WINDOW[1], SIDE_WINDOW[2])], inboard)
+    # The sill ledge: flat, along the wall at the side windows' sill, its top level with it, from
+    # the windows' aft end forward past the corner post to the panel's side.
+    z = SIDE_WINDOW[1] - LEDGE[0] / 2
+    run('ledges', [wall(y, z) for y in (aft, 2.20, POSTS[0], POSTS[1], 2.75, LEDGE_FRONT)], inboard)
+    # The roof: the arch, from the header at one corner post over to the other, its depth towards
+    # the seats; the rails along the side windows' head from the corner posts aft; and the member
+    # across at the wing's leading edge, where the glazing ends.
+    xs = [-0.70 + 1.40 * k / 14 for k in range(15)]
+    arch = [arch_point(x) for x in xs]
+    arch = [p + (ARCH_TOWARDS - p).normalized() * inset for p in arch]
+    run('roof', arch, lambda p: ARCH_TOWARDS)
+    roof_in = lambda p: Vector((0, p.y, 2.3))  # noqa: E731  down and in, from the roof
+    for sign in (1, -1):
+        rail = [Vector((sign * RAIL[0], y, RAIL[1] - inset)) for y in (arch_y(RAIL[0]), 2.30, WING_LE)]
+        run('roof', rail, roof_in)
+    back = [Vector((x, WING_LE, roof_profile(abs(x)) - inset)) for x in xs[1:-1]]
+    run('roof', back, roof_in)
+    # The plates where the arch comes down to the header and the rail at each corner post, filling
+    # the triangular panes' outer points, as the photograph's.
+    top = windscreen_line('top')
+    corner = [top(0.72), top(1.0), arch_point(0.56)]
+    centre = sum(corner, Vector()) / 3
+    inward = (ARCH_TOWARDS - centre).normalized()
+    plates_ = [[p + inward * (inset + GUSSET / 2) for p in corner]]
+    out['corner plates'] = plates_ + [[mirror(p) for p in reversed(poly)] for poly in plates_]
+    # The spine along the roof's middle, from the header's aft face to the arch, and on aft as the
+    # hatch's middle bar to its aft edge.
+    run('spine', [p + Vector((0, 0, SPINE[1])) for p in spine_line()], roof_in)
+    # The hatch: its sides, running aft from the arch, and its aft member across, the corners
+    # rounded as the photograph's panes are.
+    hx = HATCH[1]
+    hatch = [Vector((hx, y, roof_profile(hx) - inset)) for y in (arch_y(hx), HATCH[0])]
+    hatch += [Vector((x, HATCH[0], roof_profile(abs(x)) - inset)) for x in (hx * 0.5, 0.0, -hx * 0.5)]
+    hatch += [Vector((-hx, y, roof_profile(hx) - inset)) for y in (HATCH[0], arch_y(hx))]
+    run('hatch', hatch, roof_in)
+    # The sashes, open (as the photograph's stand): a narrow grey frame in the window's forward
+    # top corner, inside its frames, and its pane.
+    deeper = WINDOW_FRAME[1] + 0.004
+    y1, y0_ = POSTS[0] - 0.004, POSTS[0] - 0.004 - SASH[0]
+    z0, z1 = SASH[1], SIDE_WINDOW[2] - WINDOW_FRAME[0] / 2
+    sash = [wall(y1, z0, deeper), wall(y0_, z0, deeper), wall(y0_, z1, deeper), wall(y1, z1, deeper)]
+    for p, q in zip(sash, sash[1:] + sash[:1]):
+        out['sashes'].append((p, q, inboard((p + q) / 2)))
+    d = SASH_FRAME[0] / 2
+    panes.append([wall(y1 - d, z0 + d, deeper + SASH_FRAME[1] / 2), wall(y0_ + d, z0 + d, deeper + SASH_FRAME[1] / 2),
+                  wall(y0_ + d, z1 - d, deeper + SASH_FRAME[1] / 2), wall(y1 - d, z1 - d, deeper + SASH_FRAME[1] / 2)])
+
+    for key in ('header', 'posts', 'windows', 'ledges', 'sashes'):
+        out[key] += [tuple(mirror(Vector(q)) for q in line) for line in out[key]]
+    out['sash panes'] = panes + [[mirror(p) for p in reversed(quad)] for quad in panes]
     return out
 
 
@@ -3155,7 +3442,7 @@ def build_aircraft(deck_parts=None, split=True):
     import flight_deck  # here, not at the top: its modules import from this one
     deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners())
     flight_deck.build(deck, deck_parts)
-    finished = flight_deck_skin(collection('flight deck skin', coll), att) if split else []
+    finished = flight_deck_skin(collection('flight deck skin', coll), att, deck.fast) if split else []
     deck_fasteners(deck.fast, collection('flight deck fasteners', groups['systems']),
                    list(groups['systems'].all_objects) + finished, att)
     # The flight deck is lit through its glazing by the scene's light, which alone leaves it dim

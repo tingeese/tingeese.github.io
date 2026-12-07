@@ -13,7 +13,9 @@ others' from the plane they stand in). Positions in the photograph below are pix
 from mathutils import Vector
 
 import aircraft
-from aircraft import FRAME_STEP, WINDSCREEN_HEAD, WINDSCREEN_SILL, frame_ys
+from aircraft import (CORNER_Y, CORNER_Z, FRAME_INSET, FRAME_STEP, HEADER_BEAM, HEADER_DEPTH, LEDGE, LEDGE_FRONT,
+                      POST, POST_FOOT, POSTS, SKIN_THICK, SPINE as _SPINE, WINDSCREEN_HEAD, WINDSCREEN_SILL, arch_y,
+                      frame_ys, roof_z, spine_line, wall_x, windscreen_inwards, windscreen_line)
 
 # The floor's top: on the floor beam under the wheels (frame 2.75, its top at 1.492), with the
 # plates on it. It is level from the bulkhead to under the panel, where the fuselage's bottom
@@ -71,33 +73,86 @@ SEAT = [(-0.39, 2.41, 1.96, 1.83, 2.25), (0.39, 2.41, 1.96, 1.83, 2.25)]
 # column, under the panel.
 PEDALS = (((-0.48, -0.20), (0.20, 0.48)), 2.91, 1.67)
 
-# The windscreen's sill on the centreline, (y, z): the top of the hood, where the front panes
-# start, at y 630 in the photograph, about at the eye's height. The panes rise to the roof at
-# WINDSCREEN_HEAD, at y 415 in the photograph. Both are the fuselage's (aircraft.py), which is
-# shaped to them; the windscreen's corners are aircraft.WINDSCREEN_V aft of its centre post.
+# The windscreen's sill on the centreline, (y, z): the foot of the centre post, where the nose
+# deck meets the panes, about at the eye's height. The centre post rises nearly upright to the
+# header at WINDSCREEN_HEAD. Both are the fuselage's (aircraft.py), which is shaped to them; the
+# panes run back in a deep V from the centre post to the corner posts (CORNER_POST), and outboard
+# of them the nose deck runs back along the walls at the panes' foot, over the panel's ends.
 SILL = WINDSCREEN_SILL
 
-# The side windows: (y of the rear post, z of the sill), the fuselage's (aircraft.SIDE_WINDOW).
-# Their rear posts are at x 250 and 1750 in the photograph, and their sills at y 890.
-SIDE_WINDOW = aircraft.SIDE_WINDOW
+# The side windows: (y of their forward edge, at the corner posts' aft face, z of their sill).
+# Aft of the corner posts they run back out of camera C's view to aircraft.SIDE_WINDOW[0].
+SIDE_WINDOW = (POSTS[0], aircraft.SIDE_WINDOW[1])
 
-# The stabilizer's handwheel, its centre: overhead on the roof's centreline, hung below the roof
-# glazing's centre member (aircraft.py), at x 1013, y 268 in the photograph. The photograph's roof
-# is higher above the eye than this fuselage's, so the wheel is on the same line of sight but
-# nearer; at 0.22 m across it looked half as large again as the photograph's, so it is 0.18 m,
-# which matches the photograph's at C, laid over it.
+# The left (port) corner post: its centre line, from its foot below the sill ledge, where the
+# photograph's is bolted (x 178, y 612 in a 1280 x 888 copy of the photograph cropped to camera C's
+# frame), to the header's underside (x 151, y 240), upright on the wall; and its section, (along
+# the fuselage, inwards). The starboard post is its mirror.
+CORNER_POST = (Vector((-(wall_x(CORNER_Y, POST_FOOT) - FRAME_INSET - POST[1] / 2), CORNER_Y, POST_FOOT)),
+               Vector((-(wall_x(CORNER_Y, CORNER_Z[1]) - FRAME_INSET - POST[1] / 2), CORNER_Y, CORNER_Z[1])),
+               POST)
+
+# The header beam, on the centreline: (y of its aft face, z of its underside, its depth up the
+# panes). From there it runs out and back in a V along the panes' head to the corner posts' tops
+# (CORNER_POST[1]); in the photograph its underside is at y 260 on the centreline and y 244 at the
+# corner posts.
+_head, (_, _centre_in) = windscreen_line('head')(0), windscreen_inwards()
+HEADER = (_head.y + _centre_in.y * (FRAME_INSET + HEADER_BEAM), _head.z + _centre_in.z * FRAME_INSET, HEADER_DEPTH)
+
+# The roof's centre spine: (start, end), its underside on the centreline, from the header's aft
+# face aft along the roof to the arch, where the hatch begins; and its width across. The pull ring
+# hangs from it just behind the header, and its cable runs aft under it to HATCH_LATCH.
+SPINE = (spine_line()[0], spine_line()[2], _SPINE[0])
+
+# Where the pull ring's cable ends: the hatch's latch, under the spine just forward of the arch,
+# whose face towards the seats carries the hatch's placards.
+_y = arch_y(0) + 0.03
+HATCH_LATCH = Vector((0.0, _y, roof_z(0, _y) - FRAME_INSET - _SPINE[1]))
+
+# The sill ledge along each wall: (z of its top, (x, y) of its inboard edge at the left corner
+# post). It runs from the side window's aft end forward past the corner post to LEDGE_FRONT, beside
+# the panel, LEDGE[1] wide inboard from the wall.
+SILL_LEDGE = (aircraft.SIDE_WINDOW[1],
+              (-(wall_x(CORNER_Y, aircraft.SIDE_WINDOW[1]) - FRAME_INSET - LEDGE[1]), CORNER_Y))
+
+# What the panel's hood cheeks must meet, on the port side (starboard is the mirror): the wall's
+# inner surface along the top of the side, where the nose deck meets it, and along the sill
+# ledge's top, from the windscreen's sill aft to the wheels' plane, as points (x, y, z) at the same
+# ys; and the sill ledge's front end, the point of its top at the wall's inner surface.
+_cheek_ys = (WINDSCREEN_SILL[0], 3.30, 3.15, PANEL_Y, 2.85, WHEEL_C.y)
+
+
+def _inner(y, z):
+    return Vector((-(wall_x(y, z) - aircraft.INSIDE_DRAWN - SKIN_THICK), y, z))
+
+
+def _top_of_side(y):
+    pts, at = aircraft.fuselage_section(y)
+    return pts[at['head starboard']][1]
+
+
+CHEEK = ([_inner(y, _top_of_side(y)) for y in _cheek_ys],
+         [_inner(y, aircraft.SIDE_WINDOW[1]) for y in _cheek_ys],
+         _inner(LEDGE_FRONT, aircraft.SIDE_WINDOW[1]))
+
+# The stabilizer's handwheel, its centre, where the overhead crank was before Robert's review of
+# the stills (2026-12-07): read by overhead.py until it moves the crank to the bulkhead over the
+# entrance (plan, "The flight deck (#30)"), which brings a constant of its own.
 CRANK_C = Vector((0.0, 2.69, 2.92))
 CRANK_D = 0.18
 
-# The compass, on the windscreen's centre post, at x 1007, y 485 in the photograph: hung on the
-# post's inner face, its centre COMPASS_OFF aft of the post's line through the panes.
-COMPASS_OFF = 0.10
-COMPASS_C = Vector((0.0, WINDSCREEN_SILL[0] - (WINDSCREEN_SILL[0] - WINDSCREEN_HEAD[0]) * (2.78 - WINDSCREEN_SILL[1])
-                    / (WINDSCREEN_HEAD[1] - WINDSCREEN_SILL[1]) - COMPASS_OFF, 2.78))
+# The compass, on the windscreen's centre post, at x 640, y 298 in the 1280 x 888 copy of the
+# photograph: hung on the post's aft face, its centre COMPASS_OFF aft of it, where the housing
+# clears the panes closing in on the post.
+COMPASS_OFF = 0.08
+_z = 2.80
+_post = windscreen_line('foot')(0).lerp(windscreen_line('head')(0),
+                                       (_z - WINDSCREEN_SILL[1]) / (WINDSCREEN_HEAD[1] - WINDSCREEN_SILL[1]))
+COMPASS_C = Vector((0.0, _post.y + _centre_in.y * (FRAME_INSET + POST[1] + COMPASS_OFF), _z))
 
 # The pen, its middle: on the port wall beside the pilot, just under the side window's sill, its
-# forward end pushed in behind the window's rear post (SIDE_WINDOW): x 155 to 210, y 975 to 995 in
-# the photograph.
+# forward end pushed in behind the side window's forward post, the corner post (SIDE_WINDOW): x 155
+# to 210, y 975 to 995 in the photograph.
 PEN = Vector((-0.70, 2.40, 2.20))
 
 # Camera C: on the centreline, just behind and above the seat backs, about where a seated pilot's
