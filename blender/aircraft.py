@@ -65,11 +65,17 @@ import math
 import os
 import random
 import sys
+from types import SimpleNamespace
 
 import bpy
 import bmesh
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Quaternion, Vector
+
+# The flight deck's modules (blender/flight_deck/, #30) are a package beside this script, and import
+# their helpers from it as `aircraft`.
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # --- Frame format (design/implementation-plan.md) -------------------------------------------------
 
@@ -412,7 +418,8 @@ def line_layers(sc, mode):
             return lc
         return next((hit for c in lc.children if (hit := find(c, name))), None)
 
-    find(lines.layer_collection, 'fasteners').exclude = True
+    for name in ('fasteners', 'flight deck fasteners'):
+        find(lines.layer_collection, name).exclude = True
     sc.use_nodes = True
     nt = sc.node_tree
     nt.nodes.clear()
@@ -1508,10 +1515,10 @@ def _prototype(nt, kind):
 FASTENER_TURN = math.radians(360)  # each fastener is turned at random about its axis, up to this
 
 
-def fastener_objects(fast, coll, materials, parent):
-    """Each kind of fastener as one object: a mesh of points with each one's turn and size,
-    whose geometry nodes put an instance of the kind's prototype at each, so the hundreds of
-    thousands of them cost little to build and render."""
+def fastener_objects(fast, coll, materials, parent, prefix='structure'):
+    """Each kind of fastener as one object, named prefix_kind: a mesh of points with each one's
+    turn and size, whose geometry nodes put an instance of the kind's prototype at each, so the
+    hundreds of thousands of them cost little to build and render."""
     out = []
     for kind, places in fast.kinds.items():
         if not places:
@@ -1527,7 +1534,7 @@ def fastener_objects(fast, coll, materials, parent):
         me.attributes.new('turn', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', turns)
         me.attributes.new('size', 'FLOAT', 'POINT').data.foreach_set('value', sizes)
         mat = materials[kind]
-        o = mesh_object(f'structure_{kind}', me, coll, mat, parent)
+        o = mesh_object(f'{prefix}_{kind}', me, coll, mat, parent)
         nt = bpy.data.node_groups.new(f'{kind} instances', 'GeometryNodeTree')
         nt.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
         nt.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
@@ -2177,6 +2184,57 @@ def tail_mounting(coll, mat, parent):
 
 
 PULLEY_R = 0.045  # a control-cable pulley's radius
+PULLEY_DROP = 0.065  # a deck pulley's centre below the beam's underside
+AILERON_DROP = 0.07  # an aileron pulley's centre below the spar's lower chord
+CORNER_REACH = 0.075  # a corner pulley's centre ahead of the frame's forward face
+FLOOR_FAIRLEAD = 0.22  # a cabin floor fairlead's width
+
+
+def cable_route_points():
+    """Where the control cables run (#66), for the brackets that carry them and for the cables
+    themselves (#30). They run aft from the flight deck under the floor, through a fairlead in each
+    of the cabin's floor beams, and turn up and out to the fuselage's sides behind the cabin; the
+    ailerons' cables rise to the front spar and turn outboard along the wing, through a fairlead in
+    every rib.
+
+    Returns {'deck_pulleys', 'corner_pulleys', 'aileron_pulleys'}: lists of (centre, axis), each
+    pulley's centre and the axis it turns on; and {'floor_fairleads', 'rib_fairleads'}: lists of
+    the points where the cables pass through the fairleads' blocks. In the level airframe's frame."""
+    up, ahead, across = Vector((0, 0, 1)), Vector((0, 1, 0)), Vector((1, 0, 0))
+    out = {'deck_pulleys': [], 'floor_fairleads': [], 'corner_pulleys': [], 'aileron_pulleys': [], 'rib_fairleads': []}
+    ys = frame_ys()
+    for y in (y for y in ys if -4.0 < y < 2.9):
+        ring, at = inset_ring(y, frame_gap(y))
+        zb = ring[at['floor port']].z + 0.13  # the beam's line (fuselage_structure)
+        if y < 2.0:  # in the cabin: a fairlead each side of the middle, on the beam's aft face
+            for x in (-0.16, 0.16):
+                out['floor_fairleads'].append(Vector((x, y - 0.0225 - 0.006, zb)))
+        else:  # under the flight deck: the pulleys where the cables turn aft from the controls
+            for x in (-0.22, -0.08, 0.08, 0.22):
+                out['deck_pulleys'].append((Vector((x, y, zb - 0.045 - PULLEY_DROP)), across.copy()))
+    # Behind the cabin, the turning pulleys at the floor's corners, on the frame's forward face.
+    y = max(v for v in ys if v < -4.2)
+    ring, at = inset_ring(y, frame_gap(y))
+    for name in ('floor port', 'floor starboard'):
+        corner = ring[at[name]]
+        x = corner.x - math.copysign(0.14, corner.x)
+        for dz in (0.08, 0.20):
+            out['corner_pulleys'].append((Vector((x, y + 0.0225 + CORNER_REACH, corner.z + dz)), up.copy()))
+    # The ailerons': a pulley each side under the front spar's lower chord, over the cabin, and
+    # a fairlead on the lower cap of every rib out to the ailerons.
+    y_s = WING_LE - SPARS[0] * WING_CHORD
+    for x in (-0.30, 0.30):
+        under = wing_point(x, SPARS[0], 'lower') + up * SKIN_GAP  # the chord's lower face
+        out['aileron_pulleys'].append((Vector((x, y_s, under.z - AILERON_DROP)), ahead.copy()))
+    half = SPAN / 2 - TIP_ROUND
+    n = max(2, round(2 * half / SPAR_BAY))
+    for i in range(n + 1):
+        x = -half + 2 * half * i / n
+        if not 1.5 < abs(x) < 10.5:
+            continue
+        cap = wing_point(x, 0.71, 'lower') + up * (SKIN_GAP + SPAR_CHORD / 2)  # the rib's lower cap (wing_structure)
+        out['rib_fairleads'].append(cap + up * (RIB_CAP[1] / 2 + 0.02))
+    return out
 
 
 def brackets(coll, mat, fibre, fast, parent):
@@ -2184,7 +2242,7 @@ def brackets(coll, mat, fibre, fast, parent):
     pulleys and fairleads. The cables themselves are the controls', built at C with them (#30):
     at B the airframe stands as it left the jig, brackets on and nothing run through them."""
     cheeks, leaves, pins, wheels, blocks, bars = [], [], [], [], [], []
-    up, ahead, across = Vector((0, 0, 1)), Vector((0, 1, 0)), Vector((1, 0, 0))
+    up, ahead = Vector((0, 0, 1)), Vector((0, 1, 0))
 
     def pulley(c, axis, base_at, into, grip):
         """A pulley turning on axis at c, between two cheeks reaching to a base plate on a
@@ -2224,50 +2282,23 @@ def brackets(coll, mat, fibre, fast, parent):
     bars.append((p, knob))  # the latch's spindle, and its handle reaching across the door
     bars.append((knob, knob + ahead * 0.13))
 
-    # The control cables run aft from the flight deck under the floor, through a fairlead in each
-    # of the cabin's floor beams, and turn up and out to the fuselage's sides behind the cabin;
-    # the ailerons' cables rise to the front spar and turn outboard along the wing, through a
-    # fairlead in every rib. Fairleads are blocks of fibre, bolted on.
-    ys = frame_ys()
-    floor_ys = [y for y in ys if -4.0 < y < 2.9]
-    for y in floor_ys:
-        ring, at = inset_ring(y, frame_gap(y))
-        zb = ring[at['floor port']].z + 0.13  # the beam's line (fuselage_structure)
-        if y < 2.0:  # in the cabin: a fairlead each side of the middle, on the beam's aft face
-            for x0, x1 in ((-0.27, -0.05), (0.05, 0.27)):
-                face = y - 0.0225 - 0.006
-                blocks.append([Vector((x0, face, zb - 0.018)), Vector((x1, face, zb - 0.018)),
-                               Vector((x1, face, zb + 0.018)), Vector((x0, face, zb + 0.018))])
-                for x in (x0 + 0.02, x1 - 0.02):
-                    fast.bolt(Vector((x, face - 0.006, zb)), ahead, 0.057)
-        else:  # under the flight deck: the pulleys where the cables turn aft from the controls
-            for x in (-0.22, -0.08, 0.08, 0.22):
-                c = Vector((x, y, zb - 0.045 - 0.065))
-                pulley(c, across, Vector((x, y, zb - 0.045)), up, 0.090)
-    # Behind the cabin, the turning pulleys at the floor's corners, on the frame's forward face.
-    y = max(v for v in ys if v < -4.2)
-    ring, at = inset_ring(y, frame_gap(y))
-    for name in ('floor port', 'floor starboard'):
-        corner = ring[at[name]]
-        x = corner.x - math.copysign(0.14, corner.x)
-        for dz in (0.08, 0.20):
-            c = Vector((x, y + 0.0225 + 0.075, corner.z + dz))
-            pulley(c, up, Vector((x, y + 0.0225, corner.z + dz)), -ahead, FRAME_BOX[0])
-    # The ailerons': a pulley each side under the front spar's lower chord, over the cabin, and
-    # a fairlead on the lower cap of every rib out to the ailerons.
-    y_s = WING_LE - SPARS[0] * WING_CHORD
-    for x in (-0.30, 0.30):
-        under = wing_point(x, SPARS[0], 'lower') + up * SKIN_GAP  # the chord's lower face
-        c = Vector((x, y_s, under.z - 0.07))
-        pulley(c, ahead, Vector((x, y_s, under.z)), up, SPAR_CHORD)
-    half = SPAN / 2 - TIP_ROUND
-    n = max(2, round(2 * half / SPAR_BAY))
-    for i in range(n + 1):
-        x = -half + 2 * half * i / n
-        if not 1.5 < abs(x) < 10.5:
-            continue
-        cap = wing_point(x, 0.71, 'lower') + up * (SKIN_GAP + SPAR_CHORD / 2)  # the rib's lower cap (wing_structure)
-        foot = cap + up * (RIB_CAP[1] / 2)
+    # The control cables' pulleys and fairleads (cable_route_points()). Fairleads are blocks of
+    # fibre, bolted on.
+    route = cable_route_points()
+    for c, axis in route['deck_pulleys']:  # hung from the beam's underside
+        pulley(c, axis, c + up * PULLEY_DROP, up, 0.090)
+    for p in route['floor_fairleads']:  # on the beam's aft face
+        x0, x1 = p.x - FLOOR_FAIRLEAD / 2, p.x + FLOOR_FAIRLEAD / 2
+        blocks.append([Vector((x0, p.y, p.z - 0.018)), Vector((x1, p.y, p.z - 0.018)),
+                       Vector((x1, p.y, p.z + 0.018)), Vector((x0, p.y, p.z + 0.018))])
+        for x in (x0 + 0.02, x1 - 0.02):
+            fast.bolt(Vector((x, p.y - 0.006, p.z)), ahead, 0.057)
+    for c, axis in route['corner_pulleys']:  # on the frame's forward face
+        pulley(c, axis, c - ahead * CORNER_REACH, -ahead, FRAME_BOX[0])
+    for c, axis in route['aileron_pulleys']:  # under the spar's lower chord
+        pulley(c, axis, c + up * AILERON_DROP, up, SPAR_CHORD)
+    for p in route['rib_fairleads']:  # standing on the rib's lower cap
+        foot = p - up * 0.02
         blocks.append([foot + ahead * a + up * b for a, b in ((-0.035, 0), (0.035, 0), (0.035, 0.04), (-0.035, 0.04))])
         for a in (-0.02, 0.02):
             fast.bolt(foot + ahead * a + up * 0.04, -up, 0.04 + RIB_CAP[1])
@@ -2468,16 +2499,16 @@ def structure_lights(structure):
         o.light_linking.receiver_collection = structure
 
 
-def build_aircraft():
+def build_aircraft(deck_parts=None):
     """The aircraft, its parts sorted into build groups (BUILD): each group's collection holds the
-    parts built at its stop, and LINES[group] the parts drawn in lines until then."""
+    parts built at its stop, and LINES[group] the parts drawn in lines until then. deck_parts limits
+    the flight deck to those of its components, for its preview; None builds them all."""
     coll = collection('aircraft')
     groups = {g: collection(g, coll) for g in BUILD}
     drawn = collection('lines')
     lines = {g: collection(f'{g} lines', drawn) for g in BUILD}
     metal = outside_only(material('aluminium', (0.62, 0.64, 0.66)))
     dark = material('interior', (0.16, 0.17, 0.18))
-    black = material('panel', (0.03, 0.03, 0.03))
     tyre = material('tyre', (0.05, 0.05, 0.05))
     mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
     blade = blade_material()
@@ -2571,27 +2602,12 @@ def build_aircraft():
     tail_z = WHEEL_R + (-tail_y * math.sin(PITCH) + 0) / math.cos(PITCH)
     part(cylinder('tailwheel', 0.2, 0.12, skin, tyre, att, axis='X'), 'skin').location = (0, tail_y, tail_z + 0.2)
 
-    # Flight deck: panel, seats and control wheels; camera C looks at the panel.
-    sys_coll = groups['systems']
-    part(box('panel', (1.2, 0.12, 0.5), (0, 2.95, 2.15), sys_coll, black, att), 'systems')
-    part(box('floor', (1.5, 2.0, 0.08), (0, 2.1, 1.42), sys_coll, dark, att), 'systems')
-    for side in (-1, 1):
-        n = 'left' if side < 0 else 'right'
-        part(box(f'seat_{n}', (0.5, 0.5, 0.9), (side * 0.4, 1.7, 1.91), sys_coll, dark, att), 'systems')
-        wheel = bpy.data.objects.new(f'control_wheel_{n}', bpy.data.meshes.new(f'control_wheel_{n}'))
-        bm = bmesh.new()
-        bmesh.ops.create_circle(bm, segments=24, radius=0.17)
-        bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
-        bm.to_mesh(wheel.data)
-        bm.free()
-        sys_coll.objects.link(wheel)
-        part(wheel, 'systems')
-        wheel.parent = att
-        wheel.location = (side * 0.4, 2.6, 2.2)
-        wheel.data.materials.append(dark)
-        wheel.modifiers.new('tube', 'SKIN')
-        for v in wheel.data.skin_vertices[0].data:
-            v.radius = (0.025, 0.025)
+    # The flight deck (#30): its components, from blender/flight_deck/, built at C. Its screws and
+    # bolts are fasteners of its own, built at C with it, not with the structure at B.
+    import flight_deck  # here, not at the top: its modules import from this one
+    deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners())
+    flight_deck.build(deck, deck_parts)
+    fastener_objects(deck.fast, collection('flight deck fasteners', groups['systems']), finishes, att, 'flight_deck')
 
     # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34): below the
     # windows, on the skin. Each is a sheet just off the side, facing out to port, so it is clear
@@ -2701,9 +2717,9 @@ def stops_shots(att_m, aircraft_pts):
                                     ortho=span / 0.625)
     # B: from the port side, nose left, length two-thirds of the frame width.
     shots['structure'] = Shot.looking(centre + Vector((-ORTHO_DISTANCE, 0, 0)), centre, ortho=length / (2 / 3))
-    # C: inside the flight deck on the centreline, facing the panel.
-    eye, panel = L((0, 1.45, 2.85)), L((0, 2.95, 2.25))
-    shots['systems'] = Shot.looking(eye, panel, lens=lens_to_fit(eye, panel, 1.4, 0.70))
+    # C: in the flight deck, where the reference photograph was taken from (#30).
+    from flight_deck.layout import EYE_C, LENS_C, LOOK_C  # here, not at the top: it imports from this module
+    shots['systems'] = Shot.looking(L(EYE_C), L(LOOK_C), lens=LENS_C)
     # D: off the port side, a little forward, facing the forward fuselage.
     target = L((-0.86, 1.5, 2.2))
     pos = L((-9.0, 3.4, 2.6))
@@ -2788,11 +2804,14 @@ def key_visible(objs, frame, visible):
         o.keyframe_insert('hide_viewport', frame=frame)
 
 
-def main():
-    a = args()
-    sc = reset(a.width, a.samples)
-    coll, root, att, engines, build_groups, lines, owners = build_aircraft()
-    styles = line_styles(sc, line_layers(sc, a.lines), lines)
+def build_scene(width, samples, lines_mode='composite', deck_parts=None):
+    """The whole scene: the aircraft, its surroundings, the lines, every stop's camera and the
+    timeline of stills, moves and loops, animated. Returns what main() and the flight deck's
+    preview (flight_deck/preview.py) need. deck_parts limits the flight deck to those of its
+    components (flight_deck.PARTS), for the preview; None builds them all."""
+    sc = reset(width, samples)
+    coll, root, att, engines, build_groups, lines, owners = build_aircraft(deck_parts)
+    styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
     groups = build_surroundings()
     bpy.context.view_layer.update()
@@ -2808,7 +2827,8 @@ def main():
     subjects = {
         'drawing': ('the whole aircraft', aircraft_objs),
         'structure': ('the whole aircraft', aircraft_objs),
-        'systems': ('the instrument panel', [obj['panel']]),
+        # The preview may build the flight deck without its panel.
+        'systems': ('the instrument panel', [obj['panel']] if 'panel' in obj else []),
         'skin': ('the lettering and the nose art', [obj['lettering'], obj['nose_art']]),
         'engines': ('the three engines and propeller discs', eng_objs),
         'complete': ('the whole aircraft', aircraft_objs),
@@ -3112,6 +3132,17 @@ def main():
         cam_data.keyframe_insert('clip_start', frame=f)
         cam_data.keyframe_insert('clip_end', frame=f)
 
+    return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,
+                           moves=move_ranges, loops=loop_ranges, subjects=subject_pts)
+
+
+def main():
+    a = args()
+    scene = build_scene(a.width, a.samples, a.lines)
+    sc, cam, stop_frame, subject_pts = scene.sc, scene.cam, scene.stop_frame, scene.subjects
+    move_ranges, loop_ranges = scene.moves, scene.loops
+    fr = {m['name']: m for m in move_ranges}
+
     # Check each stop's subject against the safe box, in frame coordinates.
     sx0, sx1 = (1 - SAFE[0]) / 2, (1 + SAFE[0]) / 2
     sy0, sy1 = (1 - SAFE[1]) / 2, (1 + SAFE[1]) / 2
@@ -3225,4 +3256,5 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
 
 
 if __name__ == '__main__':
+    sys.modules.setdefault('aircraft', sys.modules['__main__'])  # flight_deck's modules import from it
     main()
