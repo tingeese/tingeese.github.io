@@ -251,7 +251,8 @@ def throttles(deck):
     mats = [deck.mats['steel'], deck.mats['black_paint'], deck.mats['grey_paint']]
     y = Q_SHOULDER[0] + 0.07
     z = Q_TOP
-    for x, lean, length in ((-0.04, -0.20, 0.150), (0.0, 0.0, 0.180), (0.04, 0.20, 0.150)):
+    # Short levers, so the balls stand at the panel's foot, as in the photograph.
+    for x, lean, length in ((-0.04, -0.20, 0.075), (0.0, 0.0, 0.090), (0.04, 0.20, 0.075)):
         base = Vector((x, y, z))
         d = Vector((lean, -0.14, 1.0)).normalized()
         tip = base + d * length
@@ -261,7 +262,7 @@ def throttles(deck):
              (x, y, z), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), 0.0, 0.0006, 1)
         m.revolve([(0.011, 0.0), (0.011, 0.006), (0.006, 0.010)], base, (0, 0, 1), 0, segments=20)
         m.tube(base - d * 0.004, tip, 0.0035, 0, segments=16)
-        ball(m, tip + d * 0.012, 0.0165, 1)
+        ball(m, tip + d * 0.016, 0.02, 1)
     # black slot strips lie on the top, so they are a separate material slot
     m.bm.faces.ensure_lookup_table()
     o = object_of(m, 'throttles', deck, [deck.mats['steel'], deck.mats['black_paint']])
@@ -276,9 +277,10 @@ def throttle_placard(deck):
     screws_on(deck, mid + nrm * 0.0008, Vector((1, 0, 0)), d, nrm, 0.036, 0.020)
 
 
-# The switch box's face: tilted back to face the pilot.
+# The switch box's face: tilted back to face the pilot, standing proud of the body's sloping aft
+# face and overlapping the quadrant's foot, as in the photograph.
 BOX_TILT = math.radians(35)
-BOX_C = Vector((0.0, 2.745, 1.915))
+BOX_C = Vector((0.0, 2.72, 1.93))
 BOX_U = Vector((1, 0, 0))
 BOX_V = Vector((0, math.sin(BOX_TILT), math.cos(BOX_TILT)))
 BOX_N = Vector((0, -math.cos(BOX_TILT), math.sin(BOX_TILT)))

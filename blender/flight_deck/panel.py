@@ -43,7 +43,7 @@ TOP_X = 0.29
 R_FOOT, R_SHOULDER, R_CENTRE, R_TOP, R_FILLET = 0.012, 0.035, 0.04, 0.06, 0.015
 
 # The fuel-pressure gauges' board, (u0, u1, v0, v1) in PANEL_UV's terms, behind the left wheel.
-LOWER = (-0.512, -0.062, -0.29, -0.032)
+LOWER = (-0.560, -0.062, -0.29, -0.032)
 SHEET_FOOT = 0.30  # the grey sheet reaches this far below PANEL_Z
 HOOD_LIP = 0.02  # the hood's aft edge, this far above the centre section's top
 

@@ -21,9 +21,9 @@
     {"id": "oil_temp_1", "kind": "oil_temperature", "d": 0.071, "u": 0.29, "v": 0.236, "legend": "OIL TEMP. C", "range": [0, 120], "where": "panel"},
     {"id": "oil_temp_2", "kind": "oil_temperature", "d": 0.071, "u": 0.43, "v": 0.236, "legend": "OIL TEMP. C", "range": [0, 120], "where": "panel"},
     {"id": "oil_temp_3", "kind": "oil_temperature", "d": 0.071, "u": 0.572, "v": 0.236, "legend": "OIL TEMP. C", "range": [0, 120], "where": "panel"},
-    {"id": "fuel_press_1", "kind": "fuel_pressure", "d": 0.066, "u": -0.414, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 1", "range": [0, 10], "where": "panel"},
-    {"id": "fuel_press_2", "kind": "fuel_pressure", "d": 0.066, "u": -0.286, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 2", "range": [0, 10], "where": "panel"},
-    {"id": "fuel_press_3", "kind": "fuel_pressure", "d": 0.066, "u": -0.155, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 3", "range": [0, 10], "where": "panel"},
+    {"id": "fuel_press_1", "kind": "fuel_pressure", "d": 0.066, "u": -0.470, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 1", "range": [0, 10], "where": "panel"},
+    {"id": "fuel_press_2", "kind": "fuel_pressure", "d": 0.066, "u": -0.345, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 2", "range": [0, 10], "where": "panel"},
+    {"id": "fuel_press_3", "kind": "fuel_pressure", "d": 0.066, "u": -0.220, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 3", "range": [0, 10], "where": "panel"},
     {"id": "stab_indicator", "kind": "stabilizer", "d": 0.06, "u": null, "v": null, "legend": "STABILIZER NOSE UP NOSE DOWN", "range": [-1, 1], "where": "overhead"}
   ],
   "placards": [
