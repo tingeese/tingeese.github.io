@@ -1281,6 +1281,7 @@ def _mirror(p, x):
 FIRST_FRAME = 3.70  # the foremost fuselage frame, behind the nose engine's mount
 FRAME_STEP = 0.95  # fuselage frames, metres apart: one to each window bay
 FRAME_BOX = (0.045, 0.080)  # a frame's box section: width along the fuselage, depth inwards
+DECK_FRAME = (0.045, 0.030)  # forward of the flight deck's bulkhead, against the skin, as the photograph's walls (#30)
 LIGHT_FRAMES = 2  # light formed frames in each bay between the heavy ones, as in the cabin photo
 LIGHT_FRAME = (0.028, 0.040, 0.0025)  # their channel: flange width, depth inwards, thickness
 LONGERON = 0.050  # the longerons' box section, square
@@ -1974,19 +1975,37 @@ def fuselage_structure(coll, mat, parent, fast):
             light_rings.append((y, f0, k / (LIGHT_FRAMES + 1), ring, at, present))
     # The longerons pass through the frames, and the bracing lies inside the longerons.
     rails = [inset_ring(y, gap(y) + 0.004 + LONGERON / 2)[0] for y in ys]
+    # Beside the flight deck (#30, ruling R24) the sill longerons are the sill ledges' backing: their
+    # top flush with the ledges', under them, level back to the side windows' aft end.
+    ledge_z = SIDE_WINDOW[1] - LONGERON / 2
+    for y, ring, (_, at) in zip(ys, rails, rings):
+        if SIDE_WINDOW[0] < y < WINDSCREEN_SILL[0]:
+            for side in ('port', 'starboard'):
+                ring[at[f'sill {side}']].z = ledge_z
+    ledge_end = {}  # each sill longeron's point at the side windows' aft end
+    ring, at = inset_ring(SIDE_WINDOW[0], gap(SIDE_WINDOW[0]) + 0.004 + LONGERON / 2)
+    for side in ('port', 'starboard'):
+        q = ring[at[f'sill {side}']]
+        ledge_end[f'sill {side}'] = Vector((q.x, q.y, ledge_z))
     lower = [inset_ring(y, gap(y) + 0.004 + LOWER_LONGERON / 2)[0] for y in ys]
     webs = [inset_ring(y, gap(y) + 0.004 + LONGERON + BRACE / 2)[0] for y in ys]
     centre = lambda ring: sum(ring, Vector()) / len(ring)  # noqa: E731
     frames, longerons, lowers, braces, beams, gussets = [], [], [], [], [], []
+    deck_frames = []  # forward of the bulkhead behind the flight deck (#30): shallower, against the skin
     present = set()  # (frame, segment) where a heavy frame is built
     for f0, (y, (ring, at)) in enumerate(zip(ys, rings)):
         c = centre(ring)
         n = len(ring)
+        deck = y > BULKHEAD_Y  # the flight deck's frames are shallower (DECK_FRAME)
+        top0, top1 = at['arch']
         for j in range(n):
             k = (j + 1) % n
-            if y > BULKHEAD_Y and (skin_open(j, y, at) or header_skin(j, y, at)):
+            if deck and (skin_open(j, y, at) or header_skin(j, y, at)):
                 continue  # the flight deck's glazing and the header beam behind its skin (#30)
-            frames.append((ring[j], ring[k], c))
+            if deck and POSTS[1] < y < WINDSCREEN_SILL[0] and (
+                    at['sill starboard'] <= j < top0 or top1 <= j < at['sill port']):
+                continue  # beside the windscreen, the panel's cheeks: the frame stops at the sill ledge (R24)
+            (deck_frames if deck else frames).append((ring[j], ring[k], c))
             present.add((f0, j))
         if -4.0 < y < 2.9:  # floor beams across the cabin and flight deck
             lp, rp = ring[at['bottom port']], ring[at['bottom starboard']]
@@ -2031,6 +2050,9 @@ def fuselage_structure(coll, mat, parent, fast):
                 head, sill = corners[name]
                 longerons.extend([(pts[i], sill, mid), (head, pts[i + 1], mid)])
                 continue
+            if name in ledge_end and pts[i].y > SIDE_WINDOW[0] > pts[i + 1].y:
+                longerons.extend([(pts[i], ledge_end[name], mid), (ledge_end[name], pts[i + 1], mid)])
+                continue
             (lowers if heavy else longerons).append((pts[i], pts[i + 1], mid))
     # The side walls are trusses: diagonals between the frames, below the window sills and above
     # their heads in the cabin, and the full depth of the side behind it.
@@ -2042,6 +2064,8 @@ def fuselage_structure(coll, mat, parent, fast):
         for side in ('port', 'starboard'):
             if side == 'starboard' and DOOR[0] < ym < DOOR[1]:
                 continue
+            if ys[i + 1] > BULKHEAD_Y:
+                continue  # the flight deck's walls, plain as the photograph's: no diagonals (#30, R24)
             if ym > -3.9:
                 pairs = [('floor', 'sill'), ('head', 'top')]
                 if ys[i] > WINDSCREEN[0]:  # beside the flight deck's glazing
@@ -2091,6 +2115,14 @@ def fuselage_structure(coll, mat, parent, fast):
             else:
                 a = corners[name][0]
             t = (a.y - y) / (a.y - b.y)
+        elif name in ledge_end and a.y > SIDE_WINDOW[0] > b.y:
+            # The sill longeron runs level under the ledge to the side windows' aft end.
+            y = lerp(ys[f0], ys[f1], t)
+            if y > SIDE_WINDOW[0]:
+                b = ledge_end[name]
+            else:
+                a = ledge_end[name]
+            t = (a.y - y) / (a.y - b.y)
         along = (b - a).normalized() if f1 != f0 else Vector((0, 1, 0))
         p = a.lerp(b, t)
         inward = cs[f0].lerp(cs[f1], t) - p
@@ -2112,7 +2144,7 @@ def fuselage_structure(coll, mat, parent, fast):
             if not arms:
                 continue
             centre_line, along, inward, w = longeron_at(name, f0, 0.0)
-            node = p + (centre_line - p).normalized() * FRAME_BOX[1] / 2
+            node = p + (centre_line - p).normalized() * (DECK_FRAME if y > BULKHEAD_Y else FRAME_BOX)[1] / 2
             for sign in (-1, 1):
                 gussets.append(gusset(node, arms, Vector((0, sign, 0)), (FRAME_BOX[0] + GUSSET) / 2, 0.07, fast))
                 y0 = y + sign * FRAME_BOX[0] / 2
@@ -2132,6 +2164,8 @@ def fuselage_structure(coll, mat, parent, fast):
         return [(k * w / 3.5, d, 0, 1) for k in rows]
     out = [members('fuselage_frames', frames, box_section(*FRAME_BOX), coll, mat, parent, extend=0.006, bend=0.15,
                    rivets=Rows(fast, inner(FRAME_BOX[0], FRAME_BOX[1]))),
+           members('fuselage_deck_frames', deck_frames, box_section(*DECK_FRAME), coll, mat, parent, extend=0.006,
+                   bend=0.15, rivets=Rows(fast, inner(DECK_FRAME[0], DECK_FRAME[1]))),
            members('fuselage_door_frame', door, box_section(0.055, 0.075), coll, mat, parent, extend=0.008, bend=0.10,
                    rivets=Rows(fast, inner(0.055, 0.075))),
            members('fuselage_door_stiffeners', stiffeners, rect(0.040, 0.030), coll, mat, parent,
