@@ -141,6 +141,11 @@ before opening a PR and before each later push with new work, and say in the PR 
   and writes to the git-ignored `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with
   each stop's frame, each move's and each loop's frame range and whether each stop's subject sits
   in the safe box.
+  The lines are drawn one of two ways (`-- --lines`): `composite`, the default, for development
+  renders, draws them on a view layer of their own without the rivets and bolts and lays them over
+  the render, which is fast but lets the lines show through the fasteners; `single`, for the final
+  render (#35, #38), draws them in the same render, as the design intends, and is slow from A to
+  the push in (the plan, Lines for development and final renders).
   `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames, the
   engine loops at E and F and the stills as WebP into `renders/blockout/frames/`, with a manifest
   the frame player reads, to play

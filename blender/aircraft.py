@@ -47,6 +47,13 @@ Options (after the `--`):
     --loops a,b     with --frames, render only these stops' engine loops (default: both, E and F);
                     loop frames are rendered at --width, the still tier (issue #61). To render
                     the loops alone: --frames --stops "" --moves ""
+    --lines MODE    how the blueprint lines are drawn (issue #71):
+                    composite (the default, for development renders): Freestyle draws them on a
+                        view layer of their own without the rivets and bolts, and the compositor
+                        lays them over the render. Fast, but the fasteners hide no lines.
+                    single (for the final render, #35 and #38): Freestyle draws them in the same
+                        render, so every surface hides the lines behind it, as the design intends.
+                        Slow wherever much of the structure is in view (A to the push in).
 
 Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
 hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
@@ -144,6 +151,7 @@ def args():
     p.add_argument('--move-width', type=int, default=960)
     p.add_argument('--moves', default=','.join(m[2] for m in MOVES))
     p.add_argument('--loops', default=','.join(stop for stop, _ in LOOPS))
+    p.add_argument('--lines', choices=('composite', 'single'), default='composite')
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stops = [s for s in a.stops.split(',') if s]
@@ -376,13 +384,57 @@ def buildable(groups):
     return owner
 
 
-def line_styles(sc, lines):
-    """Freestyle line sets for each build group's drawn parts: visible edges solid, hidden edges
-    dashed. Unbuilt faces render clear but still hide the lines behind them, so the drawing reads
-    as a solid. Returns each group's line styles, whose alpha main() animates."""
+def line_layers(sc, mode):
+    """The view layers and compositing for the lines (issue #71), returning the layer Freestyle
+    draws on.
+
+    single: one view layer, rendered and drawn on in one pass, as the final render is.
+    composite: the scene's layer renders everything without Freestyle, and a second layer, 'lines',
+    draws them, without the fasteners and at one sample, since only its strokes are kept, as a pass
+    of their own; the compositor lays them over the render with their alpha. Freestyle builds its
+    view of every surface in view on each frame it draws, and the tens of thousands of rivets and
+    bolts (#66) slow that down tenfold where much of the structure is in view. Without them they
+    hide no lines in front of them: accepted for development renders only (Robert, 2026-12-07).
+    """
+    sc.render.use_freestyle = True  # before the compositor's nodes, which offer its pass only then
+    main = sc.view_layers[0]
+    if mode == 'single':
+        return main
+    main.use_freestyle = False
+    lines = sc.view_layers.new('lines')
+    lines.use_freestyle = True
+    lines.freestyle_settings.as_render_pass = True
+    lines.samples = 1
+    lines.cycles.use_denoising = False
+
+    def find(lc, name):
+        if lc.name == name:
+            return lc
+        return next((hit for c in lc.children if (hit := find(c, name))), None)
+
+    find(lines.layer_collection, 'fasteners').exclude = True
+    sc.use_nodes = True
+    nt = sc.node_tree
+    nt.nodes.clear()
+    under = nt.nodes.new('CompositorNodeRLayers')
+    under.layer = main.name
+    strokes = nt.nodes.new('CompositorNodeRLayers')
+    strokes.layer = lines.name
+    over = nt.nodes.new('CompositorNodeAlphaOver')
+    over.name = over.label = 'lines over'  # go_to() mutes it once nothing is drawn
+    nt.links.new(under.outputs['Image'], over.inputs[1])
+    nt.links.new(strokes.outputs['Freestyle'], over.inputs[2])
+    nt.links.new(over.outputs['Image'], nt.nodes.new('CompositorNodeComposite').inputs['Image'])
+    return lines
+
+
+def line_styles(sc, layer, lines):
+    """Freestyle line sets on layer for each build group's drawn parts: visible edges solid,
+    hidden edges dashed. Unbuilt faces render clear but still hide the lines behind them, so the
+    drawing reads as a solid. Returns each group's line styles, whose alpha main() animates."""
     sc.render.use_freestyle = True
     sc.render.line_thickness_mode = 'ABSOLUTE'
-    fs = sc.view_layers[0].freestyle_settings
+    fs = layer.freestyle_settings
     fs.mode = 'EDITOR'
     fs.crease_angle = math.radians(140)  # the fuselage's chamfered corners are 135 degrees
     for ls in list(fs.linesets):
@@ -2469,7 +2521,8 @@ def build_aircraft():
     tail_mounting(groups['structure'], frame, att)
     finishes = fastener_materials()
     brackets(groups['structure'], frame, finishes['fibre'], fast, att)
-    fastener_objects(fast, groups['structure'], finishes, att)
+    # The fasteners in a collection of their own, which the lines layer leaves out (#71).
+    fastener_objects(fast, collection('fasteners', groups['structure']), finishes, att)
     structure_lights(groups['structure'])
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
@@ -2718,9 +2771,14 @@ def move_shot(kind, a, b, t, ctx):
 
 
 def go_to(sc, frame):
-    """Sets the scene to frame for a render: Freestyle only while some part is drawn."""
+    """Sets the scene to frame for a render: Freestyle, and the lines layer if there is one,
+    only while some part is drawn."""
     sc.frame_set(frame)
-    sc.render.use_freestyle = frame < sc.get('lines_until', frame + 1)
+    drawn = frame < sc.get('lines_until', frame + 1)
+    sc.render.use_freestyle = drawn
+    if 'lines' in sc.view_layers:
+        sc.view_layers['lines'].use = drawn
+        sc.node_tree.nodes['lines over'].mute = not drawn
 
 
 def key_visible(objs, frame, visible):
@@ -2734,7 +2792,7 @@ def main():
     a = args()
     sc = reset(a.width, a.samples)
     coll, root, att, engines, build_groups, lines, owners = build_aircraft()
-    styles = line_styles(sc, lines)
+    styles = line_styles(sc, line_layers(sc, a.lines), lines)
     line_scale(sc)
     groups = build_surroundings()
     bpy.context.view_layer.update()
@@ -2959,8 +3017,8 @@ def main():
     for name, (eng, prop, parts, outline) in engines.items():
         key_visible(outline, 1, True)
         key_visible(outline, landed, False)
-    # Nothing is drawn from then on, so go_to() turns Freestyle off, saving its time on every
-    # later frame (it cannot be animated).
+    # Nothing is drawn from then on, so go_to() turns Freestyle and the lines layer off, saving
+    # their time on every later frame (they cannot be animated).
     sc['lines_until'] = landed
     # The structure is in no drawing: it is not there at all until its material starts to fade in,
     # on the move from A to B, and skipping it saves Freestyle its edges at A.

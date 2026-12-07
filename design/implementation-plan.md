@@ -575,7 +575,8 @@ and approved them (Robert, 2026-12-07). The code is in `blender/aircraft.py` (`F
   unchanged. Render time is not a constraint on a showpiece site, so the rivets stay as they are
   (Robert, 2026-12-07); a lower-poly head was tried and was no faster. Development renders will
   draw the lines on a layer of their own without the fasteners, and the final render goes back to
-  drawing them in one pass: #71 (Robert, 2026-12-07). Rivet heads are 8.8 mm across on
+  drawing them in one pass: #71 (Robert, 2026-12-07), in "Lines for development and final renders
+  (#71)". Rivet heads are 8.8 mm across on
   the members and 7.2 mm on plates and clips, the heads of 3/16 and 5/32 in rivets; a first pass at
   5.8 and 4.6 mm was too small (Robert, 2026-12-07).
 - **Rows along the built-up members.** Two rows along the inner face of the heavy frames, the
@@ -607,6 +608,29 @@ and approved them (Robert, 2026-12-07). The code is in `blender/aircraft.py` (`F
 - **Checked.** Every stop's subject is inside the safe box, with the same extents as before. Stills
   of B, the push in and C, and close-ups of the door, the wing's joints, the ceiling, the pulleys
   and a luggage door, were looked at.
+
+## Lines for development and final renders (#71)
+
+Written by Claude for issue #71 (2026-12-07). The choice of two ways is Robert's (Robert,
+2026-12-07). The code is in `blender/aircraft.py` (`line_layers()` and `go_to()`), chosen by its
+`--lines` option.
+
+- **Why.** Freestyle builds its view of every surface in view on each frame that draws lines, from A
+  until the engines land at E, and the fasteners of #66 slow that down tenfold wherever much of the
+  structure is in view. C, and every frame from E on, are not affected.
+- **`composite`, the default, for development renders.** The scene's view layer renders
+  everything with Freestyle off. A second view layer, `lines`, has Freestyle on with the line sets,
+  its strokes saved as a pass of their own, one Cycles sample and no denoising, since only the
+  strokes are kept. It holds everything but the `fasteners` collection (inside `structure`), so the
+  members, plates and unbuilt faces still hide the lines behind them. The compositor lays the
+  strokes over the render with their alpha, so the line styles' animated fades work as in one pass,
+  and stills, move frames and loops come from the same render call. `go_to()` turns the lines
+  layer off, and mutes the compositor's node that lays them over, once nothing is drawn.
+- **`single`, for the final render** (#35, #38): one view layer, drawn on in the same render, as
+  before #71. The release frames are drawn exactly as the design intends.
+- **The known difference.** With `composite` the rivets and bolts hide no lines in front of them,
+  and the strokes' edges may blend a shade differently. Accepted for review renders only, and why
+  the final render switches back (Robert, 2026-12-07).
 
 ## Milestones and issues
 
