@@ -794,11 +794,25 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     a 14 mm lens (104° across): laid over the photograph at C, the wheels, the panel, the pedals,
     the switch box, the crank and the hatch's placards fall where the photograph has them, so it
     was left there (`layout.py`). The panel's box in the safe-box report is [445, 450, 995, 618].
-  - **The nose reshape** (Task 11): the windscreen's sill on the centreline at y 3.42, z 2.50, its
-    head at y 3.22, z 3.00, its corners 0.10 m aft of the centre post in a V; the side windows'
-    rear posts at y 2.45 and sills at z 2.26; the nose's top lowered to 2.40 at y 4.00 and 2.47 at
-    y 3.55 (from 2.56 and 2.80); the roof glazed from the windscreen's head back to the wing's
-    leading edge. The nose art moves down under the side windows, to z 1.66 to 2.20.
+  - **The nose reshape** (Task 11, rebuilt from Robert's review of the stills): every frame and
+    pane is placed by casting rays from camera C through the photograph. Laid on the walls, the
+    photograph's corner posts stand at y 2.465, beside the wheels, so the windscreen is two flat
+    panes in a deep V, from the centre post (foot y 3.42, z 2.50; head y 3.38, z 2.93, nearly
+    upright) back to the corner posts (sill z 2.485, head z 2.72), under a header beam 0.075 m
+    deep. Outboard of the panes the nose deck runs back along the walls at the panes' foot, over
+    the panel's ends, seen edge-on from C. The side windows run from the corner posts back to
+    y 1.90, sill z 2.31 on a flat ledge running forward to the panel's side, head z 2.71, open,
+    with narrow grey sashes in the plane of the wall in their forward top corners, where the
+    photograph's stand. The roof's middle is at the cabin's height, 3.05, and its glazing, from
+    the header back to the wing's leading edge, is riveted grey sheet with rounded windows cut in
+    it: two rounded triangles between the header and the arch, and the hatch's two panes and the
+    outer panes aft of it, between flat riveted strips for the arch, the spine and the hatch's
+    sides. The nose's top is lowered to 2.40 at y 4.00 and 2.47 at y 3.55 (from 2.56 and 2.80).
+    The nose art moves down under the side windows, to z 1.66 to 2.20. The move from C to D
+    leaves through the port side window aft of its sash.
+  - **The cockpit's paint** (Robert, 2026-12-07): forward of the bulkhead the structure's members,
+    plates, rivets and bolts take the photograph's light blue-grey satin paint, worn at the edges,
+    chosen by position in the structure's material; aft of it the structure stays bare metal.
   - **The bulkheads.** The bulkhead behind the seats is a sheet on the light frame at y 1.483, a
     third of the way from frame 1.80 to frame 0.85, with a doorway 0.56 m wide up to 2.72 m above
     the floor's top and two holes for the ailerons' cables. The forward bulkhead, which the rudder
