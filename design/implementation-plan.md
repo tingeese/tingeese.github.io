@@ -697,9 +697,11 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     - Behind the header, a curved arch across the roof, carrying the hatch's placards. Between the
       header and the arch, two triangular panes, one each side of the spine, wide at the spine and
       pointed at their outer ends where the arch comes down to the header.
-    - Aft of the arch, two diagonal members running back and outward; between them the hatch's
-      two panes with rounded corners, and outside them an outer pane each side curving down to
-      the side windows.
+    - Aft of the arch, two side members running aft, nearly parallel (they look diagonal in the
+      photo only through its wide lens: cast back through camera C they run from x ±0.43 at the
+      arch to ±0.39; Claude, 2026-12-07, from the final review); between them the hatch's two
+      panes with rounded corners, and outside them an outer pane each side curving down to the
+      side windows.
     - The windscreen: two wide flat panes meeting at the centre post, which carries the compass,
       out to corner posts near the edges of C's frame.
     - The side windows, outboard of the corner posts, running aft out of C's frame on both sides,
