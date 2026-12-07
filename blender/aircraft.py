@@ -28,6 +28,12 @@ over the joints, the wing's bolted joints and fittings on the fuselage, and the 
 latches, pulleys and fairleads, the rivets and bolts as instances. The design is in the plan's
 "The structure's fittings (#66)".
 
+The flight deck's skin and glazing (issue #30): the forward fuselage is reshaped to the reference
+photograph of NC8407's cockpit (a low nose deck, a V windscreen raked up to the roof, low side
+windows and glazing in the roof with its hatch), and the flight deck forward of the bulkhead behind
+the seats is finished at C, fading in over the push in with the rest of the flight deck as the
+drawn fuselage's forward piece fades out. The design is in the plan's "The flight deck (#30)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -54,6 +60,9 @@ Options (after the `--`):
                     single (for the final render, #35 and #38): Freestyle draws them in the same
                         render, so every surface hides the lines behind it, as the design intends.
                         Slow wherever much of the structure is in view (A to the push in).
+    --check-split   test the drawn fuselage's split at the flight deck (#30): render A and B at
+                    640 px with the fuselage whole and split into OUT, and exit 1 unless they
+                    match (check_split())
 
 Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
 hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
@@ -115,6 +124,7 @@ LIFT_OFF = 60.0  # metres of roll before the wheels leave the runway, while it i
 CLIMB = 0.12  # the climb's gradient once it is established
 DUCK = 0.9  # metres the push in from B drops at most, to pass under the wing root
 DUCK_PEAK = 0.78  # the push in's eased progress where it is lowest: under the wing's trailing edge
+SYSTEMS_SKIN_CTRL = (-2.15, 5.95, 2.81)  # the move from C to D's control point: out through the port side window (#30)
 # Engine-running loops (#61): frames played over and over while the page rests at E and F. They
 # follow the whole route on the timeline, one block each, so the route's frames are unchanged.
 LOOPS = [('engines', 24), ('complete', 24)]
@@ -158,6 +168,7 @@ def args():
     p.add_argument('--moves', default=','.join(m[2] for m in MOVES))
     p.add_argument('--loops', default=','.join(stop for stop, _ in LOOPS))
     p.add_argument('--lines', choices=('composite', 'single'), default='composite')
+    p.add_argument('--check-split', action='store_true')
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stops = [s for s in a.stops.split(',') if s]
@@ -374,20 +385,26 @@ def buildable(groups):
                     owner[copy.name] = g
                     slot.link = 'OBJECT'
                     slot.material = copy
-    for name, g in owner.items():
-        nt = bpy.data.materials[name].node_tree
-        out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
-        shader = out.inputs['Surface'].links[0].from_socket
-        built = nt.nodes.new('ShaderNodeValue')
-        built.name = built.label = 'built'
-        built.outputs[0].default_value = 1.0
-        clear = nt.nodes.new('ShaderNodeBsdfTransparent')
-        mix = nt.nodes.new('ShaderNodeMixShader')
-        nt.links.new(built.outputs[0], mix.inputs['Fac'])
-        nt.links.new(clear.outputs[0], mix.inputs[1])
-        nt.links.new(shader, mix.inputs[2])
-        nt.links.new(mix.outputs[0], out.inputs['Surface'])
+    for name in owner:
+        fading(bpy.data.materials[name])
     return owner
+
+
+def fading(m):
+    """Gives material m a value node 'built', 0 clear and 1 as it was, and returns its socket."""
+    nt = m.node_tree
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
+    shader = out.inputs['Surface'].links[0].from_socket
+    built = nt.nodes.new('ShaderNodeValue')
+    built.name = built.label = 'built'
+    built.outputs[0].default_value = 1.0
+    clear = nt.nodes.new('ShaderNodeBsdfTransparent')
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(built.outputs[0], mix.inputs['Fac'])
+    nt.links.new(clear.outputs[0], mix.inputs[1])
+    nt.links.new(shader, mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs['Surface'])
+    return built.outputs[0]
 
 
 def line_layers(sc, mode):
@@ -438,7 +455,13 @@ def line_layers(sc, mode):
 def line_styles(sc, layer, lines):
     """Freestyle line sets on layer for each build group's drawn parts: visible edges solid,
     hidden edges dashed. Unbuilt faces render clear but still hide the lines behind them, so the
-    drawing reads as a solid. Returns each group's line styles, whose alpha main() animates."""
+    drawing reads as a solid. Returns each group's line styles, whose alpha main() animates.
+
+    Edges marked for Freestyle are left out, whatever their type: the ring where the drawn
+    fuselage is split (#30), and the instruments' needles, glass and dials. A line set combines its
+    edge types all by 'or' or all by 'and', so each type has a line set of its own, 'and not
+    marked', and each leaves out the types before it, so no edge is drawn twice: silhouettes;
+    borders that are not silhouettes; creases that are neither."""
     sc.render.use_freestyle = True
     sc.render.line_thickness_mode = 'ABSOLUTE'
     fs = layer.freestyle_settings
@@ -450,29 +473,35 @@ def line_styles(sc, layer, lines):
     for g, coll in lines.items():
         styles[g] = []
         for kind in ('visible', 'hidden'):
-            ls = fs.linesets.new(f'{g} {kind}')
-            ls.select_by_visibility = True
-            ls.visibility = kind.upper()
-            ls.select_by_edge_types = True
-            ls.select_silhouette = ls.select_border = ls.select_crease = True
-            ls.select_by_collection = True
-            ls.collection = coll
-            ls.show_render = bool(coll.objects)  # the structure is in no drawing (#29)
-            if g == 'systems':
-                # The flight deck is in none of the general drawings, so it has no hidden edges,
-                # and on the push in its lines show through the drawn skin round it: up to two
-                # surfaces deep, such as the cabin wall and a seat in front.
-                if kind == 'hidden':
-                    ls.show_render = False
-                else:
-                    ls.visibility = 'RANGE'
-                    ls.qi_start, ls.qi_end = 0, 2
             style = bpy.data.linestyles.new(f'{g} {kind}')
             style.color = srgb(LINE)
             style.use_dashed_line = kind == 'hidden'
             style.chaining = 'PLAIN'
-            ls.linestyle = style
             styles[g].append(style)
+            types = ('silhouette', 'border', 'crease')
+            for i, edge in enumerate(types):
+                ls = fs.linesets.new(f'{g} {kind} {edge}')
+                ls.select_by_visibility = True
+                ls.visibility = kind.upper()
+                ls.select_by_edge_types = True
+                for k, other in enumerate(types):  # a new line set has all three selected
+                    setattr(ls, f'select_{other}', k <= i)
+                    setattr(ls, f'exclude_{other}', k < i)
+                ls.select_edge_mark = ls.exclude_edge_mark = True
+                ls.edge_type_combination = 'AND'
+                ls.select_by_collection = True
+                ls.collection = coll
+                ls.show_render = bool(coll.objects)  # the structure is in no drawing (#29)
+                if g == 'systems':
+                    # The flight deck is in none of the general drawings, so it has no hidden
+                    # edges, and on the push in its lines show through the drawn skin round it: up
+                    # to two surfaces deep, such as the cabin wall and a seat in front.
+                    if kind == 'hidden':
+                        ls.show_render = False
+                    else:
+                        ls.visibility = 'RANGE'
+                        ls.qi_start, ls.qi_end = 0, 2
+                ls.linestyle = style
     return styles
 
 
@@ -563,10 +592,23 @@ def reset(width, samples):
 # Fuselage stations: (y, half width at the floor, half width at the top, floor z, top z, crown).
 # Flat sides leaning in a little, a flat floor, and a top that is flat under the wing and arched
 # behind it, rising by `crown` above the top of the sides.
+#
+# The flight deck (#30) is shaped to the reference photograph of NC8407's cockpit and to photographs
+# of 5-AT-Bs: a low nose deck over the nose engine, so the pilots see over it, a windscreen raked
+# up and back from it to the roof, side windows with low sills, and glazing in the roof over the
+# pilots up to the wing's leading edge.
+WINDSCREEN_SILL = (3.42, 2.50)  # the windscreen's foot on the centreline, (y, z): the nose deck's top
+WINDSCREEN_HEAD = (3.22, 3.00)  # its head on the centreline, where the roof's glazing starts
+WINDSCREEN_V = 0.10  # metres the windscreen's corners are aft of its centre post: two panes in a V
+SIDE_WINDOW = (2.45, 2.26)  # the side windows' rear post (y) and their sill (z)
 FUSELAGE = [
-    (4.00, 0.50, 0.42, 1.78, 2.56, 0.10),
-    (3.55, 0.64, 0.54, 1.52, 2.80, 0.12),
-    (3.00, 0.76, 0.64, 1.34, 2.98, 0.10),
+    (4.00, 0.50, 0.42, 1.78, 2.40, 0.06),
+    (3.55, 0.64, 0.54, 1.52, 2.47, 0.06),
+    # The windscreen's foot and head shape only the top: None leaves the widths and the floor to
+    # the stations either side, as they were before the flight deck was reshaped.
+    (WINDSCREEN_SILL[0], None, None, None, WINDSCREEN_SILL[1], 0.05),
+    (WINDSCREEN_HEAD[0], None, None, None, WINDSCREEN_HEAD[1], 0.05),
+    (3.00, 0.76, 0.64, 1.34, 3.03, 0.05),
     (2.40, 0.80, 0.68, 1.27, 3.05, 0.05),
     (1.60, 0.81, 0.70, 1.25, 3.05, 0.0),
     (-1.75, 0.81, 0.70, 1.25, 3.05, 0.0),
@@ -577,7 +619,7 @@ FUSELAGE = [
 ]
 CHAMFER = 0.07  # the floor's corners
 SILL, HEAD = 0.45, 0.80  # the cabin windows' sill and head, as shares of the side's height
-WINDSCREEN = (2.45, 3.02)  # y range of the open windscreen, so camera C sees out (glazing is #31)
+WINDSCREEN = (SIDE_WINDOW[0], WINDSCREEN_SILL[0])  # y range of the flight deck's glazing in the sides and top
 ROOF_OPEN = (-1.72, 1.52)  # y range where the wing's flat underside is the cabin roof
 DOOR = (-3.90, -2.95)  # the frame bay of the cabin door, on the starboard side
 DOOR_SIZE = (0.70, 1.24)  # the door's width and height: straight sides, round top and bottom
@@ -587,6 +629,7 @@ DOOR_STIFFENERS = 0.40  # the door's two stiffeners apart, as a share of its str
 # The wing: a rectangular centre section on the cabin roof, outer panels tapering in chord and
 # depth to rounded tips, and a thick section with a flat underside.
 WING_LE = 2.10  # the centre section's leading edge
+ROOF_GLAZING = (WING_LE, WINDSCREEN_HEAD[0])  # y range of the glazing in the flight deck's roof (#30)
 WING_CHORD, WING_THICK = 3.80, 0.68
 WING_LOW = 3.05  # the centre section's underside: the cabin roof
 CENTRE = 4.90  # half span of the centre section
@@ -637,8 +680,7 @@ def pchip(xs, ys):
     return f
 
 
-_ys = [s[0] for s in reversed(FUSELAGE)]
-_fus = [pchip(_ys, [s[k] for s in reversed(FUSELAGE)]) for k in range(1, 6)]
+_fus = [pchip(*zip(*[(s[0], s[k]) for s in reversed(FUSELAGE) if s[k] is not None])) for k in range(1, 6)]
 
 # The decking (#68): the rear fuselage's top rises to the tailplane, which slides into it, as the
 # 1929 Ford book of instruction and NASM's photographs show. From DECK_START aft the top blends
@@ -670,8 +712,32 @@ def _decked(f, under):
 
 _fus[3] = _decked(_fus[3], decking)
 _fus[4] = _decked(_fus[4], lambda y: DECK_CROWN)
-SIDE_POINTS = (SILL, HEAD)  # points up the side, besides its ends
 ARCH = 10  # segments across the top
+
+
+def side_heights(y, zb, z_side):
+    """The heights of the side's sill and head points at y: the cabin windows' (SILL, HEAD) aft,
+    and in the flight deck the side windows' sill (SIDE_WINDOW), with the head halfway from it to
+    the top of the side, blending between them from the frame behind the side windows to their
+    rear post. The sill stays below the top of the side where the nose narrows."""
+    low = zb + CHAMFER
+    cabin = (lerp(low, z_side, SILL), lerp(low, z_side, HEAD))
+    sill = min(SIDE_WINDOW[1], lerp(low, z_side, 0.9))
+    deck = (sill, (sill + z_side) / 2)
+    behind = FIRST_FRAME - 2 * FRAME_STEP  # the frame behind the side windows
+    w = smooth((y - behind) / (SIDE_WINDOW[0] - behind))
+    return tuple(lerp(c, d, w) for c, d in zip(cabin, deck))
+
+
+def windscreen_v(x, y, z, x_top):
+    """The point (x, y, z) of the fuselage's outline moved aft into the windscreen's V: by
+    WINDSCREEN_V at its corners and on the side windows' frames, nothing at the centre post, and
+    blended out ahead of the windscreen, behind it and below the side windows' sills, so the
+    frames, the nose and the floor keep their shape. x_top is the half width of the top there."""
+    (y0, _), (y1, _) = WINDSCREEN_HEAD, WINDSCREEN_SILL
+    along = smooth((y - (y0 - 0.20)) / 0.20) * (1 - smooth((y - y1) / 0.20))
+    up = smooth((z - (SIDE_WINDOW[1] - 0.20)) / 0.18)
+    return Vector((x, y - WINDSCREEN_V * min(1.0, abs(x) / x_top) * along * up, z))
 
 
 def fuselage_section(y):
@@ -685,13 +751,13 @@ def fuselage_section(y):
     at['floor port'] = len(pts); pts.append((-hb + CHAMFER, zb))
     at['floor starboard'] = len(pts); pts.append((hb - CHAMFER, zb))
 
-    def side(sign, share):
-        z = lerp(zb + CHAMFER, z_side, share)
+    def side(sign, z):
         return (sign * lerp(hb, ht, (z - zb) / max(zt - zb, 1e-6)), z)
     names = ('bottom', 'sill', 'head')
-    for name, share in zip(names, (0.0, *SIDE_POINTS)):
-        at[f'{name} starboard'] = len(pts); pts.append(side(1, share))
-    x_top = side(1, 1.0)[0]
+    heights = (zb + CHAMFER, *side_heights(y, zb, z_side))
+    for name, z in zip(names, heights):
+        at[f'{name} starboard'] = len(pts); pts.append(side(1, z))
+    x_top = side(1, z_side)[0]
     for i in range(ARCH + 1):
         a = math.pi * i / ARCH
         c, s = math.cos(a), math.sin(a)
@@ -703,8 +769,8 @@ def fuselage_section(y):
         if i == ARCH:
             at['top port'] = len(pts)
         pts.append((x, z))
-    for name, share in reversed(list(zip(names, (0.0, *SIDE_POINTS)))):
-        at[f'{name} port'] = len(pts); pts.append(side(-1, share))
+    for name, z in reversed(list(zip(names, heights))):
+        at[f'{name} port'] = len(pts); pts.append(side(-1, z))
     at['arch'] = (at['top starboard'], at['top port'])
     return pts, at
 
@@ -719,41 +785,91 @@ def fuselage_ys(step):
     return out
 
 
-def fuselage_mesh():
-    """The fuselage's skin, lofted through its sections nose to tail. It is open at the
-    windscreen, so camera C sees out, and on top where the wing's underside is the cabin roof."""
-    bm = bmesh.new()
-    ys = fuselage_ys(0.12)
+def fuselage_grid():
+    """The skin's rings nose to tail: their ys, their points (moved into the windscreen's V) and
+    each one's named points. A ring falls on every station, on the side windows' rear post, the
+    wing's leading edge and the bulkhead behind the flight deck, where the skin's openings end."""
+    from flight_deck.layout import BULKHEAD_Y  # here, not at the top: it imports from this module
+    extra = (SIDE_WINDOW[0], WING_LE, BULKHEAD_Y)
+    stations = {s[0] for s in FUSELAGE}
+    # A ring of the loft's within 2 cm of an added one goes, unless it is a station: no slivers.
+    ys = [y for y in fuselage_ys(0.12) if y in stations or min(abs(y - e) for e in extra) > 0.02]
+    ys = sorted(set(ys) | set(extra), reverse=True)
     rings, ats = [], []
     for y in ys:
         pts, at = fuselage_section(y)
-        rings.append([bm.verts.new((x, y, z)) for x, z in pts])
+        x_top = pts[at['top starboard']][0]
+        rings.append([windscreen_v(x, y, z, x_top) for x, z in pts])
         ats.append(at)
+    return ys, rings, ats
+
+
+def skin_open(j, ym, at):
+    """Whether the skin's face j round the section is open between rings either side of ym: the
+    cabin roof under the wing, and the flight deck's glazing (#30), the windscreen across the top,
+    the side windows from their sills to the top of the side, and the roof's glazing within the
+    arch's shoulders."""
+    top0, top1 = at['arch']
+    on_top = top0 <= j < top1
+    if on_top and ROOF_OPEN[0] < ym < ROOF_OPEN[1]:
+        return True
+    if on_top and WINDSCREEN_HEAD[0] < ym < WINDSCREEN_SILL[0]:
+        return True  # the windscreen
+    if on_top and ROOF_GLAZING[0] < ym < ROOF_GLAZING[1] and (j - top0) not in (0, ARCH - 1):
+        return True  # the roof's glazing
+    beside = at['sill starboard'] <= j < top0 or top1 <= j < at['sill port']
+    return beside and WINDSCREEN[0] < ym < WINDSCREEN[1]  # the side windows
+
+
+def fuselage_mesh(part='all'):
+    """The fuselage's skin, lofted through its sections nose to tail, open where skin_open() says.
+    part 'forward' is the skin ahead of the bulkhead behind the flight deck (BULKHEAD_Y) and 'aft'
+    the rest; the ring where they meet is a Freestyle edge mark on both, so the drawing, which
+    leaves edge marks out, draws no line at the split (#30)."""
+    from flight_deck.layout import BULKHEAD_Y
+    ys, grid, ats = fuselage_grid()
+    bm = bmesh.new()
+    rings = [[bm.verts.new(p) for p in ring] for ring in grid]
     n = len(rings[0])
-    for i in range(len(rings) - 1):
+    cut = ys.index(BULKHEAD_Y)
+    keep = {'all': range(len(ys) - 1), 'forward': range(cut), 'aft': range(cut, len(ys) - 1)}[part]
+    for i in keep:
         a, b = rings[i], rings[i + 1]
         ym = (ys[i] + ys[i + 1]) / 2
-        at = ats[i]
-        top0, top1 = at['arch']
         for j in range(n):
-            k = (j + 1) % n
-            on_top = top0 <= j < top1
-            if on_top and ROOF_OPEN[0] < ym < ROOF_OPEN[1]:
-                continue
-            upper = at['head starboard'] <= j < at['head port']
-            if upper and WINDSCREEN[0] < ym < WINDSCREEN[1] and not on_top:
-                continue  # the windscreen's side panes
-            if on_top and WINDSCREEN[0] < ym < WINDSCREEN[1] and (j - top0) not in (0, ARCH - 1):
-                continue  # and its front
-            bm.faces.new((a[j], a[k], b[k], b[j]))
-    bm.faces.new(rings[0])
-    bm.faces.new(list(reversed(rings[-1])))
+            if not skin_open(j, ym, ats[i]):
+                bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
+    if part != 'aft':
+        bm.faces.new(rings[0])
+    if part != 'forward':
+        bm.faces.new(list(reversed(rings[-1])))
+    marks = set()
+    if part != 'all':
+        # The cut's edges, where the whole skin has faces both sides: where it has a face on one
+        # side only, as at the front of the cabin roof's opening, the edge is a border and drawn.
+        ring = rings[cut]
+        both = [j for j in range(n) if not skin_open(j, (ys[cut - 1] + ys[cut]) / 2, ats[cut - 1])
+                and not skin_open(j, (ys[cut] + ys[cut + 1]) / 2, ats[cut])]
+        marks = {frozenset((ring[j], ring[(j + 1) % n])) for j in both}
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new('fuselage')
+    bm.edges.index_update()
+    marked = [e.index for e in bm.edges if frozenset(e.verts) in marks]
+    me = bpy.data.meshes.new('fuselage' if part == 'all' else f'fuselage {part}')
     bm.to_mesh(me)
     bm.free()
+    for k in marked:
+        me.edges[k].use_freestyle_mark = True
     for p in me.polygons:
         p.use_smooth = True
+    if part != 'all':
+        # The whole skin's normals at the split, so its smooth silhouettes run on across it as
+        # they do on the whole skin, and its shading too.
+        whole = fuselage_mesh('all')
+        normals = {_key(v.co): v.normal.copy() for v in whole.vertices}
+        bpy.data.meshes.remove(whole)
+        me.normals_split_custom_set_from_vertices([normals.get(_key(v.co), v.normal) for v in me.vertices])
     return me
 
 
@@ -1663,11 +1779,13 @@ def fuselage_structure(coll, mat, parent, fast):
     """Heavy box frames about a metre apart with light formed frames between them, longerons,
     the side walls' diagonal bracing, floor beams, and the plates and clips riveted over their
     joints, inside the skin; their rivets go to fast (#66)."""
+    from flight_deck.layout import BULKHEAD_Y  # here, not at the top: it imports from this module
     ys = frame_ys()
     gap = frame_gap
     rings = [inset_ring(y, gap(y)) for y in ys]  # the frames, against the skin
     # The light frames: whole rings round the section, between the heavy ones, aft of the
-    # windscreen, with gaps where the windows are (the windows' own frames are #31's).
+    # flight deck's side windows, with gaps where the cabin windows are (their frames are #31's).
+    # Forward of the bulkhead behind the flight deck there are no cabin windows, so they are whole.
     light, light_rings = [], []
     for f0, (y0, y1) in enumerate(zip(ys, ys[1:])):
         for k in range(1, LIGHT_FRAMES + 1):
@@ -1676,7 +1794,7 @@ def fuselage_structure(coll, mat, parent, fast):
                 continue
             ring, at = inset_ring(y, gap(y))
             c = sum(ring, Vector()) / len(ring)
-            windows = DOOR[1] < y < WINDSCREEN[0]  # the cabin and flight deck have windows
+            windows = DOOR[1] < y < BULKHEAD_Y - 0.01  # the cabin has windows; the bulkhead's own frame is whole
             present = set()
             for j in range(len(ring)):
                 if windows and (at['sill starboard'] <= j < at['head starboard']
@@ -1698,11 +1816,9 @@ def fuselage_structure(coll, mat, parent, fast):
         top0, top1 = at['arch']
         for j in range(n):
             k = (j + 1) % n
-            upper = at['head starboard'] <= j < at['head port']
-            if upper and WINDSCREEN[0] < y < WINDSCREEN[1] + 0.2 and not (top0 <= j < top1):
-                continue  # the windscreen's frame is its own (#31)
-            if top0 <= j < top1 and WINDSCREEN[0] < y < WINDSCREEN[1]:
-                continue
+            beside = at['sill starboard'] <= j < top0 or top1 <= j < at['sill port']
+            if beside and WINDSCREEN[0] < y < WINDSCREEN[1]:
+                continue  # the side windows (#30): over them the frame is the roof's cross member
             frames.append((ring[j], ring[k], c))
             present.add((f0, j))
         if -4.0 < y < 2.9:  # floor beams across the cabin and flight deck
@@ -1717,6 +1833,17 @@ def fuselage_structure(coll, mat, parent, fast):
     # Behind the last frame every longeron runs on to the tail post (#68), converging on it.
     end_ring, end_at = inset_ring(TAIL_POST, frame_gap(TAIL_POST) + 0.004 + LONGERON / 2)
     end_c = centre(end_ring)
+    # In the flight deck (#30) the head longerons stop at the frame behind the side windows, which
+    # reach from the sill longerons to the top ones; the top longerons follow the top of the side
+    # down to the nose deck, leaving out the windscreen's corner posts, which are the glazing's.
+    corners = {}  # each top longeron's points at the windscreen's head and sill
+    for name in ('top port', 'top starboard'):
+        for y in (WINDSCREEN_HEAD[0], WINDSCREEN_SILL[0]):
+            ring, at = inset_ring(y, gap(y) + 0.004 + LONGERON / 2)
+            x_top = fuselage_section(y)[0][at['top starboard']][0]
+            q = ring[at[name]]
+            corners.setdefault(name, []).append(windscreen_v(q.x, q.y, q.z, x_top))
+    built = set()  # (name, f0): the longeron is built from frame f0 to the next
     for name in names:
         heavy = name.startswith('floor')
         pts = [r[at[name]] for r, (_, at) in zip(lower if heavy else rails, rings)]
@@ -1725,7 +1852,15 @@ def fuselage_structure(coll, mat, parent, fast):
         pts.append(Vector((math.copysign(0.012, p.x), TAIL_POST + 0.035, z)))
         hints = cs + [end_c]
         for i in range(len(pts) - 1):
-            (lowers if heavy else longerons).append((pts[i], pts[i + 1], (hints[i] + hints[i + 1]) / 2))
+            mid = (hints[i] + hints[i + 1]) / 2
+            if name.startswith('head') and pts[i].y > WINDSCREEN[0]:
+                continue
+            built.add((name, i))
+            if name.startswith('top') and pts[i].y > WINDSCREEN[1] > pts[i + 1].y:
+                head, sill = corners[name]
+                longerons.extend([(pts[i], sill, mid), (head, pts[i + 1], mid)])
+                continue
+            (lowers if heavy else longerons).append((pts[i], pts[i + 1], mid))
     # The side walls are trusses: diagonals between the frames, below the window sills and above
     # their heads in the cabin, and the full depth of the side behind it.
     for i in range(len(rings) - 1):
@@ -1738,8 +1873,13 @@ def fuselage_structure(coll, mat, parent, fast):
                 continue
             if ym > -3.9:
                 pairs = [('floor', 'sill'), ('head', 'top')]
-                if ym > WINDSCREEN[0] - 0.1:
+                if ys[i] > WINDSCREEN[0]:  # beside the flight deck's side windows
                     pairs = [('floor', 'sill')]
+                    if ys[i + 1] < WINDSCREEN[0]:
+                        # Above the sill, from the head longeron's end on the frame behind the
+                        # windows to the top longeron at their rear post.
+                        post, at = inset_ring(WINDSCREEN[0], gap(WINDSCREEN[0]) + 0.004 + LONGERON + BRACE / 2)
+                        braces.append((r1[a1[f'head {side}']], post[at[f'top {side}']], (centre(r1) + centre(post)) / 2))
             else:
                 pairs = [('floor', 'top')]
             for lo, hi in pairs:
@@ -1778,6 +1918,8 @@ def fuselage_structure(coll, mat, parent, fast):
         f1 = min(f0 + 1, len(ys) - 1)
         i = rings[f0][1][name]
         a, b = rows[f0][i], rows[f1][i]
+        if name in corners and a.y > WINDSCREEN[1] > b.y:
+            b = corners[name][1]  # the top longeron runs down to the windscreen's sill
         along = (b - a).normalized() if f1 != f0 else Vector((0, 1, 0))
         p = a.lerp(b, t)
         inward = cs[f0].lerp(cs[f1], t) - p
@@ -1801,13 +1943,13 @@ def fuselage_structure(coll, mat, parent, fast):
             for sign in (-1, 1):
                 gussets.append(gusset(node, arms, Vector((0, sign, 0)), (FRAME_BOX[0] + GUSSET) / 2, 0.07, fast))
                 y0 = y + sign * FRAME_BOX[0] / 2
-                if (sign > 0 and f0 > 0) or (sign < 0 and f0 < len(ys) - 1):
+                if (sign > 0 or f0 < len(ys) - 1) and (name, f0 - 1 if sign > 0 else f0) in built:
                     clip(centre_line, along, inward, y0, y0 + sign * 0.07, w)
     for y, f0, t, ring, at, lit in light_rings:
         n = len(ring)
         for name in names:
             i = at[name]
-            if i in lit or (i - 1) % n in lit:
+            if (i in lit or (i - 1) % n in lit) and (name, f0) in built:
                 if not inside_door(ring[i]):
                     centre_line, along, inward, w = longeron_at(name, f0, t)
                     clip(centre_line, along, inward, y - 0.03, y + 0.03, w)
@@ -1828,7 +1970,7 @@ def fuselage_structure(coll, mat, parent, fast):
                    rivets=Rows(fast, inner(LOWER_LONGERON, LOWER_LONGERON / 2))),
            members('fuselage_bracing', braces, square(BRACE), coll, mat, parent,
                    rivets=Rows(fast, [(0, BRACE / 2, 0, 1)], pitch=0.028, size=SMALL_RIVET, margin=0.05, ends=3)),
-           members('floor_beams', beams, rect(0.045, 0.090), coll, mat, parent,
+           members('floor_beams', beams, rect(*BEAM), coll, mat, parent,
                    rivets=Rows(fast, [(s * 0.0225, h, s, 0) for s in (-1, 1) for h in (-0.022, 0.022)],
                                pitch=0.028, size=SMALL_RIVET, margin=0.03, ends=2)),
            plates('fuselage_gussets', gussets, GUSSET, coll, mat, parent),
@@ -2184,7 +2326,19 @@ def tail_mounting(coll, mat, parent):
 
 
 PULLEY_R = 0.045  # a control-cable pulley's radius
-PULLEY_DROP = 0.065  # a deck pulley's centre below the beam's underside
+DECK_PULLEY_R = 0.032  # the deck pulleys' radius, under the flight deck's floor beams, where there is less room (#30)
+PULLEY_DROP = 0.038  # a deck pulley's centre below the beam's underside: its rim clears the beam and the skin (#30)
+BEAM = (0.045, 0.090)  # the floor beams' width and depth (fuselage_structure())
+
+
+class Pulley(tuple):
+    """A pulley in cable_route_points(): unpacks as (centre, axis), as the cables read it, and
+    carries its radius as .radius."""
+
+    def __new__(cls, centre, axis, radius=PULLEY_R):
+        t = super().__new__(cls, (centre, axis))
+        t.radius = radius
+        return t
 AILERON_DROP = 0.07  # an aileron pulley's centre below the spar's lower chord
 CORNER_REACH = 0.075  # a corner pulley's centre ahead of the frame's forward face
 FLOOR_FAIRLEAD = 0.22  # a cabin floor fairlead's width
@@ -2197,8 +2351,8 @@ def cable_route_points():
     ailerons' cables rise to the front spar and turn outboard along the wing, through a fairlead in
     every rib.
 
-    Returns {'deck_pulleys', 'corner_pulleys', 'aileron_pulleys'}: lists of (centre, axis), each
-    pulley's centre and the axis it turns on; and {'floor_fairleads', 'rib_fairleads'}: lists of
+    Returns {'deck_pulleys', 'corner_pulleys', 'aileron_pulleys'}: lists of Pulley, (centre, axis),
+    each pulley's centre and the axis it turns on, with its .radius; and {'floor_fairleads', 'rib_fairleads'}: lists of
     the points where the cables pass through the fairleads' blocks. In the level airframe's frame."""
     up, ahead, across = Vector((0, 0, 1)), Vector((0, 1, 0)), Vector((1, 0, 0))
     out = {'deck_pulleys': [], 'floor_fairleads': [], 'corner_pulleys': [], 'aileron_pulleys': [], 'rib_fairleads': []}
@@ -2211,7 +2365,13 @@ def cable_route_points():
                 out['floor_fairleads'].append(Vector((x, y - 0.0225 - 0.006, zb)))
         else:  # under the flight deck: the pulleys where the cables turn aft from the controls
             for x in (-0.22, -0.08, 0.08, 0.22):
-                out['deck_pulleys'].append((Vector((x, y, zb - 0.045 - PULLEY_DROP)), across.copy()))
+                c = Vector((x, y, zb - BEAM[1] / 2 - PULLEY_DROP))
+                out['deck_pulleys'].append(Pulley(c, across.copy(), DECK_PULLEY_R))
+                # The sheave clears the beam above it and the skin below it.
+                skin = fuselage_section(y)[0][at['floor port']][1]
+                assert c.z + DECK_PULLEY_R < zb - BEAM[1] / 2 - 0.004, 'a deck pulley cuts into its floor beam'
+                assert c.z - DECK_PULLEY_R > skin + SKIN_GAP, 'a deck pulley cuts through the skin under the floor'
+
     # Behind the cabin, the turning pulleys at the floor's corners, on the frame's forward face.
     y = max(v for v in ys if v < -4.2)
     ring, at = inset_ring(y, frame_gap(y))
@@ -2219,13 +2379,11 @@ def cable_route_points():
         corner = ring[at[name]]
         x = corner.x - math.copysign(0.14, corner.x)
         for dz in (0.08, 0.20):
-            out['corner_pulleys'].append((Vector((x, y + 0.0225 + CORNER_REACH, corner.z + dz)), up.copy()))
-    # The ailerons': a pulley each side under the front spar's lower chord, over the cabin, and
-    # a fairlead on the lower cap of every rib out to the ailerons.
-    y_s = WING_LE - SPARS[0] * WING_CHORD
-    for x in (-0.30, 0.30):
-        under = wing_point(x, SPARS[0], 'lower') + up * SKIN_GAP  # the chord's lower face
-        out['aileron_pulleys'].append((Vector((x, y_s, under.z - AILERON_DROP)), ahead.copy()))
+            out['corner_pulleys'].append(Pulley(Vector((x, y + 0.0225 + CORNER_REACH, corner.z + dz)), up.copy()))
+    # The ailerons': a fairlead on the lower cap of every rib out to the ailerons, and a pulley
+    # each side under the front spar's lower chord, over the cabin, turned so its sheave's plane
+    # holds both the cable rising to it from behind the bulkhead and the cable leaving outboard to
+    # the first rib's fairlead (#30).
     half = SPAN / 2 - TIP_ROUND
     n = max(2, round(2 * half / SPAR_BAY))
     for i in range(n + 1):
@@ -2234,32 +2392,63 @@ def cable_route_points():
             continue
         cap = wing_point(x, 0.71, 'lower') + up * (SKIN_GAP + SPAR_CHORD / 2)  # the rib's lower cap (wing_structure)
         out['rib_fairleads'].append(cap + up * (RIB_CAP[1] / 2 + 0.02))
+    y_s = WING_LE - SPARS[0] * WING_CHORD
+    for x in (-0.30, 0.30):
+        under = wing_point(x, SPARS[0], 'lower') + up * SKIN_GAP  # the chord's lower face
+        c = Vector((x, y_s, under.z - AILERON_DROP))
+        rib = min((f for f in out['rib_fairleads'] if f.x * x > 0), key=lambda f: abs(f.x))
+        axis = (c - aileron_riser(c)).normalized().cross((rib - c).normalized()).normalized()
+        if axis.dot(ahead) < 0:
+            axis.negate()
+        out['aileron_pulleys'].append(Pulley(c, axis))
     return out
+
+
+RISER = (0.04, 0.03, 0.20)  # the ailerons' cables rise behind the bulkhead: out from the doorway's edge, behind its aft face, below their pulley
+
+
+def aileron_riser(pulley):
+    """The top of the ailerons' riser behind the bulkhead under the pulley at pulley, where the
+    cable leaves the bulkhead for the pulley (#30): beside the doorway, behind the bulkhead's aft
+    face, RISER below the pulley. flight_deck/cables.py runs the cables through it."""
+    from flight_deck.layout import BULKHEAD_Y
+    out, behind, below = RISER
+    return Vector((math.copysign(DOORWAY[0] / 2 + out, pulley.x), BULKHEAD_Y - LIGHT_FRAME[0] / 2 - behind,
+                   pulley.z - below))
 
 
 def brackets(coll, mat, fibre, fast, parent):
     """The bolted brackets (#66): the cabin door's hinges and latch, and the control cables'
     pulleys and fairleads. The cables themselves are the controls', built at C with them (#30):
     at B the airframe stands as it left the jig, brackets on and nothing run through them."""
-    cheeks, leaves, pins, wheels, blocks, bars = [], [], [], [], [], []
+    cheeks, leaves, pins, blocks, bars = [], [], [], [], []
+    wheels = {}  # the pulleys' sheaves, by radius
     up, ahead = Vector((0, 0, 1)), Vector((0, 1, 0))
 
-    def pulley(c, axis, base_at, into, grip):
+    def pulley(c, axis, base_at, into, grip, radius=PULLEY_R):
         """A pulley turning on axis at c, between two cheeks reaching to a base plate on a
         member's face at base_at, bolted through grip metres of it; into points into the member."""
         axis, into = axis.normalized(), into.normalized()
-        wheels.append((c - axis * 0.009, c + axis * 0.009))
-        side = axis.cross(into).normalized()
-        reach = (base_at - c).dot(into) - GUSSET
+        wheels.setdefault(radius, []).append((c - axis * 0.009, c + axis * 0.009))
+        # The bracket swivels to the cable: its base lies on the member's face, along the axis's
+        # line on it, and its cheeks either side of the sheave.
+        flat = (axis - into * axis.dot(into)).normalized()
+        side = flat.cross(into).normalized()
+        across = axis.cross(into).normalized()  # in the sheave's plane: across, and down from the face
+        down = axis.cross(across).normalized()
+        if down.dot(into) > 0:
+            down.negate()
         for k in (-1, 1):
             o = c + axis * k * 0.0155
-            cheeks.append([o + into * reach + side * 0.022, o + side * 0.05, o + side * 0.03 - into * 0.055,
-                           o - side * 0.03 - into * 0.055, o - side * 0.05, o + into * reach - side * 0.022])
+            top = o + into * ((base_at - o).dot(into) - GUSSET)
+            k_r = radius / PULLEY_R  # the cheeks' outline follows the sheave's size
+            cheeks.append([top + side * 0.022, o + across * 0.05 * k_r, o + (across * 0.03 + down * 0.055) * k_r,
+                           o + (-across * 0.03 + down * 0.055) * k_r, o - across * 0.05 * k_r, top - side * 0.022])
         base = base_at - into * GUSSET / 2
-        cheeks.append([base + axis * a * 0.032 + side * b * 0.022 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        cheeks.append([base + flat * a * 0.032 + side * b * 0.022 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
         fast.bolt(c - axis * 0.017, axis, 0.034)  # the axle
         for a in (-0.022, 0.022):
-            fast.bolt(base - into * GUSSET / 2 + axis * a, into, grip + GUSSET)
+            fast.bolt(base - into * GUSSET / 2 + flat * a, into, grip + GUSSET)
 
     # The cabin door's hinges, two on its forward side, as a door opening into the airflow would
     # not be, and its latch at the middle of its aft side: on the inner face of its frame.
@@ -2285,8 +2474,8 @@ def brackets(coll, mat, fibre, fast, parent):
     # The control cables' pulleys and fairleads (cable_route_points()). Fairleads are blocks of
     # fibre, bolted on.
     route = cable_route_points()
-    for c, axis in route['deck_pulleys']:  # hung from the beam's underside
-        pulley(c, axis, c + up * PULLEY_DROP, up, 0.090)
+    for p in route['deck_pulleys']:  # hung from the beam's underside
+        pulley(*p, p[0] + up * PULLEY_DROP, up, BEAM[1], p.radius)
     for p in route['floor_fairleads']:  # on the beam's aft face
         x0, x1 = p.x - FLOOR_FAIRLEAD / 2, p.x + FLOOR_FAIRLEAD / 2
         blocks.append([Vector((x0, p.y, p.z - 0.018)), Vector((x1, p.y, p.z - 0.018)),
@@ -2303,7 +2492,8 @@ def brackets(coll, mat, fibre, fast, parent):
         for a in (-0.02, 0.02):
             fast.bolt(foot + ahead * a + up * 0.04, -up, 0.04 + RIB_CAP[1])
     return [plates('pulley_brackets', cheeks, GUSSET, coll, mat, parent),
-            members('pulleys', wheels, oval(2 * PULLEY_R, 2 * PULLEY_R, 24), coll, mat, parent),
+            *[members('pulleys' if r == PULLEY_R else 'deck_pulleys', w, oval(2 * r, 2 * r, 24), coll, mat, parent)
+              for r, w in wheels.items()],
             plates('fairleads', blocks, 0.012, coll, fibre, parent),
             plates('door_hinges', leaves, GUSSET, coll, mat, parent),
             members('door_hinge_pins', pins, oval(0.016, 0.016), coll, mat, parent),
@@ -2499,10 +2689,245 @@ def structure_lights(structure):
         o.light_linking.receiver_collection = structure
 
 
-def build_aircraft(deck_parts=None):
+# --- The flight deck's skin and glazing (#30) ------------------------------------------------------
+# The flight deck is finished at C: its skin forward of the bulkhead behind the seats, the bulkhead
+# and the forward bulkhead under the panel, and its glazing and frames, in placeholder materials
+# until #31 (plan, "The flight deck (#30)"). They are in no build group, but fade in on the
+# systems group's schedule, over the push in's second half (build_scene(); Robert, 2026-12-07).
+
+SKIN_THICK = 0.0015  # the flight deck's sheet
+DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, top above the floor's top z, corner radius
+FIREWALL_Y = 3.15  # the forward bulkhead's aft face, where the rudder pedals' cross tubes bear (#30)
+CABLE_HOLE = 0.035  # the holes in the bulkhead where the ailerons' cables pass forward to their pulleys
+INSIDE_DRAWN = 0.001  # metres the finished skin lies inside the drawn fuselage
+# The roof hatch: its front and back (at the skin's nearest rings), and its sides, as arch points
+# from the top's corners.
+HATCH = (2.64, 2.17, 4)
+WINDOW_FRAME = (0.040, 0.025)  # the windows' frames: width against the skin, depth inwards
+POST = (0.050, 0.050)  # the windscreen's centre and corner posts
+ROOF_MEMBER = (0.040, 0.040)  # the roof glazing's members
+HATCH_FRAME = (0.050, 0.030)
+
+
+def clip_below(poly, z):
+    """The polygon of (x, z) points cut off above z."""
+    out = []
+    for p, q in zip(poly, poly[1:] + poly[:1]):
+        if p[1] <= z:
+            out.append(p)
+        if (p[1] <= z) != (q[1] <= z):
+            t = (z - p[1]) / (q[1] - p[1])
+            out.append((lerp(p[0], q[0], t), z))
+    return out
+
+
+def sheet_with_holes(bm, outline, holes, y):
+    """A flat sheet across the fuselage at y: the outline of (x, z) points, less the holes'."""
+    edges = []
+    for loop in (outline, *holes):
+        vs = [bm.verts.new((x, y, z)) for x, z in loop]
+        edges += [bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
+    bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges, normal=(0, 1, 0))
+
+
+def doorway_outline(segments=6):
+    """The bulkhead's doorway, (x, z) round from its foot on the floor at port: straight sides and
+    a top with rounded corners."""
+    from flight_deck.layout import FLOOR_Z
+    w, top, r = DOORWAY
+    pts = [(-w / 2, FLOOR_Z), (w / 2, FLOOR_Z)]
+    for sign in (1, -1):
+        cx = sign * (w / 2 - r)
+        for i in range(segments + 1):
+            a = math.pi / 2 * i / segments
+            a = a if sign > 0 else math.pi / 2 + a
+            pts.append((cx + r * math.cos(a), top - r + r * math.sin(a)))
+    return pts
+
+
+def flight_deck_skin(coll, parent):
+    """The flight deck's finished skin and glazing in coll: 'flight deck skin', the skin forward of
+    the bulkhead with the bulkhead and its doorway and the forward bulkhead (FIREWALL_Y) under the
+    panel, both faces seen, a millimetre inside the drawn fuselage so its lines are not hidden as
+    it fades in; 'flight deck glazing', the panes; the frames: 'flight deck window frames' (the
+    windscreen's sill and head and the side windows'), 'flight deck posts' (the windscreen's
+    centre post, the compass's, and its corner posts), 'flight deck roof frames' (the roof
+    glazing's, with its centre member, the crank's) and 'flight deck hatch frame'; and the hatch's
+    placards. The materials are copies of the flight deck's (materials.make()), faded on their own
+    (build_scene()). Returns the objects."""
+    from flight_deck import FACES, materials
+    from flight_deck.layout import BULKHEAD_Y, PANEL_Z
+    mats = {}
+    for key, m in materials.make().items():
+        name = f'{m.name} (flight deck skin)'
+        mats[key] = bpy.data.materials.get(name) or m.copy()
+        mats[key].name = name
+    out = []
+
+    # The skin, as the drawn fuselage's forward piece, with the two bulkheads.
+    me = fuselage_mesh('forward')
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    bm.normal_update()
+    for v in bm.verts:
+        v.co -= v.normal * INSIDE_DRAWN
+    y = BULKHEAD_Y + LIGHT_FRAME[0] / 2  # on the light frame's forward face
+    ring, _ = inset_ring(y, SKIN_GAP / 2)
+    holes = [doorway_outline()]
+    for c, _axis in cable_route_points()['aileron_pulleys']:  # the ailerons' cables pass through
+        r = aileron_riser(c)
+        p = r.lerp(c, (y - r.y) / (c.y - r.y))
+        holes.append([(p.x + CABLE_HOLE * math.cos(a), p.z + CABLE_HOLE * math.sin(a))
+                      for a in (2 * math.pi * i / 12 for i in range(12))])
+    sheet_with_holes(bm, [(p.x, p.z) for p in ring], holes, y)
+    ring, _ = inset_ring(FIREWALL_Y, SKIN_GAP / 2)
+    sheet_with_holes(bm, clip_below([(p.x, p.z) for p in ring], PANEL_Z), [], FIREWALL_Y)
+    me = bpy.data.meshes.new('flight deck skin')
+    bm.to_mesh(me)
+    bm.free()
+    skin = mesh_object('flight deck skin', me, coll, mats['skin_placeholder'], parent)
+    skin.data.shade_smooth()
+    thick = skin.modifiers.new('sheet', 'SOLIDIFY')
+    thick.thickness = SKIN_THICK
+    thick.offset = -1.0  # inwards: the skin's normals face out
+    out.append(skin)
+
+    # The panes fill the skin's glazed openings.
+    ys, grid, ats = fuselage_grid()
+    k = {y: i for i, y in enumerate(ys)}
+    n = len(grid[0])
+    bm = bmesh.new()
+
+    def inside(i, j):
+        p = grid[i][j % n]
+        return p + (sum(grid[i], Vector()) / n - p).normalized() * INSIDE_DRAWN
+    for i in range(k[WINDSCREEN[1]], k[ROOF_GLAZING[0]]):
+        ym = (ys[i] + ys[i + 1]) / 2
+        for j in range(n):
+            if skin_open(j, ym, ats[i]):
+                bm.faces.new([bm.verts.new(inside(a, b)) for a, b in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    me = bpy.data.meshes.new('flight deck glazing')
+    bm.to_mesh(me)
+    bm.free()
+    out.append(mesh_object('flight deck glazing', me, coll, mats['glass'], parent))
+
+    # The frames, inside the skin, their depth towards the middle of the section.
+    def point(y, name, off=0):
+        """A point of the skin's ring at y: named, or off arch points round from the top's
+        starboard corner; set in by the sheet and a little more."""
+        i, at = k[y], ats[k[y]]
+        p = grid[i][at[name] + off]
+        c = sum(grid[i], Vector()) / n
+        return p + (c - p).normalized() * (SKIN_THICK + 0.001)
+
+    def centre(y):
+        return sum(grid[k[y]], Vector()) / n
+
+    def run(y0, y1, name, off=0):
+        """Lines along the fuselage through every ring from y0 to y1 at one point of the ring."""
+        sel = [y for y in ys if min(y0, y1) <= y <= max(y0, y1)]
+        return [(point(a, name, off), point(b, name, off), (centre(a) + centre(b)) / 2) for a, b in zip(sel, sel[1:])]
+
+    def across(y, a, b, off_a=0, off_b=0):
+        """Lines round the ring at y from point a to point b."""
+        at = ats[k[y]]
+        i0, i1 = at[a] + off_a, at[b] + off_b
+        idx = list(range(i0, i1 + 1)) if i0 <= i1 else list(range(i0, n)) + list(range(0, i1 + 1))
+        pts = [grid[k[y]][j] for j in idx]
+        c = centre(y)
+        pts = [p + (c - p).normalized() * (SKIN_THICK + 0.001) for p in pts]
+        return [(p, q, c) for p, q in zip(pts, pts[1:])]
+
+    (ws, _), (wh, _), wr = WINDSCREEN_SILL, WINDSCREEN_HEAD, WINDSCREEN[0]
+    rl = ROOF_GLAZING[0]
+    mid = ARCH // 2
+    windows, posts, roof, hatch = [], [], [], []
+    for y in (ws, wh):
+        windows += across(y, 'top starboard', 'top port')  # the windscreen's sill and head members
+    posts += run(ws, wh, 'top starboard', mid)  # the centre post
+    for side, (lo, hi) in (('starboard', ('sill starboard', 'top starboard')), ('port', ('top port', 'sill port'))):
+        posts += run(ws, wh, f'top {side}')  # the corner posts
+        windows += run(wr, ws, f'sill {side}')  # the side window's sill
+        windows += run(wr, wh, f'top {side}')  # its head
+        windows += across(wr, lo, hi)  # its rear post
+        windows += across(ws, lo, hi)  # and its foot ahead, under the corner post
+    front, back = (min(ys, key=lambda y: abs(y - v)) for v in HATCH[:2])  # the rings nearest
+    edge = HATCH[2]
+    for off in (1, ARCH - 1):
+        roof += run(wh, rl, 'top starboard', off)  # the roof glazing's sides
+    roof += across(rl, 'top starboard', 'top starboard', 1, ARCH - 1)  # its back
+    roof += run(wh, rl, 'top starboard', mid)  # the centre member
+    for y in (front, back):
+        hatch += across(y, 'top starboard', 'top starboard', edge, ARCH - edge)
+    for off in (edge, ARCH - edge):
+        hatch += run(front, back, 'top starboard', off)
+    grey = mats['grey_paint']
+    out += [members('flight deck window frames', windows, box_section(*WINDOW_FRAME), coll, grey, parent, bend=0.01),
+            members('flight deck posts', posts, box_section(*POST), coll, grey, parent, bend=0.01),
+            members('flight deck roof frames', roof, box_section(*ROOF_MEMBER), coll, grey, parent, bend=0.01),
+            members('flight deck hatch frame', hatch, box_section(*HATCH_FRAME), coll, grey, parent, bend=0.01)]
+
+    # The hatch's placards, on the underside of its front member either side of the centre, along
+    # its curve there.
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'flight_deck', 'instruments.json')) as fh:
+        placards = {p['id']: p for p in json.load(fh)['placards']}
+    for pid, sign in (('hatch_left', -1), ('hatch_right', 1)):
+        pl = placards[pid]
+        a, b = point(front, 'top starboard', edge), point(front, 'top starboard', mid)
+        a.x *= sign
+        along = Vector((b.x - a.x, 0, b.z - a.z)).normalized()
+        if along.x < 0:
+            along.negate()  # to starboard
+        down = Vector((along.z, 0, -along.x)) if along.x > 0 else Vector((-along.z, 0, along.x))
+        if down.z > 0:
+            down.negate()
+        mid_pt = (a + b) / 2 + down * (HATCH_FRAME[1] + 0.0015)
+        w, h = pl['w'], pl['h']
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.new('UVMap')
+        # Read from the seats, looking forward and up: left to right to starboard, the text's
+        # foot forward.
+        fore = Vector((0, 1, 0))
+        corners = [(mid_pt + along * (u - 0.5) * w + fore * (0.5 - v) * h, (u, v))
+                   for u, v in ((0, 1), (0, 0), (1, 0), (1, 1))]
+        f = bm.faces.new([bm.verts.new(co) for co, _ in corners])
+        for loop, (_, t) in zip(f.loops, corners):
+            loop[uv].uv = t
+        me = bpy.data.meshes.new(pid)
+        bm.to_mesh(me)
+        bm.free()
+        out.append(mesh_object(pid, me, coll, placard_material(pid, os.path.join(FACES, f'{pid}.png'), mats), parent))
+    return out
+
+
+def placard_material(pid, path, mats):
+    """A placard's paint: its printed face (renders/faces) if it has been drawn, else plain black."""
+    if not os.path.exists(path):
+        return mats['black_paint']
+    m = bpy.data.materials.new(f'placard {pid}')
+    m.use_nodes = True
+    nt = m.node_tree
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = bpy.data.images.load(path, check_existing=True)
+    bsdf = nt.nodes['Principled BSDF']
+    nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = 0.5
+    return m
+
+
+def build_aircraft(deck_parts=None, split=True):
     """The aircraft, its parts sorted into build groups (BUILD): each group's collection holds the
     parts built at its stop, and LINES[group] the parts drawn in lines until then. deck_parts limits
-    the flight deck to those of its components, for its preview; None builds them all."""
+    the flight deck to those of its components, for its preview; None builds them all.
+
+    The flight deck's finished skin and glazing (#30) are in a collection of their own, 'flight
+    deck skin', outside the build groups, and fade in with the systems (build_scene()). The drawn
+    fuselage is split where they begin: its forward piece is drawn by line sets of its own,
+    LINES['flight deck skin'], which fade out as they fade in. split=False leaves the fuselage
+    whole and builds no finished skin, for check_split(). Also returns (the finished objects, the
+    forward piece)."""
     coll = collection('aircraft')
     groups = {g: collection(g, coll) for g in BUILD}
     drawn = collection('lines')
@@ -2534,7 +2959,13 @@ def build_aircraft(deck_parts=None):
                         @ Matrix.Translation((0, 0, -WHEEL_R)))
 
     skin = groups['skin']
-    part(mesh_object('fuselage', fuselage_mesh(), skin, metal, att), 'skin')
+    if split:
+        part(mesh_object('fuselage', fuselage_mesh('aft'), skin, metal, att), 'skin')
+        forward = mesh_object('fuselage forward', fuselage_mesh('forward'), skin, metal, att)
+        lines['flight deck skin'] = collection('flight deck skin lines', drawn)
+        lines['flight deck skin'].objects.link(forward)
+    else:
+        part(mesh_object('fuselage', fuselage_mesh(), skin, metal, att), 'skin')
     # The wing sits on the cabin roof, its leading edge above and behind the flight deck's roof.
     part(wing_mesh(skin, metal, att), 'skin')
     for o in tail_meshes(skin, metal, att):
@@ -2608,13 +3039,14 @@ def build_aircraft(deck_parts=None):
     deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners())
     flight_deck.build(deck, deck_parts)
     fastener_objects(deck.fast, collection('flight deck fasteners', groups['systems']), finishes, att, 'flight_deck')
+    finished = flight_deck_skin(collection('flight deck skin', coll), att) if split else []
 
     # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34): below the
     # windows, on the skin. Each is a sheet just off the side, facing out to port, so it is clear
     # from inside like the skin. They are paint, built with the skin, and not drawn: the drawing
     # shows the airframe, not its markings.
     for name, (y0, y1), (z0, z1) in (('lettering', (-1.3, 2.3), (1.45, 2.02)),
-                                     ('nose_art', (2.95, 3.75), (1.68, 2.30))):
+                                     ('nose_art', (2.95, 3.75), (1.66, 2.20))):  # under the side windows (#30)
         bm = bmesh.new()
         nu, nv = 8, 2
         grid = [[bm.verts.new(fuselage_side(lerp(y0, y1, i / nu), lerp(z0, z1, j / nv)) - Vector((0.004, 0, 0)))
@@ -2631,7 +3063,7 @@ def build_aircraft(deck_parts=None):
         mesh_object(name, me, skin, mark, att)
 
     owners = buildable(groups)
-    return coll, root, att, engine_parts, groups, lines, owners
+    return coll, root, att, engine_parts, groups, lines, owners, (finished, forward if split else None)
 
 
 def build_surroundings():
@@ -2804,13 +3236,14 @@ def key_visible(objs, frame, visible):
         o.keyframe_insert('hide_viewport', frame=frame)
 
 
-def build_scene(width, samples, lines_mode='composite', deck_parts=None):
+def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=True):
     """The whole scene: the aircraft, its surroundings, the lines, every stop's camera and the
     timeline of stills, moves and loops, animated. Returns what main() and the flight deck's
     preview (flight_deck/preview.py) need. deck_parts limits the flight deck to those of its
-    components (flight_deck.PARTS), for the preview; None builds them all."""
+    components (flight_deck.PARTS), for the preview; None builds them all. split=False builds the
+    drawn fuselage whole, with no finished flight deck, for check_split()."""
     sc = reset(width, samples)
-    coll, root, att, engines, build_groups, lines, owners = build_aircraft(deck_parts)
+    coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(deck_parts, split)
     styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
     groups = build_surroundings()
@@ -3084,7 +3517,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None):
         # trailing edge and through the cabin wall, and is gone again at C's eye.
         'structure-systems': ('push', {'duck': lambda e: DUCK * math.sin(
             math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2}),
-        'systems-skin': ('path', {'ctrl': att_m @ Vector((-4.5, 1.2, 2.6))}),
+        # Out of the flight deck through its port side window (#30), then round to D.
+        'systems-skin': ('path', {'ctrl': att_m @ Vector(SYSTEMS_SKIN_CTRL)}),
         'skin-engines': ('orbit', {'centre': att_m @ Vector((0, 3.0, 2.2)), 'sweep': -1}),
         'engines-complete': ('orbit', {'centre': Vector((0, -2.0, 0)), 'sweep': 1}),
         'takeoff': ('takeoff', {'follow': follow}),
@@ -3132,12 +3566,36 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None):
         cam_data.keyframe_insert('clip_start', frame=f)
         cam_data.keyframe_insert('clip_end', frame=f)
 
+    # The flight deck's finished skin and glazing (#30) fade in with the systems, over the push
+    # in's second half, as the drawn fuselage's forward piece's lines fade out (Robert,
+    # 2026-12-07). They are there only from the frame their fade starts, so they hide no lines at
+    # A and B, and the forward piece goes once they are built.
+    if split:
+        plan = schedule('systems')
+        sockets = {fading(m) for m in {s.material for o in finished for s in o.material_slots if s.material}}
+        for f, (built, _, _) in plan.items():
+            if f > 1 and plan[f - 1] == plan[f] and plan.get(f + 1) == plan[f]:
+                continue
+            for socket in sockets:
+                key_value(socket, f, built)
+            key_alpha('flight deck skin', f, 1 - built, (1 - built) * hidden_share(f))
+        start = next(f for f, (built, _, _) in plan.items() if built > 0)
+        done = next(f for f, (built, _, _) in plan.items() if built >= 1)
+        key_visible(finished, 1, False)
+        key_visible(finished, start, True)
+        key_visible([forward], 1, True)
+        key_visible([forward], done, False)
+
     return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,
-                           moves=move_ranges, loops=loop_ranges, subjects=subject_pts)
+                           moves=move_ranges, loops=loop_ranges, subjects=subject_pts,
+                           finished=finished)
 
 
 def main():
     a = args()
+    if a.check_split:
+        os.makedirs(a.out, exist_ok=True)
+        sys.exit(0 if check_split(a.out) else 1)
     scene = build_scene(a.width, a.samples, a.lines)
     sc, cam, stop_frame, subject_pts = scene.sc, scene.cam, scene.stop_frame, scene.subjects
     move_ranges, loop_ranges = scene.moves, scene.loops
@@ -3189,6 +3647,33 @@ def main():
     if a.save:
         go_to(sc, 1)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
+
+
+def check_split(out, width=640, samples=16):
+    """The test of the drawn fuselage's split (#30): A and B rendered with the fuselage whole and
+    with it split at the flight deck's bulkhead must match, fewer than 0.1% of their pixels
+    differing by more than 8/255 in any channel, so the split draws no line. Writes the renders
+    to out and returns whether both pass."""
+    renders = {}
+    for split in (False, True):
+        scene = build_scene(width, samples, split=split)
+        for stop in ('drawing', 'structure'):
+            go_to(scene.sc, scene.stop_frame[stop])
+            path = os.path.join(out, f'{stop}-{"split" if split else "whole"}.png')
+            scene.sc.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            renders[stop, split] = path
+    ok = True
+    for stop in ('drawing', 'structure'):
+        a, b = (bpy.data.images.load(renders[stop, split]) for split in (False, True))
+        pa, pb = a.pixels[:], b.pixels[:]
+        n = len(pa) // 4
+        bad = sum(1 for i in range(n) if max(abs(pa[4 * i + c] - pb[4 * i + c]) for c in range(3)) > 8 / 255)
+        passed = bad < 0.001 * n
+        ok &= passed
+        print(f'split {stop}: {bad} of {n} pixels differ by more than 8/255 ({100 * bad / n:.3f}%): '
+              f'{"pass" if passed else "FAIL"}')
+    return ok
 
 
 def write_frames(sc, a, stop_frame, fr, loop_ranges):

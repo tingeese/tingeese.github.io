@@ -1,7 +1,7 @@
 """The flight deck's layout (#30): where its parts go, in the level airframe's frame (metres; nose
 +Y, span X, up Z), so the components built in parallel fit together.
 
-Set from the fuselage (aircraft.FUSELAGE, WINDSCREEN, frame_ys()) and from Robert's reference
+Set from the fuselage (aircraft.FUSELAGE, WINDSCREEN_SILL, frame_ys()) and from Robert's reference
 photograph of NC8407's cockpit, taken from the centreline just behind the seats with a very wide
 lens: camera C (EYE_C, LOOK_C, LENS_C) stands where that camera stood, and each part is placed
 where the photograph shows it, by casting the ray through the part's place in the photograph from
@@ -12,7 +12,8 @@ others' from the plane they stand in). Positions in the photograph below are pix
 
 from mathutils import Vector
 
-from aircraft import FRAME_STEP, WINDSCREEN, frame_ys
+import aircraft
+from aircraft import FRAME_STEP, WINDSCREEN_HEAD, WINDSCREEN_SILL, frame_ys
 
 # The floor's top: on the floor beam under the wheels (frame 2.75, its top at 1.492), with the
 # plates on it. It is level from the bulkhead to under the panel, where the fuselage's bottom
@@ -72,22 +73,26 @@ PEDALS = (((-0.48, -0.20), (0.20, 0.48)), 2.91, 1.67)
 
 # The windscreen's sill on the centreline, (y, z): the top of the hood, where the front panes
 # start, at y 630 in the photograph, about at the eye's height. The panes rise to the roof at
-# about (3.22, 2.90), at y 415 in the photograph.
-SILL = (3.42, 2.50)
+# WINDSCREEN_HEAD, at y 415 in the photograph. Both are the fuselage's (aircraft.py), which is
+# shaped to them; the windscreen's corners are aircraft.WINDSCREEN_V aft of its centre post.
+SILL = WINDSCREEN_SILL
 
-# The side windows: (y of the rear post, z of the sill). Their rear posts are at x 250 and 1750 in
-# the photograph, at the windscreen's opening in the blockout fuselage (WINDSCREEN), and their
-# sills at y 890, lower than the blockout fuselage's openings.
-SIDE_WINDOW = (WINDSCREEN[0], 2.26)
+# The side windows: (y of the rear post, z of the sill), the fuselage's (aircraft.SIDE_WINDOW).
+# Their rear posts are at x 250 and 1750 in the photograph, and their sills at y 890.
+SIDE_WINDOW = aircraft.SIDE_WINDOW
 
-# The stabilizer's handwheel, its centre: overhead on the roof's centreline, hung below the roof,
-# at x 1013, y 268 in the photograph. The photograph's roof is higher above the eye than this
-# fuselage's, so the wheel is on the same line of sight but nearer, and looks larger.
+# The stabilizer's handwheel, its centre: overhead on the roof's centreline, hung below the roof
+# glazing's centre member (aircraft.py), at x 1013, y 268 in the photograph. The photograph's roof
+# is higher above the eye than this fuselage's, so the wheel is on the same line of sight but
+# nearer, and looks larger.
 CRANK_C = Vector((0.0, 2.69, 2.92))
 CRANK_D = 0.22
 
-# The compass, on the windscreen's centre post, at x 1007, y 485 in the photograph.
-COMPASS_C = Vector((0.0, 3.25, 2.78))
+# The compass, on the windscreen's centre post, at x 1007, y 485 in the photograph: hung on the
+# post's inner face, its centre COMPASS_OFF aft of the post's line through the panes.
+COMPASS_OFF = 0.10
+COMPASS_C = Vector((0.0, WINDSCREEN_SILL[0] - (WINDSCREEN_SILL[0] - WINDSCREEN_HEAD[0]) * (2.78 - WINDSCREEN_SILL[1])
+                    / (WINDSCREEN_HEAD[1] - WINDSCREEN_SILL[1]) - COMPASS_OFF, 2.78))
 
 # The pen, its middle: on the port wall beside the pilot, just under the side window's sill, its
 # forward end pushed in behind the window's rear post (SIDE_WINDOW): x 155 to 210, y 975 to 995 in
