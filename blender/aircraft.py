@@ -111,6 +111,7 @@ PITCH = math.radians(10)  # nose-up attitude on the tailwheel: a blockout guess
 WHEEL_R = 0.55
 ENGINE_X = 4.3  # the wing engines' distance from the centreline; the main wheels are beneath them
 PROP_R = 1.37
+NOSE_ENGINE_Z, NOSE_ENGINE_R = 1.95, 0.55  # the blockout nose engine's centre height and radius (R25)
 
 # --- Stops and moves -------------------------------------------------------------------------------
 
@@ -3513,15 +3514,19 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
     lit = structure_lights(groups['structure'])
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
-    # slide down into their drawn outlines, which are the same meshes, in place from A.
+    # slide down into their drawn outlines, which are the same meshes, in place from A. The nose
+    # engine is lowered and trimmed (radius NOSE_ENGINE_R) so its top stays below the lowered nose
+    # deck (FUSELAGE's nose top, 2.40 at y 4.00) in the side and front views; its propeller's disc
+    # keeps PROP_R. It is a blockout shape, #32's to replace (ruling R25, 2026-12-07).
     eng_coll = groups['engines']
     engine_parts = {}
-    for name, x, y, z in (('nose', 0.0, 4.35, 2.15), ('left', -ENGINE_X, 3.5, 2.30), ('right', ENGINE_X, 3.5, 2.30)):
+    for name, x, y, z, r in (('nose', 0.0, 4.35, NOSE_ENGINE_Z, NOSE_ENGINE_R), ('left', -ENGINE_X, 3.5, 2.30, 0.66),
+                             ('right', ENGINE_X, 3.5, 2.30, 0.66)):
         eng = bpy.data.objects.new(f'engine_{name}', None)
         eng_coll.objects.link(eng)
         eng.parent = att
         eng.location = (x, y, z)
-        parts = [cylinder(f'engine_{name}_cylinders', 0.66, 0.6, eng_coll, dark, eng)]
+        parts = [cylinder(f'engine_{name}_cylinders', r, 0.6, eng_coll, dark, eng)]
         if name != 'nose':
             parts.append(box(f'nacelle_{name}', (0.9, 2.6, 0.9), (0, -1.5, 0), eng_coll, metal, eng))
         prop = bpy.data.objects.new(f'prop_{name}', None)
