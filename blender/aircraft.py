@@ -14,6 +14,10 @@ side walls and the round cabin door's frame; the wing's girder spars, truss ribs
 compartments; the tail's spars and ribs) is built from lists of member lines by members(), in the structure group, built
 at B and in no drawing. The design is in the plan's "Airframe (#29)".
 
+The structure's metal (issue #65): bare duralumin that varies from member to member and along
+each, with its oxide, handling marks and rounded edges, lit by lights that reach only the
+structure. The design is in the plan's "The structure's metal (#65)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -42,6 +46,7 @@ import argparse
 import json
 import math
 import os
+import random
 import sys
 
 import bpy
@@ -937,13 +942,50 @@ def box_section(w, d):
     return [(-w / 2, 0), (w / 2, 0), (w / 2, d), (-w / 2, d)]
 
 
+EDGE_BEVEL = 0.004  # metres: the structure's edges are rounded this much, so they catch the light (#65)
+
+
+def bevelled(o, thinnest):
+    """Rounds o's edges a little, as rolled and formed sections are, so a member catches the
+    light along its edges and reads as solid at the cameras' distances (#65): at most EDGE_BEVEL,
+    and no more than a third of its thinnest wall. Its faces stay flat (harden normals)."""
+    o.data.shade_smooth()
+    mod = o.modifiers.new('edges', 'BEVEL')
+    mod.width = min(EDGE_BEVEL, thinnest / 3)
+    mod.segments = 3
+    mod.limit_method = 'ANGLE'
+    mod.angle_limit = math.radians(30)
+    mod.use_clamp_overlap = True
+    mod.harden_normals = True
+    return o
+
+
+def member_random(*points):
+    """A number from 0 to 1 fixed by a member's place, the same on every run: each member's own
+    tone and finish (#65)."""
+    return random.Random(repr([tuple(round(c, 3) for c in p) for p in points])).random()
+
+
+def finish_layers(bm):
+    """The layers the structure's material reads (#65): 'member', a number from 0 to 1 for each
+    member, and 'grain', a UV map in metres running along it, as the metal was rolled."""
+    return bm.faces.layers.float.new('member'), bm.loops.layers.uv.new('grain')
+
+
 def members(name, lines, profile, coll, mat, parent=None, extend=0.0):
     """One mesh of members: profile swept along each line. A line is (a, b) or (a, b, towards):
     the profile's v axis points towards `towards` (a point), else up. Each member is its own closed
     shell, its ends capped; extend lengthens each at both ends, so a run of members bending
     through its joints shows no gaps there. A member given twice is built once: two in the same
-    place render dark."""
+    place render dark. Each member gets its own 'member' number, and 'grain' runs along it, round
+    the profile in the other direction (#65)."""
     bm = bmesh.new()
+    rnd, grain = finish_layers(bm)
+    n = len(profile)
+    around = [0.0]  # distance round the profile to each of its points
+    for j in range(n):
+        q, r = profile[j], profile[(j + 1) % n]
+        around.append(around[-1] + math.hypot(r[0] - q[0], r[1] - q[1]))
     seen = set()
     for line in lines:
         a, b = Vector(line[0]), Vector(line[1])
@@ -966,40 +1008,60 @@ def members(name, lines, profile, coll, mat, parent=None, extend=0.0):
         up.normalize()
         side = d.cross(up)
         ends = [[bm.verts.new(p + side * u + up * v) for u, v in profile] for p in (a, b)]
-        n = len(profile)
+        length = (b - a).length
+        r = member_random(a, b)
+        faces = []
         for j in range(n):
             k = (j + 1) % n
-            bm.faces.new((ends[0][j], ends[0][k], ends[1][k], ends[1][j]))
-        bm.faces.new(ends[0])
-        bm.faces.new(list(reversed(ends[1])))
+            f = bm.faces.new((ends[0][j], ends[0][k], ends[1][k], ends[1][j]))
+            for loop, uv in zip(f.loops, ((0, around[j]), (0, around[j + 1]), (length, around[j + 1]), (length, around[j]))):
+                loop[grain].uv = uv
+            faces.append(f)
+        for cap in (ends[0], list(reversed(ends[1]))):
+            f = bm.faces.new(cap)
+            for loop in f.loops:
+                u, v = profile[cap.index(loop.vert)]
+                loop[grain].uv = (u, v)
+            faces.append(f)
+        for f in faces:
+            f[rnd] = r
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    return mesh_object(name, me, coll, mat, parent)
+    thinnest = min(math.dist(p, q) for p, q in zip(profile, profile[1:] + profile[:1]))
+    return bevelled(mesh_object(name, me, coll, mat, parent), thinnest)
 
 
 def plates(name, polys, thick, coll, mat, parent=None):
     """Flat plates: each polygon (a list of points in one plane) given thickness along its normal."""
     bm = bmesh.new()
+    rnd, grain = finish_layers(bm)
     for poly in polys:
         pts = [Vector(p) for p in poly]
         n = Vector()  # Newell's normal: sound however the first points lie
         for p, q in zip(pts, pts[1:] + pts[:1]):
             n += Vector(((p.y - q.y) * (p.z + q.z), (p.z - q.z) * (p.x + q.x), (p.x - q.x) * (p.y + q.y)))
         n.normalize()
+        # The sheet's grain runs along its longest edge.
+        e = max((q - p for p, q in zip(pts, pts[1:] + pts[:1])), key=lambda v: v.length).normalized()
+        w = n.cross(e)
         lo = [bm.verts.new(p - n * thick / 2) for p in pts]
         hi = [bm.verts.new(p + n * thick / 2) for p in pts]
-        bm.faces.new(lo)
-        bm.faces.new(list(reversed(hi)))
+        faces = [bm.faces.new(lo), bm.faces.new(list(reversed(hi)))]
         for j in range(len(pts)):
             k = (j + 1) % len(pts)
-            bm.faces.new((lo[j], lo[k], hi[k], hi[j]))
+            faces.append(bm.faces.new((lo[j], lo[k], hi[k], hi[j])))
+        r = member_random(*pts)
+        for f in faces:
+            f[rnd] = r
+            for loop in f.loops:
+                loop[grain].uv = (loop.vert.co.dot(e), loop.vert.co.dot(w) + loop.vert.co.dot(n))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    return mesh_object(name, me, coll, mat, parent)
+    return bevelled(mesh_object(name, me, coll, mat, parent), thick)
 
 
 def inset_ring(y, gap):
@@ -1357,13 +1419,170 @@ def tail_structure(coll, mat, parent):
             members('tail_control_frames', strips, rect(0.010, 0.030), coll, mat, parent, extend=0.004)]
 
 
+# The structure's metal (#65): bare duralumin, rolled and formed, handled in the factory. Colours are
+# linear; aluminium reflects about 0.91 of the light, dulled here by its oxide film and its use.
+METAL = (0.58, 0.59, 0.60)  # bare duralumin, a little darker than the skin
+OXIDE = (0.50, 0.50, 0.49)  # its dull grey-white oxide, where it has weathered
+HANDS = (1.75, 2.55)  # metres up the airframe where hands touch the cabin walls: waist to head
+FEET = (1.20, 1.45)  # and where feet and tools touch, along the floor
+
+
+class Nodes:
+    """A shader node tree built in a few words: n.math('MULTIPLY', a, b), n.mix(a, b, t) and so on.
+    An argument is a socket or a number."""
+
+    def __init__(self, nt):
+        self.nt = nt
+
+    def new(self, kind, inputs=(), **props):
+        node = self.nt.nodes.new(kind)
+        for k, v in props.items():
+            setattr(node, k, v)
+        for i, v in inputs:
+            self.put(node.inputs[i], v)
+        return node
+
+    def put(self, socket, v):
+        if isinstance(v, bpy.types.NodeSocket):
+            self.nt.links.new(v, socket)
+        else:
+            socket.default_value = v
+
+    def math(self, op, a, b=0.0, clamp=False):
+        return self.new('ShaderNodeMath', ((0, a), (1, b)), operation=op, use_clamp=clamp).outputs[0]
+
+    def band(self, x, lo, hi, soft):
+        """1 between lo and hi, falling to 0 over soft either side."""
+        up = self.new('ShaderNodeMapRange', ((0, x), (1, lo - soft), (2, lo)), interpolation_type='SMOOTHSTEP')
+        down = self.new('ShaderNodeMapRange', ((0, x), (1, hi), (2, hi + soft), (3, 1.0), (4, 0.0)),
+                        interpolation_type='SMOOTHSTEP')
+        return self.math('MULTIPLY', up.outputs[0], down.outputs[0])
+
+    def ramp(self, x, lo, hi):
+        """0 below lo, 1 above hi, smoothly between."""
+        return self.new('ShaderNodeMapRange', ((0, x), (1, lo), (2, hi)), interpolation_type='SMOOTHSTEP').outputs[0]
+
+    def mix(self, a, b, t):
+        """a to b by t, as floats, or as colours if a is a 3-tuple or a colour socket."""
+        colour = isinstance(a, tuple) or (isinstance(a, bpy.types.NodeSocket) and a.type == 'RGBA')
+        node = self.new('ShaderNodeMix', data_type='RGBA' if colour else 'FLOAT')
+        k = 6 if colour else 2  # the A and B sockets of the type
+        self.put(node.inputs[0], t)
+        self.put(node.inputs[k], (*a, 1) if isinstance(a, tuple) else a)
+        self.put(node.inputs[k + 1], (*b, 1) if isinstance(b, tuple) else b)
+        return node.outputs[2 if colour else 0]
+
+    def scale(self, colour, f):
+        """A colour times a number."""
+        node = self.new('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
+        grey = self.new('ShaderNodeCombineColor', ((0, f), (1, f), (2, f)))
+        self.put(node.inputs[0], 1.0)
+        self.put(node.inputs[6], colour)
+        self.put(node.inputs[7], grey.outputs[0])
+        return node.outputs[2]
+
+    def noise(self, vector, scale, detail=2.0, roughness=0.5, dims='3D'):
+        return self.new('ShaderNodeTexNoise', ((0, vector), (2, scale), (3, detail), (4, roughness)),
+                        noise_dimensions=dims).outputs[0]
+
+    def xyz(self, x, y, z):
+        return self.new('ShaderNodeCombineXYZ', ((0, x), (1, y), (2, z))).outputs[0]
+
+
 def structure_material():
-    """Bare aluminium alloy: a little darker and less glossy than the skin."""
-    m = material('structure', (0.50, 0.52, 0.55))
-    bsdf = m.node_tree.nodes['Principled BSDF']
-    bsdf.inputs['Metallic'].default_value = 0.85
-    bsdf.inputs['Roughness'].default_value = 0.42
+    """Bare duralumin, rolled and formed, as the factory photos show the structure before the
+    skin went on (#65). Every part and every member differs a little in tone and finish, and the
+    finish varies along each, with a fine grain along the member as it was rolled. Its oxide shows
+    in dull patches, heavier in the joints, and it is dulled and marked where hands touch the
+    cabin's walls and where feet and tools touch along the floor. The members' rounded edges are
+    their bevel modifiers (bevelled())."""
+    m = bpy.data.materials.new('structure')
+    m.diffuse_color = (*METAL, 1)
+    m.use_nodes = True
+    nt = m.node_tree
+    n = Nodes(nt)
+    bsdf = nt.nodes['Principled BSDF']
+
+    member = n.new('ShaderNodeAttribute', attribute_name='member', attribute_type='GEOMETRY').outputs['Fac']
+    uv = n.new('ShaderNodeUVMap', uv_map='grain').outputs[0]
+    along = n.new('ShaderNodeSeparateXYZ', ((0, uv),))
+    pos = n.new('ShaderNodeTexCoord').outputs['Object']  # the airframe's frame, in metres
+    z = n.new('ShaderNodeSeparateXYZ', ((0, pos),)).outputs[2]
+    seed = n.math('MULTIPLY', member, 97.0)  # moves each member's patterns somewhere of its own
+
+    # The grain: fine streaks along the member, varying round it.
+    grain = n.noise(n.xyz(n.math('ADD', n.math('MULTIPLY', along.outputs[0], 2.0), seed),
+                          n.math('MULTIPLY', along.outputs[1], 700.0), seed), 1.0, detail=3.0)
+    # Tone: slow changes along each part, from one batch and one forming to the next.
+    moved = n.new('ShaderNodeVectorMath', ((0, pos), (1, n.xyz(seed, seed, seed))), operation='ADD').outputs[0]
+    tone = n.noise(moved, 1.2, detail=3.0)
+    # The oxide: blotches that gather in the joints, where the members meet.
+    blotch = n.noise(pos, 5.0, detail=6.0, roughness=0.62)
+    ao = n.new('ShaderNodeAmbientOcclusion', (('Distance', 0.08),), samples=8, only_local=True).outputs['AO']
+    joint = n.math('SUBTRACT', 1.0, ao, clamp=True)
+    oxide = n.math('MAXIMUM', n.math('MULTIPLY', n.ramp(blotch, 0.60, 0.76), 0.35),
+                   n.math('MULTIPLY', n.ramp(joint, 0.15, 0.6), 0.6))
+    # Handling: smudged and dulled where hands and tools touch, with scratches along the grain.
+    reach = n.math('MAXIMUM', n.band(z, *HANDS, 0.25), n.math('MULTIPLY', n.band(z, *FEET, 0.10), 0.8))
+    smudge = n.math('MULTIPLY', n.ramp(n.noise(pos, 9.0, detail=4.0, roughness=0.6), 0.48, 0.66), reach)
+    smudge = n.math('ADD', smudge, n.math('MULTIPLY', n.ramp(n.noise(pos, 3.0, detail=3.0), 0.62, 0.75), 0.25), clamp=True)
+    scratch = n.ramp(n.noise(n.xyz(n.math('ADD', n.math('MULTIPLY', along.outputs[0], 0.7), seed),
+                                   n.math('MULTIPLY', along.outputs[1], 2400.0), seed), 1.0, detail=1.0), 0.70, 0.78)
+    scratch = n.math('MULTIPLY', scratch, n.math('ADD', 0.25, n.math('MULTIPLY', reach, 0.75)))
+
+    # Colour: each member's own tone, then the oxide, the smudges and the dirt in the joints.
+    shade = n.math('ADD', 0.90, n.math('ADD', n.math('MULTIPLY', member, 0.14), n.math('MULTIPLY', tone, 0.08)))
+    colour = n.scale(n.mix(METAL, (0.64, 0.625, 0.60), n.ramp(member, 0.8, 1.0)), shade)
+    colour = n.mix(colour, OXIDE, oxide)
+    colour = n.scale(colour, n.math('SUBTRACT', 1.0, n.math('ADD', n.math('MULTIPLY', smudge, 0.22),
+                                                                n.math('MULTIPLY', joint, 0.35)), clamp=True))
+    # Roughness: rolled metal, a little rougher across the grain, dulled by oxide and handling,
+    # and burnished in the scratches.
+    rough = n.math('ADD', 0.32, n.math('ADD', n.math('MULTIPLY', member, 0.14),
+                                       n.math('MULTIPLY', n.math('SUBTRACT', tone, 0.5), 0.12)))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', n.math('SUBTRACT', grain, 0.5), 0.12))
+    rough = n.mix(rough, 0.58, oxide)
+    rough = n.mix(rough, 0.48, n.math('MULTIPLY', smudge, 0.8))
+    rough = n.mix(rough, 0.2, scratch)
+    metallic = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', oxide, 0.3))
+
+    n.put(bsdf.inputs['Base Color'], colour)
+    n.put(bsdf.inputs['Roughness'], rough)
+    n.put(bsdf.inputs['Metallic'], metallic)
+    n.put(bsdf.inputs['Anisotropic'], n.math('MULTIPLY', n.math('SUBTRACT', 1.0, oxide), 0.5))
+    tangent = n.new('ShaderNodeTangent', direction_type='UV_MAP', uv_map='grain').outputs[0]
+    n.put(bsdf.inputs['Tangent'], tangent)
+    height = n.math('ADD', n.math('MULTIPLY', grain, 0.6), n.math('MULTIPLY', scratch, -0.8))
+    bump = n.new('ShaderNodeBump', (('Strength', 0.15), ('Distance', 0.0003), ('Height', height)))
+    n.put(bsdf.inputs['Normal'], bump.outputs[0])
     return m
+
+
+# Lights for the structure (#65): soft boxes that light only the structure, through light linking,
+# so it can be judged as metal at B while the blueprint at A and B, and the lighting of everything
+# else, stay as they are. A metal shows what it reflects, and the world's even grey gives it
+# nothing to show. Placed round the aircraft where it stands at B and C; #33 owns the scene's
+# lighting and may replace them. (name, size, position, aimed at, watts)
+STRUCTURE_LIGHTS = [
+    ('key', (14.0, 5.0), (-5.0, 5.0, 16.0), (0.0, -1.0, 2.4), 2200.0),  # high above B's side and ahead
+    ('sky', (24.0, 8.0), (0.0, -1.0, 14.0), (0.0, -1.0, 2.4), 1000.0),  # overhead, for the tops
+    ('rim', (10.0, 4.0), (9.0, -12.0, 8.0), (0.0, -1.0, 2.4), 1800.0),  # behind, from starboard
+]
+
+
+def structure_lights(structure):
+    """The structure's lights, each linked to light the structure collection only."""
+    for name, (w, h), pos, at, watts in STRUCTURE_LIGHTS:
+        light = bpy.data.lights.new(f'structure {name}', 'AREA')
+        light.shape = 'RECTANGLE'
+        light.size, light.size_y = w, h
+        light.energy = watts
+        o = bpy.data.objects.new(f'structure {name}', light)
+        bpy.context.scene.collection.objects.link(o)
+        o.location = pos
+        o.rotation_euler = look(Vector(pos), Vector(at)).to_euler()
+        o.visible_camera = False
+        o.light_linking.receiver_collection = structure
 
 
 def build_aircraft():
@@ -1412,6 +1631,7 @@ def build_aircraft():
     frame = structure_material()
     for build in (fuselage_structure, wing_structure, tail_structure):
         build(groups['structure'], frame, att)
+    structure_lights(groups['structure'])
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
     # slide down into their drawn outlines, which are the same meshes, in place from A.
@@ -1885,6 +2105,16 @@ def main():
             for socket in built_sockets[g]:
                 key_value(socket, f, now[0])
             key_alpha(g, f, now[1], now[2])
+    # The structure's lights (#65) go as the skin is built over it: the skin is clear from inside,
+    # so it would not shade them, and the structure seen through the windscreen at D would shine.
+    plan = schedule('skin')
+    for name, *_rest, watts in STRUCTURE_LIGHTS:
+        light = bpy.data.lights[f'structure {name}']
+        for f, (built, _, _) in plan.items():
+            if f > 1 and plan[f - 1] == plan[f] and plan.get(f + 1) == plan[f]:
+                continue
+            light.energy = watts * (1 - built)
+            light.keyframe_insert('energy', frame=f)
     # The drawn engines go once they are built: they would only add clear layers.
     landed = next(f for f, (_, drawn, _) in schedule('engines').items() if f > de['first'] and drawn <= 0.0)
     for name, (eng, prop, parts, outline) in engines.items():

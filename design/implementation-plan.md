@@ -469,6 +469,45 @@ is in `blender/aircraft.py`.
   brackets and the finish of the metal; welds belong only to steel-tube parts such as the engine
   mounts and the gear.
 
+## The structure's metal (#65)
+
+Written by Claude for issue #65 (2026-12-07). Robert reviewed stills of every stop and the
+frames of the push in from B to C, and approved the finish, wear, edges and lighting as they are
+(Robert, 2026-12-07). The code is in
+`blender/aircraft.py` (`structure_material()`, `bevelled()`, `STRUCTURE_LIGHTS`).
+
+- **The finish** (Claude's call). Bare duralumin, as rolled and formed: a metal a little darker
+  than the skin, satin rather than polished. Every member has its own number (`member`, from its
+  place, so it is the same on every run), which sets its tone, a slight warm cast on some, and
+  how rough it is. Along each part the tone and roughness drift slowly, and a fine grain runs
+  along the member (a UV map, `grain`, in metres along it), which also makes its highlights
+  anisotropic, as rolled sheet's are. Gussets and sheet run their grain along their longest edge.
+- **Wear and handling** (Claude's call). The oxide shows as dull, lighter, rougher patches, and
+  gathers in the joints where members meet (ambient occlusion over 8 cm), which also darken.
+  Where hands touch the cabin's walls (from waist to head height) and feet and tools touch along
+  the floor, the metal is smudged, darker and duller, with burnished scratches along the grain;
+  elsewhere smudges are sparse. No welds or heat colour: the structure is riveted.
+- **Edges** (Claude's call). Every member and plate has its edges rounded by a bevel modifier, at
+  most 4 mm and no more than a third of its thinnest wall (0.8 mm on the light channel frames),
+  with its faces kept flat. The rounded edges catch the light from most directions, so at B,
+  where a member is a pixel or two wide, it shows as a lit edge on a grey face.
+- **Lighting** (Claude's call). A metal shows what it reflects, and the world's even grey gave the
+  structure nothing to show. Three soft area lights (high above B's side, overhead, and behind
+  from starboard) light only the structure, through Cycles' light linking, so A is unchanged to
+  the pixel and nothing else is lit differently. The key is high, so faces turned to B's
+  orthographic camera stay mid-grey and the structure reads as metal against the white lines
+  rather than as more lines. The lights fade out as the skin is built over the structure, on the
+  move from C to D: the skin is clear from inside and would not shade them. #33 owns the scene's
+  lighting and may replace them.
+- **What changed elsewhere.** At D only the structure seen through the open windscreen differs,
+  by its finish. E and A are unchanged. At 1280 px on the M1 Max, B's still takes 15.5 s (12.7 s
+  before) and C's 16.5 s (9.9 s), for the bevels, the joints' ambient occlusion and the lights.
+- **Left for other issues.** Rivets, gussets' fasteners, fittings and brackets are #66. The
+  faceted corners where a heavy frame bends round the section (each run is straight members
+  overlapping at the joints), which show at C on the windscreen frame, and the tail, which floats
+  about 10 cm above the fuselage with nothing joining them, are #29's geometry, not the finish:
+  both are #68 (Robert, 2026-12-07).
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
