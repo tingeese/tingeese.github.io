@@ -19,3 +19,6 @@ playwright-report/
 
 # Blender renders and saved scenes, made by blender/aircraft.py (frames live in the bucket)
 /renders/
+
+# Python bytecode, written when Blender imports blender/ and blender/flight_deck/
+__pycache__/

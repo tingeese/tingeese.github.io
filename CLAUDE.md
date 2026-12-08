@@ -94,7 +94,10 @@ used only for development checks; the page has no runtime dependencies.
   scene, to see the frames whole.
 - **Check it:** once, `npm ci` and `npx playwright install chromium firefox webkit`; then
   `npm run check`. Playwright makes the test frames first (`tests/global-setup.mjs`). That runs
-  two checks:
+  three checks:
+  - `npm run check:faces`: Node's test runner on `scripts/*.test.mjs`, which checks the instrument
+    faces script (below): every instrument and placard in `instruments.json` has a drawing, a face
+    renders at 4096 px with alpha, the plate reads NC2021, and no face carries a maker's name.
   - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
   - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
     Firefox and WebKit. For each page it checks that axe passes in light and dark and with
@@ -136,7 +139,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   builds the aircraft, its surroundings and the camera path, and renders a still at every stop
   with Cycles on the GPU. Parts not yet built at a stop are drawn as white lines by Freestyle, on
   blueprint blue at A and B; a new part goes in the build group of the stop where it is built
-  (the plan, Drawn and real).
+  (the plan, Drawn and real). The one exception is the flight deck's finished skin and glazing:
+  they are in a collection of their own outside the build groups (`BUILD`) and fade in on the
+  systems group's schedule over the push in, as the drawn fuselage's forward piece fades out.
   `npm run blockout` runs it headless (Blender from `$BLENDER`, else `/Applications/Blender.app`)
   and writes to the git-ignored `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with
   each stop's frame, each move's and each loop's frame range and whether each stop's subject sits
@@ -153,7 +158,24 @@ before opening a PR and before each later push with new work, and say in the PR 
   docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
   model and camera path). There is no automated check for it: read its safe-box report and look at
-  the stills.
+  the stills. `-- --check-split` is the one test it runs on itself: it renders A and B with the
+  drawn fuselage whole and split at the flight deck, and fails if they differ (#30).
+- **The flight deck** (#30, the plan, The flight deck) is built by the modules in
+  `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
+  `controls`, `pedals`, `pedestal`, `seats`, `overhead`, `cables`), each with a `build(deck)`, and
+  the shared `layout.py` (where every part goes, and camera C), `instruments.json` (the instruments
+  and placards), `materials.py` and `check.py`. `blender/flight_deck/preview.py` builds the scene
+  with one component (or `--part all`) and renders it at C and in a close-up; `--check` also
+  checks that its parts are inside the fuselage and clear of camera C. Its docstring lists the
+  options. It does not draw the faces: run `npm run faces` first, or it leaves the parts whose
+  images are missing plain, where a full build of `aircraft.py` stops with an error. The
+  environment variable `PANEL_FACES` names another folder of faces. The instrument faces,
+  needles, placards and the plate are drawn by `scripts/instrument-faces.mjs` as SVG and rendered by Playwright's Chromium into the git-ignored
+  `renders/faces/`, with masks and `faces.json`; `npm run faces` makes them (`-- --sheet FILE` also
+  writes a contact sheet), and `npm run blockout` makes them first when they are missing or older
+  than the script, `instruments.json`, `layout.py` or the fonts. Their type is Barlow Condensed,
+  from `site/fonts/`; a font used only in renders would go in `blender/fonts/`, one folder per
+  family with its licence, but none is yet.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills

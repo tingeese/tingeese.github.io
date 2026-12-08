@@ -66,7 +66,7 @@ the later stages are the build.
 |---|---|---|---|
 | A. Drawing | Plan view, from directly above | Lines only | Analysis and strategy |
 | B. Structure | Side elevation. The camera drops and twists from A | Frames and truss built, in rendered material. Everything else still lines | Architecture: data model, backend |
-| C. Systems | Inside the flight deck, facing the instruments. The camera pushes in | Controls and instruments built. Skin and glass still lines | Integrations, automated decisions |
+| C. Systems | Inside the flight deck, facing the instruments. The camera pushes in | Controls and instruments built, and the flight deck finished round them, with its skin and glass (Robert, 2026-12-07, issue #30). The rest of the skin still lines | Integrations, automated decisions |
 | D. Skin | The camera slides out of the side and pans back to face the forward fuselage | Corrugated skin on. "Tin Geese" lettering and nose art. Engines still lines | Interface: design, accessibility |
 | E. Engines | The camera swings round to the front, facing aft | Engines slide down into place and the propellers spin up | Hosting, deployment |
 | F. Complete | Plan view, from a little behind the tail | Finished aircraft on the runway | Handover, support |
@@ -82,7 +82,8 @@ Robert writes the real copy.
   appears as rendered material. Both come from the same model. The build starts at B: the frames
   and truss are rendered material there, not lines (Robert, 2026-12-06, issue #13). The landing
   gear is built at D, with the skin. On the way into the stop where a part is built, its material
-  fades in and its lines fade out. The general drawings at A and B show hidden edges as dashed
+  fades in and its lines fade out. The flight deck's skin and glazing are built at C with the
+  flight deck, ahead of the rest of the skin (Robert, 2026-12-07, issue #30). The general drawings at A and B show hidden edges as dashed
   lines, and leave out detail such as the flight deck (Robert, 2026-12-07, issue #28).
 - **Blue and grid:** these are layers over the view, not a sheet in the scene. They feather out of
   the scene box as the aircraft is built, at separate speeds. By F, a band of a few tens of pixels
@@ -149,9 +150,14 @@ Robert writes the real copy.
 - **Size:** about 300 move frames, every rendered frame. Size is not a constraint for this site
   (Robert, 2026-12-06, issue #27); #35 measures it.
 - **Rendering:** needs a local machine with a GPU.
-- **Words in the renders:** "Tin Geese" on the fuselage, the wordmark as nose art and the address
-  on the runway are the only text in the renders. All other text is HTML. The address is also an
-  HTML link, and a change of address means rendering the takeoff frames again.
+- **Words in the renders:** the page's own words are HTML. In the renders, the words that
+  matter are "Tin Geese" on the fuselage, the wordmark as nose art and the address on the runway.
+  Besides these, text goes wherever the real object would carry it, such as instrument dials,
+  placards and the registration, since realism is the goal (Robert, 2026-12-07, issue #30). The
+  address is also an HTML link, and a change of address means rendering the takeoff frames again.
+- **Realism first:** the model aims to look real at the cameras. Historic accuracy is secondary:
+  where a restored aircraft looks better than the original fit, the model may follow it (Robert,
+  2026-12-07, issue #30).
 - **Markings:** an invented registration and livery. No real airline's markings, no surviving
   aircraft's registration, no Ford logo.
 - **Nose art:** the wordmark, painted on the nose. Whoever draws the wordmark (item 9) draws the

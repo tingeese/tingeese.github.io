@@ -1,0 +1,41 @@
+{
+  "instruments": [
+    {"id": "fuel_left", "kind": "fuel_quantity", "d": 0.048, "u": -0.657, "v": 0.692, "legend": "FUEL LEFT", "range": [0, 1], "where": "panel"},
+    {"id": "fuel_right", "kind": "fuel_quantity", "d": 0.048, "u": -0.558, "v": 0.692, "legend": "FUEL RIGHT", "range": [0, 1], "where": "panel"},
+    {"id": "airspeed", "kind": "airspeed", "d": 0.095, "u": -0.396, "v": 0.7, "legend": "AIR SPEED M.P.H.", "range": [0, 160], "where": "panel"},
+    {"id": "attitude", "kind": "attitude", "d": 0.092, "u": -0.211, "v": 0.7, "legend": "", "range": null, "where": "panel"},
+    {"id": "altimeter", "kind": "altimeter", "d": 0.095, "u": -0.036, "v": 0.696, "legend": "ALTITUDE FEET", "range": [0, 10000], "where": "panel"},
+    {"id": "turn_bank", "kind": "turn_bank", "d": 0.09, "u": -0.41, "v": 0.375, "legend": "TURN", "range": null, "where": "panel"},
+    {"id": "suction", "kind": "suction", "d": 0.064, "u": -0.558, "v": 0.495, "legend": "SUCTION IN. HG.", "range": [0, 10], "where": "panel"},
+    {"id": "clock", "kind": "clock", "d": 0.084, "u": -0.213, "v": 0.418, "legend": "", "range": [0, 12], "where": "panel"},
+    {"id": "climb", "kind": "climb", "d": 0.095, "u": -0.039, "v": 0.388, "legend": "RATE OF CLIMB 100 FT. PER MIN.", "range": [-20, 20], "where": "panel"},
+    {"id": "ammeter", "kind": "ammeter", "d": 0.064, "u": 0.141, "v": 0.649, "legend": "AMPERES", "range": [-30, 30], "where": "panel"},
+    {"id": "oat", "kind": "thermometer", "d": 0.064, "u": 0.142, "v": 0.461, "legend": "AIR TEMP. C", "range": [-50, 50], "where": "panel"},
+    {"id": "carb_air", "kind": "thermometer", "d": 0.064, "u": 0.142, "v": 0.271, "legend": "CARB. AIR C", "range": [-30, 70], "where": "panel"},
+    {"id": "tach_1", "kind": "tachometer", "d": 0.071, "u": 0.29, "v": 0.658, "legend": "R.P.M.", "range": [0, 2500], "where": "panel"},
+    {"id": "tach_2", "kind": "tachometer", "d": 0.071, "u": 0.43, "v": 0.658, "legend": "R.P.M.", "range": [0, 2500], "where": "panel"},
+    {"id": "tach_3", "kind": "tachometer", "d": 0.071, "u": 0.572, "v": 0.658, "legend": "R.P.M.", "range": [0, 2500], "where": "panel"},
+    {"id": "oil_press_1", "kind": "oil_pressure", "d": 0.071, "u": 0.29, "v": 0.435, "legend": "OIL PRESS. LBS.", "range": [0, 150], "where": "panel"},
+    {"id": "oil_press_2", "kind": "oil_pressure", "d": 0.071, "u": 0.43, "v": 0.435, "legend": "OIL PRESS. LBS.", "range": [0, 150], "where": "panel"},
+    {"id": "oil_press_3", "kind": "oil_pressure", "d": 0.071, "u": 0.572, "v": 0.435, "legend": "OIL PRESS. LBS.", "range": [0, 150], "where": "panel"},
+    {"id": "oil_temp_1", "kind": "oil_temperature", "d": 0.071, "u": 0.29, "v": 0.236, "legend": "OIL TEMP. C", "range": [0, 120], "where": "panel"},
+    {"id": "oil_temp_2", "kind": "oil_temperature", "d": 0.071, "u": 0.43, "v": 0.236, "legend": "OIL TEMP. C", "range": [0, 120], "where": "panel"},
+    {"id": "oil_temp_3", "kind": "oil_temperature", "d": 0.071, "u": 0.572, "v": 0.236, "legend": "OIL TEMP. C", "range": [0, 120], "where": "panel"},
+    {"id": "fuel_press_1", "kind": "fuel_pressure", "d": 0.066, "u": -0.470, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 1", "range": [0, 10], "where": "panel"},
+    {"id": "fuel_press_2", "kind": "fuel_pressure", "d": 0.066, "u": -0.345, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 2", "range": [0, 10], "where": "panel"},
+    {"id": "fuel_press_3", "kind": "fuel_pressure", "d": 0.066, "u": -0.220, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 3", "range": [0, 10], "where": "panel"},
+    {"id": "stab_indicator", "kind": "stabilizer", "d": 0.06, "u": null, "v": null, "legend": "STABILIZER NOSE UP NOSE DOWN", "range": [-1, 1], "where": "overhead"}
+  ],
+  "placards": [
+    {"id": "plate", "w": 0.095, "h": 0.025, "text": "NC2021", "where": "panel", "u": 0.013, "v": 0.952},
+    {"id": "speeds", "w": 0.08, "h": 0.026, "text": "NEVER EXCEED 145 M.P.H.\nCRUISING 120 M.P.H.", "where": "panel", "u": -0.394, "v": 0.86},
+    {"id": "fuel_caution", "w": 0.084, "h": 0.029, "text": "CAUTION: FUEL QUANTITY\nINDICATION ACCURATE IN\nFLIGHT ATTITUDE ONLY", "where": "panel", "u": -0.702, "v": 0.517},
+    {"id": "inlet", "w": 0.055, "h": 0.02, "text": "CARB. INLET AIR\nMAX. 40 °C", "where": "panel", "u": 0.692, "v": 0.219},
+    {"id": "engine_headers", "w": 0.256, "h": 0.016, "text": "ENGINE 1|ENGINE 2|ENGINE 3", "where": "panel", "u": 0.43, "v": 0.776},
+    {"id": "switch_box", "w": 0.2, "h": 0.025, "text": "LEFT ENGINE|CENTER ENGINE|RIGHT ENGINE", "where": "pedestal"},
+    {"id": "mixture", "w": 0.05, "h": 0.1, "text": "RICH|LEAN", "where": "pedestal"},
+    {"id": "throttles", "w": 0.06, "h": 0.03, "text": "OPEN|CLOSED", "where": "pedestal"},
+    {"id": "hatch_left", "w": 0.25, "h": 0.025, "text": "EMERGENCY HATCH", "where": "aircraft"},
+    {"id": "hatch_right", "w": 0.25, "h": 0.025, "text": "PULL RING TO OPEN HATCH", "where": "aircraft"}
+  ]
+}
