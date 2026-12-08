@@ -12,7 +12,7 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
   The nose engine's is the same, its tubes back to the fuselage's foremost frame (layout.FIREWALL_Y),
   where the nose's firewall (#32's nose bay) will be.
 - the fairing ('nacelle_<name>'): smooth beaten sheet, as the photographs show it, round behind the
-  engine, open at the front round the mount, and tapering aft to a point behind the wing's front
+  engine, open at the front round the mount, and tapering aft to a point behind the wing's second
   spar; a firewall across it FIREWALL_BACK behind the mount face; two ring frames inside it, at the
   firewall and at REAR_FRAME, which the struts and the gear's fittings meet; and the oil tank behind
   the firewall.
@@ -20,9 +20,9 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
   keeps the engines' exhausts clear of): from where the engine's outlet stub ends in the mount
   face (radial.outlet_end()), of the stub's radius, aft along the nacelle's lower outboard side,
   hung from it on two straps.
-- the struts: streamlined steel tubes, two from each frame up to fittings under the wing's front
-  spar, on the rib stations either side of the nacelle (an A from ahead, a V from the side), and a
-  brace from the firewall's frame inboard and down to the fuselage's lower longeron at the frame
+- the struts: streamlined steel tubes, two from each frame up to fittings under the wing's spars,
+  the firewall's to the front spar and the rear frame's to the second, on the rib stations either
+  side of the nacelle (an A from ahead, nearly upright from the side, as on N9637), and a brace from the firewall's frame inboard and down to the fuselage's lower longeron at the frame
   there. The main gear (#32's gear module) hangs from the fittings under the frames (joints()).
 - the gauges: each wing engine's oil pressure and oil temperature, side by side on a bracket on
   its front inboard strut, facing the pilots, who read them through the windscreen
@@ -31,10 +31,12 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
   in a case of their own, with their faces from the faces script's folder (renders/faces, or
   PANEL_FACES) where they are drawn, and plain where they are not.
 
-The wing engines' places (layout.ENGINES) are the blockout's; they sit further forward of the wing
-than the photographs show, so the front struts lean well aft to reach the spar.
+The wing engines' places (layout.ENGINES) are fitted to the photographs (R10): each mount face about
+under the wing's leading edge, so the firewall and the rear frame stand nearly under the front and
+second spars.
 """
 
+import itertools
 import json
 import math
 import os
@@ -51,11 +53,12 @@ from .radial import OUTLET_R, Part, outlet_end
 
 WINGS = (('left', -1), ('right', 1))
 
-# The fairing: its radius at the mount face, at its widest (the firewall) and its tail's distance
-# aft of the firewall, where it closes to a point (behind the wing's front spar).
+# The fairing: its radius at the mount face and at its widest (the firewall); and its tail's
+# distance aft of the mount face, where it closes to a point behind the wing's second spar (about
+# 1.7 m in N9645's side view).
 FRONT_R, WIDE_R = 0.46, 0.47
 FIREWALL_BACK = 0.45  # the firewall, and the frame on it, behind the mount face: the mount's depth
-TAIL_BACK = 1.95  # the fairing's tail behind the mount face
+TAIL_BACK = 1.75  # the fairing's tail behind the mount face
 REAR_FRAME = 1.25  # the rear frame behind the mount face
 SHEET = 0.0015  # the fairing's sheet
 FRAME_R = 0.015  # the frames' tube radius, inside the sheet by SKIN_GAP / 2
@@ -273,17 +276,19 @@ def strut(eng, oname, foot, head, section):
 
 
 def struts(eng, name):
-    """The four struts up to the front spar and the brace to the fuselage, with their fittings.
-    Returns them, and the front inboard strut's foot and head, where the gauges go."""
+    """The four struts, the front pair up to the front spar and the rear pair to the second, and
+    the brace to the fuselage, with their fittings. Returns them, and the front inboard strut's
+    foot and head, where the gauges go."""
     x, _, z = ENGINES[name]
     s = -1 if x < 0 else 1
     out, polys = [], []
     inboard_x, outboard_x = stations(name)
     heads = {}
-    for side, xw in (('inboard', inboard_x), ('outboard', outboard_x)):
-        c, n = spar_chord(xw, SPARS[0])
+    for (frame, share), (side, xw) in itertools.product((('front', SPARS[0]), ('rear', SPARS[1])),
+                                                        (('inboard', inboard_x), ('outboard', outboard_x))):
+        c, n = spar_chord(xw, share)
         face = c - n * (SPAR_CHORD / 2)
-        heads[side] = face - n * FITTING[2]
+        heads[frame, side] = face - n * FITTING[2]
         u = Vector((1, 0, 0))
         v = n.cross(u).normalized()
         centre = face - n * (FITTING[2] / 2)
@@ -294,10 +299,10 @@ def struts(eng, name):
     for frame, back in (('front', FIREWALL_BACK), ('rear', REAR_FRAME)):
         for side, sign in (('inboard', 1), ('outboard', -1)):
             foot = on_frame(name, back, sign * STRUT_AT)
-            o = strut(eng, f'nacelle_{name}_strut_{frame}_{side}', foot, heads[side], STRUT)
+            o = strut(eng, f'nacelle_{name}_strut_{frame}_{side}', foot, heads[frame, side], STRUT)
             out.append(o)
             if frame == 'front' and side == 'inboard':
-                gauge_strut = (foot, heads[side])
+                gauge_strut = (foot, heads[frame, side])
     out.append(eng.add(plates(f'nacelle_{name}_wing_fittings', polys, FITTING[2], eng.airframe, eng.mats['strut'],
                               eng.parent), 'airframe', drawn=True))
     # The brace: from the firewall's frame, low on its inboard side, to the fuselage's lower

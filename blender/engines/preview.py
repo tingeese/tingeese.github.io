@@ -46,11 +46,11 @@ STOPS = {'d': 'skin', 'e': 'engines'}
 # for the parts' modules to set as they are built.
 CLOSE = {
     'radial': ((-1.3, 7.2, 2.45), (0.0, 4.45, 1.95), 40.0),  # the bare nose engine, from ahead and to port
-    'ring': ((-3.3, 6.6, 2.75), (-4.3, 3.65, 2.3), 40.0),  # the port engine in its ring cowl, from ahead, inboard
-    'propeller': ((-2.6, 9.6, 2.9), (-4.3, 4.2, 2.3), 35.0),  # the port propeller and hub, from ahead and inboard
-    'hub': ((-3.85, 5.5, 2.6), (-4.3, 4.05, 2.3), 50.0),  # the port propeller's hub and blade roots, close, from ahead
-    'nacelle': ((-7.5, 6.5, 1.6), (-4.3, 2.5, 2.3), 30.0),  # the port nacelle, from ahead, outboard and below
-    'gauges': ((-3.05, 2.42, 2.66), (-3.886, 2.594, 2.709), 40.0),  # the port nacelle's gauges, from the flight deck's side
+    'ring': ((-3.3, 5.55, 2.55), (-4.3, 2.6, 2.1), 40.0),  # the port engine in its ring cowl, from ahead, inboard
+    'propeller': ((-2.6, 8.55, 2.7), (-4.3, 3.15, 2.1), 35.0),  # the port propeller and hub, from ahead and inboard
+    'hub': ((-3.85, 4.45, 2.4), (-4.3, 3.0, 2.1), 50.0),  # the port propeller's hub and blade roots, close, from ahead
+    'nacelle': ((-7.5, 5.45, 1.4), (-4.3, 1.45, 2.1), 30.0),  # the port nacelle, from ahead, outboard and below
+    'gauges': ((-3.05, 1.71, 2.53), (-3.884, 1.695, 2.538), 40.0),  # the port nacelle's gauges, from the flight deck's side
     'gear': ((-7.0, 4.5, 1.0), (-4.3, 0.2, 1.0), 30.0),  # the port main gear, from ahead and outboard
     'nose': ((-1.8, 7.5, 3.3), (0.0, 4.0, 2.0), 30.0),  # the nose's bay, from ahead and above
     'all': ((0.0, 14.0, 2.6), (0.0, 3.5, 2.0), 28.0),  # the three engines and the gear, from ahead

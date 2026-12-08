@@ -29,9 +29,10 @@ WING_PANEL = (0.6, aircraft.WING_CHORD / 2)  # the wing's sheets, (x, y): across
 SOOT = (0.075, 0.068, 0.060)  # the exhaust's staining
 GLASS_SPECULAR = 1.0  # the glass's Specular IOR Level: 0.5 is plain glass's reflection
 GLASS_COAT = 1.0  # the cabin panes' coat, as the flight deck's single-face panes have
-# The engines' backs along y, the wing engines' and the nose engine's (aircraft.build_aircraft()'s
-# blockout engines, #32's to replace): the staining starts behind them, where the exhausts end.
-SOOT_AHEAD = (3.5 - 0.3, 4.35 - 0.3)
+# The engines' backs along y, the wing engines' and the nose engine's: their mount faces
+# (engines.layout.MOUNT_Y, not imported, as the engines package imports this module): the staining
+# starts behind them, where the exhausts end.
+SOOT_AHEAD = (2.15, 4.35 - 0.3)
 BAND_ROUGH = 0.45  # the band's satin paint, the page's blueprint blue (aircraft.PAPER)
 LETTER_ROUGH = 0.50  # the registration's black satin paint
 BAND_MARGIN = (0.06, 0.06)  # the band below the cabin windows' foot and above their head
