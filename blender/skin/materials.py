@@ -23,6 +23,7 @@ from flight_deck import materials as deck
 ALCLAD = (0.70, 0.71, 0.72)  # the bare sheet's colour: brighter than the structure's duralumin (#65)
 ROUGH = (0.22, 0.32)  # its roughness, from panel to panel
 PANEL = (0.6, aircraft.FRAME_STEP, 0.6)  # a sheet's size for its variety, (x, y, z): one frame bay long
+WING_PANEL = (0.6, aircraft.WING_CHORD / 2)  # the wing's sheets, (x, y): across the span, half the chord long
 SOOT = (0.075, 0.068, 0.060)  # the exhaust's staining
 # The engines' backs along y, the wing engines' and the nose engine's (aircraft.build_aircraft()'s
 # blockout engines, #32's to replace): the staining starts behind them, where the exhausts end.
@@ -203,6 +204,14 @@ def _metal(name, inside_rgb=None, need_faces=True):
     cell = n.new('ShaderNodeVectorMath', ((0, cell), (1, PANEL)), operation='DIVIDE').outputs[0]
     cell = n.new('ShaderNodeVectorMath', ((0, cell),), operation='FLOOR').outputs[0]
     sheet = n.new('ShaderNodeTexWhiteNoise', ((0, cell),), noise_dimensions='3D').outputs['Value']
+    # On the wing the sheets are strips across the span, running fore and aft with the ridges
+    # (WING_PANEL), the upper face's apart from the lower's, not cells in height, which would
+    # chequer it where its faces slope through them.
+    wcell = n.xyz(n.math('FLOOR', n.math('DIVIDE', n.math('ADD', x, 0.3), WING_PANEL[0])),
+                  n.math('FLOOR', n.math('DIVIDE', n.math('SUBTRACT', y, y0), WING_PANEL[1])),
+                  n.math('ADD', n.math('GREATER_THAN', nz, 0.0), 7.0))
+    wsheet = n.new('ShaderNodeTexWhiteNoise', ((0, wcell),), noise_dimensions='3D').outputs['Value']
+    sheet = n.mix(sheet, wsheet, n.math('GREATER_THAN', z, aircraft.WING_LOW - 0.01))
     # The rolling grain: fine streaks along y.
     grain = n.noise(n.xyz(n.math('MULTIPLY', x, 900.0), n.math('MULTIPLY', y, 4.0), n.math('MULTIPLY', z, 900.0)),
                     1.0, detail=3.0)
