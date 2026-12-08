@@ -1,7 +1,8 @@
 // Draws the flight deck's printed artwork (#30): the instrument faces, their needles, the attitude
-// indicator's ball, the placards and the registration plate. Each is drawn as SVG from the list in
-// blender/flight_deck/instruments.json and rendered by Playwright's Chromium into the git-ignored
-// renders/faces/, with masks for the Blender materials and faces.json, which lists every file.
+// indicator's ball, the placards and the registration plate; and the registration painted on the
+// skin (#31). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
+// by Playwright's Chromium into the git-ignored renders/faces/, with masks for the Blender materials
+// and faces.json, which lists every file. The registration has a colour image and a paint mask only.
 //
 // Usage: npm run faces                      renders everything into renders/faces/
 //        npm run faces -- --sheet FILE      also writes a contact sheet of the faces at rest
@@ -26,6 +27,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const LIST = JSON.parse(readFileSync(join(ROOT, 'blender', 'flight_deck', 'instruments.json'), 'utf8'));
 const OUT = join(ROOT, 'renders', 'faces');
 const FONT_DIR = join(ROOT, 'site', 'fonts', 'barlow-condensed');
+const BARLOW_FILE = join(ROOT, 'site', 'fonts', 'barlow', 'Barlow-600.woff2');
 // The panel's width, from layout.py, to place the engine headers over their columns.
 const PANEL_W = (() => {
   const layout = readFileSync(join(ROOT, 'blender', 'flight_deck', 'layout.py'), 'utf8');
@@ -621,7 +623,30 @@ const PLACARD_STYLE = {
   throttles: { ground: '#b9bbb8', ink: '#141414', size: 8.5, weight: 600, spacing: 0.8, metal: true },
   hatch_left: { ground: '#e7e5df', ink: '#1a1a1a', size: 12, spacing: 1.4 },
   hatch_right: { ground: '#e7e5df', ink: '#1a1a1a', size: 12, spacing: 1.4 },
+  // The registration (#31): paint on the skin, not a plate. No ground and no screws, so the metal
+  // shows round the letters; black paint, in Barlow SemiBold (not the condensed face), its capitals
+  // the full height less 8%, a little spaced.
+  registration: { ground: null, ink: '#111', capHeight: 0.92, weight: 600, spacing: 0.06, family: 'Barlow' },
 };
+
+// Barlow's capitals, as a share of the font size (its capHeight, 700 of 1000 units).
+const BARLOW_CAPS = 0.7;
+
+// Paint on the skin (the registration): the letters alone on a clear ground, in the colour; white on
+// black in the paint mask. Set with the baseline placed so the capitals fill the height less the
+// style's margin, centred; the letter spacing after the last letter is made up so they sit centred.
+function paintSvg(p, st, layer) {
+  const W = f(p.w * 1000);
+  const H = f(p.h * 1000);
+  const [pw, ph] = placardPixels(p, layer === 'color' ? SIZE : MASK);
+  const caps = H * st.capHeight;
+  const size = caps / BARLOW_CAPS;
+  const fill = layer === 'color' ? st.ink : '#fff';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${pw}" height="${ph}">
+  <text x="${f(W / 2 + (size * st.spacing) / 2)}" y="${f((H + caps) / 2)}" font-family="${st.family}" font-size="${f(size)}"` +
+    ` font-weight="${st.weight}" letter-spacing="${st.spacing}em" text-anchor="middle" fill="${fill}">${esc(p.text)}</text>
+</svg>`;
+}
 
 function placardArt(p, st, W, H) {
   const t = (x, y, s, size = st.size, anchor = 'middle') =>
@@ -655,6 +680,7 @@ function placardArt(p, st, W, H) {
 function placardSvg(p, layer) {
   const st = PLACARD_STYLE[p.id];
   if (!st) throw new Error(`no style for the placard ${p.id}`);
+  if (st.ground === null) return paintSvg(p, st, layer);
   const W = f(p.w * 1000);
   const H = f(p.h * 1000);
   const [pw, ph] = placardPixels(p, layer === 'color' ? SIZE : MASK);
@@ -706,19 +732,24 @@ export function parts(id) {
 // ---------------------------------------------------------------------------------------------
 // Rendering
 
-const fontFaces = [500, 600].map((w) => {
-  const data = readFileSync(join(FONT_DIR, `BarlowCondensed-${w}.woff2`)).toString('base64');
-  return `@font-face{font-family:'Barlow Condensed';font-weight:${w};src:url(data:font/woff2;base64,${data}) format('woff2')}`;
-}).join('');
+// The fonts, from site/fonts/: Barlow Condensed for the flight deck's print, and Barlow SemiBold for
+// the registration on the skin (#31).
+const face = (family, file, w) => {
+  const data = readFileSync(file).toString('base64');
+  return `@font-face{font-family:'${family}';font-weight:${w};src:url(data:font/woff2;base64,${data}) format('woff2')}`;
+};
+const fontFaces = [500, 600].map((w) => face('Barlow Condensed', join(FONT_DIR, `BarlowCondensed-${w}.woff2`), w)).join('') +
+  face('Barlow', BARLOW_FILE, 600);
+const FONTS = ['500 40px "Barlow Condensed"', '600 40px "Barlow Condensed"', '600 40px "Barlow"'];
 
 async function shoot(page, svg, file, width, height, transparent) {
   await page.setViewportSize({ width, height });
   await page.setContent(`<!DOCTYPE html><style>${fontFaces}html,body{margin:0;background:${transparent ? 'transparent' : '#000'}}svg{display:block}</style>${svg}`);
-  const loaded = await page.evaluate(async () => {
-    const got = await Promise.all(['500 40px "Barlow Condensed"', '600 40px "Barlow Condensed"'].map((s) => document.fonts.load(s)));
+  const loaded = await page.evaluate(async (fonts) => {
+    const got = await Promise.all(fonts.map((s) => document.fonts.load(s)));
     return got.every((g) => g.length > 0);
-  });
-  if (!loaded) throw new Error('Barlow Condensed did not load');
+  }, FONTS);
+  if (!loaded) throw new Error('Barlow Condensed or Barlow did not load');
   await page.screenshot({ path: file, omitBackground: transparent, type: 'png' });
 }
 
@@ -765,10 +796,13 @@ export async function render(ids, outDir = OUT) {
       } else if (plac) {
         const [w, h] = placardPixels(plac);
         const [mw, mh] = placardPixels(plac, MASK);
-        const entry = { file: `${id}.png`, paint: `${id}-paint.png`, age: `${id}-age.png`, width: w, height: h, maskWidth: mw, maskHeight: mh };
+        // Paint on the skin (no ground) has no plate to age: its colour and its mask only.
+        const plate = PLACARD_STYLE[id]?.ground !== null;
+        const entry = { file: `${id}.png`, paint: `${id}-paint.png`, ...(plate ? { age: `${id}-age.png` } : {}),
+          width: w, height: h, maskWidth: mw, maskHeight: mh };
         await shoot(page, drawings[id](), join(outDir, entry.file), w, h, true);
         await shoot(page, drawings[id]({ layer: 'paint' }), join(outDir, entry.paint), mw, mh, false);
-        await shoot(page, drawings[id]({ layer: 'age' }), join(outDir, entry.age), mw, mh, false);
+        if (plate) await shoot(page, drawings[id]({ layer: 'age' }), join(outDir, entry.age), mw, mh, false);
         manifest.placards[id] = entry;
       } else {
         throw new Error(`${id} is not in instruments.json`);

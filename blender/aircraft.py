@@ -43,6 +43,12 @@ screws take the finish of what they are driven into, and the structure's key and
 it through its glazing. Camera C stands where the photograph was taken. The design is in the plan's
 "The flight deck (#30)".
 
+The skin (issue #31): the corrugated skin of the fuselage, the wing and the tail, built at D in the
+skin group by the modules in blender/skin/ (one per part, sharing its common.py). It is in no
+drawing and in no line computation, in either lines mode: the drawing keeps the smooth skins as
+clear stand-ins pushed out past the corrugation's crests, which carry the lines. The design is in
+the plan's "The skin (#31)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -62,13 +68,16 @@ Options (after the `--`):
     --loops a,b     with --frames, render only these stops' engine loops (default: both, E and F);
                     loop frames are rendered at --width, the still tier (issue #61). To render
                     the loops alone: --frames --stops "" --moves ""
-    --lines MODE    how the blueprint lines are drawn (issue #71):
+    --lines MODE    how the blueprint lines are drawn (issues #71, #31); in both, the corrugated
+                    skin (#31) is in no line computation, and its smooth stand-ins hide the lines:
                     composite (the default, for development renders): Freestyle draws them on a
                         view layer of their own without the rivets and bolts, and the compositor
                         lays them over the render. Fast, but the fasteners hide no lines.
                     single (for the final render, #35 and #38): Freestyle draws them in the same
                         render, so every surface hides the lines behind it, as the design intends.
-                        Slow wherever much of the structure is in view (A to the push in).
+                        Slow wherever much of the structure is in view (A to the push in). From
+                        the move into D, where the corrugated skin is first seen, they are drawn
+                        on the lines layer, with the fasteners.
     --check-split   test the drawn fuselage's split at the flight deck (#30): render A and B at
                     640 px with the fuselage whole and split into OUT, and exit 1 unless they
                     match (check_split())
@@ -420,22 +429,32 @@ def fading(m):
 
 
 def line_layers(sc, mode):
-    """The view layers and compositing for the lines (issue #71), returning the layer Freestyle
-    draws on.
+    """The view layers and compositing for the lines (issues #71 and #31), returning the layers
+    Freestyle draws on.
 
-    single: one view layer, rendered and drawn on in one pass, as the final render is.
-    composite: the scene's layer renders everything without Freestyle, and a second layer, 'lines',
-    draws them, without the fasteners and at one sample, since only its strokes are kept, as a pass
-    of their own; the compositor lays them over the render with their alpha. Freestyle builds its
-    view of every surface in view on each frame it draws, and the tens of thousands of rivets and
-    bolts (#66) slow that down tenfold where much of the structure is in view. Without them they
-    hide no lines in front of them: accepted for development renders only (Robert, 2026-12-07).
+    Both modes have a second view layer, 'lines', which draws the lines at one sample, since only
+    its strokes are kept, as a pass of their own; the compositor lays them over the scene's layer's
+    render with their alpha. It leaves out the corrugated skin and its rivets ('corrugated skin',
+    'skin fasteners'): Freestyle would draw every ridge, and builds its view of every surface in
+    view on each frame it draws, so they are in no line computation in either mode (Robert,
+    2026-12-08). The skin's smooth stand-ins hide the same lines instead. The flight deck's
+    finished skin ('flight deck corrugated') stays in: it lies inside its stand-in, so it hides
+    only the lines #30's sheet hid, as it fades in over the push in (2026-12-08).
+
+    composite: the scene's layer renders everything without Freestyle, but the skin's stand-ins,
+    which there would only be clear layers to trace through, and the lines layer draws every
+    line, without the fasteners either: the tens of thousands of rivets and bolts (#66) slow
+    Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
+    in front of them: accepted for development renders only (Robert, 2026-12-07).
+    single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
+    before #71, until the corrugated skin is first seen, on the move into D (sc['layered_from']);
+    from then until nothing is drawn, the lines layer draws them, with the fasteners, so only the
+    corrugated skin and its rivets are left out (go_to()).
     """
     sc.render.use_freestyle = True  # before the compositor's nodes, which offer its pass only then
     main = sc.view_layers[0]
-    if mode == 'single':
-        return main
-    main.use_freestyle = False
+    main.use_freestyle = mode == 'single'
+    sc['lines_mode'] = mode
     lines = sc.view_layers.new('lines')
     lines.use_freestyle = True
     lines.freestyle_settings.as_render_pass = True
@@ -447,8 +466,13 @@ def line_layers(sc, mode):
             return lc
         return next((hit for c in lc.children if (hit := find(c, name))), None)
 
-    for name in ('fasteners', 'flight deck fasteners'):
+    left_out = ['corrugated skin', 'skin fasteners']
+    if mode == 'composite':
+        left_out += ['fasteners', 'flight deck fasteners']
+    for name in left_out:
         find(lines.layer_collection, name).exclude = True
+    if mode == 'composite':  # the stand-ins only draw lines: in the render they are clear layers
+        find(main.layer_collection, 'skin stand-ins').exclude = True
     sc.use_nodes = True
     nt = sc.node_tree
     nt.nodes.clear()
@@ -461,11 +485,11 @@ def line_layers(sc, mode):
     nt.links.new(under.outputs['Image'], over.inputs[1])
     nt.links.new(strokes.outputs['Freestyle'], over.inputs[2])
     nt.links.new(over.outputs['Image'], nt.nodes.new('CompositorNodeComposite').inputs['Image'])
-    return lines
+    return [main, lines] if mode == 'single' else [lines]
 
 
-def line_styles(sc, layer, lines):
-    """Freestyle line sets on layer for each build group's drawn parts: visible edges solid,
+def line_styles(sc, layers, lines):
+    """Freestyle line sets on each of layers for each build group's drawn parts: visible edges solid,
     hidden edges dashed. Unbuilt faces render clear but still hide the lines behind them, so the
     drawing reads as a solid. Returns each group's line styles, whose alpha main() animates.
 
@@ -476,13 +500,8 @@ def line_styles(sc, layer, lines):
     borders that are not silhouettes; creases that are neither."""
     sc.render.use_freestyle = True
     sc.render.line_thickness_mode = 'ABSOLUTE'
-    fs = layer.freestyle_settings
-    fs.mode = 'EDITOR'
-    fs.crease_angle = math.radians(140)  # the fuselage's chamfered corners are 135 degrees
-    for ls in list(fs.linesets):
-        fs.linesets.remove(ls)
     styles = {}
-    for g, coll in lines.items():
+    for g in lines:
         styles[g] = []
         for kind in ('visible', 'hidden'):
             style = bpy.data.linestyles.new(f'{g} {kind}')
@@ -490,6 +509,20 @@ def line_styles(sc, layer, lines):
             style.use_dashed_line = kind == 'hidden'
             style.chaining = 'PLAIN'
             styles[g].append(style)
+    for layer in layers:
+        line_sets(layer, lines, styles)
+    return styles
+
+
+def line_sets(layer, lines, styles):
+    """line_styles()'s line sets on one view layer, each drawn in its group's styles."""
+    fs = layer.freestyle_settings
+    fs.mode = 'EDITOR'
+    fs.crease_angle = math.radians(140)  # the fuselage's chamfered corners are 135 degrees
+    for ls in list(fs.linesets):
+        fs.linesets.remove(ls)
+    for g, coll in lines.items():
+        for kind, style in zip(('visible', 'hidden'), styles[g]):
             types = ('silhouette', 'border', 'crease')
             for i, edge in enumerate(types):
                 ls = fs.linesets.new(f'{g} {kind} {edge}')
@@ -514,7 +547,6 @@ def line_styles(sc, layer, lines):
                         ls.visibility = 'RANGE'
                         ls.qi_start, ls.qi_end = 0, 2
                 ls.linestyle = style
-    return styles
 
 
 def line_scale(sc):
@@ -1291,6 +1323,7 @@ BRACE = 0.035  # the side walls' diagonals
 SKIN_GAP = 0.012  # between the skin and the structure inside it
 SPARS = (0.12, 0.35, 0.60, 0.82)  # the wing's lattice spars, as chord shares
 SPAR_CHORD, SPAR_WEB = 0.060, 0.035  # the spars' chords and their posts and diagonals, square
+JOINT = SPAR_CHORD + 0.010  # the outer panels' joint fittings round the chords, square: inside the skin (#31)
 SPAR_BAY = 0.90  # the spars' bays along the span
 RIB_CAP, RIB_WEB = (0.040, 0.030), 0.025  # a rib's caps (across, deep) and web
 EDGE = 0.035  # the leading- and trailing-edge members
@@ -2240,7 +2273,9 @@ def wing_structure(coll, mat, parent, fast):
             touching.setdefault(_key(q), []).append(p - q)
         for row in rows:
             for i, p in enumerate(row):
-                arms = [(d, 0.10) for d in touching.get(_key(p), [])]
+                # Along a post or diagonal no further than the far chord's face, where the spar
+                # is shallow (near the tips) and its posts short (#31).
+                arms = [(d, min(0.10, max(d.length - SPAR_CHORD / 2, 0.02))) for d in touching.get(_key(p), [])]
                 arms += [(row[j] - p, 0.10) for j in (i - 1, i + 1) if 0 <= j < len(row)]
                 normal = (row[min(i + 1, len(row) - 1)] - row[max(i - 1, 0)]).cross(Vector((0, 0, 1)))
                 for sign in (-1, 1):
@@ -2335,7 +2370,7 @@ def wing_structure(coll, mat, parent, fast):
         return row[i].lerp(row[i + 1], (x - xs[i]) / (xs[i + 1] - xs[i])), (row[i + 1] - row[i]).normalized()
     edge_rows = [[wing_point(x, share, 0.5) for x in xs] for share in (0.03, 0.90)]
     for sign in (-1, 1):
-        for row, size, out in ([(r, SPAR_CHORD + 0.022, joints) for rows in spar_rows.values() for r in rows]
+        for row, size, out in ([(r, JOINT, joints) for rows in spar_rows.values() for r in rows]
                                + [(r, EDGE + 0.016, edge_joints) for r in edge_rows]):
             p, d = on_run(row, sign * CENTRE)
             across = d.cross(Vector((0, 0, 1))).normalized()
@@ -2372,7 +2407,7 @@ def wing_structure(coll, mat, parent, fast):
                                        (0, SPAR_CHORD / 2, 0, 1), (0, -SPAR_CHORD / 2, 0, -1)], pitch=0.05)),
             members('wing_spar_web', web, square(SPAR_WEB), coll, mat, parent),
             plates('wing_gussets', gussets, GUSSET, coll, mat, parent),
-            members('wing_joints', joints, square(SPAR_CHORD + 0.022), coll, mat, parent),
+            members('wing_joints', joints, square(JOINT), coll, mat, parent),
             members('wing_edge_joints', edge_joints, square(EDGE + 0.016), coll, mat, parent),
             plates('wing_fuselage_fittings', ties, 0.005, coll, mat, parent),
             plates('wing_compartment_hinges', leaves, GUSSET, coll, mat, parent),
@@ -3010,9 +3045,10 @@ def structure_lights(structure):
 
 # --- The flight deck's skin and glazing (#30) ------------------------------------------------------
 # The flight deck is finished at C: its skin forward of the bulkhead behind the seats, the bulkhead
-# and the forward bulkhead under the panel, and its glazing and frames, in placeholder materials
-# until #31 (plan, "The flight deck (#30)"). They are in no build group, but fade in on the
-# systems group's schedule, over the push in's second half (build_scene(); Robert, 2026-12-07).
+# and the forward bulkhead under the panel, and its glazing and frames, the skin and the glass in
+# the skin's materials since #31 (plan, "The flight deck (#30)", "The skin (#31)"). They are in
+# no build group, but fade in on the systems group's schedule, over the push in's second half
+# (build_scene(); Robert, 2026-12-07).
 
 SKIN_THICK = 0.0015  # the flight deck's sheet
 DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, its top's z (1.22 m above FLOOR_Z), corner radius
@@ -3088,11 +3124,13 @@ def doorway_outline(segments=6):
     return pts
 
 
-def flight_deck_skin(coll, parent, fast, faces):
+def flight_deck_skin(coll, parent, fast, faces, skin):
     """The flight deck's finished skin and glazing in coll: 'flight deck skin', the skin forward of
-    the bulkhead with the bulkhead and its doorway and the forward bulkhead (FIREWALL_Y) under the
-    panel, both faces seen, a millimetre inside the drawn fuselage so its lines are not hidden as
-    it fades in; 'flight deck glazing', the panes; the frames (cockpit_frames()): 'flight deck
+    the bulkhead (the skin package's skin.fuselage.forward_mesh(), #31) with the bulkhead and its
+    doorway and the forward bulkhead (FIREWALL_Y) under the panel, both faces seen, inside the drawn
+    fuselage so its lines are not hidden as it fades in, in a collection of its own, 'flight deck
+    corrugated', which, unlike the rest of the corrugated skin, the lines layer keeps
+    (line_layers()); 'flight deck glazing', the panes; the frames (cockpit_frames()): 'flight deck
     header', 'flight deck posts' (the windscreen's centre post, the compass's, and its corner
     posts), 'flight deck window frames' (the windscreen's sill and the side windows' heads and aft
     posts), 'flight deck sill ledges', 'flight deck roof frames' (the arch, the rails and the back
@@ -3101,24 +3139,25 @@ def flight_deck_skin(coll, parent, fast, faces):
     with its windows (canopy_sheet()); and the hatch's placards on the arch, their images read from
     the folder faces (the Deck's).
     The frames' rivets go to fast. The materials are copies of the flight deck's
-    (materials.make()), faded on their own (build_scene()). Returns the objects."""
+    (materials.make()) and, for the skin and the glass, of the skin's (skin.mats, #31), faded on
+    their own (build_scene()). Returns the objects."""
     from flight_deck import materials
     from flight_deck.layout import BULKHEAD_Y, PANEL_Z
+    from skin import fuselage
+    sources = materials.make()
+    sources['deck_skin'], sources['glass'] = skin.mats['deck_skin'], skin.mats['glass']
     mats = {}
-    for key, m in materials.make().items():
+    for key, m in sources.items():
         name = f'{m.name} (flight deck skin)'
         mats[key] = bpy.data.materials.get(name) or m.copy()
         mats[key].name = name
     out = []
 
-    # The skin, as the drawn fuselage's forward piece, with the two bulkheads.
-    me = fuselage_mesh('forward')
+    # The skin forward of the bulkhead, with the two bulkheads.
+    me = fuselage.forward_mesh()
     bm = bmesh.new()
     bm.from_mesh(me)
     bpy.data.meshes.remove(me)
-    bm.normal_update()
-    for v in bm.verts:
-        v.co -= v.normal * INSIDE_DRAWN
     y = BULKHEAD_Y + LIGHT_FRAME[0] / 2  # on the light frame's forward face
     ring, _ = inset_ring(y, SKIN_GAP / 2)
     holes = [doorway_outline()]
@@ -3131,14 +3170,15 @@ def flight_deck_skin(coll, parent, fast, faces):
     ring, _ = inset_ring(FIREWALL_Y, SKIN_GAP / 2)
     sheet_with_holes(bm, clip_below([(p.x, p.z) for p in ring], PANEL_Z), [], FIREWALL_Y)
     me = bpy.data.meshes.new('flight deck skin')
+    fuselage.shade(bm)  # smooth, but for its sharp bends (#31)
     bm.to_mesh(me)
     bm.free()
-    skin = mesh_object('flight deck skin', me, coll, mats['skin_placeholder'], parent)
-    skin.data.shade_smooth()
-    thick = skin.modifiers.new('sheet', 'SOLIDIFY')
+    corrugated = collection('flight deck corrugated', coll)
+    sheet = mesh_object('flight deck skin', me, corrugated, mats['deck_skin'], parent)
+    thick = sheet.modifiers.new('sheet', 'SOLIDIFY')
     thick.thickness = SKIN_THICK
     thick.offset = -1.0  # inwards: the skin's normals face out
-    out.append(skin)
+    out.append(sheet)
 
     # The panes fill the skin's glazed openings, but for the side windows, which stand open: their
     # glass is their sashes'.
@@ -3437,11 +3477,19 @@ def placard_material(pid, path, mats):
     return m
 
 
-def build_aircraft(deck_parts=None, split=True, need_faces=True):
+def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None):
     """The aircraft, its parts sorted into build groups (BUILD): each group's collection holds the
     parts built at its stop, and LINES[group] the parts drawn in lines until then. deck_parts limits
     the flight deck to those of its components, for its preview; None builds them all. need_faces
     makes a missing set of instrument faces an error (flight_deck.Deck); the preview builds without.
+    skin_parts likewise limits the skin's parts (skin.PARTS), for its preview.
+
+    The skin (#31) is corrugated, built by the skin package in 'corrugated skin' and its rivets in
+    'skin fasteners', both in the skin group and in no drawing. The drawing keeps today's smooth
+    skins as stand-ins, pushed out past the corrugation's crests (skin.common.standin()), with
+    clear faces, in 'skin stand-ins' under 'lines' and in their lines only, named as the skins
+    were ('fuselage', 'wing', the tail's, and the wing-root fairing's, 'wing fairing'), so the
+    safe box and check_split() find them.
 
     The flight deck's finished skin and glazing (#30) are in a collection of their own, 'flight
     deck skin', outside the build groups, and fade in with the systems (build_scene()). The drawn
@@ -3459,7 +3507,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
     mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
     blade = blade_material()
     blur = disc_material()
-    clear = bpy.data.materials.new('drawn')  # the drawn engines' faces: never seen, only their lines
+    # The faces of the drawn engines and of the skin's stand-ins (#31): never seen, only their lines.
+    clear = bpy.data.materials.new('drawn')
     clear.use_nodes = True
     clear.node_tree.nodes.remove(clear.node_tree.nodes['Principled BSDF'])
     clear.node_tree.links.new(clear.node_tree.nodes.new('ShaderNodeBsdfTransparent').outputs[0],
@@ -3480,17 +3529,38 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
                         @ Matrix.Translation((0, 0, -WHEEL_R)))
 
     skin = groups['skin']
+    # The drawing's stand-ins for the skin (#31): the smooth skins, made in a collection of their
+    # own and replaced by their stand-ins, which take their names. The wing sits on the cabin roof,
+    # its leading edge above and behind the flight deck's roof.
+    import skin as skin_package  # here, not at the top: its modules import from this one
+    from skin import common, wing as skin_wing
+    smooth = collection('smooth skin')
+    pieces = [(mesh_object('fuselage', fuselage_mesh('aft' if split else 'all'), smooth, None, att), 'skin')]
     if split:
-        part(mesh_object('fuselage', fuselage_mesh('aft'), skin, metal, att), 'skin')
-        forward = mesh_object('fuselage forward', fuselage_mesh('forward'), skin, metal, att)
         lines['flight deck skin'] = collection('flight deck skin lines', drawn)
-        lines['flight deck skin'].objects.link(forward)
-    else:
-        part(mesh_object('fuselage', fuselage_mesh(), skin, metal, att), 'skin')
-    # The wing sits on the cabin roof, its leading edge above and behind the flight deck's roof.
-    part(wing_mesh(skin, metal, att), 'skin')
-    for o in tail_meshes(skin, metal, att):
-        part(o, 'skin')
+        ahead = mesh_object('fuselage forward', fuselage_mesh('forward'), smooth, None, att)
+        pieces.append((ahead, 'flight deck skin'))
+    pieces += [(o, 'skin') for o in (wing_mesh(smooth, None, att), *tail_meshes(smooth, None, att))]
+    pieces.append((mesh_object('wing fairing', skin_wing.fairing_mesh(), smooth, None, att), 'skin'))
+    standins = collection('skin stand-ins', drawn)
+    forward = None
+    for o, drawing in pieces:
+        name, me = o.name, o.data
+        o.name = f'{name} (smooth)'
+        s = common.standin(o, name)
+        bpy.data.objects.remove(o)
+        bpy.data.meshes.remove(me)
+        s.data.materials.clear()
+        s.data.materials.append(clear)
+        standins.objects.link(s)
+        lines[drawing].objects.link(s)
+        if name == 'fuselage forward':
+            forward = s
+    bpy.data.collections.remove(smooth)
+    # The corrugated skin, built at D, and its rivets, which the lines layer leaves out.
+    corrugated = skin_package.Skin(collection('corrugated skin', skin), att,
+                                   collection('flight deck skin', coll) if split else None, need_faces)
+    skin_package.build(corrugated, skin_parts)
 
     # The structure inside the skin, built at B (#13): rendered material from B on, and in no
     # drawing, so it is not drawn at A (plan, "Airframe (#29)").
@@ -3511,6 +3581,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
     fastener_objects(bare, fasteners, finishes, att)
     paint = fastener_material('painted rivet', deck_paint(), PAINT_ROUGH, metallic=0.0)
     fastener_objects(painted, fasteners, dict.fromkeys(('rivets', 'bolts', 'nuts'), paint), att, 'structure_painted')
+    fastener_objects(corrugated.fast, collection('skin fasteners', skin), finishes, att, 'skin')
     lit = structure_lights(groups['structure'])
 
     # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
@@ -3568,7 +3639,10 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
     import flight_deck  # here, not at the top: its modules import from this one
     deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners(), need_faces)
     flight_deck.build(deck, deck_parts)
-    finished = flight_deck_skin(collection('flight deck skin', coll), att, deck.fast, deck.faces) if split else []
+    finished = flight_deck_skin(corrugated.deck_coll, att, deck.fast, deck.faces, corrugated) if split else []
+    if split:  # the flight deck's corrugated sheet's rivets (#31), on its schedule, not the skin's
+        for p, facing, size in corrugated.deck_fast.kinds['rivets']:
+            deck.fast.rivet(p, facing, size)  # one rivet where the deck's own already has one
     deck_fasteners(deck.fast, collection('flight deck fasteners', groups['systems']),
                    list(groups['systems'].all_objects) + finished, att)
     # The flight deck is lit through its glazing by the scene's light, which alone leaves it dim
@@ -3581,7 +3655,9 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
     # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34): below the
     # windows, on the skin. Each is a sheet just off the side, facing out to port, so it is clear
     # from inside like the skin. They are paint, built with the skin, and not drawn: the drawing
-    # shows the airframe, not its markings.
+    # shows the airframe, not its markings. The brand waits for a later pass (Robert, 2026-12-08),
+    # so they do not render and the metal shows, but they stay, so D's safe-box report still frames
+    # where it goes (plan, "The skin (#31)").
     for name, (y0, y1), (z0, z1) in (('lettering', (-1.3, 2.3), (1.45, 2.02)),
                                      ('nose_art', (2.95, 3.75), (1.66, 2.20))):  # under the side windows (#30)
         bm = bmesh.new()
@@ -3597,10 +3673,10 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True):
         bm.free()
         if me.polygons[0].normal.x > 0:  # face out to port
             me.flip_normals()
-        mesh_object(name, me, skin, mark, att)
+        mesh_object(name, me, skin, mark, att).hide_render = True
 
     owners = buildable(groups)
-    return coll, root, att, engine_parts, groups, lines, owners, (finished, forward if split else None)
+    return coll, root, att, engine_parts, groups, lines, owners, (finished, forward)
 
 
 def build_surroundings():
@@ -3756,14 +3832,18 @@ def move_shot(kind, a, b, t, ctx):
 
 
 def go_to(sc, frame):
-    """Sets the scene to frame for a render: Freestyle, and the lines layer if there is one,
-    only while some part is drawn."""
+    """Sets the scene to frame for a render: Freestyle, and the lines layer, only while some part
+    is drawn. In single mode the scene's layer draws the lines itself until the corrugated skin is
+    first seen (sc['layered_from']), and the lines layer from then on (line_layers())."""
     sc.frame_set(frame)
     drawn = frame < sc.get('lines_until', frame + 1)
+    layered = drawn
+    if sc.get('lines_mode') == 'single':
+        layered = drawn and frame >= sc['layered_from']
+        sc.view_layers[0].use_freestyle = drawn and not layered
     sc.render.use_freestyle = drawn
-    if 'lines' in sc.view_layers:
-        sc.view_layers['lines'].use = drawn
-        sc.node_tree.nodes['lines over'].mute = not drawn
+    sc.view_layers['lines'].use = layered
+    sc.node_tree.nodes['lines over'].mute = not layered
 
 
 def key_visible(objs, frame, visible):
@@ -3773,22 +3853,30 @@ def key_visible(objs, frame, visible):
         o.keyframe_insert('hide_viewport', frame=frame)
 
 
-def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=True, need_faces=True):
+def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=True, need_faces=True,
+                skin_parts=None):
     """The whole scene: the aircraft, its surroundings, the lines, every stop's camera and the
-    timeline of stills, moves and loops, animated. Returns what main() and the flight deck's
-    preview (flight_deck/preview.py) need. deck_parts limits the flight deck to those of its
-    components (flight_deck.PARTS), for the preview; None builds them all. split=False builds the
-    drawn fuselage whole, with no finished flight deck, for check_split(). need_faces=False, for
-    the preview, leaves parts plain whose face images are missing, instead of failing."""
+    timeline of stills, moves and loops, animated. Returns what main() and the previews
+    (flight_deck/preview.py, skin/preview.py) need. deck_parts limits the flight deck to those of
+    its components (flight_deck.PARTS), and skin_parts the skin to those of its parts (skin.PARTS),
+    for the previews; None builds them all. split=False builds the drawn fuselage whole, with no
+    finished flight deck, for check_split(). need_faces=False, for the preview, leaves parts plain
+    whose face images are missing, instead of failing."""
     sc = reset(width, samples)
-    coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(deck_parts, split, need_faces)
+    coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(
+        deck_parts, split, need_faces, skin_parts)
     styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
     groups = build_surroundings()
     bpy.context.view_layer.update()
     att_m = att.matrix_world.copy()
 
-    aircraft_objs = [o for o in coll.all_objects if o.type == 'MESH']
+    # The aircraft's extent, for the cameras and the safe box: the skin's stand-ins, not the
+    # corrugated skin inside them, whose million points would only slow this down (#31).
+    corrugated = set(bpy.data.collections['corrugated skin'].all_objects)
+    corrugated |= set(bpy.data.collections['skin fasteners'].all_objects)
+    standins = list(bpy.data.collections['skin stand-ins'].objects)
+    aircraft_objs = [o for o in coll.all_objects if o.type == 'MESH' and o not in corrugated] + standins
     aircraft_pts = points(aircraft_objs)
     shots, centre = stops_shots(att_m, aircraft_pts)
 
@@ -4016,6 +4104,16 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     structure = list(build_groups['structure'].all_objects)
     key_visible(structure, 1, False)
     key_visible(structure, fr['drawing-structure']['first'], True)
+    # The corrugated skin and its rivets are in no drawing (#31): they are there only from the move
+    # into D, where their material fades in. Their stand-ins, clear, hide the lines behind them
+    # until nothing is drawn: the skin's own lines fade out by D, but the engines' are drawn round
+    # the fuselage until they land.
+    key_visible(corrugated, 1, False)
+    key_visible(corrugated, fr['systems-skin']['first'], True)
+    # Where single mode's lines move to the lines layer, which leaves them out (go_to()).
+    sc['layered_from'] = fr['systems-skin']['first']
+    key_visible(standins, 1, True)
+    key_visible(standins, landed, False)
 
     # Surroundings: none at A and B; the workshop late in the push in to C, the hangar halfway from
     # D to E, the runway halfway from E to F.
@@ -4121,7 +4219,6 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         done = next(f for f, (built, _, _) in plan.items() if built >= 1)
         key_visible(finished, 1, False)
         key_visible(finished, start, True)
-        key_visible([forward], 1, True)
         key_visible([forward], done, False)
 
     return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,

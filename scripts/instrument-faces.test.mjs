@@ -1,6 +1,6 @@
 // Checks the instrument faces script (scripts/instrument-faces.mjs): every instrument and placard in
 // blender/flight_deck/instruments.json has a drawing, a face renders at full size with alpha, the
-// plate reads NC2021 and no drawing carries a maker's name. Run with `npm run check:faces`
+// plate and the registration read NC2021 and no drawing carries a maker's name. Run with `npm run check:faces`
 // (`node --test "scripts/*.test.mjs"`).
 
 import { test } from 'node:test';
@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
+import { chromium } from '@playwright/test';
 
 import { drawings, parts, render } from './instrument-faces.mjs';
 
@@ -21,6 +23,30 @@ function ihdr(file) {
   const b = readFileSync(file);
   return { width: b.readUInt32BE(16), height: b.readUInt32BE(20), colourType: b[25] };
 }
+
+// A PNG's pixels, read back through Chromium's canvas (Node has no PNG decoder of its own).
+async function decode(file, script) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const data = readFileSync(file).toString('base64');
+    return await page.evaluate(async ([src, body]) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      return new Function('g', 'c', body)(g, c);
+    }, [`data:image/png;base64,${data}`, script]);
+  } finally {
+    await browser.close();
+  }
+}
+const pixel = (file, x, y) => decode(file, `return [...g.getImageData(${x}, ${y}, 1, 1).data];`);
+const row = (file, y) => decode(file, `const d = g.getImageData(0, ${y}, c.width, 1).data; return [...d].filter((_, i) => i % 4 === 0);`);
 
 test('every instrument and placard in instruments.json has a drawing', () => {
   for (const id of ids) assert.equal(typeof drawings[id], 'function', `no drawing for ${id}`);
@@ -48,6 +74,32 @@ test('a face renders at 4096 square with alpha', async () => {
 
 test('the plate reads NC2021', () => {
   assert.match(drawings.plate(), />NC2021</);
+});
+
+// The registration (#31) is paint on the skin, not a plate: set in Barlow SemiBold, never drawn by
+// hand, black on a clear ground so the metal shows round the letters.
+test('the registration reads NC2021 in Barlow on a clear ground', async () => {
+  const svg = drawings.registration();
+  assert.match(svg, />NC2021</);
+  assert.match(svg, /font-family="Barlow"/);
+  assert.match(svg, /font-weight="600"/);
+  assert.doesNotMatch(svg, /<rect/, 'no ground');
+  const out = mkdtempSync(join(tmpdir(), 'faces-'));
+  try {
+    const manifest = await render(['registration'], out);
+    const entry = manifest.placards.registration;
+    assert.deepEqual([entry.file, entry.paint], ['registration.png', 'registration-paint.png']);
+    assert.deepEqual(ihdr(join(out, entry.file)), { width: 4096, height: 683, colourType: 6 });
+    const corner = await pixel(join(out, entry.file), 2, 2);
+    assert.equal(corner[3], 0, 'the ground is clear');
+    const paint = await pixel(join(out, entry.paint), 2, 2);
+    assert.equal(paint[0], 0, 'no paint at the corner');
+    // Somewhere along the middle line there is paint: a letter's stroke.
+    const line = await row(join(out, entry.paint), Math.round(entry.maskHeight / 2));
+    assert.ok(line.some((v) => v > 200), 'the letters are in the mask');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test('no maker names', () => {

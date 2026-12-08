@@ -13,7 +13,9 @@ layout.PANEL_UV's terms (null for an instrument not on the panel), legend the wo
 range the scale's ends (null for one with no scale), where the module that places it. "placards":
 each {"id", "w", "h", "text", "where"}, w and h in metres, and u and v for those on the panel. In
 text and legend, a line break starts a new line and "|" separates the cells of a row of labels;
-where "aircraft" means aircraft.py places it (the hatch's, with the glazing).
+where "aircraft" means aircraft.py places it (the hatch's, with the glazing), and "skin" the
+skin's material (#31: the registration painted on the aft fuselage, skin/materials.py, which takes
+its w and h from here).
 """
 
 import importlib

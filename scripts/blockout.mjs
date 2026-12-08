@@ -23,6 +23,7 @@ const sources = [
   resolve(root, 'blender', 'flight_deck', 'instruments.json'),
   resolve(root, 'blender', 'flight_deck', 'layout.py'), // the panel's width places the engine headers
   ...[500, 600].map((w) => resolve(root, 'site', 'fonts', 'barlow-condensed', `BarlowCondensed-${w}.woff2`)),
+  resolve(root, 'site', 'fonts', 'barlow', 'Barlow-600.woff2'), // the registration on the skin (#31)
 ];
 if (!existsSync(faces) || sources.some((s) => statSync(s).mtimeMs > statSync(faces).mtimeMs)) {
   const drawn = spawnSync(process.execPath, [sources[0]], { stdio: 'inherit' });
