@@ -6,20 +6,291 @@ For now each is a placeholder that renders as the skin did before #31 (plan, "Th
 "The metal" and "The glass"). Colours are linear.
 """
 
+import os
+
 import bpy
 
 import aircraft
+from aircraft import srgb
 from flight_deck import materials as deck
 
 
+# --- The metal and the livery (plan, "The metal", "The blue band", "The registration") -------------
+# Everything here is projected in the skin's object space, which is the level airframe's frame in
+# metres (every skin object hangs from the attitude empty with no transform of its own), so the
+# paint and the wear follow whatever surface they land on, smooth or corrugated, and need no UVs.
+
+ALCLAD = (0.70, 0.71, 0.72)  # the bare sheet's colour: brighter than the structure's duralumin (#65)
+ROUGH = (0.22, 0.32)  # its roughness, from panel to panel
+PANEL = (0.6, aircraft.FRAME_STEP, 0.6)  # a sheet's size for its variety, (x, y, z): one frame bay long
+SOOT = (0.075, 0.068, 0.060)  # the exhaust's staining
+BAND_ROUGH = 0.45  # the band's satin paint, the page's blueprint blue (aircraft.PAPER)
+LETTER_ROUGH = 0.50  # the registration's black satin paint
+BAND_MARGIN = (0.06, 0.06)  # the band below the cabin windows' foot and above their head
+DECK_BAND = (0.06, 0.04)  # and below and above the flight deck's side windows
+STEP = 0.25  # the band's step up to the flight deck's side windows, along y, centred on BULKHEAD_Y
+CUT_AHEAD = 0.02  # the band's 45-degree end: its top corner this far ahead of the corner posts
+BAND_TAIL = -9.0  # where the band ends aft, in a point
+# Aft of the cabin the band sweeps up into a narrow line under the side's shoulder, which leaves
+# the aft fuselage's side clear below it for the registration (Claude's call): its foot rises from
+# the cabin's height at SWEEP[0] to SWEEP[1] at SWEEP[2], then runs on to the point.
+SWEEP = (-3.0, 2.60, -4.4)
+TAIL_POINT = 2.72  # the point's height
+REGISTRATION = (-6.2, 2.4, 0.4, 0.28)  # its centre along y, its width and height, and how far its
+# centre is below the band's foot there
+# The fuselage's middle height along it, (y, z), from which the paint tells the outside from the
+# inside of the sheet.
+MIDDLE = [(-9.8, 2.73), (-8.0, 2.57), (-5.6, 2.37), (-3.4, 2.20), (1.6, 2.15), (4.0, 2.09)]
+NOSE_Y = 3.2  # ahead of this the outside also faces forward (the nose)
+
+
+def piecewise(points, y):
+    """The piecewise linear function through points, (y, value) in rising y, at y: flat beyond the
+    ends. The same as piecewise_node() builds."""
+    v = points[0][1]
+    for (y0, v0), (y1, v1) in zip(points, points[1:]):
+        v += (v1 - v0) * min(max((y - y0) / (y1 - y0), 0.0), 1.0)
+    return v
+
+
+def band_edges():
+    """The band's foot and head along the fuselage, each as (y, z) points in rising y for
+    piecewise(), and the line of its forward end: the band is ahead of nothing with y + z greater
+    than the returned sum (a 45-degree cut, leaning aft at the top)."""
+    from flight_deck.layout import BULKHEAD_Y  # here, not at the top: it imports from aircraft
+    from skin.common import cabin_windows
+    windows = cabin_windows()
+    foot = min(w.z0 for w in windows) - BAND_MARGIN[0]
+    head = max(w.z1 for w in windows) + BAND_MARGIN[1]
+    deck_foot = aircraft.SIDE_WINDOW[1] - DECK_BAND[0]
+    deck_head = aircraft.SIDE_WINDOW[2] + DECK_BAND[1]
+    a, b = BULKHEAD_Y - STEP / 2, BULKHEAD_Y + STEP / 2
+    low = [(BAND_TAIL, TAIL_POINT), (SWEEP[2], SWEEP[1]), (SWEEP[0], foot), (a, foot), (b, deck_foot)]
+    high = [(BAND_TAIL, TAIL_POINT), (SWEEP[0], head), (a, head), (b, deck_head)]
+    cut = aircraft.POSTS[1] + CUT_AHEAD + deck_head  # top corner at y POSTS[1] + CUT_AHEAD
+    return low, high, cut
+
+
+def band(x, y, z):
+    """1 where the band is painted, 0 elsewhere: the same as the 'livery band' group's nodes."""
+    low, high, cut = band_edges()
+    return float(abs(x) < 1.0 and BAND_TAIL < y and y + z < cut and piecewise(low, y) <= z <= piecewise(high, y))
+
+
+def registration_box():
+    """The registration's place on each side: (y, z) of its centre, its width and height."""
+    y, w, h, below = REGISTRATION
+    return y, piecewise(band_edges()[0], y) - below, w, h
+
+
+def piecewise_node(n, y, points):
+    """The nodes for piecewise(points, y): the first value plus one clamped map range a segment."""
+    v = points[0][1]
+    for (y0, v0), (y1, v1) in zip(points, points[1:]):
+        step = n.new('ShaderNodeMapRange', ((0, y), (1, y0), (2, y1), (3, 0.0), (4, v1 - v0)), clamp=True)
+        v = n.math('ADD', v, step.outputs[0])
+    return v
+
+
+def _group(name, inputs, outputs):
+    """A new shader node group with float or vector sockets, and its Nodes, input and output nodes."""
+    ng = bpy.data.node_groups.new(name, 'ShaderNodeTree')
+    for sock, kind in inputs:
+        ng.interface.new_socket(sock, in_out='INPUT', socket_type=f'NodeSocket{kind}')
+    for sock, kind in outputs:
+        ng.interface.new_socket(sock, in_out='OUTPUT', socket_type=f'NodeSocket{kind}')
+    gin = ng.nodes.new('NodeGroupInput')
+    gout = ng.nodes.new('NodeGroupOutput')
+    return ng, aircraft.Nodes(ng), gin, gout
+
+
+def band_group():
+    """The node group 'livery band': from a point in the airframe's frame ('Position'), 'Band', 1
+    in the band and 0 outside it, with hard edges, as paint has. A mask in height along the
+    fuselage, so it follows the ridges: from the cabin windows' foot to their head (they cut
+    through it), stepping up at the bulkhead to run through the flight deck's side windows and
+    ending ahead of them in a 45-degree cut; aft, sweeping up into a line that runs to a point.
+    Only on the fuselage (|x| < 1). Made once."""
+    ng = bpy.data.node_groups.get('livery band')
+    if ng:
+        return ng
+    ng, n, gin, gout = _group('livery band', [('Position', 'Vector')], [('Band', 'Float')])
+    low, high, cut = band_edges()
+    xyz = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Position']),))
+    x, y, z = xyz.outputs
+    inside = n.math('LESS_THAN', n.math('ABSOLUTE', x), 1.0)
+    inside = n.math('MULTIPLY', inside, n.math('GREATER_THAN', y, BAND_TAIL))
+    inside = n.math('MULTIPLY', inside, n.math('LESS_THAN', n.math('ADD', y, z), cut))
+    inside = n.math('MULTIPLY', inside, n.math('LESS_THAN', piecewise_node(n, y, low), z))
+    inside = n.math('MULTIPLY', inside, n.math('GREATER_THAN', piecewise_node(n, y, high), z))
+    ng.links.new(inside, gout.inputs['Band'])
+    return ng
+
+
+def registration_group():
+    """The node group 'livery registration': from a point in the airframe's frame ('Position'),
+    the registration image's coordinates ('Vector', u and v from 0 to 1 over the image) projected
+    along x onto both sides, and 'Inside', 1 on its box on the fuselage. The image reads left to
+    right seen from either side, never mirrored: u runs aft on the port side, forward on the
+    starboard. Made once."""
+    ng = bpy.data.node_groups.get('livery registration')
+    if ng:
+        return ng
+    ng, n, gin, gout = _group('livery registration', [('Position', 'Vector')],
+                              [('Vector', 'Vector'), ('Inside', 'Float')])
+    yc, zc, w, h = registration_box()
+    xyz = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Position']),))
+    x, y, z = xyz.outputs
+    u = n.math('ADD', 0.5, n.math('MULTIPLY', n.math('SIGN', x), n.math('DIVIDE', n.math('SUBTRACT', y, yc), w)))
+    v = n.math('ADD', 0.5, n.math('DIVIDE', n.math('SUBTRACT', z, zc), h))
+    inside = n.math('LESS_THAN', n.math('ABSOLUTE', x), 1.0)
+    for t in (u, v):
+        on = n.math('MULTIPLY', n.math('GREATER_THAN', t, 0.0), n.math('LESS_THAN', t, 1.0))
+        inside = n.math('MULTIPLY', inside, on)
+    ng.links.new(n.xyz(u, v, 0.0), gout.inputs['Vector'])
+    ng.links.new(inside, gout.inputs['Inside'])
+    return ng
+
+
+def _image(n, file, colour):
+    """An image node for a file in the faces folder (flight_deck.FACES, or PANEL_FACES), clipped
+    outside the image; None if the file is missing (the faces not drawn: npm run faces)."""
+    import flight_deck  # here, not at the top: it imports from aircraft
+    path = os.path.join(os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES), file)
+    if not os.path.exists(path):
+        print(f'skin: no {path}, so no registration (npm run faces)')
+        return None
+    node = n.new('ShaderNodeTexImage', extension='CLIP', interpolation='Cubic')
+    node.image = bpy.data.images.load(path, check_existing=True)
+    node.image.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'
+    return node
+
+
+def _metal(name, inside_rgb=None):
+    """The skin's metal and its livery, as material name (plan, "The metal"): Alclad, a little
+    brighter and smoother than the structure's duralumin, each sheet's tone and roughness a little
+    its own (a cell noise at the sheets' size, PANEL), a faint rolling grain along the ridges (every
+    ridge runs fore and aft, so along y), light wear (dull patches; fingerprints round the cabin
+    door and its step; exhaust staining behind the wing engines on the wing's underside and behind
+    the nose engine on the nose's lower sides), the blue band and the registration, painted on the
+    outside only. With inside_rgb, the inside of the sheet is that satin paint instead."""
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*ALCLAD, 1)
+    m.use_nodes = True
+    nt = m.node_tree
+    n = aircraft.Nodes(nt)
+    bsdf = nt.nodes['Principled BSDF']
+    pos = n.new('ShaderNodeTexCoord').outputs['Object']
+    sep = n.new('ShaderNodeSeparateXYZ', ((0, pos),))
+    x, y, z = sep.outputs
+    ax = n.math('ABSOLUTE', x)
+    # The face's normal in the airframe's frame, on the side seen (Cycles turns it to the eye).
+    normal = n.new('ShaderNodeVectorTransform', ((0, n.new('ShaderNodeNewGeometry').outputs['True Normal']),),
+                   vector_type='NORMAL', convert_from='WORLD', convert_to='OBJECT').outputs[0]
+    nz = n.new('ShaderNodeSeparateXYZ', ((0, normal),)).outputs[2]
+
+    # The sheets: a number from 0 to 1 for each, seams over the heavy frames.
+    y0 = aircraft.frame_ys()[0]
+    cell = n.new('ShaderNodeVectorMath', ((0, pos), (1, (0.3, -y0, 0.0))), operation='ADD').outputs[0]
+    cell = n.new('ShaderNodeVectorMath', ((0, cell), (1, PANEL)), operation='DIVIDE').outputs[0]
+    cell = n.new('ShaderNodeVectorMath', ((0, cell),), operation='FLOOR').outputs[0]
+    sheet = n.new('ShaderNodeTexWhiteNoise', ((0, cell),), noise_dimensions='3D').outputs['Value']
+    # The rolling grain: fine streaks along y.
+    grain = n.noise(n.xyz(n.math('MULTIPLY', x, 900.0), n.math('MULTIPLY', y, 4.0), n.math('MULTIPLY', z, 900.0)),
+                    1.0, detail=3.0)
+    tone = n.noise(pos, 0.8, detail=2.0)
+    # Dull patches: the oxide's slow blotches.
+    dull = n.math('MULTIPLY', n.ramp(n.noise(pos, 1.6, detail=4.0, roughness=0.6), 0.56, 0.72), 0.8)
+    # Fingerprints round the cabin door and its step, on the starboard side.
+    door = n.math('MULTIPLY', n.math('GREATER_THAN', x, 0.3),
+                  n.band(y, aircraft.DOOR[0], aircraft.DOOR[1], 0.35))
+    door = n.math('MULTIPLY', door, n.band(z, 1.0, 2.3, 0.25))
+    voro = n.new('ShaderNodeTexVoronoi', ((0, pos), (2, 38.0), (5, 0.8)), voronoi_dimensions='3D')
+    prints = n.math('SUBTRACT', 1.0, n.ramp(voro.outputs['Distance'], 0.12, 0.32))
+    prints = n.math('MULTIPLY', prints, n.ramp(n.noise(pos, 7.0, detail=2.0), 0.55, 0.68))
+    prints = n.math('MULTIPLY', prints, door)
+    # Exhaust: streaks along y behind the wing engines under the wing (faces facing down), and
+    # behind the nose engine along the nose's lower sides.
+    streak = n.noise(n.xyz(n.math('MULTIPLY', x, 14.0), n.math('MULTIPLY', y, 0.6), n.math('MULTIPLY', z, 14.0)),
+                     1.0, detail=4.0, roughness=0.55)
+    streak = n.ramp(streak, 0.38, 0.7)
+    wing = n.math('MULTIPLY', n.band(ax, aircraft.ENGINE_X - 0.25, aircraft.ENGINE_X + 0.25, 0.25),
+                  n.ramp(n.math('MULTIPLY', nz, -1.0), 0.3, 0.6))
+    wing = n.math('MULTIPLY', wing, n.ramp(y, -1.2, 2.4))
+    nose = n.math('MULTIPLY', n.band(z, 1.3, 1.80, 0.25), n.ramp(ax, 0.2, 0.4))
+    nose = n.math('MULTIPLY', nose, n.ramp(y, 0.8, 3.8))
+    soot = n.math('MULTIPLY', streak, n.math('MAXIMUM', wing, nose))
+    soot = n.math('MULTIPLY', soot, 0.6)
+
+    colour = n.scale((*ALCLAD, 1), n.math('ADD', 0.96, n.math('ADD', n.math('MULTIPLY', sheet, 0.06),
+                                                               n.math('MULTIPLY', tone, 0.03))))
+    colour = n.scale(colour, n.math('SUBTRACT', 1.0, n.math('ADD', n.math('MULTIPLY', dull, 0.05),
+                                                            n.math('MULTIPLY', prints, 0.04))))
+    colour = n.mix(colour, SOOT, soot)
+    rough = n.math('ADD', ROUGH[0], n.math('MULTIPLY', sheet, ROUGH[1] - ROUGH[0]))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', n.math('SUBTRACT', grain, 0.5), 0.04))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', dull, 0.14))
+    rough = n.mix(rough, 0.45, n.math('MULTIPLY', prints, 0.7))
+    rough = n.mix(rough, 0.55, soot)
+    metallic = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', soot, 0.4))
+    anisotropic = n.math('MULTIPLY', n.math('SUBTRACT', 1.0, dull), 0.3)
+
+    # Outside or inside: the face seen faces away from the fuselage's middle line (and forward at
+    # the nose), so paint lands on the outside of the sheet only.
+    middle = n.xyz(0.0, n.math('MINIMUM', y, NOSE_Y), piecewise_node(n, y, MIDDLE))
+    out = n.new('ShaderNodeVectorMath', ((0, pos), (1, middle)), operation='SUBTRACT').outputs[0]
+    out = n.new('ShaderNodeVectorMath', ((0, out),), operation='NORMALIZE').outputs[0]
+    facing = n.new('ShaderNodeVectorMath', ((0, normal), (1, out)), operation='DOT_PRODUCT').outputs['Value']
+    outside = n.math('GREATER_THAN', facing, 0.05)
+
+    band_node = n.new('ShaderNodeGroup', ((0, pos),), node_tree=band_group())
+    paint = n.math('MULTIPLY', band_node.outputs['Band'], outside)
+    colour = n.mix(colour, srgb(aircraft.PAPER), paint)
+    rough = n.mix(rough, BAND_ROUGH, paint)
+    metallic = n.mix(metallic, 0.0, paint)
+    anisotropic = n.mix(anisotropic, 0.0, paint)
+
+    reg = n.new('ShaderNodeGroup', ((0, pos),), node_tree=registration_group())
+    ink = _image(n, 'registration.png', True)
+    mask = _image(n, 'registration-paint.png', False)
+    if ink and mask:
+        n.put(ink.inputs['Vector'], reg.outputs['Vector'])
+        n.put(mask.inputs['Vector'], reg.outputs['Vector'])
+        letters = n.math('MULTIPLY', n.math('MULTIPLY', mask.outputs['Color'], reg.outputs['Inside']), outside)
+        colour = n.mix(colour, ink.outputs['Color'], letters)
+        rough = n.mix(rough, LETTER_ROUGH, letters)
+        metallic = n.mix(metallic, 0.0, letters)
+        anisotropic = n.mix(anisotropic, 0.0, letters)
+
+    if inside_rgb is not None:  # the flight deck's paint inside (#30's grey)
+        inner = n.math('SUBTRACT', 1.0, outside)
+        colour = n.mix(colour, tuple(inside_rgb), inner)
+        rough = n.mix(rough, deck.FINISHES['grey_paint'][1], inner)
+        metallic = n.mix(metallic, 0.0, inner)
+        anisotropic = n.mix(anisotropic, 0.0, inner)
+
+    n.put(bsdf.inputs['Base Color'], colour)
+    n.put(bsdf.inputs['Roughness'], rough)
+    n.put(bsdf.inputs['Metallic'], metallic)
+    n.put(bsdf.inputs['Anisotropic'], anisotropic)
+    along = n.new('ShaderNodeVectorTransform', ((0, (0.0, 1.0, 0.0)),), vector_type='VECTOR',
+                  convert_from='OBJECT', convert_to='WORLD').outputs[0]
+    n.put(bsdf.inputs['Tangent'], along)
+    bump = n.new('ShaderNodeBump', (('Strength', 0.04), ('Distance', 0.0002), ('Height', grain)))
+    n.put(bsdf.inputs['Normal'], bump.outputs[0])
+    return m
+
+
 def skin():
-    """The outside metal: the smooth skin's plain aluminium, clear from inside (aircraft.outside_only())."""
-    return aircraft.outside_only(aircraft.material('skin', (0.62, 0.64, 0.66)))
+    """The outside metal, with the band and the registration (_metal()); clear from inside
+    (aircraft.outside_only()), as the smooth skin was."""
+    return aircraft.outside_only(_metal('skin'))
 
 
 def deck_skin():
-    """The flight deck's skin: #30's placeholder, plain painted metal."""
-    return deck.finish('deck skin', *deck.FINISHES['skin_placeholder'])
+    """The flight deck's skin: the same metal and band outside, and inside the flight deck's grey
+    paint (#30, flight_deck.materials 'grey_paint'), as the reference photograph's walls are."""
+    return _metal('deck skin', inside_rgb=aircraft.deck_paint())
 
 
 def glass():

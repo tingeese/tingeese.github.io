@@ -16,6 +16,7 @@ Options (after the `--`):
                     and the skin and its rivets inside the drawing's stand-ins (check.py); prints
                     'clearance: ok' and 'covered: ok' or the failing objects, and exits 1 if
                     either fails
+    --close NAME    the close-up to render, from CLOSE (default: the part's)
     --out DIR       where to write (default renders/issue-31/preview, git-ignored)
     --width N       render width in pixels; the height follows the 1.44:1 frame (default 640)
     --samples N     Cycles samples per pixel, denoised (default 16)
@@ -41,6 +42,7 @@ CLOSE = {
     'wing': ((-6.5, 7.0, 3.3), (-6.5, 2.4, 3.2), 40.0),  # the port wing's leading edge, from in front
     'glazing': ((-1.9, -0.9, 2.55), (-0.75, -1.5, 2.40), 35.0),  # the 2nd port window, from forward
     'all': ((-3.0, 0.4, 2.3), (-0.9, -0.6, 2.1), 28.0),  # the cabin's windows at D
+    'registration': ((-4.6, -3.2, 2.7), (-0.45, -6.0, 2.4), 35.0),  # NC2021 and the band, from the port side aft
 }
 
 
@@ -49,6 +51,7 @@ def args():
     p = argparse.ArgumentParser(prog='preview.py')
     p.add_argument('--part', required=True, choices=(*PARTS, 'all'))
     p.add_argument('--check', action='store_true')
+    p.add_argument('--close', choices=tuple(CLOSE))
     p.add_argument('--out', default=os.path.join(HERE, '..', '..', 'renders', 'issue-31', 'preview'))
     p.add_argument('--width', type=int, default=640)
     p.add_argument('--samples', type=int, default=16)
@@ -86,7 +89,7 @@ def main():
 
     os.makedirs(a.out, exist_ok=True)
     render(sc, scene.cam, os.path.join(a.out, f'{a.part}-D.png'))
-    eye, target, lens = CLOSE[a.part]
+    eye, target, lens = CLOSE[a.close or a.part]
     m = scene.att.matrix_world
     data = bpy.data.cameras.new('close')
     data.sensor_fit = 'HORIZONTAL'
@@ -98,7 +101,7 @@ def main():
     close.rotation_mode = 'QUATERNION'
     close.location = m @ Vector(eye)
     close.rotation_quaternion = aircraft.look(m @ Vector(eye), m @ Vector(target))
-    render(sc, close, os.path.join(a.out, f'{a.part}-close.png'))
+    render(sc, close, os.path.join(a.out, f'{a.close or a.part}-close.png'))
     sys.exit(1 if failed else 0)
 
 
