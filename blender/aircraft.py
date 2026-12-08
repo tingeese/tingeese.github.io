@@ -55,6 +55,14 @@ blender/surroundings/ (one per place) and faded from one to the next on the move
 one sun and the Nishita sky light them after B. The design is in the plan's "The surroundings
 (#33)".
 
+The engines, propellers and landing gear (issue #32): built by the modules in blender/engines/
+(one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
+mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
+its propeller is the engines group, which slides down onto its mount at E, in no line computation,
+drawn until it lands by plain stand-ins with clear faces. The propellers' painted discs are
+retired: the blades turn. The design is in the plan's "The engines, propellers and landing gear
+(#32)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -126,7 +134,7 @@ PITCH = math.radians(10)  # nose-up attitude on the tailwheel: a blockout guess
 WHEEL_R = 0.55
 ENGINE_X = 4.3  # the wing engines' distance from the centreline; the main wheels are beneath them
 PROP_R = 1.37
-NOSE_ENGINE_Z, NOSE_ENGINE_R = 1.95, 0.55  # the blockout nose engine's centre height and radius (R25)
+# The engines' and the main wheels' other places are in blender/engines/layout.py (#32).
 
 # --- Stops and moves -------------------------------------------------------------------------------
 
@@ -157,13 +165,10 @@ SYSTEMS_SKIN_CTRL = (-4.36, 4.25, 2.56)
 LOOPS = [('engines', 24), ('complete', 24)]
 SHAKE = 0.015  # metres the aircraft shakes at most in a loop: a blockout guess
 SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
-# Spinning propellers are discs (Robert, 2026-12-06): the blades speed up and fade into a
-# translucent disc with curved streaks, which turn slowly to suggest the spin. Every disc turns at
-# the same rate, and a loop turns the streaks by whole repeats, so it has no jump.
-DISC_STREAKS = 4  # streaks round a disc
-DISC_SPEED = 2  # streaks passing a point each second
-DISC_STEP = 2 * math.pi / DISC_STREAKS * DISC_SPEED / 24  # radians a frame, at 24 frames a second
-DISC_SWIRL = 2.2  # how far a streak curves from hub to tip, in radians
+# The propellers' turn a frame at full speed, until #32's motion blur replaces it: the painted
+# discs are retired (plan, "The spinning propellers"). A two-blade propeller looks the same every
+# half turn, and 24 frames of 45 degrees turn it six half turns, so a loop has no jump.
+SPIN_STEP = math.radians(45)
 
 # --- Drawn and real (issue #28) ---------------------------------------------------------------------
 # A part not yet built is white lines; a built part is rendered material; both are the same model
@@ -277,76 +282,9 @@ def outside_only(m):
 
 
 def blade_material():
-    """The blades: black, with an alpha the spin-up animates as they fade into the disc."""
+    """The blades: black."""
     m = material('blade', (0.03, 0.03, 0.03))
     return m
-
-
-def disc_material():
-    """A spinning propeller seen as a translucent disc with curved streaks, as the eye and a
-    camera see one. Its opacity is the value node 'spin', which the spin-up animates."""
-    m = bpy.data.materials.new('propeller disc')
-    m.use_nodes = True
-    nt = m.node_tree
-    nt.nodes.clear()
-    n = nt.nodes.new
-    link = nt.links.new
-
-    def math_node(op, a, b=None, c=None):
-        node = n('ShaderNodeMath')
-        node.operation = op
-        for i, v in enumerate((a, b, c)):
-            if v is None:
-                continue
-            if isinstance(v, (int, float)):
-                node.inputs[i].default_value = v
-            else:
-                link(v, node.inputs[i])
-        return node.outputs[0]
-
-    coords = n('ShaderNodeTexCoord')
-    xyz = n('ShaderNodeSeparateXYZ')
-    link(coords.outputs['Object'], xyz.inputs[0])
-    x, z = xyz.outputs['X'], xyz.outputs['Z']
-    r = math_node('DIVIDE', math_node('SQRT', math_node('ADD', math_node('MULTIPLY', x, x), math_node('MULTIPLY', z, z))), PROP_R)
-    angle = math_node('ARCTAN2', z, x)
-    swirl = math_node('ADD', angle, math_node('MULTIPLY', r, DISC_SWIRL))
-    wave = math_node('SINE', math_node('MULTIPLY', swirl, DISC_STREAKS))
-    streak = math_node('POWER', math_node('MULTIPLY_ADD', wave, 0.5, 0.5), 3.0)
-    spin = n('ShaderNodeValue')
-    spin.name = spin.label = 'spin'
-    spin.outputs[0].default_value = 1.0
-    # Denser towards the tips, where the blades are widest in the blockout and move fastest.
-    body = math_node('MULTIPLY_ADD', streak, 0.45, 0.2)
-    alpha = math_node('MULTIPLY', math_node('MULTIPLY', body, math_node('MULTIPLY_ADD', r, 0.5, 0.5)), spin.outputs[0])
-
-    colour = n('ShaderNodeMix')
-    colour.data_type = 'RGBA'
-    link(streak, colour.inputs['Factor'])
-    colour.inputs['A'].default_value = (0.04, 0.04, 0.04, 1)
-    colour.inputs['B'].default_value = (0.55, 0.56, 0.58, 1)
-    bsdf = n('ShaderNodeBsdfPrincipled')
-    link(colour.outputs['Result'], bsdf.inputs['Base Color'])
-    bsdf.inputs['Roughness'].default_value = 0.5
-    clear = n('ShaderNodeBsdfTransparent')
-    mix = n('ShaderNodeMixShader')
-    link(alpha, mix.inputs['Fac'])
-    link(clear.outputs[0], mix.inputs[1])
-    link(bsdf.outputs[0], mix.inputs[2])
-    out = n('ShaderNodeOutputMaterial')
-    link(mix.outputs[0], out.inputs['Surface'])
-    return m
-
-
-def disc(name, radius, coll, mat, parent):
-    """A flat disc facing along Y: one face, so it is seen once from either side."""
-    bm = bmesh.new()
-    bmesh.ops.create_circle(bm, cap_ends=True, segments=64, radius=radius)
-    bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    return mesh_object(name, me, coll, mat, parent)
 
 
 def collection(name, parent=None):
@@ -445,11 +383,14 @@ def line_layers(sc, mode):
     view on each frame it draws, so they are in no line computation in either mode (Robert,
     2026-12-08). The skin's smooth stand-ins hide the same lines instead. The flight deck's
     finished skin ('flight deck corrugated') stays in: it lies inside its stand-in, so it hides
-    only the lines #30's sheet hid, as it fades in over the push in (2026-12-08).
+    only the lines #30's sheet hid, as it fades in over the push in (2026-12-08). It leaves out the
+    engines likewise ('engine detail', #32): a bare radial would draw every fin, and their
+    stand-ins ('engine stand-ins') draw them instead.
 
-    composite: the scene's layer renders everything without Freestyle, but the skin's stand-ins,
-    which there would only be clear layers to trace through, and the lines layer draws every
-    line, without the fasteners either: the tens of thousands of rivets and bolts (#66) slow
+    composite: the scene's layer renders everything without Freestyle, but the skin's and the
+    engines' stand-ins, which there would only be clear layers to trace through, and the lines
+    layer draws every line, without the fasteners either (the airframe's, the flight deck's and
+    the engines' airframe's, 'engine fasteners'): the tens of thousands of rivets and bolts (#66) slow
     Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
     in front of them: accepted for development renders only (Robert, 2026-12-07).
     single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
@@ -472,13 +413,14 @@ def line_layers(sc, mode):
             return lc
         return next((hit for c in lc.children if (hit := find(c, name))), None)
 
-    left_out = ['corrugated skin', 'skin fasteners']
+    left_out = ['corrugated skin', 'skin fasteners', 'engine detail']
     if mode == 'composite':
-        left_out += ['fasteners', 'flight deck fasteners']
+        left_out += ['fasteners', 'flight deck fasteners', 'engine fasteners']
     for name in left_out:
         find(lines.layer_collection, name).exclude = True
     if mode == 'composite':  # the stand-ins only draw lines: in the render they are clear layers
-        find(main.layer_collection, 'skin stand-ins').exclude = True
+        for name in ('skin stand-ins', 'engine stand-ins'):
+            find(main.layer_collection, name).exclude = True
     sc.use_nodes = True
     nt = sc.node_tree
     nt.nodes.clear()
@@ -3483,12 +3425,13 @@ def placard_material(pid, path, mats):
     return m
 
 
-def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None):
+def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None, engine_parts=None):
     """The aircraft, its parts sorted into build groups (BUILD): each group's collection holds the
     parts built at its stop, and LINES[group] the parts drawn in lines until then. deck_parts limits
     the flight deck to those of its components, for its preview; None builds them all. need_faces
     makes a missing set of instrument faces an error (flight_deck.Deck); the preview builds without.
-    skin_parts likewise limits the skin's parts (skin.PARTS), for its preview.
+    skin_parts likewise limits the skin's parts (skin.PARTS), and engine_parts the engines' parts
+    (engines.PARTS), for their previews.
 
     The skin (#31) is corrugated, built by the skin package in 'corrugated skin' and its rivets in
     'skin fasteners', both in the skin group and in no drawing. The drawing keeps today's smooth
@@ -3502,18 +3445,20 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     fuselage is split where they begin: its forward piece is drawn by line sets of its own,
     LINES['flight deck skin'], which fade out as they fade in. split=False leaves the fuselage
     whole and builds no finished skin, for check_split(). Also returns (the finished objects, the
-    forward piece)."""
+    forward piece).
+
+    The engines, propellers and main gear (#32) are built by the engines package: the nacelles,
+    gear, nose bay and engine mounts in 'engine airframe', in the skin group and drawn by their own
+    edges, and each engine with its propeller in 'engine detail', in the engines group and in no
+    drawing, drawn by its stand-ins in 'engine stand-ins' under 'lines'. Returns the engines
+    (engines.Unit) by name in place of the blockout's parts."""
     coll = collection('aircraft')
     groups = {g: collection(g, coll) for g in BUILD}
     drawn = collection('lines')
     lines = {g: collection(f'{g} lines', drawn) for g in BUILD}
-    metal = outside_only(material('aluminium', (0.62, 0.64, 0.66)))
-    dark = material('interior', (0.16, 0.17, 0.18))
     tyre = material('tyre', (0.05, 0.05, 0.05))
     mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
-    blade = blade_material()
-    blur = disc_material()
-    # The faces of the drawn engines and of the skin's stand-ins (#31): never seen, only their lines.
+    # The faces of the engines' and the skin's stand-ins (#31, #32): never seen, only their lines.
     clear = bpy.data.materials.new('drawn')
     clear.use_nodes = True
     clear.node_tree.nodes.remove(clear.node_tree.nodes['Principled BSDF'])
@@ -3590,52 +3535,18 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     fastener_objects(corrugated.fast, collection('skin fasteners', skin), finishes, att, 'skin')
     lit = structure_lights(groups['structure'])
 
-    # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
-    # slide down into their drawn outlines, which are the same meshes, in place from A. The nose
-    # engine is lowered and trimmed (radius NOSE_ENGINE_R) so its top stays below the lowered nose
-    # deck (FUSELAGE's nose top, 2.40 at y 4.00) in the side and front views; its propeller's disc
-    # keeps PROP_R. It is a blockout shape, #32's to replace (ruling R25, 2026-12-07).
-    eng_coll = groups['engines']
-    engine_parts = {}
-    for name, x, y, z, r in (('nose', 0.0, 4.35, NOSE_ENGINE_Z, NOSE_ENGINE_R), ('left', -ENGINE_X, 3.5, 2.30, 0.66),
-                             ('right', ENGINE_X, 3.5, 2.30, 0.66)):
-        eng = bpy.data.objects.new(f'engine_{name}', None)
-        eng_coll.objects.link(eng)
-        eng.parent = att
-        eng.location = (x, y, z)
-        parts = [cylinder(f'engine_{name}_cylinders', r, 0.6, eng_coll, dark, eng)]
-        if name != 'nose':
-            parts.append(box(f'nacelle_{name}', (0.9, 2.6, 0.9), (0, -1.5, 0), eng_coll, metal, eng))
-        prop = bpy.data.objects.new(f'prop_{name}', None)
-        eng_coll.objects.link(prop)
-        prop.parent = eng
-        prop.location = (0, 0.55, 0)
-        parts.append(box(f'prop_{name}_blades', (2 * PROP_R, 0.06, 0.22), (0, 0, 0), eng_coll, blade, prop))
-        parts.append(cylinder(f'prop_{name}_hub', 0.18, 0.3, eng_coll, metal, prop))
-        # The drawn engine: the same meshes at the engine's place, blades level, faces clear.
-        outline = []
-        for o in parts:
-            d = bpy.data.objects.new(f'drawn {o.name}', o.data)
-            lines['engines'].objects.link(d)
-            d.parent = att
-            d.matrix_basis = Matrix.Translation((x, y, z)) @ (o.parent.matrix_basis if o.parent is prop else Matrix()) @ o.matrix_basis
-            d.material_slots[0].link = 'OBJECT'
-            d.material_slots[0].material = clear
-            outline.append(d)
-        # The disc the blades fade into as they speed up. It turns on its own, slowly.
-        spinner = bpy.data.objects.new(f'disc_{name}', None)
-        eng_coll.objects.link(spinner)
-        spinner.parent = eng
-        spinner.location = prop.location
-        parts.append(disc(f'prop_{name}_disc', PROP_R, eng_coll, blur, spinner))
-        engine_parts[name] = (eng, prop, parts, outline)
+    # The engines, propellers and main gear (#32), from blender/engines/: the airframe (the
+    # nacelles, gear, nose bay and mounts) built at D with the skin, each engine with its propeller
+    # hidden until the move from D to E, when it slides down onto its mount.
+    import engines as engines_package  # here, not at the top: its modules import from this one
+    eng = engines_package.Engines(collection('engine airframe', skin), lines['skin'],
+                                  collection('engine detail', groups['engines']),
+                                  collection('engine stand-ins', drawn), lines['engines'], att)
+    engines_package.build(eng, engine_parts)
+    fastener_objects(eng.fast, collection('engine fasteners', skin), finishes, att, 'engines')
 
-    # Landing gear: main wheels under the wing engines, and a tailwheel. Built with the skin, at D
-    # (Robert, 2026-12-07).
-    for side, name in ((-1, 'left'), (1, 'right')):
-        part(cylinder(f'wheel_{name}', WHEEL_R, 0.3, skin, tyre, att, axis='X'), 'skin').location = (side * ENGINE_X, 0, WHEEL_R)
-        part(box(f'gear_{name}', (0.12, 0.12, 1.9), (side * ENGINE_X, 0.3, WHEEL_R + 0.95), skin, dark, att), 'skin')
-    # The tailwheel touches the ground once the airframe is pitched up.
+    # The tailwheel, a blockout shape, built with the skin at D (Robert, 2026-12-07). It touches the
+    # ground once the airframe is pitched up.
     tail_y = -9.5
     tail_z = WHEEL_R + (-tail_y * math.sin(PITCH) + 0) / math.cos(PITCH)
     part(cylinder('tailwheel', 0.2, 0.12, skin, tyre, att, axis='X'), 'skin').location = (0, tail_y, tail_z + 0.2)
@@ -3682,7 +3593,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
         mesh_object(name, me, skin, mark, att).hide_render = True
 
     owners = buildable(groups)
-    return coll, root, att, engine_parts, groups, lines, owners, (finished, forward)
+    return coll, root, att, eng.units, groups, lines, owners, (finished, forward)
 
 
 def build_surroundings(sc):
@@ -3752,7 +3663,7 @@ def stops_shots(att_m, aircraft_pts):
     target = L((-0.86, 1.5, 2.2))
     pos = L((-9.0, 3.4, 2.6))
     shots['skin'] = Shot.looking(pos, target, lens=lens_to_fit(pos, target, 5.6, 0.70))
-    # E: in front, facing aft at the three engines and propeller discs.
+    # E: in front, facing aft at the three engines and their propellers.
     eng_c = L((0, 3.9, 2.25))
     pos = eng_c + Vector((0, 15.0, 0.3))
     shots['engines'] = Shot.looking(pos, eng_c, lens=lens_to_fit(pos, eng_c, 2 * (ENGINE_X + PROP_R), 0.74))
@@ -3837,17 +3748,18 @@ def key_visible(objs, frame, visible):
 
 
 def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=True, need_faces=True,
-                skin_parts=None):
+                skin_parts=None, engine_parts=None):
     """The whole scene: the aircraft, its surroundings, the lines, every stop's camera and the
     timeline of stills, moves and loops, animated. Returns what main() and the previews
-    (flight_deck/preview.py, skin/preview.py) need. deck_parts limits the flight deck to those of
-    its components (flight_deck.PARTS), and skin_parts the skin to those of its parts (skin.PARTS),
-    for the previews; None builds them all. split=False builds the drawn fuselage whole, with no
+    (flight_deck/preview.py, skin/preview.py, engines/preview.py) need. deck_parts limits the
+    flight deck to those of its components (flight_deck.PARTS), skin_parts the skin to those of
+    its parts (skin.PARTS) and engine_parts the engines to those of theirs (engines.PARTS), for
+    the previews; None builds them all. split=False builds the drawn fuselage whole, with no
     finished flight deck, for check_split(). need_faces=False, for the preview, leaves parts plain
     whose face images are missing, instead of failing."""
     sc = reset(width, samples)
     coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(
-        deck_parts, split, need_faces, skin_parts)
+        deck_parts, split, need_faces, skin_parts, engine_parts)
     styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
     groups = build_surroundings(sc)
@@ -3872,16 +3784,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         # The preview may build the flight deck without its panel.
         'systems': ('the instrument panel', [obj['panel']] if 'panel' in obj else []),
         'skin': ('the lettering and the nose art', [obj['lettering'], obj['nose_art']]),
-        'engines': ('the three engines and propeller discs', eng_objs),
+        'engines': ('the three engines and propellers', eng_objs),
         'complete': ('the whole aircraft', aircraft_objs),
         'contact': ('the painted address', [obj['message']]),
     }
     subject_pts = {k: (label, points(objs)) for k, (label, objs) in subjects.items()}
-    # The propeller discs, whichever way the blades point.
-    for name, (eng, prop, parts, outline) in engines.items():
-        m = prop.matrix_world
-        subject_pts['engines'][1].extend(m @ Vector((PROP_R * math.cos(i * math.pi / 16), 0, PROP_R * math.sin(i * math.pi / 16)))
-                                         for i in range(32))
 
     # Timeline: a still at each stop, the moves between.
     frame = 1
@@ -3948,9 +3855,9 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
             root.keyframe_insert('location', frame=lp['first'] + i)
     root.location = (0, 0, 0)
 
-    # Engines: hidden until D to E, then they slide down into place and the propellers spin up.
-    # The blades speed up and fade into the disc; from then on only the disc shows, at E, at F
-    # and in the takeoff.
+    # Engines: hidden until D to E, then they slide down onto their mounts and the propellers spin
+    # up after they land. The blades keep turning from then on, through E, the move to F, F, the
+    # takeoff and the return; #32's motion blur replaces these keys.
     de = fr['skin-engines']
 
     def spin_up(f):
@@ -3958,52 +3865,29 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         t = progress('skin-engines', f) if f <= de['last'] else 1.0
         return smooth((t - 0.55) / 0.45) if f >= de['first'] else 0.0
 
-    def disc_fade(f):
-        return smooth((spin_up(f) - 0.3) / 0.6)
-
-    def blade_fade(f):
-        return 1.0 - smooth((spin_up(f) - 0.4) / 0.5)
-
-    # The fades, shared by the three engines, on the two materials.
-    spin_value = bpy.data.materials['propeller disc'].node_tree.nodes['spin'].outputs[0]
-    blade_alpha = bpy.data.materials['blade'].node_tree.nodes['Principled BSDF'].inputs['Alpha']
-    for f in (1, *range(de['first'], de['last'] + 2)):
-        spin_value.default_value = disc_fade(f)
-        spin_value.keyframe_insert('default_value', frame=f)
-        blade_alpha.default_value = blade_fade(f)
-        blade_alpha.keyframe_insert('default_value', frame=f)
-    blades_off = next(f for f in range(de['first'], de['last'] + 2) if blade_fade(f) <= 0.0)
-
-    for k, (name, (eng, prop, parts, outline)) in enumerate(engines.items()):
+    for unit in engines.values():
+        eng, prop = unit.eng, unit.prop
         rest = eng.location.copy()
-        spinner = bpy.data.objects[f'disc_{name}']
-        blades = [o for o in parts if o.name == f'prop_{name}_blades']
-        key_visible(parts, 1, False)
-        key_visible(parts, de['first'], True)
-        key_visible(blades, blades_off, False)
+        key_visible(unit.parts, 1, False)
+        key_visible(unit.parts, de['first'], True)
         angle = 0.0
-        turn = k * 2 * math.pi / DISC_STREAKS / 3  # each disc's streaks a little apart, all turning alike
         turned = {}
         for f in range(de['first'], route_end + 1):
             t = progress('skin-engines', f) if f <= de['last'] else 1.0
             eng.location = rest + Vector((0, 0, 5.0 * (1 - smooth(t / 0.6))))
             eng.keyframe_insert('location', frame=f)
-            if f <= blades_off:
-                angle += math.radians(47) * spin_up(f)
+            if prop:
+                angle += SPIN_STEP * spin_up(f)
+                turned[f] = angle
                 prop.rotation_euler = (0, angle, 0)
                 prop.keyframe_insert('rotation_euler', frame=f)
-            turn += DISC_STEP * disc_fade(f)
-            turned[f] = turn
-            spinner.rotation_euler = (0, turn, 0)
-            spinner.keyframe_insert('rotation_euler', frame=f)
-        # In a loop the disc goes on from where the stop's still has it, and turns by whole
-        # streaks, so its last frame leads into its first.
-        for lp in loop_ranges:
-            n = lp['last'] - lp['first'] + 1
+        # In a loop the blades go on from where the stop's still has them, by whole half turns, so
+        # its last frame leads into its first.
+        for lp in loop_ranges if prop else ():
             start = turned[stop_frame[lp['stop']]]
-            for i in range(n):
-                spinner.rotation_euler = (0, start + DISC_STEP * i, 0)
-                spinner.keyframe_insert('rotation_euler', frame=lp['first'] + i)
+            for i in range(lp['last'] - lp['first'] + 1):
+                prop.rotation_euler = (0, start + SPIN_STEP * i, 0)
+                prop.keyframe_insert('rotation_euler', frame=lp['first'] + i)
         eng.location = rest + Vector((0, 0, 5.0))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
@@ -4012,7 +3896,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # the stop where it is built, and its lines fade out. The flight deck is left out of the
     # general drawings at A and B (Robert, 2026-12-07): its lines fade in over the first part of
     # the push in, before it is built at C. The engines are built as they slide down, and their
-    # drawn outlines fade as they land in them. Hidden edges belong to the general drawings at A
+    # stand-ins' lines fade as they land in them. Hidden edges belong to the general drawings at A
     # and B: they fade out over the first half of the push in, so from C on no dashed line is
     # drawn over the built parts and the scene.
     bc = fr['structure-systems']
@@ -4074,11 +3958,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 continue
             light.energy = watts * (1 - built)
             light.keyframe_insert('energy', frame=f)
-    # The drawn engines go once they are built: they would only add clear layers.
+    # The engines' stand-ins go once the engines are built: they would only add clear layers.
     landed = next(f for f, (_, drawn, _) in schedule('engines').items() if f > de['first'] and drawn <= 0.0)
-    for name, (eng, prop, parts, outline) in engines.items():
-        key_visible(outline, 1, True)
-        key_visible(outline, landed, False)
+    for unit in engines.values():
+        key_visible(unit.standins, 1, True)
+        key_visible(unit.standins, landed, False)
     # Nothing is drawn from then on, so go_to() turns Freestyle and the lines layer off, saving
     # their time on every later frame (they cannot be animated).
     sc['lines_until'] = landed
@@ -4216,7 +4100,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
 
     return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,
                            moves=move_ranges, loops=loop_ranges, subjects=subject_pts,
-                           finished=finished)
+                           finished=finished, engines=engines)
 
 
 def main():
