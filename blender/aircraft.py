@@ -1320,6 +1320,7 @@ BRACE = 0.035  # the side walls' diagonals
 SKIN_GAP = 0.012  # between the skin and the structure inside it
 SPARS = (0.12, 0.35, 0.60, 0.82)  # the wing's lattice spars, as chord shares
 SPAR_CHORD, SPAR_WEB = 0.060, 0.035  # the spars' chords and their posts and diagonals, square
+JOINT = SPAR_CHORD + 0.010  # the outer panels' joint fittings round the chords, square: inside the skin (#31)
 SPAR_BAY = 0.90  # the spars' bays along the span
 RIB_CAP, RIB_WEB = (0.040, 0.030), 0.025  # a rib's caps (across, deep) and web
 EDGE = 0.035  # the leading- and trailing-edge members
@@ -2269,7 +2270,9 @@ def wing_structure(coll, mat, parent, fast):
             touching.setdefault(_key(q), []).append(p - q)
         for row in rows:
             for i, p in enumerate(row):
-                arms = [(d, 0.10) for d in touching.get(_key(p), [])]
+                # Along a post or diagonal no further than the far chord's face, where the spar
+                # is shallow (near the tips) and its posts short (#31).
+                arms = [(d, min(0.10, max(d.length - SPAR_CHORD / 2, 0.02))) for d in touching.get(_key(p), [])]
                 arms += [(row[j] - p, 0.10) for j in (i - 1, i + 1) if 0 <= j < len(row)]
                 normal = (row[min(i + 1, len(row) - 1)] - row[max(i - 1, 0)]).cross(Vector((0, 0, 1)))
                 for sign in (-1, 1):
@@ -2364,7 +2367,7 @@ def wing_structure(coll, mat, parent, fast):
         return row[i].lerp(row[i + 1], (x - xs[i]) / (xs[i + 1] - xs[i])), (row[i + 1] - row[i]).normalized()
     edge_rows = [[wing_point(x, share, 0.5) for x in xs] for share in (0.03, 0.90)]
     for sign in (-1, 1):
-        for row, size, out in ([(r, SPAR_CHORD + 0.022, joints) for rows in spar_rows.values() for r in rows]
+        for row, size, out in ([(r, JOINT, joints) for rows in spar_rows.values() for r in rows]
                                + [(r, EDGE + 0.016, edge_joints) for r in edge_rows]):
             p, d = on_run(row, sign * CENTRE)
             across = d.cross(Vector((0, 0, 1))).normalized()
@@ -2401,7 +2404,7 @@ def wing_structure(coll, mat, parent, fast):
                                        (0, SPAR_CHORD / 2, 0, 1), (0, -SPAR_CHORD / 2, 0, -1)], pitch=0.05)),
             members('wing_spar_web', web, square(SPAR_WEB), coll, mat, parent),
             plates('wing_gussets', gussets, GUSSET, coll, mat, parent),
-            members('wing_joints', joints, square(SPAR_CHORD + 0.022), coll, mat, parent),
+            members('wing_joints', joints, square(JOINT), coll, mat, parent),
             members('wing_edge_joints', edge_joints, square(EDGE + 0.016), coll, mat, parent),
             plates('wing_fuselage_fittings', ties, 0.005, coll, mat, parent),
             plates('wing_compartment_hinges', leaves, GUSSET, coll, mat, parent),
@@ -3482,7 +3485,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     'skin fasteners', both in the skin group and in no drawing. The drawing keeps today's smooth
     skins as stand-ins, pushed out past the corrugation's crests (skin.common.standin()), with
     clear faces, in 'skin stand-ins' under 'lines' and in their lines only, named as the skins
-    were ('fuselage', 'wing', the tail's), so the safe box and check_split() find them.
+    were ('fuselage', 'wing', the tail's, and the wing-root fairing's, 'wing fairing'), so the
+    safe box and check_split() find them.
 
     The flight deck's finished skin and glazing (#30) are in a collection of their own, 'flight
     deck skin', outside the build groups, and fade in with the systems (build_scene()). The drawn
@@ -3526,7 +3530,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     # own and replaced by their stand-ins, which take their names. The wing sits on the cabin roof,
     # its leading edge above and behind the flight deck's roof.
     import skin as skin_package  # here, not at the top: its modules import from this one
-    from skin import common
+    from skin import common, wing as skin_wing
     smooth = collection('smooth skin')
     pieces = [(mesh_object('fuselage', fuselage_mesh('aft' if split else 'all'), smooth, None, att), 'skin')]
     if split:
@@ -3534,6 +3538,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
         ahead = mesh_object('fuselage forward', fuselage_mesh('forward'), smooth, None, att)
         pieces.append((ahead, 'flight deck skin'))
     pieces += [(o, 'skin') for o in (wing_mesh(smooth, None, att), *tail_meshes(smooth, None, att))]
+    pieces.append((mesh_object('wing fairing', skin_wing.fairing_mesh(), smooth, None, att), 'skin'))
     standins = collection('skin stand-ins', drawn)
     forward = None
     for o, drawing in pieces:
@@ -3551,7 +3556,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     bpy.data.collections.remove(smooth)
     # The corrugated skin, built at D, and its rivets, which the lines layer leaves out.
     corrugated = skin_package.Skin(collection('corrugated skin', skin), att,
-                                   collection('flight deck skin', coll) if split else None)
+                                   collection('flight deck skin', coll) if split else None, need_faces)
     skin_package.build(corrugated, skin_parts)
 
     # The structure inside the skin, built at B (#13): rendered material from B on, and in no

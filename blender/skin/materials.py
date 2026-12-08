@@ -1,9 +1,9 @@
-"""The skin's materials (#31): the outside metal, the flight deck's skin, the glass and the cabin
-windows' frames. One function per key, so each can be worked on alone; make() builds them once per
-scene and returns them by key.
-
-For now each is a placeholder that renders as the skin did before #31 (plan, "The skin (#31)",
-"The metal" and "The glass"). Colours are linear.
+"""The skin's materials (#31): the outside metal with the blue band and the registration (skin()),
+the flight deck's skin, the same outside and #30's grey paint inside (deck_skin()), the glass of
+every pane (glass()) and the cabin windows' pressed frames (window_frame()). One function per key,
+so each can be worked on alone; make() builds them once per scene and returns them by key. The
+design is in the plan's "The skin (#31)": "The metal", "The blue band", "The registration" and
+"The glass". Colours are linear.
 """
 
 import os
@@ -24,6 +24,9 @@ ALCLAD = (0.70, 0.71, 0.72)  # the bare sheet's colour: brighter than the struct
 ROUGH = (0.22, 0.32)  # its roughness, from panel to panel
 PANEL = (0.6, aircraft.FRAME_STEP, 0.6)  # a sheet's size for its variety, (x, y, z): one frame bay long
 SOOT = (0.075, 0.068, 0.060)  # the exhaust's staining
+# The engines' backs along y, the wing engines' and the nose engine's (aircraft.build_aircraft()'s
+# blockout engines, #32's to replace): the staining starts behind them, where the exhausts end.
+SOOT_AHEAD = (3.5 - 0.3, 4.35 - 0.3)
 BAND_ROUGH = 0.45  # the band's satin paint, the page's blueprint blue (aircraft.PAPER)
 LETTER_ROUGH = 0.50  # the registration's black satin paint
 BAND_MARGIN = (0.06, 0.06)  # the band below the cabin windows' foot and above their head
@@ -152,12 +155,16 @@ def registration_group():
     return ng
 
 
-def _image(n, file, colour):
+def _image(n, file, colour, need_faces):
     """An image node for a file in the faces folder (flight_deck.FACES, or PANEL_FACES), clipped
-    outside the image; None if the file is missing (the faces not drawn: npm run faces)."""
+    outside the image. If the file is missing (the faces not drawn: npm run faces), an error with
+    need_faces, as for a full build, as a missing instrument face is (flight_deck.Deck); else
+    None, with a warning, for a preview."""
     import flight_deck  # here, not at the top: it imports from aircraft
     path = os.path.join(os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES), file)
     if not os.path.exists(path):
+        if need_faces:
+            raise RuntimeError(f'no {path}: draw the registration first (npm run faces)')
         print(f'skin: no {path}, so no registration (npm run faces)')
         return None
     node = n.new('ShaderNodeTexImage', extension='CLIP', interpolation='Cubic')
@@ -166,14 +173,15 @@ def _image(n, file, colour):
     return node
 
 
-def _metal(name, inside_rgb=None):
+def _metal(name, inside_rgb=None, need_faces=True):
     """The skin's metal and its livery, as material name (plan, "The metal"): Alclad, a little
     brighter and smoother than the structure's duralumin, each sheet's tone and roughness a little
     its own (a cell noise at the sheets' size, PANEL), a faint rolling grain along the ridges (every
     ridge runs fore and aft, so along y), light wear (dull patches; fingerprints round the cabin
     door and its step; exhaust staining behind the wing engines on the wing's underside and behind
     the nose engine on the nose's lower sides), the blue band and the registration, painted on the
-    outside only. With inside_rgb, the inside of the sheet is that satin paint instead."""
+    outside only. With inside_rgb, the inside of the sheet is that satin paint instead.
+    need_faces makes a missing registration image an error (_image())."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*ALCLAD, 1)
     m.use_nodes = True
@@ -216,9 +224,12 @@ def _metal(name, inside_rgb=None):
     streak = n.ramp(streak, 0.38, 0.7)
     wing = n.math('MULTIPLY', n.band(ax, aircraft.ENGINE_X - 0.25, aircraft.ENGINE_X + 0.25, 0.25),
                   n.ramp(n.math('MULTIPLY', nz, -1.0), 0.3, 0.6))
+    # Each only behind its engine's exhaust: none ahead of the engine's back (SOOT_AHEAD).
     wing = n.math('MULTIPLY', wing, n.ramp(y, -1.2, 2.4))
+    wing = n.math('MULTIPLY', wing, n.math('SUBTRACT', 1.0, n.ramp(y, SOOT_AHEAD[0], SOOT_AHEAD[0] + 0.15)))
     nose = n.math('MULTIPLY', n.band(z, 1.3, 1.80, 0.25), n.ramp(ax, 0.2, 0.4))
     nose = n.math('MULTIPLY', nose, n.ramp(y, 0.8, 3.8))
+    nose = n.math('MULTIPLY', nose, n.math('SUBTRACT', 1.0, n.ramp(y, SOOT_AHEAD[1], SOOT_AHEAD[1] + 0.15)))
     soot = n.math('MULTIPLY', streak, n.math('MAXIMUM', wing, nose))
     soot = n.math('MULTIPLY', soot, 0.6)
 
@@ -251,8 +262,8 @@ def _metal(name, inside_rgb=None):
     anisotropic = n.mix(anisotropic, 0.0, paint)
 
     reg = n.new('ShaderNodeGroup', ((0, pos),), node_tree=registration_group())
-    ink = _image(n, 'registration.png', True)
-    mask = _image(n, 'registration-paint.png', False)
+    ink = _image(n, 'registration.png', True, need_faces)
+    mask = _image(n, 'registration-paint.png', False, need_faces)
     if ink and mask:
         n.put(ink.inputs['Vector'], reg.outputs['Vector'])
         n.put(mask.inputs['Vector'], reg.outputs['Vector'])
@@ -281,16 +292,16 @@ def _metal(name, inside_rgb=None):
     return m
 
 
-def skin():
+def skin(need_faces=True):
     """The outside metal, with the band and the registration (_metal()); clear from inside
     (aircraft.outside_only()), as the smooth skin was."""
-    return aircraft.outside_only(_metal('skin'))
+    return aircraft.outside_only(_metal('skin', need_faces=need_faces))
 
 
-def deck_skin():
+def deck_skin(need_faces=True):
     """The flight deck's skin: the same metal and band outside, and inside the flight deck's grey
     paint (#30, flight_deck.materials 'grey_paint'), as the reference photograph's walls are."""
-    return _metal('deck skin', inside_rgb=aircraft.deck_paint())
+    return _metal('deck skin', inside_rgb=aircraft.deck_paint(), need_faces=need_faces)
 
 
 def glass():
@@ -356,7 +367,9 @@ MAKERS = {'skin': skin, 'deck_skin': deck_skin, 'glass': glass, 'window_frame': 
 NAMES = {'skin': 'skin', 'deck_skin': 'deck skin', 'glass': 'skin glass', 'window_frame': 'window frame'}
 
 
-def make():
+def make(need_faces=True):
     """The skin's materials by key, each made once: later calls in the same scene return the same
-    materials."""
-    return {key: bpy.data.materials.get(NAMES[key]) or MAKERS[key]() for key in MAKERS}
+    materials. need_faces makes a missing registration image an error, as for a full build."""
+    faces = {'skin', 'deck_skin'}
+    return {key: bpy.data.materials.get(NAMES[key]) or (MAKERS[key](need_faces) if key in faces else MAKERS[key]())
+            for key in MAKERS}

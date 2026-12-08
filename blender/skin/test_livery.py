@@ -184,6 +184,29 @@ def test_the_metal():
     assert any(n.type == 'GROUP' and n.node_tree.name == 'livery band' for n in d.node_tree.nodes)
 
 
+def test_a_missing_registration_fails_a_full_build():
+    """A full build stops where the registration's image is missing, as it does for a missing
+    instrument face; a preview warns and paints none."""
+    import tempfile
+    old = os.environ.get('PANEL_FACES')
+    with tempfile.TemporaryDirectory() as empty:
+        os.environ['PANEL_FACES'] = empty
+        try:
+            try:
+                materials.skin(need_faces=True)
+            except RuntimeError as e:
+                assert 'registration' in str(e), e
+            else:
+                raise AssertionError('no error for a missing registration')
+            m = materials.skin(need_faces=False)
+            assert not [n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE'], m.name
+        finally:
+            if old is None:
+                del os.environ['PANEL_FACES']
+            else:
+                os.environ['PANEL_FACES'] = old
+
+
 run([
     test_the_band_matches_its_description,
     test_the_band_clears_the_brand,
@@ -194,4 +217,5 @@ run([
     test_the_registration_is_on_the_side_clear_of_the_band,
     test_skins_are_in_the_airframes_frame,
     test_the_metal,
+    test_a_missing_registration_fails_a_full_build,
 ])

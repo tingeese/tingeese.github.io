@@ -26,12 +26,13 @@ class Skin:
     """What a part needs to build: the corrugated skin's collection (coll, 'corrugated skin' in
     the skin group), the 'attitude' empty every part hangs from (parent), the Fasteners its rivets
     go to (fast), the materials (mats, from materials.make()) and the flight deck's finished skin's
-    collection (deck_coll, 'flight deck skin')."""
+    collection (deck_coll, 'flight deck skin'). need_faces makes a missing registration image an
+    error, as for a full build (materials.make())."""
 
-    def __init__(self, coll, parent, deck_coll):
+    def __init__(self, coll, parent, deck_coll, need_faces=True):
         self.coll, self.parent, self.deck_coll = coll, parent, deck_coll
         self.fast = aircraft.Fasteners()
-        self.mats = materials.make()
+        self.mats = materials.make(need_faces)
 
     def add(self, o):
         """Puts o in the corrugated skin's collection, hung from the attitude empty. Returns o."""

@@ -37,16 +37,16 @@ def profile(phase):
     return 0.5 - 0.5 * math.cos(2 * math.pi * phase)
 
 
-def _length(line, closed):
+def length(line, closed):
     pts = line + line[:1] if closed else line
     return sum((b - a).length for a, b in zip(pts, pts[1:]))
 
 
-def _resample(line, closed, n):
+def resample(line, closed, n):
     """line's points n equal steps apart along it: n points round a closed line, n + 1 along an
     open one from end to end."""
     pts = line + line[:1] if closed else line
-    total = _length(line, closed)
+    total = length(line, closed)
     out, i, start = [], 0, 0.0
     for k in range(n if closed else n + 1):
         s = total * k / n
@@ -75,10 +75,10 @@ def corrugate(grid, closed, depth_at=lambda p: 1.0):
     real sheet's ridges close up where a fuselage narrows. depth_at(p), from 0 to 1, is 0 where
     the sheet is smooth.
     """
-    lengths = [_length(line, closed) for line in grid]
+    lengths = [length(line, closed) for line in grid]
     ridges = max(1, round(sum(lengths) / len(lengths) / PITCH))
     n = max(math.ceil(max(lengths) / (PITCH / 8) - 1e-9), 8 * ridges)
-    lines = [_resample(line, closed, n) for line in grid]
+    lines = [resample(line, closed, n) for line in grid]
     m = len(lines[0])
     out = []
     for i, line in enumerate(lines):

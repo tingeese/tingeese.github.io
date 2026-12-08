@@ -73,11 +73,11 @@ def test_cabin_windows_are_cut():
     for w in common.cabin_windows():
         y, z = (w.y0 + w.y1) / 2, (w.z0 + w.z1) / 2
         assert outward(t, w.side, y, z) is None, w
-        # The opening is the window's outline: just outside it, the skin is there.
-        assert outward(t, w.side, y, w.z0 - 0.01) is not None, w
-        assert outward(t, w.side, y, w.z1 + 0.01) is not None, w
-        assert outward(t, w.side, w.y0 - 0.01, z) is not None, w
-        assert outward(t, w.side, w.y1 + 0.01, z) is not None, w
+        # The opening is the window's outline: just outside it, the skin is there, and just
+        # inside it, not.
+        for d, there in ((0.0025, True), (-0.0025, False)):
+            for at in ((y, w.z0 - d), (y, w.z1 + d), (w.y0 - d, z), (w.y1 + d, z)):
+                assert (outward(t, w.side, *at) is not None) == there, (w, d, at)
         # The corners are rounded: inside the square corner, outside the rounded one, is skin.
         assert outward(t, w.side, w.y0 + 0.008, w.z0 + 0.008) is not None, w
         assert outward(t, w.side, w.y0 + w.r, w.z0 + 0.008) is None, w
@@ -318,10 +318,16 @@ def test_flight_deck_sheet_rivets_fade_in_with_it():
 
     def places(o):
         return [inv @ (o.matrix_world @ v.co) for v in o.data.vertices]
-    skin_pts = places(bpy.data.objects['skin_rivets'])
-    assert not [p for p in skin_pts if p.y > BULKHEAD_Y], 'none of the skin fasteners is forward'
-    deck = [o for o in bpy.data.collections['flight deck fasteners'].all_objects if o.name.endswith('_rivets')]
     from mathutils.kdtree import KDTree
+    skin_pts = places(bpy.data.objects['skin_rivets'])
+    skin_kd = KDTree(len(skin_pts))
+    for k, p in enumerate(skin_pts):
+        skin_kd.insert(p, k)
+    skin_kd.balance()
+    # None of them is among the skin's fasteners (the wing's rivets are forward of the bulkhead
+    # too, over the flight deck, but none is on its sheet).
+    assert not [p for p in want if skin_kd.find(p)[2] < 1e-4], 'none of the skin fasteners is on the sheet'
+    deck = [o for o in bpy.data.collections['flight deck fasteners'].all_objects if o.name.endswith('_rivets')]
     pts = [(o, p) for o in deck for p in places(o)]
     kd = KDTree(len(pts))
     for k, (_, p) in enumerate(pts):

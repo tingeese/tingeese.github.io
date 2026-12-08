@@ -119,5 +119,44 @@ def test_leading_edge_and_tips_smooth():
     assert max(off(7.0 + k * 0.005, 0.5, 'upper') for k in range(8)) > 0.008
 
 
+def test_the_fairing_closes_the_wing_root():
+    """The wing-root fairing is smooth sheet in the skin metal, with its rivets and its stand-in
+    in the drawing, and it closes the wedge between the flight deck's roof and the wing's
+    underside: from each of the wing's fittings on the fuselage, a ray out to either side or
+    forward meets the skin, where without the fairing it would leave the aircraft."""
+    s = scene()
+    f = bpy.data.objects['skin wing fairing']
+    assert f.name in bpy.data.collections['corrugated skin'].objects
+    assert [m.name for m in f.data.materials] == ['skin']
+    assert any(m.type == 'SOLIDIFY' for m in f.modifiers)
+    standin = bpy.data.objects['wing fairing']
+    assert standin.name in bpy.data.collections['skin stand-ins'].objects
+    assert check.covered([f], [standin]) == []
+    deps = bpy.context.evaluated_depsgraph_get()
+    m = s.att.matrix_world
+    inv = m.inverted()
+
+    def tree(objs):
+        pts, faces = [], []
+        for o in objs:
+            me = o.evaluated_get(deps).to_mesh()
+            faces += [tuple(i + len(pts) for i in p.vertices) for p in me.polygons]
+            pts += [inv @ (o.matrix_world @ v.co) for v in me.vertices]
+            o.evaluated_get(deps).to_mesh_clear()
+        return BVHTree.FromPolygons(pts, faces)
+    skins_now = [o for o in bpy.data.collections['corrugated skin'].all_objects if o.type == 'MESH']
+    deck = [o for o in bpy.data.collections['flight deck corrugated'].objects if o.type == 'MESH']
+    closed, open_ = tree(skins_now + deck), tree([o for o in skins_now if o is not f] + deck)
+    fittings = bpy.data.objects['wing_fuselage_fittings'].data.vertices
+    ahead = [v.co for v in fittings if v.co.y > 1.62]  # the fittings in the wedge, ahead of the cabin roof
+    assert ahead
+    escaped = 0
+    for p in ahead:
+        for d in (Vector((-1, 0, 0)), Vector((1, 0, 0)), Vector((0, 1, 0))):
+            assert closed.ray_cast(p, d)[0] is not None, (tuple(p), tuple(d))
+            escaped += open_.ray_cast(p, d)[0] is None
+    assert escaped, 'the fittings were in the open without the fairing'
+
+
 run([test_built_with_the_skin_metal, test_size, test_inside_the_standins, test_structure_inside,
-     test_corrugation_depth, test_leading_edge_and_tips_smooth])
+     test_corrugation_depth, test_leading_edge_and_tips_smooth, test_the_fairing_closes_the_wing_root])

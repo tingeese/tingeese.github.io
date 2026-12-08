@@ -41,7 +41,7 @@ from mathutils import Matrix, Vector
 
 import aircraft
 from aircraft import lerp, smooth
-from .common import DEPTH, PITCH, _length, _resample, cabin_windows, profile, sheet
+from .common import DEPTH, PITCH, cabin_windows, length, profile, resample, sheet
 
 FLAT = 0.05  # metres over which the corrugation ramps from smooth to its full depth: its flattened ends
 WINDSCREEN_CLEAR = 0.06  # the skin round the windscreen is smooth this near its glazing
@@ -330,8 +330,8 @@ class _Panel:
         self.lines, self.normals, self.lengths = [], [], []
         for ring, at in zip(piece.rings, piece.ats):
             line = [ring[at[a]] if isinstance(a, str) else ring[a] for a in names(at)]
-            self.lengths.append(_length(line, False))
-            self.lines.append(_resample(line, False, self.n))
+            self.lengths.append(length(line, False))
+            self.lines.append(resample(line, False, self.n))
         for i, line in enumerate(self.lines):
             before, after = self.lines[max(i - 1, 0)], self.lines[min(i + 1, len(self.lines) - 1)]
             centre = sum(piece.rings[i], Vector()) / len(piece.rings[i])
@@ -354,9 +354,10 @@ class _Panel:
         return p + self.normals[i][k] * d
 
     def troughs(self, y):
-        """The troughs' points and normals at y, between rings."""
+        """The troughs' points and normals at y, between rings, but those at the sheet's edges
+        (k = 0 and k = n), where the side's ring and the seams' rows have rivets already."""
         i, t = self.piece.interval(y)
-        for k in range(0, self.n + 1, 8):
+        for k in range(8, self.n, 8):
             yield (self.lines[i][k].lerp(self.lines[i + 1][k], t),
                    self.normals[i][k].lerp(self.normals[i + 1][k], t).normalized())
 
@@ -476,7 +477,7 @@ def _ridges(piece, names):
         pts, at = aircraft.fuselage_section(0.0)
         longest = abs(pts[at['floor starboard']][0] - pts[at['floor port']][0])
     else:
-        longest = max(_length([ring[a] for a in names(at)], False) for ring, at in zip(piece.rings, piece.ats))
+        longest = max(length([ring[a] for a in names(at)], False) for ring, at in zip(piece.rings, piece.ats))
     return max(1, round(longest / PITCH))
 
 

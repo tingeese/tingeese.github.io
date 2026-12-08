@@ -27,6 +27,16 @@ The trailing edges and the tips are closed as the loft closes them.
 
 Seams: a row of rivets over each spar (aircraft.SPARS, TAIL_SPARS), on both faces, one in each
 trough, where the sheet lies on the spar's cap.
+
+The wing-root fairing, 'skin wing fairing' (fairing_mesh()): ahead of the cabin roof the wing's
+underside curves up to its leading edge while the flight deck's roof curves down to its rails, so
+between them, from the cabin roof's end (FAIRING[0]) to the roof glazing's aft edge, the wing's
+fittings on the fuselage show in an open wedge. The real aircraft closes it with a fairing of
+smooth sheet (realism first: the controller's ruling for #31): here the fuselage's sides run on up
+to the wing's underside, rounding at the front into a panel that leans back from the roof to just
+behind the leading edge. Its edges tuck into the fuselage and the wing, and a row of rivets runs
+along each, where it meets them. The drawing has a stand-in for it, as for every skin
+(aircraft.build_aircraft()).
 """
 
 import bisect
@@ -49,6 +59,14 @@ OUTLINE_STEP = 0.002  # metres: the tips' outlines are sampled this finely
 TAIL_BAND = 0.30  # metres: a tail surface's tip rounds off within this of its end, as the wing's within TIP_ROUND
 RIVET_MARGIN = 0.10  # metres: no rivet nearer a line's end than this
 RIVET = aircraft.SMALL_RIVET
+SPAR_END = 0.25  # metres: the tail's spars end this short of a surface's end (aircraft.tail_structure())
+# The wing-root fairing: its aft end, its front's foot on the roof and its front's head under the
+# wing (y), its corners' radius in plan, and how far its edges tuck into the fuselage and the wing.
+FAIRING = (1.62, 2.09, 2.03)
+FAIRING_R = 0.10
+FAIRING_TUCK = (0.02, 0.006)
+FAIRING_STEP = aircraft.RIVET_PITCH / 3  # its points along its outline: every third has a rivet
+FAIRING_RIVETS = (0.015, 0.020)  # its rows of rivets this far off the fuselage and the wing
 
 
 def _ramp(v, a, b):
@@ -100,11 +118,12 @@ class Surface:
     """One of the wing's or the tail's surfaces as today's loft has it: point(u, share, surface)
     at its sections (stations, across the span, increasing), with the positions of its tips' ends
     (ends), where the sheet is smooth. nose makes its leading edge smooth sheet; spars are the
-    chord shares its rows of rivets run along."""
+    chord shares its rows of rivets run along, and reach the ranges of u, (lo, hi), the spars run
+    across (the structure's: aircraft.wing_structure(), tail_structure())."""
 
-    def __init__(self, name, stations, point, ends, band, nose=True, spars=()):
+    def __init__(self, name, stations, point, ends, band, nose=True, spars=(), reach=()):
         self.name, self.stations, self.point, self.ends, self.band = name, list(stations), point, ends, band
-        self.nose, self.spars = nose, tuple(spars)
+        self.nose, self.spars, self.reach = nose, tuple(spars), tuple(reach)
         self.ring = _ring(set(self.spars) | (set(NOSE) if nose else set()))
         self.tips = None
 
@@ -199,11 +218,14 @@ class Surface:
         return me
 
     def rivets(self, fast, us, lines, normals):
-        """A rivet in each trough over each spar, on both faces, facing out."""
+        """A rivet in each trough over each spar, on both faces, facing out, where the spar runs
+        (reach)."""
         lo, hi = us[0] + RIVET_MARGIN, us[-1] - RIVET_MARGIN
         for line, row, (share, _) in zip(lines, normals, self.ring):
             if share in self.spars:
                 for u, p, nv in zip(us, line, row):
+                    if not any(a - 1e-6 <= u <= b + 1e-6 for a, b in self.reach):
+                        continue
                     if lo <= u <= hi and abs(u / PITCH - round(u / PITCH)) < 1e-6:
                         fast.rivet(p, nv, RIVET)
 
@@ -211,8 +233,14 @@ class Surface:
 def surfaces():
     """The wing's and the tail's surfaces, each a Surface, in the order of aircraft.tail_meshes()."""
     half = aircraft.SPAN / 2
+    end = half - aircraft.TIP_ROUND  # the wing's spars end where its tips round off
     out = [Surface('wing', aircraft.wing_stations(), aircraft.wing_point, (-half, half), aircraft.TIP_ROUND,
-                   spars=aircraft.SPARS)]
+                   spars=aircraft.SPARS, reach=[(-end, end)])]
+    # The tail's spars run to SPAR_END short of a surface's end, and the fin's from above the
+    # tailplane, which it sits in (aircraft.tail_structure()).
+    t_lo, t_hi = aircraft.tail_span('tailplane')
+    f_lo, f_hi = aircraft.tail_span('fin')
+    f_lo += 0.5 * aircraft.TAIL_THICK * 1.30 + aircraft.TAIL_INSET
     for kind, control in (('tailplane', False), ('tailplane', True), ('fin', False), ('fin', True)):
         xs = aircraft.tail_stations(kind, control)
         lo, hi = xs[0], xs[-1]
@@ -222,7 +250,8 @@ def surfaces():
                 return aircraft._mirror(aircraft.tail_point('tailplane', abs(u), share, surface, control), u)
             if not control:
                 out.append(Surface('tailplane', [-x for x in reversed(xs)] + xs, point, (-hi, hi), TAIL_BAND,
-                                   spars=aircraft.TAIL_SPARS))
+                                   spars=aircraft.TAIL_SPARS,
+                                   reach=[(-(t_hi - SPAR_END), -t_lo), (t_lo, t_hi - SPAR_END)]))
             else:  # an elevator each side of the rudder
                 out.append(Surface('elevator_left', [-x for x in reversed(xs)], point, (-hi, -lo), TAIL_BAND,
                                    nose=False))
@@ -232,7 +261,8 @@ def surfaces():
             def point(u, share, surface, control=control):
                 return aircraft.tail_point('fin', u, share, surface, control)
             if not control:  # the fin's root is inside the tailplane
-                out.append(Surface('fin', xs, point, (hi,), TAIL_BAND, spars=aircraft.TAIL_SPARS))
+                out.append(Surface('fin', xs, point, (hi,), TAIL_BAND, spars=aircraft.TAIL_SPARS,
+                                   reach=[(f_lo, f_hi - SPAR_END)]))
             else:  # the rudder runs below the fin's root, behind the end of the fuselage
                 out.append(Surface('rudder', xs, point, (lo, hi), TAIL_BAND, nose=False))
     return out
@@ -240,7 +270,7 @@ def surfaces():
 
 def build(skin):
     """The wing's and the tail's skins in the outside metal, with their sheet's thickness, and
-    their spars' rivets. Returns their objects."""
+    their spars' rivets, and the wing-root fairing with its rivets. Returns their objects."""
     out = []
     for surf in surfaces():
         us, lines, normals, grid = surf.build()
@@ -251,4 +281,108 @@ def build(skin):
         sheet(o)
         surf.rivets(skin.fast, us, lines, normals)
         out.append(o)
+    # The wing-root fairing, smooth sheet, with its rivets.
+    me = fairing_mesh()
+    me.name = 'skin wing fairing'
+    me.materials.append(skin.mats['skin'])
+    o = skin.add(bpy.data.objects.new(me.name, me))
+    sheet(o)
+    fairing_rivets(skin.fast)
+    out.append(o)
     return out
+
+
+def _fuselage_top(x, y):
+    """The height of the fuselage's top at (x, y): its section's top (aircraft.fuselage_section()),
+    across from its outer point to the middle, level beyond it; and that outer point's x."""
+    pts, at = aircraft.fuselage_section(y)
+    i = at['top starboard']
+    half = pts[i:i + aircraft.ARCH // 2 + 1]  # outer point to the middle, x falling
+    ax = abs(x)
+    if ax >= half[0][0]:
+        return half[0][1], half[0][0]
+    for (x0, z0), (x1, z1) in zip(half, half[1:]):
+        if x1 <= ax <= x0:
+            return z0 + (z1 - z0) * ((ax - x0) / (x1 - x0) if x1 != x0 else 0.0), half[0][0]
+    return half[-1][1], half[0][0]
+
+
+def _wing_under(x, y):
+    """The height of the wing's underside at (x, y), on its centre section."""
+    y_le, chord, low, thick = aircraft.wing_at(x)
+    return low + aircraft.wing_lower(min(max((y_le - y) / chord, 0.0), 1.0)) * thick
+
+
+def _fairing_outline(y_front):
+    """The fairing's outline in plan with its front at y_front, from the port side's aft end
+    forward, round the port corner, across the front and back along the starboard side: (x, y)
+    points about FAIRING_STEP apart, as many whatever y_front is, so the foot's and the head's
+    pair off."""
+    side = _fuselage_top(0.0, y_front)[1]
+    r = FAIRING_R
+    port = []
+    n = max(1, math.ceil((FAIRING[1] - r - FAIRING[0]) / FAIRING_STEP))
+    for k in range(n):
+        y = FAIRING[0] + (y_front - r - FAIRING[0]) * k / n
+        port.append((-_fuselage_top(0.0, y)[1], y))
+    arc = max(2, math.ceil(math.pi / 2 * r / FAIRING_STEP))
+    for k in range(arc + 1):
+        a = math.pi / 2 * k / arc
+        port.append((-(side - r) - r * math.cos(a), y_front - r + r * math.sin(a)))
+    n = max(1, math.ceil(2 * (_fuselage_top(0.0, FAIRING[1])[1] - r) / FAIRING_STEP))
+    front = [(-(side - r) + 2 * (side - r) * k / n, y_front) for k in range(1, n)]
+    starboard = [(-x, y) for x, y in reversed(port)]
+    return port + front + starboard
+
+
+def fairing_mesh():
+    """The wing-root fairing's smooth sheet, as a mesh facing out: between its outline's foot on
+    the fuselage's top, tucked in by FAIRING_TUCK[0], and its head on the wing's underside, tucked
+    up by FAIRING_TUCK[1], in straight lines up. Its rivets are fairing_rivets()."""
+    foot = _fairing_outline(FAIRING[1])
+    head = _fairing_outline(FAIRING[2])
+    assert len(foot) == len(head)
+    rows = 6
+    bm = bmesh.new()
+    lines = []
+    for (x0, y0), (x1, y1) in zip(foot, head):
+        a = Vector((x0, y0, _fuselage_top(x0, y0)[0] - FAIRING_TUCK[0]))
+        b = Vector((x1, y1, _wing_under(x1, y1) + FAIRING_TUCK[1]))
+        lines.append([a.lerp(b, k / rows) for k in range(rows + 1)])
+    verts = [[bm.verts.new(p) for p in line] for line in lines]
+    for a, b in zip(verts, verts[1:]):
+        for k in range(rows):
+            bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    bm.normal_update()
+    bm.faces.ensure_lookup_table()
+    # Facing out: away from the fuselage's middle under the wing.
+    f = bm.faces[len(bm.faces) // 2]
+    if f.normal.dot(f.calc_center_median() - Vector((0.0, 1.8, f.calc_center_median().z))) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('wing fairing')
+    bm.to_mesh(me)
+    bm.free()
+    me.shade_smooth()
+    return me
+
+
+def fairing_rivets(fast):
+    """The fairing's rows of rivets, every third point of its outline, FAIRING_RIVETS off the
+    fuselage and the wing along its foot and its head, where it is tall enough for both."""
+    foot = _fairing_outline(FAIRING[1])
+    head = _fairing_outline(FAIRING[2])
+    for k in range(0, len(foot), 3):
+        (x0, y0), (x1, y1) = foot[k], head[k]
+        z0, z1 = _fuselage_top(x0, y0)[0], _wing_under(x1, y1)
+        a, b = Vector((x0, y0, z0 - FAIRING_TUCK[0])), Vector((x1, y1, z1 + FAIRING_TUCK[1]))
+        up = b - a
+        if z1 - z0 < 0.08:
+            continue
+        j = min(max(k, 1), len(foot) - 2)
+        along = Vector((foot[j + 1][0] - foot[j - 1][0], foot[j + 1][1] - foot[j - 1][1], 0.0))
+        facing = along.cross(up).normalized()
+        if facing.dot(Vector((x0, y0 - 1.8, 0.0))) < 0:
+            facing.negate()
+        for t in ((FAIRING_TUCK[0] + FAIRING_RIVETS[0]) / up.length,
+                  1 - (FAIRING_TUCK[1] + FAIRING_RIVETS[1]) / up.length):
+            fast.rivet(a.lerp(b, t), facing, RIVET)

@@ -151,8 +151,10 @@ before opening a PR and before each later push with new work, and say in the PR 
   the render, which is fast but lets the lines show through the fasteners; `single`, for the final
   render (#35, #38), draws them in the same render, as the design intends, and is slow from A to
   the push in (the plan, Lines for development and final renders). In both, the corrugated skin
-  (#31) is in no line computation: `single` moves the lines to the lines layer, with the
-  fasteners, from the move into D, where the corrugated skin is first seen.
+  (#31) and its rivets are in no line computation (the flight deck's corrugated sheet stays in:
+  it lies inside its stand-in): from the move into D, where the corrugated skin is first seen,
+  until the engines land, `single` renders two layers, as `composite` does, drawing the lines on
+  the lines layer, with the fasteners, and laying them over the render.
   `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames, the
   engine loops at E and F and the stills as WebP into `renders/blockout/frames/`, with a manifest
   the frame player reads, to play
@@ -175,24 +177,32 @@ before opening a PR and before each later push with new work, and say in the PR 
   needles, placards and the plate are drawn by `scripts/instrument-faces.mjs` as SVG and rendered by Playwright's Chromium into the git-ignored
   `renders/faces/`, with masks and `faces.json`; `npm run faces` makes them (`-- --sheet FILE` also
   writes a contact sheet), and `npm run blockout` makes them first when they are missing or older
-  than the script, `instruments.json`, `layout.py` or the fonts. Their type is Barlow Condensed,
-  from `site/fonts/`; a font used only in renders would go in `blender/fonts/`, one folder per
-  family with its licence, but none is yet.
+  than the script, `instruments.json`, `layout.py` or the fonts it uses. The same script draws the
+  registration painted on the skin (#31), NC2021, with its mask. Their type is Barlow Condensed,
+  and the registration's Barlow SemiBold (`site/fonts/barlow/Barlow-600.woff2`), both from
+  `site/fonts/`; a font used only in renders would go in `blender/fonts/`, one folder per family
+  with its licence, but none is yet. A full build of `aircraft.py` stops with an error when the
+  registration's image is missing too; the previews paint none.
 - **The skin** (#31, the plan, The skin) is built by the modules in `blender/skin/`, which
-  `aircraft.py` imports: one per part (`fuselage`, with the flight deck's finished skin; `wing`,
-  with the tail; `glazing`), each with a `build(skin)`, and the shared `common.py` (the
-  corrugation, the stand-ins and the cabin windows' places), `materials.py` and `check.py`. The
-  corrugated skin is in the skin group but in no drawing: the drawing keeps the smooth skins as
-  clear stand-ins pushed out past the crests, in `skin stand-ins` under `lines`, and the lines
-  layer leaves out `corrugated skin` and `skin fasteners`; the flight deck's finished skin
+  `aircraft.py` imports: one per part (`fuselage`, with the flight deck's finished skin and the
+  cabin door; `wing`, with the tail and the wing-root fairing; `glazing`, the cabin windows'
+  frames and every pane), each with a `build(skin)`, and the shared `common.py` (the
+  corrugation, the stand-ins and the cabin windows' places), `materials.py` (the metal, the band,
+  the registration, the glass and the windows' frames) and `check.py`. The corrugated skin is in
+  the skin group but in no drawing: the drawing keeps the smooth skins as clear stand-ins pushed
+  out past the crests, in `skin stand-ins` under `lines`, and the lines layer leaves out
+  `corrugated skin` and `skin fasteners`; the flight deck's finished skin
   (`flight deck corrugated`) lies inside its stand-in and stays in.
   `blender/skin/preview.py` builds the scene with one part (or `--part all`) and renders it at D
-  and in a close-up; `--check` also checks that the structure is inside the skin's inner face
-  (but for the structure built outside it and the known pierces, `check.EXEMPT` and
-  `check.KNOWN`) and that the stand-ins cover the skin. Its docstring lists the options. Its tests run headless,
-  one file per module (`test_skin.py`, and each part's own), with
-  `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/skin/test_skin.py`; each
-  prints `ok <name>` per test and exits 1 on a failure. They are not part of `npm run check`.
+  and in the part's close-up (`--close NAME` picks another, such as `registration`); `--check`
+  also checks that the structure is inside the skin's inner face (but for the structure built
+  outside it and the known pierces, `check.EXEMPT` and `check.KNOWN`) and that the stand-ins
+  cover the skin. Its docstring lists the options. Its tests run headless, one file per module:
+  `test_skin.py` (common.py and the plumbing in `aircraft.py`), `test_fuselage.py`,
+  `test_wing.py`, `test_glazing.py` and `test_livery.py` (the band and the registration), each
+  with `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/skin/test_NAME.py`;
+  each prints `ok <name>` per test and exits 1 on a failure. They are not part of
+  `npm run check`: run them all before a PR that touches `blender/`.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills

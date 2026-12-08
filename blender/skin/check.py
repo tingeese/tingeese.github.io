@@ -14,6 +14,8 @@ from mathutils.bvhtree import BVHTree
 from .common import HEAD, SHEET
 
 REACH = 0.05  # metres: a point is tested against the skin, or a stand-in, this near it
+ENVELOPE_ONLY = ('skin wing fairing',)  # skins that close the envelope but no structure is inside (pierces())
+AXES = tuple(Vector(d) for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)))
 
 
 def _evaluated(o, normals=False):
@@ -67,12 +69,7 @@ EXEMPT = (
 # that owns that skin to fix: reported apart, not as a failure, until then. The depths are on
 # today's smooth skins.
 KNOWN = (
-    'tail_control_frames',  # 1 mm through the rudder's thin aft part, near its foot
-    'wing_gussets',  # 29 mm through the wing's upper skin near the port tip, where the tip rounds off
-    'wing_joints',  # 9 mm above the wing's upper skin, at the outer panels' joints (x 4.8)
-    'wing_fuselage_fittings',  # 51 mm into the wedge between the fuselage's top and the wing's
-    # underside behind its leading edge (y 1.8), where the fillet goes
-    'pulley_brackets',  # 3 mm into the same wedge
+    'tail_control_frames',  # 1 mm through the rudder's thin aft part, near its foot: unseen
 )
 
 
@@ -85,14 +82,20 @@ def pierces(skin_objs, structure=None):
     out; the inner face lies the sheet's thickness inside it (SHEET where a skin has no sheet
     yet). A vertex is tested against the nearest point of each skin object within REACH, on the
     side of that point's face, and is outside where it is outside every one near it and a ray out
-    along that face's normal leaves the aircraft without meeting the back of another skin: so a
-    member poking through the skin, by any amount up to REACH, is found, and one inside the cabin
-    near the wing's underside, where the wing is the cabin's roof, is not."""
+    along the smooth surface's normal there (its stand-in's, where it has one) leaves the
+    aircraft without meeting the back of another skin: so a member poking through the skin, by
+    any amount up to REACH, is found, and one inside the cabin near the wing's underside, where
+    the wing is the cabin's roof, is not. Nor is one in a pocket the skins close on every side,
+    which no ray along the axes leaves, as between the flight deck's roof and the wing's
+    underside, inside the wing-root fairing."""
     skins = [o for o in skin_objs if o.type == 'MESH' and not _is_fastener(o)]
     # The flight deck's finished skin closes the envelope forward of the cabin: rays out may meet
-    # it, but it is no skin to be inside, since its bulkheads face along the fuselage.
+    # it, but it is no skin to be inside, since its bulkheads face along the fuselage. The
+    # wing-root fairing likewise closes the pocket under the wing, and its edges tuck into the
+    # flight deck, whose structure would be outside it past them.
     deck = bpy.data.collections.get('flight deck corrugated')
     envelope = skins + [o for o in (deck.objects if deck else ()) if o.type == 'MESH' and o not in skins]
+    skins = [o for o in skins if o.name not in ENVELOPE_ONLY]
     # Each skin's own sheet: a pane is thicker than the metal.
     thick = {o.name: max((m.thickness for m in o.modifiers if m.type == 'SOLIDIFY'), default=SHEET)
              for o in skins}
@@ -100,13 +103,18 @@ def pierces(skin_objs, structure=None):
     for m in off:
         m.show_viewport = False
     try:
-        trees = [(t, thick[o.name]) for o, t in ((o, _tree([o])) for o in skins) if t]
+        trees = [(t, thick[o.name], o.name) for o, t in ((o, _tree([o])) for o in skins) if t]
         whole = _tree(envelope)
     finally:
         for m in off:
             m.show_viewport = True
     if not trees:
         return {}
+    # The way out from a point is the smooth surface's: the stand-in's, where the skin has one,
+    # since the corrugation tilts a face's normal by up to 38 degrees across its ridges, enough
+    # for a ray from under the wing, where it is the cabin's roof, to leave through a window.
+    held = bpy.data.collections.get('skin stand-ins')
+    smooth = {s.name: _tree([s]) for s in (held.objects if held else ()) if s.type == 'MESH'}
     if structure is None:
         fasteners = set(bpy.data.collections['fasteners'].all_objects)
         structure = [o for o in bpy.data.collections['structure'].all_objects
@@ -117,16 +125,23 @@ def pierces(skin_objs, structure=None):
         worst = None
         for p in pts:
             near = []
-            for tree, sheet in trees:
+            for tree, sheet, name in trees:
                 loc, normal, _, _ = tree.find_nearest(p, REACH)
                 if loc is not None:
-                    near.append(((p - loc).dot(normal) + sheet, normal))  # > 0: outside its inner face
-            if not near or min(past for past, _ in near) <= 0:
+                    near.append(((p - loc).dot(normal) + sheet, normal, name))  # > 0: outside its inner face
+            if not near or min(n[0] for n in near) <= 0:
                 continue
-            past, normal = min(near, key=lambda n: n[0])
+            past, normal, name = min(near, key=lambda n: n[0])
+            out_tree = smooth.get(name.removeprefix('skin '))
+            if out_tree:
+                _, flat, _, _ = out_tree.find_nearest(p)
+                if flat is not None:
+                    normal = flat
             hit, behind, _, _ = whole.ray_cast(p + normal * 1e-5, normal)
             if hit is not None and behind.dot(normal) > 0:
                 continue  # inside another skin's envelope, as under the wing where it is the cabin roof
+            if all(whole.ray_cast(p, d)[0] is not None for d in AXES):
+                continue  # in a pocket the skins close, as under the wing-root fairing: unseen
             if worst is None or past > worst:
                 worst = past
         if worst is not None:

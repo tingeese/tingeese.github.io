@@ -7,6 +7,7 @@ Each test prints 'ok <name>' as it passes; a failing test prints its traceback a
 (testing.run()).
 """
 
+import math
 import os
 import sys
 
@@ -120,7 +121,7 @@ def test_one_frame_per_window_riveted():
              for p in check._heads(o)[0]]
     for w in windows:
         g = glazing.RIVET_ROW
-        perimeter = 2 * (w.y1 - w.y0 + w.z1 - w.z0) - (8 - 2 * 3.14159) * (w.r + g) + 8 * g
+        perimeter = 2 * (w.y1 - w.y0 + w.z1 - w.z0) - (8 - 2 * math.pi) * (w.r + g) + 8 * g
         near = [p for p in heads if p.x * w.side > 0 and w.y0 - g - 0.01 < p.y < w.y1 + g + 0.01
                 and w.z0 - g - 0.01 < p.z < w.z1 + g + 0.01]
         assert len(near) >= perimeter / 0.045 - 1, (w, len(near), perimeter / 0.045)
