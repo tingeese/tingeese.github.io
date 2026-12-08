@@ -50,6 +50,7 @@ CLOSE = {
     'propeller': ((-2.6, 9.6, 2.9), (-4.3, 4.2, 2.3), 35.0),  # the port propeller and hub, from ahead and inboard
     'hub': ((-3.85, 5.5, 2.6), (-4.3, 4.05, 2.3), 50.0),  # the port propeller's hub and blade roots, close, from ahead
     'nacelle': ((-7.5, 6.5, 1.6), (-4.3, 2.5, 2.3), 30.0),  # the port nacelle, from ahead, outboard and below
+    'gauges': ((-3.05, 2.42, 2.66), (-3.886, 2.594, 2.709), 40.0),  # the port nacelle's gauges, from the flight deck's side
     'gear': ((-7.0, 4.5, 1.0), (-4.3, 0.2, 1.0), 30.0),  # the port main gear, from ahead and outboard
     'nose': ((-1.8, 7.5, 3.3), (0.0, 4.0, 2.0), 30.0),  # the nose's bay, from ahead and above
     'all': ((0.0, 14.0, 2.6), (0.0, 3.5, 2.0), 28.0),  # the three engines and the gear, from ahead

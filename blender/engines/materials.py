@@ -2,7 +2,9 @@
 tyre and blades, and the stand-ins' clear 'drawn'), which the parts' tasks replace, and the Wasp's
 (radial.py): its cylinders' dark paint, the heads' cast aluminium, the crankcase's grey enamel, the
 polished pushrod tubes, the heat-blued exhaust, the ignition leads and the cowls' Alclad, and the propeller's (propeller.py): the polished blades with
-their painted tips and the hub's steel. One
+their painted tips and the hub's steel, and the nacelles' (nacelle.py): their smooth sheet, the
+mounts' black tube and the struts' paint, with the flight deck's black paint and glass for the
+gauges on the struts. One
 function per key, so each can be worked on alone; make() builds them once per scene and returns
 them by key. Colours are linear.
 
@@ -45,14 +47,16 @@ def drawn():
     return m
 
 
-# The Wasp's finishes, key: (name, base colour, roughness, metallic, how much the colour varies
-# from part to part, how much it mottles over a part).
+# The Wasp's finishes, and the mounts' and struts', key: (name, base colour, roughness, metallic,
+# how much the colour varies from part to part, how much it mottles over a part).
 FINISHES = {
     'paint': ('engine paint', (0.020, 0.020, 0.021), 0.50, 0.0, 0.25, 0.35),  # the barrels, magnetos
     'head': ('engine head', (0.40, 0.40, 0.38), 0.48, 1.0, 0.10, 0.30),  # cast aluminium, weathered
     'case': ('engine case', (0.15, 0.16, 0.17), 0.36, 0.0, 0.10, 0.15),  # grey enamel
     'polished': ('engine polished', (0.70, 0.70, 0.68), 0.18, 1.0, 0.04, 0.05),  # the pushrod tubes
     'lead': ('engine lead', (0.30, 0.30, 0.29), 0.50, 0.8, 0.10, 0.20),  # the harness and leads
+    'mount': ('engine mount', (0.025, 0.025, 0.026), 0.42, 0.0, 0.15, 0.25),  # the mounts' black enamel
+    'strut': ('nacelle strut', (0.50, 0.51, 0.52), 0.40, 0.55, 0.06, 0.12),  # aluminium paint on steel
 }
 
 
@@ -195,12 +199,56 @@ def steel():
     return m
 
 
+def nacelle():
+    """The nacelles' fairings: smooth Alclad sheet, as the photographs of N9637 and NC9645 show it
+    behind the engines, beaten to shape, so a little less even than the cowls' spun rings."""
+    m = bpy.data.materials.new('nacelle sheet')
+    m.diffuse_color = (*ALCLAD, 1)
+    m.use_nodes = True
+    n = Nodes(m.node_tree)
+    bsdf = m.node_tree.nodes['Principled BSDF']
+    pos = n.new('ShaderNodeTexCoord').outputs['Object']
+    rnd = n.new('ShaderNodeObjectInfo').outputs['Random']
+    dull = n.ramp(n.noise(pos, 1.3, detail=4.0, roughness=0.6), 0.52, 0.74)
+    dents = n.noise(pos, 7.0, detail=2.0)
+    tone = n.math('ADD', 0.975, n.math('ADD', n.math('MULTIPLY', rnd, 0.02), n.math('MULTIPLY', dull, -0.018)))
+    n.put(bsdf.inputs['Base Color'], n.scale((*ALCLAD, 1), tone))
+    n.put(bsdf.inputs['Roughness'], n.math('ADD', ROUGH[0], n.math('ADD', n.math('MULTIPLY', dull, 0.05),
+                                                                    n.math('MULTIPLY', dents, 0.03))))
+    n.put(bsdf.inputs['Metallic'], 1.0)
+    return m
+
+
+def mount():
+    """The engine mounts' welded steel tube, and the exhaust pipes' hangers: black enamel, worn a
+    little."""
+    return _finish('mount')
+
+
+def strut():
+    """The nacelles' struts and brace: streamlined steel tube painted aluminium, as on N9637."""
+    return _finish('strut')
+
+
+def gauge_black():
+    """The gauges' bezels and cases: the flight deck's black paint (#30)."""
+    from flight_deck import materials as deck
+    return deck.make()['black_paint']
+
+
+def gauge_glass():
+    """The gauges' glass: the flight deck's (#30)."""
+    from flight_deck import materials as deck
+    return deck.make()['glass']
+
+
 MAKERS = {'metal': metal, 'dark': dark, 'tyre': tyre, 'blade': blade, 'drawn': drawn, 'paint': paint,
           'head': head, 'case': case, 'polished': polished, 'lead': lead, 'exhaust': exhaust, 'cowl': cowl,
-          'propeller': propeller, 'steel': steel}
+          'propeller': propeller, 'steel': steel, 'nacelle': nacelle, 'mount': mount, 'strut': strut,
+          'gauge_black': gauge_black, 'gauge_glass': gauge_glass}
 NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'blade': 'blade', 'drawn': 'drawn',
          **{key: f[0] for key, f in FINISHES.items()}, 'exhaust': 'engine exhaust', 'cowl': 'engine cowl', 'propeller': 'propeller blade',
-         'steel': 'propeller steel'}
+         'steel': 'propeller steel', 'nacelle': 'nacelle sheet', 'gauge_black': 'black paint', 'gauge_glass': 'glass'}
 
 
 def make():

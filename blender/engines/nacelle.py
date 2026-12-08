@@ -1,16 +1,524 @@
 """The wing engines' nacelles, their struts and the engine gauges on them, and all three engine
-mounts (#32), airframe, built at D in the skin group.
+mounts (#32): airframe, built at D in the skin group and drawn by their own edges until then
+(engines.Engines.add(..., drawn=True)), but for the oil tanks, which are never seen.
 
-For now its placeholder, the blockout's shapes (placeholders.nacelle()): a box for each wing
-engine's nacelle and each mount an empty at its engine's mount face, which its task details.
+Fitted by eye to photographs of 5-ATs (plan, "The engines, propellers and landing gear (#32)"):
+N9637's front view and the City of Reno's and NC9645's three-quarter views. In the level airframe's
+frame (metres; nose +y, span x, up z), for each wing engine, from its mount face aft:
+
+- the mount ('mount_<name>', which eng.mounts holds): a welded ring of steel tube round the thrust
+  line, its front face in the mount face (layout.MOUNT_Y), with eight bolting lugs inside it, which
+  the engine's accessory case seats on, and eight tubes (four Vs) back to the nacelle's firewall.
+  The nose engine's is the same, its tubes back to the fuselage's foremost frame (layout.FIREWALL_Y),
+  where the nose's firewall (#32's nose bay) will be.
+- the fairing ('nacelle_<name>'): smooth beaten sheet, as the photographs show it, round behind the
+  engine, open at the front round the mount, and tapering aft to a point behind the wing's front
+  spar; a firewall across it FIREWALL_BACK behind the mount face; two ring frames inside it, at the
+  firewall and at REAR_FRAME, which the struts and the gear's fittings meet; and the oil tank behind
+  the firewall.
+- the exhaust pipe ('exhaust_pipe_<name>', outside the 'nacelle_' names, which radial.checks()
+  keeps the engines' exhausts clear of): from where the engine's outlet stub ends in the mount
+  face (radial.outlet_end()), of the stub's radius, aft along the nacelle's lower outboard side,
+  hung from it on two straps.
+- the struts: streamlined steel tubes, two from each frame up to fittings under the wing's front
+  spar, on the rib stations either side of the nacelle (an A from ahead, a V from the side), and a
+  brace from the firewall's frame inboard and down to the fuselage's lower longeron at the frame
+  there. The main gear (#32's gear module) hangs from the fittings under the frames (joints()).
+- the gauges: each wing engine's oil pressure and oil temperature, side by side on a bracket on
+  its front inboard strut, facing the pilots, who read them through the windscreen
+  (flight_deck/instruments.json, "where": "nacelle"; Claude's call from the period's descriptions:
+  the panel carries the tachometers). Built as the panel's instruments are (flight_deck.instruments)
+  in a case of their own, with their faces from the faces script's folder (renders/faces, or
+  PANEL_FACES) where they are drawn, and plain where they are not.
+
+The wing engines' places (layout.ENGINES) are the blockout's; they sit further forward of the wing
+than the photographs show, so the front struts lean well aft to reach the spar.
 """
 
-from . import placeholders
+import json
+import math
+import os
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+import aircraft
+from aircraft import SPAR_CHORD, SKIN_GAP, SPARS, members, plates
+from . import check
+from .layout import ENGINES, FIREWALL_Y, MOUNT_Y, WASP_R
+from .radial import OUTLET_R, Part, outlet_end
+
+WINGS = (('left', -1), ('right', 1))
+
+# The fairing: its radius at the mount face, at its widest (the firewall) and its tail's distance
+# aft of the firewall, where it closes to a point (behind the wing's front spar).
+FRONT_R, WIDE_R = 0.46, 0.47
+FIREWALL_BACK = 0.45  # the firewall, and the frame on it, behind the mount face: the mount's depth
+TAIL_BACK = 1.95  # the fairing's tail behind the mount face
+REAR_FRAME = 1.25  # the rear frame behind the mount face
+SHEET = 0.0015  # the fairing's sheet
+FRAME_R = 0.015  # the frames' tube radius, inside the sheet by SKIN_GAP / 2
+
+# The mount: the ring's radius on its tube's centre, the tube's radius, the lugs' inner radius and
+# thickness, and where its tubes meet the firewall, at radius MOUNT_FOOT on the diagonals.
+RING_R, TUBE_R = 0.245, 0.016
+LUG_IN, LUG_T, LUG_W = 0.17, 0.008, 0.04
+MOUNT_FOOT = 0.36
+MOUNT_TUBE = 0.014  # the tubes back to the firewall
+
+# The struts: the streamlined tubes' chord and thickness, the brace's, the angle from the top of the
+# frames where they meet them, the wing's rib stations they go up to (the ribs either side of the
+# engine, by wing_structure()'s spacing), and the fittings under the spar.
+STRUT = (0.075, 0.032)
+BRACE = (0.090, 0.038)
+STRUT_AT = math.radians(35)
+BRACE_AT = math.radians(130)
+FITTING = (0.12, 0.10, 0.006)  # across, along, thick
+
+# The gauges: on the front inboard strut, GAUGE_T of the way up from its foot, standing GAUGE_OFF
+# off it towards the flight deck's eye, side by side GAUGE_GAP apart; each case CASE_DEPTH deep.
+GAUGE_T = 0.12
+GAUGE_OFF = 0.11
+GAUGE_GAP = 0.012
+CASE_DEPTH = 0.055
+FLANGE_OUT = 0.003
+
+
+# --- Where things go ------------------------------------------------------------------------------
+
+
+def radius(back):
+    """The fairing's radius back metres behind the mount face: FRONT_R at the face, WIDE_R at the
+    firewall, and closing to a point at its tail."""
+    if back <= FIREWALL_BACK:
+        return aircraft.lerp(FRONT_R, WIDE_R, math.sin(0.5 * math.pi * back / FIREWALL_BACK))
+    t = min(1.0, (back - FIREWALL_BACK) / (TAIL_BACK - FIREWALL_BACK))
+    return WIDE_R * max(0.0, 1 - t ** 1.8) ** 0.6
+
+
+def frame_r(back):
+    """A frame's tube's centre: inside the sheet."""
+    return radius(back) - SKIN_GAP / 2 - FRAME_R
+
+
+def on_frame(name, back, a):
+    """The point on the frame back metres behind name's mount face at angle a from its top,
+    inboard positive."""
+    x, _, z = ENGINES[name]
+    s = -1 if x < 0 else 1
+    r = frame_r(back)
+    return Vector((x - s * r * math.sin(a), MOUNT_Y[name] - back, z + r * math.cos(a)))
+
+
+def wing_xs():
+    """The wing's rib stations, as wing_structure() spaces them."""
+    end = aircraft.SPAN / 2 - aircraft.TIP_ROUND
+    n = max(2, round(2 * end / aircraft.SPAR_BAY))
+    return [-end + 2 * end * i / n for i in range(n + 1)]
+
+
+def spar_chord(x, share):
+    """The centre of the wing's spar at share's lower chord at span x and its upward normal, as
+    wing_structure() places it (its at()): inside the underside by SKIN_GAP and half the chord."""
+    p = aircraft.wing_point(x, share, 'lower')
+    e = 0.004
+    t = aircraft.wing_point(x, share + e, 'lower') - aircraft.wing_point(x, max(0.0, share - e), 'lower')
+    normal = Vector((0, t.z, -t.y)).normalized()
+    if normal.dot(aircraft.wing_point(x, share, 0.5) - p) < 0:
+        normal.negate()
+    depth = (aircraft.wing_point(x, share, 'upper') - p).length
+    return p + normal * min(SKIN_GAP + SPAR_CHORD / 2, 0.45 * depth), normal
+
+
+def stations(name):
+    """The rib stations either side of name's engine, inboard first."""
+    x = ENGINES[name][0]
+    xs = [v for v in wing_xs() if v * x > 0]
+    return (min((v for v in xs if abs(v) < abs(x)), key=lambda v: abs(v - x)),
+            min((v for v in xs if abs(v) > abs(x)), key=lambda v: abs(v - x)))
+
+
+def joints():
+    """Where the main gear meets each wing nacelle, by wing name: 'shock', the shock strut's top,
+    under the firewall's frame, and 'leg', the leg's, under the rear frame; each on the fitting
+    below the fairing's underside, on the engine's centreline, in the level airframe's frame."""
+    out = {}
+    for name, _ in WINGS:
+        x, _, z = ENGINES[name]
+        out[name] = {key: Vector((x, MOUNT_Y[name] - back, z - radius(back) - 0.04))
+                     for key, back in (('shock', FIREWALL_BACK), ('leg', REAR_FRAME))}
+    return out
+
+
+# --- Building -------------------------------------------------------------------------------------
+
+
+def block(p, key, centre, axes, half):
+    """A box on the Part p: its centre, its three axes (unit Vectors) and its half sizes along them."""
+    start = p._start()
+    bm = p.bm
+    vs = [bm.verts.new(centre + axes[0] * (i * half[0]) + axes[1] * (j * half[1]) + axes[2] * (k * half[2]))
+          for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+    for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        bm.faces.new([vs[i] for i in f])
+    p._done(start, key)
+
+
+def mount(eng, name, foot_y, foot_centre):
+    """name's mount: the ring with its lugs at the mount face, and eight tubes back to four feet at
+    foot_y round foot_centre (x, z), each on a pad there."""
+    x, _, z = ENGINES[name]
+    y0 = MOUNT_Y[name]
+    p = Part(['mount'])
+    ring = [Vector((x + RING_R * math.sin(a), y0 - TUBE_R, z + RING_R * math.cos(a)))
+            for a in (2 * math.pi * k / 48 for k in range(48))]
+    p.tube('mount', ring, TUBE_R, 12, closed=True)
+    along = Vector((0, 1, 0))
+    for k in range(8):
+        a = math.pi * k / 4 + math.pi / 8
+        out = Vector((math.sin(a), 0, math.cos(a)))
+        mid = (LUG_IN + RING_R) / 2
+        block(p, 'mount', Vector((x, y0 - LUG_T / 2, z)) + out * mid, (out, along, along.cross(out)),
+              ((RING_R - LUG_IN) / 2, LUG_T / 2, LUG_W / 2))
+    fx, fz = foot_centre
+    for k in range(4):
+        a = math.pi / 4 + math.pi * k / 2
+        foot = Vector((fx + MOUNT_FOOT * math.sin(a), foot_y + 0.004, fz + MOUNT_FOOT * math.cos(a)))
+        block(p, 'mount', foot - Vector((0, 0.002, 0)), (Vector((1, 0, 0)), along, Vector((0, 0, 1))),
+              (0.035, 0.003, 0.035))
+        for b in (a - math.pi / 4, a + math.pi / 4):
+            node = Vector((x + RING_R * math.sin(b), y0 - TUBE_R, z + RING_R * math.cos(b)))
+            p.tube('mount', [node, foot], MOUNT_TUBE, 10)
+        for d in (-0.022, 0.022):  # the pad's bolts through the firewall, either side of the tubes
+            eng.fast.bolt(foot + Vector((d * math.cos(a), 0.001, -d * math.sin(a))), -along, 0.012)
+    o = eng.add(p.object(f'mount_{name}', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
+    eng.mounts[name] = o
+    return o
+
+
+def fairing(eng, name):
+    """The fairing: smooth sheet turned round the thrust line from the mount face to its tail."""
+    x, _, z = ENGINES[name]
+    y0 = MOUNT_Y[name]
+    steps = 40
+    backs = [TAIL_BACK * (1 - math.cos(0.5 * math.pi * i / steps)) ** 0.85 for i in range(steps + 1)]
+    profile = [(radius(b), y0 - b) for b in backs]
+    p = Part(['nacelle'])
+    made = p.lathe('nacelle', profile, 64, 'Y', centre=(x, 0, z))
+    tip = [v for v in made if (Vector((v.co.x, v.co.z)) - Vector((x, z))).length < 1e-6]
+    bmesh.ops.remove_doubles(p.bm, verts=tip, dist=1e-5)
+    o = p.object(f'nacelle_{name}', eng.mats, eng.airframe, eng.parent)
+    mod = o.modifiers.new('sheet', 'SOLIDIFY')
+    mod.thickness = SHEET
+    mod.offset = -1.0  # inwards
+    # Rivets round its seams: behind the lip and over each frame.
+    for back in (0.02, FIREWALL_BACK, REAR_FRAME):
+        r = radius(back)
+        n = max(12, round(2 * math.pi * r / 0.05))
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            out = Vector((math.sin(a), 0, math.cos(a)))
+            eng.fast.rivet(Vector((x, y0 - back, z)) + out * r, out, aircraft.SMALL_RIVET)
+    return eng.add(o, 'airframe', drawn=True)
+
+
+def insides(eng, name):
+    """The firewall, the two frames and the oil tank."""
+    x, _, z = ENGINES[name]
+    y0 = MOUNT_Y[name]
+    out = []
+    p = Part(['metal'])
+    r = radius(FIREWALL_BACK) - SKIN_GAP / 2
+    yf = y0 - FIREWALL_BACK
+    p.lathe('metal', [(0.001, yf + 0.0015), (r, yf + 0.0015), (r, yf - 0.0015), (0.001, yf - 0.0015)], 48, 'Y',
+            centre=(x, 0, z), caps=True)
+    out.append(eng.add(p.object(f'nacelle_{name}_firewall', eng.mats, eng.airframe, eng.parent), 'airframe',
+                       drawn=True))
+    p = Part(['mount'])
+    for back in (FIREWALL_BACK, REAR_FRAME):
+        rf = frame_r(back)
+        ring = [Vector((x + rf * math.sin(a), y0 - back, z + rf * math.cos(a)))
+                for a in (2 * math.pi * k / 40 for k in range(40))]
+        p.tube('mount', ring, FRAME_R, 10, closed=True)
+    out.append(eng.add(p.object(f'nacelle_{name}_frames', eng.mats, eng.airframe, eng.parent), 'airframe',
+                       drawn=True))
+    # The oil tank, behind the firewall: a drum with domed ends, never seen.
+    p = Part(['metal'])
+    y1 = yf - 0.03
+    tank = [(0.001, y1), (0.12, y1 - 0.005), (0.19, y1 - 0.03), (0.20, y1 - 0.06), (0.20, y1 - 0.46),
+            (0.19, y1 - 0.49), (0.12, y1 - 0.515), (0.001, y1 - 0.52)]
+    p.lathe('metal', tank, 32, 'Y', centre=(x, 0, z + 0.04), caps=True)
+    out.append(eng.add(p.object(f'nacelle_{name}_oil_tank', eng.mats, eng.airframe, eng.parent), 'airframe'))
+    return out
+
+
+def streamline(chord, thick, n=10):
+    """A streamlined tube's section: (across, along) points, its rounded nose towards +along."""
+    pts = []
+    xs = [0.5 * (1 - math.cos(math.pi * i / n)) * 0.97 for i in range(n + 1)]
+    for x in xs:
+        pts.append((thick / 2 * aircraft._naca(x), chord / 2 - x * chord))
+    for x in reversed(xs[1:]):
+        pts.append((-thick / 2 * aircraft._naca(x), chord / 2 - x * chord))
+    return pts
+
+
+def strut(eng, oname, foot, head, section):
+    """A streamlined strut from foot to head, its nose forward. Returns it."""
+    ahead = (foot + head) / 2 + Vector((0, 1, 0))
+    o = members(oname, [(foot, head, ahead)], streamline(*section), eng.airframe, eng.mats['strut'], eng.parent,
+                extend=0.004)
+    return eng.add(o, 'airframe', drawn=True)
+
+
+def struts(eng, name):
+    """The four struts up to the front spar and the brace to the fuselage, with their fittings.
+    Returns them, and the front inboard strut's foot and head, where the gauges go."""
+    x, _, z = ENGINES[name]
+    s = -1 if x < 0 else 1
+    out, polys = [], []
+    inboard_x, outboard_x = stations(name)
+    heads = {}
+    for side, xw in (('inboard', inboard_x), ('outboard', outboard_x)):
+        c, n = spar_chord(xw, SPARS[0])
+        face = c - n * (SPAR_CHORD / 2)
+        heads[side] = face - n * FITTING[2]
+        u = Vector((1, 0, 0))
+        v = n.cross(u).normalized()
+        centre = face - n * (FITTING[2] / 2)
+        polys.append([centre + u * a * FITTING[0] / 2 + v * b * FITTING[1] / 2 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        for d in (-0.03, 0.03):
+            eng.fast.bolt(face - n * FITTING[2] + u * d, n, FITTING[2] + SPAR_CHORD)
+    gauge_strut = None
+    for frame, back in (('front', FIREWALL_BACK), ('rear', REAR_FRAME)):
+        for side, sign in (('inboard', 1), ('outboard', -1)):
+            foot = on_frame(name, back, sign * STRUT_AT)
+            o = strut(eng, f'nacelle_{name}_strut_{frame}_{side}', foot, heads[side], STRUT)
+            out.append(o)
+            if frame == 'front' and side == 'inboard':
+                gauge_strut = (foot, heads[side])
+    out.append(eng.add(plates(f'nacelle_{name}_wing_fittings', polys, FITTING[2], eng.airframe, eng.mats['strut'],
+                              eng.parent), 'airframe', drawn=True))
+    # The brace: from the firewall's frame, low on its inboard side, to the fuselage's lower
+    # longeron at the frame nearest the firewall, at the longeron's centre.
+    yf = MOUNT_Y[name] - FIREWALL_BACK
+    frame_y = min(aircraft.frame_ys(), key=lambda v: abs(v - yf))
+    ring, at = aircraft.inset_ring(frame_y, aircraft.frame_gap(frame_y) + 0.004 + aircraft.LOWER_LONGERON / 2)
+    longeron = ring[at['floor port' if s < 0 else 'floor starboard']]
+    foot = on_frame(name, FIREWALL_BACK, BRACE_AT)
+    out.append(strut(eng, f'nacelle_{name}_brace', foot, Vector((longeron.x, foot.y, longeron.z)), BRACE))
+    # The gear's fittings: a lug under each frame, through the sheet.
+    lugs = []
+    for key, j in joints()[name].items():
+        back = MOUNT_Y[name] - j.y
+        top = z - frame_r(back)
+        lugs.append([Vector((x, j.y + a * 0.045, zz)) for a, zz in ((-1, top), (1, top), (1, j.z - 0.025), (-1, j.z - 0.025))])
+        for d in (-0.02, 0.02):
+            eng.fast.bolt(Vector((x - 0.006, j.y + d, j.z)), Vector((1, 0, 0)), 0.012)
+    out.append(eng.add(plates(f'nacelle_{name}_gear_fittings', lugs, 0.012, eng.airframe, eng.mats['mount'],
+                              eng.parent), 'airframe', drawn=True))
+    return out, gauge_strut
+
+
+def exhaust(eng, name):
+    """The exhaust pipe from the engine's outlet stub aft along the nacelle's lower outboard side,
+    and its two straps up to the fairing."""
+    x, _, z = ENGINES[name]
+    s = -1 if x < 0 else 1
+    e = outlet_end(name)
+    rel = [(0, 0, 0), (0, -0.10, 0), (s * 0.20, -0.45, 0.035), (s * 0.30, -0.95, 0.13), (s * 0.31, -1.35, 0.20)]
+    pts = [e + Vector(d) for d in rel]
+    p = Part(['exhaust'])
+    p.tube('exhaust', pts, OUTLET_R, 16, bend=0.25)
+    pipe = eng.add(p.object(f'exhaust_pipe_{name}', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
+    straps = []
+    for back in (0.62, 1.15):
+        # The pipe's centre there, along its run, and the fairing's surface towards it.
+        y = MOUNT_Y[name] - back
+        i = max(k for k in range(len(pts) - 1) if pts[k].y >= y)
+        a, b = pts[i], pts[i + 1]
+        c = a.lerp(b, (a.y - y) / (a.y - b.y))
+        towards = Vector((c.x - x, 0, c.z - z)).normalized()
+        skin = Vector((x, y, z)) + towards * (radius(back) - 0.002)
+        straps.append((c - towards * (OUTLET_R - 0.004), skin, c + Vector((0, 1, 0))))
+    hangers = members(f'exhaust_pipe_{name}_straps', straps, aircraft.rect(0.025, 0.004), eng.airframe,
+                      eng.mats['mount'], eng.parent)
+    return [pipe, eng.add(hangers, 'airframe', drawn=True)]
+
+
+# --- The gauges -------------------------------------------------------------------------------------
+
+
+class Facing:
+    """A gauge's frame, as flight_deck.instruments.Frame but facing any way: c the centre of its
+    flange's foot, x to the right and z up as the pilot sees it, t out along its face's normal."""
+
+    def __init__(self, c, right, up, normal):
+        self.c, self.right, self.up, self.normal = c, right, up, normal
+
+    def at(self, x, z, t):
+        return self.c + self.right * x + self.up * z + self.normal * t
+
+    def polar(self, r, a, t):
+        return self.at(r * math.sin(a), r * math.cos(a), t)
+
+
+def gauge_list():
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'flight_deck',
+                           'instruments.json')) as fh:
+        return [i for i in json.load(fh)['instruments'] if i['where'] == 'nacelle']
+
+
+def faces_folder():
+    import flight_deck
+    return os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES)
+
+
+def gauge(eng, inst, frame, folder, faces):
+    """One gauge: the panel's bezel, dial, needles and glass (flight_deck.instruments) on a case
+    of its own, with four screws through the bezel. Its face from folder where faces (the
+    manifest) has it, else plain. Returns the object and what was missing."""
+    from flight_deck import instruments as ins
+    s = inst['d'] / 2
+    rd = ins.DIAL * s
+    black = eng.mats['gauge_black']
+    b = ins.Builder()
+    h, under, rl, screw_r, flat = ins.bezel(b, frame, s, FLANGE_OUT, black)
+    entry = faces.get(inst['id'], {})
+    face_path = os.path.join(folder, entry.get('face', ''))
+    has_face = bool(entry.get('face')) and os.path.exists(face_path)
+    ins.dial(b, frame, rd, ins.face_material(inst['id'], entry, folder) if has_face else ins.plain_face())
+    missing = [] if has_face else ['face']
+    for k, nd in enumerate(entry.get('needles', [])):
+        path = os.path.join(folder, nd['file'])
+        if not os.path.exists(path):
+            missing.append(nd['file'])
+            continue
+        mat, img = ins.needle_material(inst['id'], nd, path)
+        ins.needle(b, frame, rd, nd, img, ins.DIAL_T + ins.NEEDLE_UP + k * ins.NEEDLE_STEP, mat)
+    ins.glass(b, frame, rl, under, eng.mats['gauge_glass'])
+    rc = s + FLANGE_OUT
+    b.lathe(frame, [(rc, 0.0), (rc, -CASE_DEPTH + 0.005), (rc - 0.005, -CASE_DEPTH), (0.002, -CASE_DEPTH)], black,
+            n=48)
+    # The panel's builders turn their faces to face aft (instruments.AFT); turn them to this face.
+    for f in b.marked:
+        if f.normal.dot(frame.normal) < 0:
+            f.normal_flip()
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        eng.fast.rivet(frame.polar(screw_r, a, h), frame.normal, min(0.003, 0.55 * (s - rl), 0.9 * flat))
+    o = b.object(inst['id'], eng.airframe)
+    o.parent = eng.parent
+    return eng.add(o, 'airframe', drawn=True), missing
+
+
+def gauges(eng, name, foot, head):
+    """name's gauges, side by side on a bracket clamped to its front inboard strut (foot to head),
+    facing the flight deck's eye (flight_deck.layout.EYE_C)."""
+    from flight_deck.layout import EYE_C
+    listed = [i for i in gauge_list() if i['id'].startswith(f'nacelle_{name}_')]
+    if not listed:
+        return []
+    from flight_deck.instruments import manifest
+    folder = faces_folder()
+    faces = manifest(folder)
+    eye = Vector(EYE_C)
+    on = foot.lerp(head, GAUGE_T)
+    centre = on + (eye - on).normalized() * GAUGE_OFF
+    normal = (eye - centre).normalized()
+    look = -normal
+    right = look.cross(Vector((0, 0, 1))).normalized()
+    up = right.cross(look).normalized()
+    d = max(i['d'] for i in listed)
+    pitch = d + 2 * FLANGE_OUT + GAUGE_GAP
+    out = []
+    for k, inst in enumerate(listed):
+        c = centre + right * (k - (len(listed) - 1) / 2) * pitch
+        o, missing = gauge(eng, inst, Facing(c, right, up, normal), folder, faces)
+        out.append(o)
+        if missing:
+            print(f'nacelle gauge {inst["id"]}: no {", ".join(missing)} in {folder}')
+    # The bracket: a plate behind the cases, and two arms from it back to a clamp on the strut.
+    back = centre - normal * (CASE_DEPTH + 0.002)
+    w, hgt = len(listed) * pitch / 2 + 0.01, d / 2 + 0.015
+    plate = [back + right * a * w + up * b * hgt for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    along = (head - foot).normalized()
+    arms = []
+    for k in (-1, 1):
+        at = on + along * k * 0.05
+        arms.append((back - normal * 0.002 + right * k * 0.04, at, at + Vector((0, 0, 1))))
+    out.append(eng.add(plates(f'nacelle_{name}_gauge_bracket', [plate], 0.004, eng.airframe, eng.mats['gauge_black'],
+                              eng.parent), 'airframe', drawn=True))
+    out.append(eng.add(members(f'nacelle_{name}_gauge_arms', arms, aircraft.rect(0.022, 0.006), eng.airframe,
+                               eng.mats['gauge_black'], eng.parent), 'airframe', drawn=True))
+    clamp = [(on + along * k * 0.05 - along * 0.012, on + along * k * 0.05 + along * 0.012) for k in (-1, 1)]
+    out.append(eng.add(members(f'nacelle_{name}_gauge_clamps', clamp, aircraft.oval(STRUT[1] + 0.008, STRUT[0] * 0.6),
+                               eng.airframe, eng.mats['gauge_black'], eng.parent), 'airframe', drawn=True))
+    return out
+
+
+# --- The part ---------------------------------------------------------------------------------------
 
 
 def build(eng):
-    return placeholders.nacelle(eng)
+    """All three mounts (eng.mounts), then each wing nacelle: its fairing, firewall, frames, oil
+    tank, struts, exhaust pipe and gauges. Returns every object."""
+    out = []
+    zc = ENGINES['nose'][2]
+    out.append(mount(eng, 'nose', FIREWALL_Y + aircraft.FRAME_BOX[0] / 2, (0.0, zc)))
+    for name, _ in WINGS:
+        x, _, z = ENGINES[name]
+        out.append(mount(eng, name, MOUNT_Y[name] - FIREWALL_BACK + 0.0015, (x, z)))
+        out.append(fairing(eng, name))
+        out += insides(eng, name)
+        made, (foot, head) = struts(eng, name)
+        out += made
+        out += exhaust(eng, name)
+        out += gauges(eng, name, foot, head)
+    return out
+
+
+# --- Checks -----------------------------------------------------------------------------------------
+
+
+def _airframe(o):
+    m = bpy.data.objects['attitude'].matrix_world.inverted()
+    return [m @ p for p in check._evaluated(o)[0]]
 
 
 def checks():
-    return []
+    """The nacelles' own checks, at the current frame: each strut meets its nacelle's frames and the
+    wing's spar or the fuselage's longeron; each mount's face is in its mount face; nothing of the
+    airframe stands where an engine slides down onto its mount; each exhaust pipe and the gauges
+    and their bracket clear their fairing; and the nose's mount clears its engine's accessory
+    cowling and exhaust, if built."""
+    obj = bpy.data.objects
+    if 'nacelle_left_frames' not in obj:
+        return []  # built as its placeholder
+    bad = []
+    wing, fuselage = obj['wing_spar_chords'], obj['fuselage_lower_longerons']
+    for name, _ in WINGS:
+        frames = obj[f'nacelle_{name}_frames']
+        for o in obj:
+            if o.name.startswith(f'nacelle_{name}_strut_') or o.name == f'nacelle_{name}_brace':
+                target = fuselage if o.name.endswith('_brace') else wing
+                if not check.joined(o, frames):
+                    bad.append(f'{o.name} does not meet its frames')
+                if not check.joined(o, target):
+                    bad.append(f'{o.name} does not meet {target.name}')
+        clear = [obj[f'exhaust_pipe_{name}']] + [o for o in obj if o.name.startswith(f'nacelle_{name}_gauge_bracket')
+                                                 or o.name.startswith(f'nacelle_{name}_oil_')]
+        bad += [f'{a} touches {b}' for a, b in check.clear(clear, [obj[f'nacelle_{name}']], 0.02)]
+    airframe = [o for o in bpy.data.collections['engine airframe'].all_objects if o.type == 'MESH']
+    for name, (x, _, z) in ENGINES.items():
+        front = max(p.y for p in _airframe(obj[f'mount_{name}']))
+        if abs(front - MOUNT_Y[name]) > 0.005:
+            bad.append(f'mount_{name}\'s face is at {front:.3f}, not {MOUNT_Y[name]:.3f}')
+        reach = WASP_R + 0.15
+        for o in airframe:
+            if any(p.y > MOUNT_Y[name] + 0.001 and abs(p.x - x) < reach and p.z > z - reach for p in _airframe(o)):
+                bad.append(f'{o.name} stands in the {name} engine\'s way')
+    nose = [obj[n] for n in ('engine_nose_accessory_cowl', 'engine_nose_exhaust_ring') if n in obj]
+    bad += [f'{a} touches {b}' for a, b in check.clear([obj['mount_nose']], nose, 0.005)]
+    return bad
