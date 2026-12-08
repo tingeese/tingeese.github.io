@@ -43,6 +43,13 @@ CLOSE = {
     'glazing': ((-1.9, -0.9, 2.55), (-0.75, -1.5, 2.40), 35.0),  # the 2nd port window, from forward
     'all': ((-3.0, 0.4, 2.3), (-0.9, -0.6, 2.1), 28.0),  # the cabin's windows at D
     'registration': ((-4.6, -3.2, 2.7), (-0.45, -6.0, 2.4), 35.0),  # NC2021 and the band, from the port side aft
+    # For the review of the whole skin (#31, Task 6):
+    'registration_starboard': ((4.6, -3.2, 2.7), (0.45, -6.0, 2.4), 35.0),  # NC2021 on the starboard side
+    'door': ((3.0, -1.8, 2.3), (0.72, -3.42, 2.1), 35.0),  # the cabin door and the band across it, starboard
+    'corrugation': ((-1.6, 1.25, 2.05), (-0.73, 0.75, 1.95), 45.0),  # the port wall's ridges and a frame's seam
+    'window': ((-1.55, 0.95, 2.5), (-0.74, 0.37, 2.40), 40.0),  # the 4th port window, from forward
+    'fairing': ((-2.2, 4.6, 3.9), (-0.5, 1.8, 3.0), 30.0),  # the wing-root fairing, from in front and above
+    'nose': ((-1.8, 5.6, 3.3), (-0.2, 3.6, 2.4), 30.0),  # the nose deck and the windscreen, from in front
 }
 
 

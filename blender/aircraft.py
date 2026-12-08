@@ -3167,11 +3167,11 @@ def flight_deck_skin(coll, parent, fast, faces, skin):
     ring, _ = inset_ring(FIREWALL_Y, SKIN_GAP / 2)
     sheet_with_holes(bm, clip_below([(p.x, p.z) for p in ring], PANEL_Z), [], FIREWALL_Y)
     me = bpy.data.meshes.new('flight deck skin')
+    fuselage.shade(bm)  # smooth, but for its sharp bends (#31)
     bm.to_mesh(me)
     bm.free()
     corrugated = collection('flight deck corrugated', coll)
     sheet = mesh_object('flight deck skin', me, corrugated, mats['deck_skin'], parent)
-    sheet.data.shade_smooth()
     thick = sheet.modifiers.new('sheet', 'SOLIDIFY')
     thick.thickness = SKIN_THICK
     thick.offset = -1.0  # inwards: the skin's normals face out

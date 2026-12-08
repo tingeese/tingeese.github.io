@@ -52,6 +52,8 @@ DOOR_ARC = 12  # in each of the door's round ends, as its frame has (aircraft.do
 SEAM_PITCH = aircraft.RIVET_PITCH  # the rivets along the seams at the floor's corners and the top of the sides
 SIDE_LINES = ('floor', 'bottom', 'sill', 'head', 'top')  # a side's named points, from the floor's corner up
 ON_LINE = 1e-5  # metres: a point this near a line is on it (bmesh keeps single-precision points)
+DEGENERATE = 1e-4  # metres: edges shorter than this are slivers left by the cuts, and go
+CREASE = math.radians(45)  # faces meeting at more than this shade as a bend: the corrugation's are under 40
 
 
 def _cabin():
@@ -444,7 +446,7 @@ def _clean(bm):
     """Merges the sheets' shared points and faces bm's faces outwards, from the fuselage's middle,
     consistently."""
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=ON_LINE)
-    bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges)
+    bmesh.ops.dissolve_degenerate(bm, dist=DEGENERATE, edges=bm.edges)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     score = 0.0
@@ -455,11 +457,24 @@ def _clean(bm):
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
 
 
+def shade(bm):
+    """Shades bm smooth but for edges where the sheet bends sharply (CREASE), such as the nose
+    deck's fold into the windscreen's surround and a bulkhead's edge, which shade as a bend in the
+    sheet does and do not darken the faces either side."""
+    bm.normal_update()
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0.0) > CREASE:
+            e.smooth = False
+
+
 def _mesh(bm, name):
+    """bm as a mesh, shaded (shade())."""
+    shade(bm)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    me.shade_smooth()
     return me
 
 

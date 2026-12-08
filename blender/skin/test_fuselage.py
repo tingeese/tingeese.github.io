@@ -358,7 +358,30 @@ def test_flight_deck_sheet_rivets_fade_in_with_it():
     assert find(layer.layer_collection, 'flight deck fasteners').exclude
 
 
+def test_sharp_bends_shade_as_bends():
+    """The skin is smooth-shaded but for its sharp bends (fuselage.CREASE), such as the nose deck's
+    fold into the windscreen's surround, which shade as bends; the corrugation stays smooth."""
+    import bmesh
+    me = fuselage.forward_mesh()
+    assert all(p.use_smooth for p in me.polygons)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    sharp = [e for e in bm.edges if not e.smooth]
+    assert sharp, 'the nose deck has bends'
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            bend = e.link_faces[0].normal.angle(e.link_faces[1].normal, 0.0)
+            assert e.smooth == (bend <= fuselage.CREASE), (tuple(e.verts[0].co), bend)
+    bm.free()
+    bpy.data.meshes.remove(me)
+    scene()
+    skin = bpy.data.objects['flight deck skin'].data
+    assert all(p.use_smooth for p in skin.polygons)
+    assert any(e.use_edge_sharp for e in skin.edges), 'the flight deck sheet keeps its bends'
+
+
 run([test_skin_is_corrugated_and_not_too_heavy, test_cabin_windows_are_cut, test_aft_skin_is_there,
      test_cabin_door, test_materials, test_structure_is_inside_the_skin_and_the_skin_inside_its_stand_ins,
      test_seams_are_riveted, test_flight_deck_structure_is_inside_its_corrugated_sheet, test_no_cracks, test_flight_deck_sheet_rivets_fade_in_with_it,
-     test_flight_deck_sheet_is_corrugated_only_under_the_side_windows])
+     test_flight_deck_sheet_is_corrugated_only_under_the_side_windows, test_sharp_bends_shade_as_bends])
