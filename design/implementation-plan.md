@@ -858,6 +858,114 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   deck good enough for this pass. A later detail pass will refine it further against the
   photograph; it is not yet an issue.
 
+## The skin (#31)
+
+Written by Claude for issue #31 (2026-12-08), from a design conversation with Robert; the choices
+are Robert's where marked and Claude's calls otherwise. Status: **approved** (Robert, 2026-12-08).
+
+- **The aim.** At D the aircraft gets its skin: the corrugated aluminium that makes a Trimotor look
+  like a Trimotor. Realism at the cameras comes first, as in #29 and #30. D is the close-up of the
+  forward fuselage's port side; E sees the nose, the wing's leading edge and the gear from the
+  front; F and the takeoff see the whole aircraft from above and behind.
+- **What is in this issue:**
+  - The corrugated skin of the fuselage, the wing and the tail, the control surfaces included,
+    replacing the smooth placeholder skin and the flight deck's placeholder skin (#30).
+  - The cabin windows: cut in the skin, one to each window bay the structure already leaves for
+    them (fuselage_structure()'s gaps, "their frames are #31's"), with their frames and glass.
+  - Real glazing everywhere: the cabin windows, and the flight deck's windscreen, side-window
+    sashes and roof panes, replacing #30's clear placeholder glass.
+  - The livery: **bare aluminium with one blue band** (Robert, 2026-12-08).
+  - The registration, **NC2021, painted large on the aft fuselage** (Robert, 2026-12-08), on both
+    sides, since F and the takeoff see the starboard side too (Claude's call). It is the only
+    lettering on the outside in this issue (Robert, 2026-12-08). No aircraft carrying NC2021 was
+    found (Claude, 2026-12-08).
+  - The cabin door's outside: its skin, hinges and handle, on the starboard side.
+- **Left for later:**
+  - **The brand:** the "Tin Geese" lettering and the nose art wait for a future pass (Robert,
+    2026-12-08); placing the nose art stays #34. The two grey placeholder panels come off the skin
+    so the metal shows; their areas stay as objects that do not render, so D's safe-box report still
+    frames where the brand goes (Claude's call).
+  - The engines, their cowlings and nacelles (#32); the landing gear stays a blockout shape (no issue
+    yet details it); the surroundings and the scene's light (#33).
+  - The cabin's interior (seats, trim, floor covering): seen through the cabin windows at D, the
+    cabin is left bare structure (Robert, 2026-12-08); the glass's reflections and dust keep it
+    from standing out. It may get a pass of its own later.
+- **The corrugation is real geometry** (Robert, 2026-12-08). Set aside: a bump map on the smooth
+  skin, which leaves the silhouettes and grazing highlights smooth, and reads as fake at D and E;
+  render-time displacement (Cycles' adaptive subdivision), which is experimental, heavy on memory and
+  slow on Metal.
+  - **Where and which way** (Claude's call, fitted by eye to photographs of 5-ATs, as #29 was): the
+    ridges run with the airflow. On the fuselage they run nose to tail, over the sides, the belly and
+    the top behind the wing; on the wing, chordwise, over both faces; on the tail surfaces, fore and
+    aft. Where photographs show smooth sheet (expected: the nose deck and the area round the
+    windscreen, the wing's leading edge and the fillets) the skin is smooth, with the corrugation
+    ending in the flattened, riveted ends the real sheet has.
+  - **Its size:** no published source gives it. A starting pitch of about 40 mm and depth of about
+    10 mm, with rounded crests, set against photographs and confirmed in the stills (Claude's call).
+  - **How it is built:** the existing outer shapes are kept. Each skin is resampled densely across
+    the ridges and coarsely along them (they run straight, so the fuselage needs few rings along its
+    length and the wing few stations along its chord), and each vertex is pushed outwards along the
+    surface's normal by the corrugation's profile, which runs from 0 to the full depth. So the skin
+    only grows outwards, and the structure, 12 mm inside the old surface, stays clear. A rough
+    estimate is under a million vertices for the whole aircraft.
+  - **Panels and seams:** the skin is laid as sheets, the way it was built, with lap seams over the
+    heavy frames and spars and rows of rivets along them, as instances in the way of #66's fasteners,
+    in a collection the lines layer leaves out (#71).
+- **Drawn and real.** Freestyle would draw every ridge, so the corrugated skin is in no drawing. The
+  drawing keeps a smooth stand-in for each skin, today's surface pushed outwards to just past the
+  corrugation's crests, so the corrugated skin lies inside it and hides none of its lines as it
+  fades in. This is the same as #30's finished flight deck, a millimetre inside the drawn fuselage.
+  The stand-in also clears the skin's rivet heads.
+  The stand-ins have clear faces, as the drawn parts do now. They fade out and the corrugated skin
+  fades in over the move from C to D's second half, on the skin group's schedule (#28). A and B move
+  out by about a centimetre, which can't be seen. The flight deck's finished skin (#30) is corrugated
+  too, where the photographs show corrugation, and keeps its own schedule over the push in, so C
+  changes from the stills accepted for #30; C is reviewed again. Every skin is a solid sheet (its
+  inner face follows the ridges), so the corrugation shows from inside at C as the real sheet's does
+  (Claude's call).
+- **The corrugated skin is in no line computation, in either lines mode** (Robert, 2026-12-08). Like
+  #71's fasteners, it and its rivets render with the scene but are left out of the view layer that
+  draws the lines, in `single` as in `composite`, so the frames from the move from C to D until the
+  engines land are not slowed down by it. The stand-ins hide the same lines it would, so the drawing
+  is unchanged; `single` stays one pass for everything else.
+- **The metal** (Claude's call): bare aluminium alloy, Alclad, a little brighter and smoother than
+  the structure's duralumin (#65), with the same variety from sheet to sheet: each panel's tone and
+  roughness differ a little, and a faint rolling grain runs along it. Light wear: dull patches,
+  fingerprints round the door and the step, and exhaust and oil staining behind the engines on the
+  wing's underside and the nose. No dents to start with; a few small ones if the stills look too new.
+- **The blue band**: a cheat line with the cabin windows cut through it, on both sides (Robert,
+  2026-12-08), leaving the space below the windows clear for the brand's lettering and nose art.
+  The page's blueprint blue, `#1c3f7d`, in satin paint (Claude's call). At the flight deck it steps
+  up to run through the side windows, above the nose-art area (z 1.66 to 2.20), and aft it runs
+  back along the fuselage to the tail. It is part of the skin's material, a mask in height along the
+  fuselage, so it follows the ridges and has no geometry of its own. Its depth, the step and how it
+  ends at the nose and the tail are settled in the stills (Claude's call).
+- **The registration** (Claude's call on its look): NC2021 in black satin paint, in plain block
+  capitals in Barlow SemiBold from `site/fonts/` (the type is set, no letterforms are drawn by hand),
+  about 0.4 m high, on both sides of the aft fuselage, aft of the wing and clear of the band. It is
+  drawn by `scripts/instrument-faces.mjs`'s pipeline as an image with a mask, and projected onto the
+  corrugated skin from the side, so the paint follows the ridges. Its size and place are settled in
+  the stills.
+- **The cabin windows** (Claude's call): one rectangular window with rounded corners in each window
+  bay, between the sill and head longerons (SILL, HEAD), with a pressed frame riveted round it.
+  The starboard door's bay has the door instead.
+- **The glass** (Claude's call): thin panes with real thickness, very slightly green at the edges,
+  with faint dust and streaks so they read as glass and show the reflections Cycles gives them.
+  From outside at D they reflect more than they show, which also keeps the bare cabin inside from
+  standing out.
+- **How it is built.** A package, `blender/skin/`, as `blender/flight_deck/` is: a shared module
+  holding the corrugation's profile and the helper that corrugates a lofted surface, the stand-ins
+  and the skin's materials, written and reviewed first; then one module per part, which can be built
+  in parallel by separate agents and previewed on their own: `fuselage` (with the flight deck's
+  skin), `wing` (with the tail), `glazing` (the cabin windows, their frames and every pane), and
+  the registration's image in `scripts/instrument-faces.mjs`. `aircraft.py` imports the package and
+  combines them, as it does the flight deck.
+- **Review.** Robert reviews stills of D, E and F, a close-up of the corrugation and a window at D,
+  and frames of the move from C to D, before the PR. The safe-box report passes at every stop, and
+  `--check-split` still passes.
+- **Render time.** Corrugation adds geometry, and the skin's rivets add instances; render times are
+  measured and given in the PR.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
