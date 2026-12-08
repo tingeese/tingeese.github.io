@@ -9,7 +9,7 @@ in the scene: nacelle (the nacelles, their struts and gauges, and all three engi
 tyres), radial (the engines) and propeller (the blades and hubs). They share where everything goes
 (layout.py) and the materials (materials.py). The design is in design/implementation-plan.md, "The
 engines, propellers and landing gear (#32)". Until each part's task details it, its module builds
-the blockout's shapes for it.
+its placeholder (placeholders.py), the blockout's shapes.
 
 Two build groups (plan, "Build groups"). The nacelles, struts, gear, nose bay and mounts are
 airframe, in the skin group ('engine airframe'), built at D and drawn by their own edges until then.
@@ -98,9 +98,17 @@ class Engines:
 
 
 def build(eng, parts=None):
-    """Builds every part in PARTS, in order, or only those in parts. Returns their objects."""
+    """Builds every part in PARTS, in order, or only those in parts, with the others as their
+    placeholders (placeholders.py), so the scene is whole either way. Each placeholder's objects
+    are marked with the part's name in their 'placeholder' property. Returns every object."""
+    from . import placeholders
     out = []
     for name in PARTS:
         if parts is None or name in parts:
             out += importlib.import_module(f'{__name__}.{name}').build(eng)
+        else:
+            made = getattr(placeholders, name)(eng)
+            for o in made:
+                o['placeholder'] = name
+            out += made
     return out

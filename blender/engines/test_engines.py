@@ -1,6 +1,6 @@
 """Tests of the engines package's plumbing in aircraft.py (#32): its collections and build groups,
-the lines layer, the engines' stand-ins, the nose engine's size, the propeller discs' retirement
-and the checks (check.py).
+the lines layer, the engines' stand-ins, the nose engine's size, the propeller discs' retirement,
+the checks (check.py) and building one part with the others as placeholders.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_engines.py
 
@@ -112,4 +112,23 @@ def test_checks():
         bpy.context.view_layer.update()
 
 
-run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_full_size, test_checks])
+def test_one_part_with_the_others_as_placeholders():
+    from engines import PARTS
+    scene()  # the full build: no placeholders
+    assert not [o.name for o in bpy.data.objects if 'placeholder' in o]
+    SCENES.clear()
+    s = aircraft.build_scene(320, 1, need_faces=False, engine_parts=('gear',))
+    obj = bpy.data.objects
+    marked = {o.name: o['placeholder'] for o in obj if 'placeholder' in o}
+    for name in ('wheel_left', 'wheel_right', 'gear_left', 'gear_right'):  # the gear, built by its module
+        assert name in obj and name not in marked, name
+    assert set(marked.values()) == set(PARTS) - {'gear', 'nose'}  # the nose's placeholder makes nothing
+    for name in ('mount_nose', 'nacelle_left', 'engine_nose_cylinders', 'prop_left_blades'):
+        assert name in marked, name
+    # The scene is whole: three engines, each with its propeller and stand-ins.
+    assert set(s.engines) == {'nose', 'left', 'right'}
+    assert all(u.prop and u.standins for u in s.engines.values())
+
+
+run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_full_size, test_checks,
+     test_one_part_with_the_others_as_placeholders])

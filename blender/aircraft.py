@@ -3789,6 +3789,13 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         'contact': ('the painted address', [obj['message']]),
     }
     subject_pts = {k: (label, points(objs)) for k, (label, objs) in subjects.items()}
+    # The circles the propellers sweep, whichever way the blades point at the stop's frame.
+    for unit in engines.values():
+        if unit.prop is None:
+            continue
+        m = unit.prop.matrix_world
+        subject_pts['engines'][1].extend(m @ Vector((PROP_R * math.cos(i * math.pi / 16), 0, PROP_R * math.sin(i * math.pi / 16)))
+                                         for i in range(32))
 
     # Timeline: a still at each stop, the moves between.
     frame = 1

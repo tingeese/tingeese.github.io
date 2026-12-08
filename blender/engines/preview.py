@@ -4,9 +4,9 @@
 
 (Put --python-exit-code 1 before --python for a Python error to exit non-zero too.)
 
-The scene is built as the aircraft script builds it (aircraft.build_scene()), with the named part
-and the others as their placeholders, the blockout's shapes; until a part's task details it, every
-part's module builds its placeholder, so the whole package is built whatever the part. It is set to
+The scene is built as the aircraft script builds it (aircraft.build_scene()), with only the named
+part (or every part, with all) and the others as their placeholders, the blockout's shapes
+(placeholders.py), which is also what a part's module builds until its task details it. It is set to
 stop E (the engines landed and turning), or D for the airframe's parts (the nacelles, the nose's bay
 and the gear, built at D with the skin), and renders OUT/<part>-<stop>.png from the stop's camera
 and OUT/<part>-close.png from the part's close-up (CLOSE). It builds without the instrument faces,
@@ -77,7 +77,8 @@ def render(sc, cam, path):
 
 def main():
     a = args()
-    scene = aircraft.build_scene(a.width, a.samples, need_faces=False)
+    scene = aircraft.build_scene(a.width, a.samples, need_faces=False,
+                                 engine_parts=None if a.part == 'all' else [a.part])
     sc = scene.sc
     aircraft.go_to(sc, scene.stop_frame[STOPS[a.stop]])
 
