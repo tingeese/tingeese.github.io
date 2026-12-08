@@ -22,12 +22,14 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
   hung from it on two straps.
 - the struts: streamlined steel tubes, two from each frame up to fittings under the wing's spars,
   the firewall's to the front spar and the rear frame's to the second, on the rib stations either
-  side of the nacelle (an A from ahead, nearly upright from the side, as on N9637), and a brace from the firewall's frame inboard and down to the fuselage's lower longeron at the frame
-  there. The main gear (#32's gear module) hangs from the fittings under the frames (joints()).
+  side of the nacelle (an A from ahead, nearly upright from the side, as on N9637), and a brace
+  from the firewall's frame inboard and down to the fuselage's lower longeron at the fuselage's
+  frame nearest it. The main gear (#32's gear module) hangs from the fittings under the frames (joints()).
 - the gauges: each wing engine's oil pressure and oil temperature, side by side on a bracket on
-  its front inboard strut, facing the pilots, who read them through the windscreen
-  (flight_deck/instruments.json, "where": "nacelle"; Claude's call from the period's descriptions:
-  the panel carries the tachometers). Built as the panel's instruments are (flight_deck.instruments)
+  its front inboard strut, each engine's facing the nearer seated pilot's eye (pilot_eye()), who
+  reads them through the side window (flight_deck/instruments.json, "where": "nacelle", drawn as
+  the panel's oil gauges are, ruling R11; which gauges is Claude's call from the period's
+  descriptions: the panel carries the tachometers). Built as the panel's instruments are (flight_deck.instruments)
   in a case of their own, with their faces from the faces script's folder (renders/faces, or
   PANEL_FACES) where they are drawn, and plain where they are not.
 
@@ -80,8 +82,11 @@ BRACE_AT = math.radians(130)
 FITTING = (0.12, 0.10, 0.006)  # across, along, thick
 
 # The gauges: on the front inboard strut, GAUGE_T of the way up from its foot, standing GAUGE_OFF
-# off it towards the flight deck's eye, side by side GAUGE_GAP apart; each case CASE_DEPTH deep.
-GAUGE_T = 0.12
+# off it towards the nearer pilot's eye, side by side GAUGE_GAP apart; each case CASE_DEPTH deep.
+GAUGE_T = 0.40
+# A seated pilot's eye: EYE_AFT ahead of the seat's back and EYE_UP above its cushion (EYE_C, camera
+# C's eye just behind the seats, is "about where a seated pilot's head is", 0.67 m over the cushion).
+EYE_AFT, EYE_UP = 0.10, 0.72
 GAUGE_OFF = 0.11
 GAUGE_GAP = 0.012
 CASE_DEPTH = 0.055
@@ -306,13 +311,13 @@ def struts(eng, name):
     out.append(eng.add(plates(f'nacelle_{name}_wing_fittings', polys, FITTING[2], eng.airframe, eng.mats['strut'],
                               eng.parent), 'airframe', drawn=True))
     # The brace: from the firewall's frame, low on its inboard side, to the fuselage's lower
-    # longeron at the frame nearest the firewall, at the longeron's centre.
+    # longeron's centre at the fuselage's frame nearest the firewall (a little aft or ahead of it).
     yf = MOUNT_Y[name] - FIREWALL_BACK
     frame_y = min(aircraft.frame_ys(), key=lambda v: abs(v - yf))
     ring, at = aircraft.inset_ring(frame_y, aircraft.frame_gap(frame_y) + 0.004 + aircraft.LOWER_LONGERON / 2)
     longeron = ring[at['floor port' if s < 0 else 'floor starboard']]
     foot = on_frame(name, FIREWALL_BACK, BRACE_AT)
-    out.append(strut(eng, f'nacelle_{name}_brace', foot, Vector((longeron.x, foot.y, longeron.z)), BRACE))
+    out.append(strut(eng, f'nacelle_{name}_brace', foot, longeron, BRACE))
     # The gear's fittings: a lug under each frame, through the sheet.
     lugs = []
     for key, j in joints()[name].items():
@@ -418,17 +423,53 @@ def gauge(eng, inst, frame, folder, faces):
     return eng.add(o, 'airframe', drawn=True), missing
 
 
+def pilot_eye(name):
+    """The eye of the pilot nearer wing engine name, seated: over the port seat for the left engine,
+    the starboard for the right (flight_deck.layout.SEAT), EYE_AFT ahead of its back, EYE_UP over
+    its cushion."""
+    from flight_deck.layout import SEAT
+    x, _, back, cushion, _ = SEAT[0 if name == 'left' else 1]
+    return Vector((x, back + EYE_AFT, cushion + EYE_UP))
+
+
+def sight(eye, target, skip=()):
+    """The name of the first thing the scene shows between eye and target (level airframe
+    coordinates), or None: glass, the drawing's clear stand-ins, what does not render and the
+    objects named in skip see through."""
+    sc = bpy.context.scene
+    deps = bpy.context.evaluated_depsgraph_get()
+    m = bpy.data.objects['attitude'].matrix_world
+    a, b = m @ eye, m @ target
+    d = (b - a).normalized()
+    left, start = (b - a).length, a
+    while left > 1e-4:
+        hit, loc, _, idx, ob, _ = sc.ray_cast(deps, start, d, distance=left)
+        if not hit:
+            return None
+        o = ob.original
+        mat = None
+        if 0 <= idx < len(ob.data.polygons) and ob.material_slots:
+            slot = ob.material_slots[min(ob.data.polygons[idx].material_index, len(ob.material_slots) - 1)]
+            # Each build group fades its own copy of a material, named '<name> (<group>)'.
+            mat = slot.material.name.split(' (')[0] if slot.material else None
+        if not (o.name in skip or o.hide_render or mat in ('glass', 'skin glass', 'drawn')):
+            return o.name
+        step = (loc - start).length + 1e-4
+        left -= step
+        start = start + d * step
+    return None
+
+
 def gauges(eng, name, foot, head):
     """name's gauges, side by side on a bracket clamped to its front inboard strut (foot to head),
-    facing the flight deck's eye (flight_deck.layout.EYE_C)."""
-    from flight_deck.layout import EYE_C
+    facing the nearer seated pilot's eye (pilot_eye())."""
     listed = [i for i in gauge_list() if i['id'].startswith(f'nacelle_{name}_')]
     if not listed:
         return []
     from flight_deck.instruments import manifest
     folder = faces_folder()
     faces = manifest(folder)
-    eye = Vector(EYE_C)
+    eye = pilot_eye(name)
     on = foot.lerp(head, GAUGE_T)
     centre = on + (eye - on).normalized() * GAUGE_OFF
     normal = (eye - centre).normalized()
@@ -441,6 +482,7 @@ def gauges(eng, name, foot, head):
     for k, inst in enumerate(listed):
         c = centre + right * (k - (len(listed) - 1) / 2) * pitch
         o, missing = gauge(eng, inst, Facing(c, right, up, normal), folder, faces)
+        o['dial'] = tuple(c + normal * 0.0012)  # just over the dial's centre, under the glass
         out.append(o)
         if missing:
             print(f'nacelle gauge {inst["id"]}: no {", ".join(missing)} in {folder}')
@@ -496,8 +538,8 @@ def checks():
     """The nacelles' own checks, at the current frame: each strut meets its nacelle's frames and the
     wing's spar or the fuselage's longeron; each mount's face is in its mount face; nothing of the
     airframe stands where an engine slides down onto its mount; each exhaust pipe and the gauges
-    and their bracket clear their fairing; and the nose's mount clears its engine's accessory
-    cowling and exhaust, if built."""
+    and their bracket clear their fairing; the nearer seated pilot sees each gauge's dial; and the
+    nose's mount clears its engine's accessory cowling and exhaust, if built."""
     obj = bpy.data.objects
     if 'nacelle_left_frames' not in obj:
         return []  # built as its placeholder
@@ -512,9 +554,13 @@ def checks():
                     bad.append(f'{o.name} does not meet its frames')
                 if not check.joined(o, target):
                     bad.append(f'{o.name} does not meet {target.name}')
-        clear = [obj[f'exhaust_pipe_{name}']] + [o for o in obj if o.name.startswith(f'nacelle_{name}_gauge_bracket')
-                                                 or o.name.startswith(f'nacelle_{name}_oil_')]
+        ids = [i['id'] for i in gauge_list() if i['id'].startswith(f'nacelle_{name}_')]
+        clear = [obj[f'exhaust_pipe_{name}'], obj[f'nacelle_{name}_gauge_bracket']] + [obj[i] for i in ids]
         bad += [f'{a} touches {b}' for a, b in check.clear(clear, [obj[f'nacelle_{name}']], 0.02)]
+        for i in ids:
+            hit = sight(pilot_eye(name), Vector(obj[i]['dial']), skip=(i,))  # its own needle and glass aside
+            if hit:
+                bad.append(f'{hit} hides {i} from its pilot')
     airframe = [o for o in bpy.data.collections['engine airframe'].all_objects if o.type == 'MESH']
     for name, (x, _, z) in ENGINES.items():
         front = max(p.y for p in _airframe(obj[f'mount_{name}']))

@@ -1,9 +1,10 @@
 """Tests of the nacelles, their struts and gauges, and the engine mounts (#32,
 blender/engines/nacelle.py): the struts end on the wing's spars, the fuselage's lower longerons and
 the nacelles' frames; each mount waits at its engine's mount face, and the engine seats on it; the
-gauges face the flight deck; no strut crosses a luggage bay's door; the exhaust pipes take on the
-engines' outlets; nothing of the airframe stands in an engine's way as it slides down; and the
-gear's joints are on the nacelles' undersides.
+gauges face the nearer seated pilot, who sees them; no strut crosses a luggage bay's door; the
+exhaust pipes take on the engines' outlets; nothing of the airframe stands in an engine's way as it
+slides down, and the engines slide past the wing's leading edge; and the gear's joints are on the
+nacelles' undersides.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_nacelle.py
 
@@ -20,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
+import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
@@ -30,6 +32,7 @@ from flight_deck.layout import EYE_C  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 SCENE = []
+SLIDE_MARGIN = 0.02  # metres an engine's back clears the wing's leading edge by, at least
 SIDES = ('left', 'right')
 
 
@@ -99,28 +102,47 @@ def gauges():
         return [i for i in json.load(fh)['instruments'] if i['where'] == 'nacelle']
 
 
+def dial(o):
+    """o's dial: its centre, its normal and its diameter, from the faces in its face material, in
+    the level airframe's frame."""
+    m = bpy.data.objects['attitude'].matrix_world.inverted() @ o.matrix_world
+    normal, centre, area = Vector(), Vector(), 0.0
+    for f in o.data.polygons:
+        if o.material_slots[f.material_index].material.name.endswith(' face'):
+            normal += (m.to_3x3() @ f.normal) * f.area
+            centre += (m @ f.center) * f.area
+            area += f.area
+    assert area > 0, f'{o.name} has no dial'
+    return centre / area, normal.normalized(), 2 * math.sqrt(area / math.pi)
+
+
 def test_gauges_face_windscreen():
     scene()
     listed = gauges()
     assert {i['id'] for i in listed} >= {f'nacelle_{side}_oil_press' for side in SIDES}
-    eye = Vector(EYE_C)
-    to_airframe = bpy.data.objects['attitude'].matrix_world.inverted()
     for inst in listed:
         o = bpy.data.objects[inst['id']]
         assert o.name in bpy.data.collections['engine airframe'].all_objects, o.name
-        m = to_airframe @ o.matrix_world
-        normal, centre, area = Vector(), Vector(), 0.0
-        for f in o.data.polygons:
-            if o.material_slots[f.material_index].material.name.endswith(' face'):  # the dial
-                normal += (m.to_3x3() @ f.normal) * f.area
-                centre += (m @ f.center) * f.area
-                area += f.area
-        assert area > 0, f'{o.name} has no dial'
-        centre /= area
-        diameter = 2 * math.sqrt(area / math.pi) / 0.92  # the dial is 0.92 of the bezel
-        assert abs(diameter - inst['d']) < 0.01, (o.name, diameter)
-        angle = math.degrees(normal.angle(eye - centre))
-        assert angle <= 30, (o.name, angle)
+        side = 'left' if '_left_' in inst['id'] else 'right'
+        centre, normal, diameter = dial(o)
+        assert abs(diameter / 0.92 - inst['d']) < 0.01, (o.name, diameter)  # the dial is 0.92 of the bezel
+        for eye, limit in ((nacelle.pilot_eye(side), 15), (Vector(EYE_C), 30)):
+            angle = math.degrees(normal.angle(eye - centre))
+            assert angle <= limit, (o.name, tuple(eye), angle)
+
+
+def test_pilots_see_gauges():
+    """Each seated pilot sees the dials of the nearer engine's gauges: nothing the scene shows
+    (glass and the drawing's clear stand-ins aside) lies between the eye and a dial's centre. And
+    the test can fail: camera C's eye, behind the side windows, does not see them."""
+    scene()
+    for inst in gauges():
+        o = bpy.data.objects[inst['id']]
+        side = 'left' if '_left_' in inst['id'] else 'right'
+        centre, normal, _ = dial(o)
+        hit = nacelle.sight(nacelle.pilot_eye(side), centre + normal * 0.0004, skip=(o.name,))  # its needle aside
+        assert hit is None, (o.name, hit)
+        assert nacelle.sight(Vector(EYE_C), centre + normal * 0.0004, skip=(o.name,)) is not None, o.name
 
 
 def test_luggage_bay_clear():
@@ -178,6 +200,33 @@ def test_engine_path_clear():
             assert not hit, (name, o.name, hit[0])
 
 
+def test_slide_clears_wing():
+    """At E, every part of each engine (and its propeller) is ahead of the wing's leading edge over
+    the span it covers, by SLIDE_MARGIN: it slides straight down onto its mount past the wing."""
+    s = scene()
+    aircraft.go_to(s.sc, s.stop_frame['engines'])
+    try:
+        to_airframe = bpy.data.objects['attitude'].matrix_world.inverted()
+        for name, unit in s.engines.items():
+            pts = []
+            for o in unit.parts:
+                if o.type != 'MESH':
+                    continue
+                m = to_airframe @ o.matrix_world
+                n = len(o.data.vertices)
+                co = np.empty(3 * n)
+                o.data.vertices.foreach_get('co', co)
+                co = co.reshape(n, 3) @ np.array(m.to_3x3()).T + np.array(m.translation)
+                pts.append(co)
+            pts = np.concatenate(pts)
+            x0, x1 = pts[:, 0].min(), pts[:, 0].max()
+            le = max(aircraft.wing_at(x)[0] for x in np.linspace(x0, x1, 41))
+            aft = pts[:, 1].min()
+            assert aft >= le + SLIDE_MARGIN, (name, round(float(aft), 4), round(le, 4))
+    finally:
+        aircraft.go_to(s.sc, s.stop_frame['skin'])
+
+
 def test_gear_joints():
     scene()
     joints = nacelle.joints()
@@ -206,5 +255,6 @@ def test_checks():
         aircraft.go_to(s.sc, s.stop_frame['skin'])
 
 
-run([test_struts_joined, test_mounts_wait, test_gauges_face_windscreen, test_luggage_bay_clear,
-     test_exhaust_pipes_take_on_outlets, test_engine_path_clear, test_gear_joints, test_checks])
+run([test_struts_joined, test_mounts_wait, test_gauges_face_windscreen, test_pilots_see_gauges,
+     test_luggage_bay_clear, test_exhaust_pipes_take_on_outlets, test_engine_path_clear, test_slide_clears_wing,
+     test_gear_joints, test_checks])
