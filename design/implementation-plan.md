@@ -1218,6 +1218,110 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   and 0.3 overexposed the open concrete in stills. The camera's inside at E is the open air but
   for the hangar's shell.
 
+## The engines, propellers and landing gear (#32)
+
+Written by Claude for issue #32 (2026-12-08), from a design conversation with Robert; the choices
+are Robert's where marked and Claude's calls otherwise. Status: **approved** (Robert, 2026-12-08).
+
+- **The aim.** At E the camera faces the three engines from in front; D to E, E, and the loops at
+  E and F show them running. E is the engines' close-up, as C is the flight deck's and D the skin's,
+  so it sets how detailed they must be. Realism at the cameras comes first, as in #29 to #31.
+- **What is in this issue:**
+  - The three engines, nine-cylinder Pratt & Whitney Wasp radials, as on the 5-AT-B, with their
+    mounts, exhaust collectors and pipes.
+  - **A bare nose engine and ring-cowled wing engines** (Robert, 2026-12-08), as on San Diego's
+    5-AT, N9637: the nose engine's cylinders, fins, rocker boxes and pushrods in the open; each wing
+    engine inside a narrow ring cowl (a Townend ring) round its cylinder heads.
+  - The two-blade metal propellers and their hubs.
+  - The wing engines' nacelles and the struts that hang them from the wing and brace them to the
+    fuselage, with the engine gauges the Trimotor carries on its nacelle struts, read through the
+    windscreen (#30 left them here).
+  - **The main landing gear** (Robert, 2026-12-08): on the Trimotor the gear and the wing engines'
+    mounting are one structure (the gear's legs and shock struts run up into the nacelles and their
+    struts), and E sees it face-on, so it is built here with them, replacing the blockout legs and
+    wheels. The tailwheel stays a blockout shape; it is seen only at a distance.
+  - **The nose as an open engine bay** (Robert, 2026-12-08). #31 left the nose deck's faceting
+    here; its builder had no good reference for the nose, and much of that sheet would not exist,
+    since that is where the engine sits. Forward of the firewall the nose is an open bay until the
+    engine drops into it: the firewall, the engine mount on it and what the real bay carries, seen
+    at D. The nose deck is cut back to where the real one ends, and its sheet is rebuilt smooth
+    over what is left. The sheet that closes round the back of the engine (its accessory cowling)
+    comes with the engine at E.
+- **Left for later:** the surroundings and the scene's light (#33); the brand on the nose (#34),
+  which still meets the nose's exhaust staining as #31 left it, moved if the exhaust moves.
+- **How it is built.** A package, `blender/engines/`, as `blender/flight_deck/` and `blender/skin/`
+  are: a shared module holding where everything goes (the thrust lines, the nacelles, the gear's
+  joints) and the materials, written and reviewed first; then one module per part, which can be
+  built in parallel and previewed on their own: `radial` (the Wasp, bare or in its ring cowl),
+  `propeller` (the blades and hub), `nacelle` (the nacelles, their struts and gauges), `gear` (the
+  legs, shock struts, axles, wheels, tyres and brakes) and `nose` (the open bay: the firewall, the nose
+  engine's mount, and the nose deck cut back); with `preview.py` and tests, one file per module, as `blender/skin/` has. The
+  gauges' faces are drawn by `scripts/instrument-faces.mjs`, as the panel's are. Shapes are fitted
+  by eye to photographs of 5-ATs (Claude's call): N9637 for the engines' fit and the gear, NC9645
+  and the Smithsonian's 5-AT-B for the bare Wasp, used for reference only and not kept in the
+  repository.
+- **Build groups** (Claude's call). The nacelles, their struts and gauges, the gear, the nose's bay
+  and the three engine mounts are airframe: they are built at D, with the skin and the gear, as the
+  gear is today (Robert, 2026-12-07), so each mount waits in place, as on the real aircraft before
+  its engine is hung. Each engine, with its ring cowl or accessory cowling, exhausts and propeller,
+  is the engines group: it slides down at E onto its mount, as now.
+  This moves the nacelles from the engines group (#28) to the skin group, since the gear hangs
+  from them.
+- **Drawn and real.** A bare radial drawn by Freestyle would draw every fin. So, as the skin does
+  (#31), the engines are in no line computation, and each is drawn by a stand-in in its place from
+  A: its cylinders as plain cylinders, its crankcase, ring cowl and exhaust ring as plain shapes, its
+  propeller's blades at rest, with clear faces (Claude's call). The stand-ins fade out as the
+  engines land, as the drawn outlines do now. The nacelles, struts and gear are simple enough to be
+  drawn by their own edges, and fade on the skin's schedule; their fasteners are left out of the
+  lines layer, as #71's are.
+- **The spinning propellers: real motion blur** (Robert, 2026-12-08, after a test loop at E). The
+  painted discs (#26, #61) are retired. The real blades turn, and Cycles blurs them over a shutter,
+  as a film camera does; nothing else blurs, so the moves, the cut after B and the stills stay sharp.
+  - **The regression illusion.** At rest the blades turn 172.5° a frame, 690 rpm at 24 frames a
+    second, a ground idle. A two-blade propeller looks the same every half turn, so each frame
+    reads as the blades having moved back 7.5°: they seem to creep backwards half a turn a second.
+    A 24-frame loop turns them 23 half-turns, so it repeats without a jump. All three engines turn
+    alike, as the discs did (Robert, 2026-12-06, in the review of #61), each from its own angle.
+  - **The shutter: 0.20 of a frame** (Robert, 2026-12-08), about 34° of smear at idle: a third
+    longer than the test's short shutter (0.15), which Robert preferred, towards its long one (0.5),
+    which a viewer with less aviation experience preferred. At 0.15 the blades read as blurred
+    blades and the creep is plain; at 0.5 they spread so thin that a fixed glint is most of what
+    shows.
+  - **The spin-up.** Where the discs faded in today, the blades start from rest after the engines
+    land and speed up to idle; as they pass through the speeds where the frame rate catches them
+    they strobe, as on film. From then on they turn at idle speed through E, the move to F, F, the
+    takeoff and the return (Claude's call: the same apparent speed everywhere, so no move jumps).
+  - **How** (from the test): motion blur is on in the scene and off on every object but the
+    blades and hubs; each frame's turn is keyed at the frame and at half the shutter either side,
+    with linear interpolation, so the blur follows the turn exactly; and a part that appears on a
+    frame is shown from half a frame before it, since Cycles drops the blur of an object hidden
+    when the shutter opens.
+- **The nose engine is full size** (Robert, 2026-12-08). The Wasp is about 1.31 m across; at the
+  blockout's centre height its top cylinders stand about 0.2 m above the lowered nose deck, in
+  front of the windscreen, as on N9637. This replaces the blockout's trimmed nose engine
+  (`NOSE_ENGINE_Z`, `NOSE_ENGINE_R`, #30). The cylinder heads show through the windscreen at C, so
+  C changes from the view accepted for #30 and is reviewed again.
+- **Where things sit** (Claude's call). The gear's wheels, their size and the wing engines'
+  thrust lines are fitted to the photographs; today's are blockout guesses (`WHEEL_R`, `ENGINE_X`,
+  the wheels at y 0). If the fit moves the wheels, the attitude on the tailwheel (`PITCH`, also a
+  guess) follows, and so does everything that hangs on it, in this PR: every camera's framing and
+  the safe-box report, A's and B's extents and the dimension lines in `site/index.html`, the
+  takeoff, and the wing's luggage bays and #31's exhaust staining where a nacelle moves.
+- **The nose deck** (Claude's call), cut back, stays part of the flight deck's finished skin (#30)
+  and keeps its schedule, built at C; the bay forward of it is airframe, at D.
+- **Moves played backwards** (Claude's call). Going back from F to E plays the move from E to F in
+  reverse, so for its second the blades creep forwards; going back from E to D runs the spin-up
+  as a spin-down. Both are accepted, as the discs' were, rather than rendering each move again in
+  reverse.
+- **The loops** (#61) keep their shake, now of the real engines, and the still at E is the loop's
+  first frame, which the Pause button and reduced motion show. The manifest is unchanged.
+- **Review.** Robert reviews stills of D, E and F; close-ups of the nose engine, a wing engine in
+  its ring cowl, the gear and a nacelle strut's gauges; frames of the move from D to E; and the
+  loops at E and F played in the page, before the PR. The safe-box report passes at every stop, and
+  `--check-split` still passes.
+- **Render time.** The test loop's frames took about 13 s each at 960 px with the blockout engines;
+  the real engines and the blur are measured and given in the PR.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
@@ -1279,7 +1383,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #29 | Airframe from the drawings: fuselage frames, truss, wing and tail structure | Claude | #28 |
 | #30 | Flight deck: controls and instruments for C | Claude | #29 |
 | #31 | Corrugated skin, glazing, invented registration and livery, "Tin Geese" lettering | Claude | #18, #29 |
-| #32 | Engines and propellers: slide into place, spin up, blurred-propeller still; with them, the nose deck's faceted smooth sheet (Robert, 2026-12-08) | Claude | #29 |
+| #32 | Engines and propellers: slide into place, spin up, motion-blurred propellers in the loops at E and F; with them, the nose as an open engine bay in place of the nose deck's faceted sheet, and the main landing gear (Robert, 2026-12-08) | Claude | #29 |
 | #61 | Engine-running loops at E and F, with a pause control; reduced motion shows stills | Claude, Robert reviews | #23, #24, #27 |
 | #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
 | #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |
