@@ -140,6 +140,8 @@ def cowl():
                                                                     n.math('MULTIPLY', dull, 0.035))))
     n.put(bsdf.inputs['Metallic'], 1.0)
     n.put(bsdf.inputs['Anisotropic'], n.math('MULTIPLY', n.math('SUBTRACT', 1.0, dull), 0.3))
+    # The grain round the thrust line (each cowl's object's y axis), as the rings were spun.
+    n.put(bsdf.inputs['Tangent'], n.new('ShaderNodeTangent', direction_type='RADIAL', axis='Y').outputs[0])
     return m
 
 

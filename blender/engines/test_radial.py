@@ -20,7 +20,7 @@ from mathutils import Matrix  # noqa: E402
 
 import aircraft  # noqa: E402
 from engines import radial  # noqa: E402
-from engines.layout import FIREWALL_Y, WASP_R  # noqa: E402
+from engines.layout import FIREWALL_Y, MOUNT_Y, WASP_R  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 SCENE = []
@@ -105,6 +105,21 @@ def test_cowls():
     assert abs(back - FIREWALL_Y) <= 0.01, back
 
 
+def test_wing_outlets_end_at_the_mount_face():
+    # The engines slide down from above, so nothing of a wing engine's exhaust reaches aft of its
+    # mount face, where the nacelle's pipe (Task 5) takes it on from radial.outlet_end().
+    scene()
+    for name in ('left', 'right'):
+        o = bpy.data.objects[f'engine_{name}_exhaust_ring']
+        m = to_airframe(o)
+        pts = [m @ v.co for v in o.data.vertices]
+        aft = min(pts, key=lambda p: p.y)
+        assert aft.y >= MOUNT_Y[name] - 1e-3, (name, aft.y)
+        end = radial.outlet_end(name)
+        assert abs(end.y - MOUNT_Y[name]) < 1e-6, end
+        assert min((p - end).length for p in pts if abs(p.y - end.y) < 1e-3) <= radial.OUTLET_R + 1e-3, name
+
+
 def test_standins():
     for name, unit in scene().engines.items():
         drawn = {o.name for o in unit.standins}
@@ -131,4 +146,5 @@ def test_no_lettering():
     assert not images, images
 
 
-run([test_nine_cylinders, test_size, test_cowls, test_standins, test_no_lettering])
+run([test_nine_cylinders, test_size, test_cowls, test_wing_outlets_end_at_the_mount_face, test_standins,
+     test_no_lettering])

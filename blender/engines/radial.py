@@ -65,17 +65,24 @@ EXHAUST_R = (0.53, 0.20, 0.045)  # the collector ring: radius, y, tube radius
 INTAKE_R = 0.023  # the intake pipes' radius
 STUB_R = 0.024  # the exhaust stubs' radius
 OUTLET_R = 0.05  # the collector's outlet pipes' radius
+# Where each wing engine's outlet stub ends, in its engine's frame: under the engine at its mount
+# face, where the nacelle's pipe (Task 5, airframe, built at D) takes it on aft under the nacelle.
+# The engine slides down from above at E, so nothing of it may reach aft of its mount face.
+OUTLET_END = (0.0, 0.0, -0.60)
 
-# The wing engines' ring cowls: their chord, from the leading edge (RING_LE along y) aft, its
-# thickness as a share of the chord, and its inside's clearance over the rocker boxes.
+# The wing engines' ring cowls: their chord, from the leading edge (RING_LE along y) aft, and
+# their thickness as a share of the chord, all of it outwards from the inside: from ahead the ring
+# shows as a band about a sixth of its radius deep, as N9637's do.
 RING_LE = CYL_Y + 0.17
 RING_CHORD = 0.28
-RING_THICK = 0.20
-RING_CLEAR = 0.02
-# Its chord's lean out from the leading edge to the trailing edge, and its camber, outwards: from
-# ahead the ring shows as a band about a fifth of its radius deep, its lip curled in towards the
-# heads, as N9637's do.
-RING_FLARE, RING_CAMBER = 0.12, 0.02
+RING_THICK = 0.36
+# The inside: clear of the rocker boxes by RING_CLEAR where it comes nearest them, over their
+# front (RING_OVER, the y range the rocker boxes and their covers span), and about 4 cm over them
+# at the cylinders' axes (CYL_Y), as it flares out aft by RING_FLARE over the chord; its lip curls
+# in by RING_LIP at the leading edge.
+RING_CLEAR = 0.03
+RING_OVER = (0.30, 0.53)
+RING_FLARE, RING_LIP = 0.03, 0.012
 RING_BRACKETS = (0, 3, 6)  # the cylinders whose rocker boxes carry its brackets
 
 # The nose engine's accessory cowling: from behind the cylinders (y, radius) back to the firewall.
@@ -335,13 +342,24 @@ def collector(name, outlets, mats, coll, parent):
     return p.object(name, mats, coll, parent)
 
 
+def outlet_end(name):
+    """Where the wing engine named's outlet stub ends, at rest, in the level airframe's frame: the
+    nacelle's exhaust pipe (Task 5) starts here, of radius OUTLET_R, running aft."""
+    assert cowled(name), 'the nose engine\'s outlets are its own, out to the sides'
+    x, _, z = ENGINES[name]
+    return Vector((x, MOUNT_Y[name], z)) + Vector(OUTLET_END)
+
+
 def outlets(name):
-    """The collector's outlet pipes: one aft and down under the nacelle from the ring's foot on the
-    wing engines; on the nose engine one each side from low on the ring, out past the nose's
-    sides, ending aft of the firewall, where #31's staining lies along the nose's lower sides."""
+    """The collector's outlet pipes: on the wing engines a short stub down and aft from the ring's
+    foot to the mount face (OUTLET_END), where the nacelle's pipe takes over; on the nose engine
+    one each side from low on the ring, out past the nose's sides, ending aft of the firewall,
+    where #31's staining lies along the nose's lower sides."""
     r, y, _ = EXHAUST_R
     if cowled(name):
-        return [[(0, y, -r), (0, y - 0.12, -0.60), (0, -0.30, -0.63), (0, -1.40, -0.65)]]
+        # Its last few centimetres run straight aft, so its open end lies in the mount face.
+        x, y1, z1 = OUTLET_END
+        return [[(0, y, -r), (0, y - 0.10, z1 + 0.01), (x, y1 + 0.06, z1), OUTLET_END]]
     a = math.radians(125)
     out = []
     for side in (-1, 1):
@@ -352,19 +370,22 @@ def outlets(name):
 
 def ring_section():
     """The ring cowl's section, (radius, y) round from its trailing edge's outside, forward over
-    the outside and back along the inside: a cambered airfoil leaning out aft (RING_FLARE,
-    RING_CAMBER), its inside clear of the rocker boxes by RING_CLEAR."""
+    the outside and back along the inside: a nearly straight inside, flaring a little aft and
+    curled in at the lip, clear of the rocker boxes by RING_CLEAR where it comes nearest them,
+    and an airfoil's thickness outside it."""
     def thick(x):
         return 5 * RING_THICK * RING_CHORD * (0.2969 * math.sqrt(x) - 0.126 * x - 0.3516 * x ** 2 + 0.2843 * x ** 3
                                               - 0.1036 * x ** 4)
 
-    def mean(x):
-        return RING_FLARE * x + RING_CAMBER * 4 * x * (1 - x)
+    def inner(x):  # x from 0 at the leading edge to 1 at the trailing edge
+        return RING_FLARE * x - RING_LIP * (1 - x) ** 6
+
+    def at(y):
+        return (RING_LE - y) / RING_CHORD
+    lift = WASP_R + RING_CLEAR - min(inner(at(y)) for y in RING_OVER)  # inner rises aft: its ends bound it
     xs = [0.5 * (1 - math.cos(math.pi * i / 16)) for i in range(17)]  # 0 at the leading edge
-    inner = [(mean(x) - thick(x) / 2, x) for x in xs]
-    lift = WASP_R + RING_CLEAR - min(r for r, _ in inner)
-    outer = [(lift + mean(x) + thick(x) / 2, RING_LE - x * RING_CHORD) for x in reversed(xs)]
-    inside = [(lift + r, RING_LE - x * RING_CHORD) for r, x in inner[1:-1]]
+    outer = [(lift + inner(x) + thick(x), RING_LE - x * RING_CHORD) for x in reversed(xs)]
+    inside = [(lift + inner(x), RING_LE - x * RING_CHORD) for x in xs[1:-1]]
     return outer + inside
 
 
@@ -535,7 +556,8 @@ def reach(o):
 def checks():
     """The radials' own checks, with the engines at rest: each engine's cylinders reach WASP_R over
     their heads; each ring cowl clears its cylinders; the nose's accessory cowling clears its
-    cylinders and exhaust; and the nose's exhaust pipes clear the fuselage's drawing."""
+    cylinders and exhaust; the nose's exhaust pipes clear the fuselage's drawing; and no exhaust
+    touches a nacelle, a gear leg or a wheel."""
     bad = []
     obj = bpy.data.objects
     for name in ENGINES:
@@ -552,5 +574,7 @@ def checks():
         else:
             hit = check.clear([parts[f'engine_{name}_accessory_cowl']], cyls + [exhaust], 0.005)
             hit += check.clear([exhaust], [obj[n] for n in ('fuselage', 'fuselage forward') if n in obj], 0.005)
+        airframe = [o for o in obj if o.type == 'MESH' and o.name.startswith(('nacelle_', 'gear_', 'wheel_'))]
+        hit += check.clear([exhaust], airframe, 0.005)
         bad += [f'{a} touches {b}' for a, b in hit]
     return bad
