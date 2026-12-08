@@ -28,7 +28,8 @@ way the real one was built, each corrugated with ridges running nose to tail (pl
 The cabin windows' openings are exactly common.cabin_windows()' rectangles, with the corrugation
 running on to their edges (no flattening round them). The heavy frames carry lap seams: a ring of
 rivets on every trough at each, and rows along the floor's corners and the top of the sides, in
-skin.fast.
+skin.fast; the flight deck's sheet's in skin.deck_fast, which go with the flight deck's fasteners
+and fade in with its sheet over the push in.
 """
 
 import bisect
@@ -597,8 +598,8 @@ def build(skin):
     """The fuselage's skin aft of the flight deck's bulkhead, 'skin fuselage', in the outside metal,
     with the cabin windows' openings and the door's cut out; the door's skin, 'skin cabin door', and
     its hinges and handle, 'skin cabin door fittings'; and the seams' rivets, in skin.fast. Forward
-    of the bulkhead the skin is the flight deck's (forward_mesh()), whose rivets are added here too.
-    Returns the objects."""
+    of the bulkhead the skin is the flight deck's (forward_mesh()), whose rivets go in a Fasteners of
+    their own, skin.deck_fast (deck_rivets()), for the flight deck's fasteners. Returns the objects."""
     piece, bm, sides, panels, door = _skin('aft')
     _rivets(skin.fast, piece, sides, panels)
     me = _mesh(bm, 'skin fuselage')
@@ -617,10 +618,20 @@ def build(skin):
     me.materials.append(skin.mats['skin'])
     out.append(skin.add(bpy.data.objects.new('skin cabin door fittings', me)))
 
+    # The flight deck's sheet's rivets go with the flight deck's own fasteners, which
+    # aircraft.build_aircraft() takes from skin.deck_fast, so they are built over the push in on its
+    # schedule, as the sheet is, and not at D with the rest of the skin.
+    skin.deck_fast = deck_rivets()
+    return out
+
+
+def deck_rivets():
+    """The flight deck's sheet's seam rivets (forward_mesh()), as aircraft.Fasteners."""
+    fast = aircraft.Fasteners()
     piece, bm, sides, panels, _ = _skin('forward')
     bm.free()
-    _rivets(skin.fast, piece, sides, panels, aircraft.INSIDE_DRAWN)
-    return out
+    _rivets(fast, piece, sides, panels, aircraft.INSIDE_DRAWN)
+    return fast
 
 
 def forward_mesh():

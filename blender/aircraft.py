@@ -3632,6 +3632,9 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     deck = flight_deck.Deck(groups['systems'], lines['systems'], att, Fasteners(), need_faces)
     flight_deck.build(deck, deck_parts)
     finished = flight_deck_skin(corrugated.deck_coll, att, deck.fast, deck.faces, corrugated) if split else []
+    if split:  # the flight deck's corrugated sheet's rivets (#31), on its schedule, not the skin's
+        for kind, places in getattr(corrugated, 'deck_fast', Fasteners()).kinds.items():
+            deck.fast.kinds[kind] += places
     deck_fasteners(deck.fast, collection('flight deck fasteners', groups['systems']),
                    list(groups['systems'].all_objects) + finished, att)
     # The flight deck is lit through its glazing by the scene's light, which alone leaves it dim

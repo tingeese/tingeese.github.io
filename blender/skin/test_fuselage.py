@@ -131,7 +131,8 @@ def test_seams_are_riveted():
     rivets = bpy.data.objects['skin_rivets']
     inv = s.att.matrix_world.inverted()
     pts = [inv @ (rivets.matrix_world @ v.co) for v in rivets.data.vertices]
-    for y in aircraft.frame_ys():  # a ring at every heavy frame
+    from flight_deck.layout import BULKHEAD_Y
+    for y in [y for y in aircraft.frame_ys() if y < BULKHEAD_Y]:  # a ring at every heavy frame aft
         ring = [p for p in pts if abs(p.y - y) < 0.004]
         assert len(ring) > 20, (y, len(ring))
     # Along the floor's corners, between the frames.
@@ -304,7 +305,54 @@ def test_flight_deck_sheet_is_corrugated_only_under_the_side_windows():
         bpy.data.objects.remove(o)
 
 
+def test_flight_deck_sheet_rivets_fade_in_with_it():
+    """The flight deck's sheet's rivets are the flight deck's fasteners, not the skin's: built over
+    the push in on its schedule, as the sheet is (#30), and left out of the composite lines layer
+    as the flight deck's own fasteners are."""
+    from flight_deck.layout import BULKHEAD_Y
+    s = scene()
+    inv = s.att.matrix_world.inverted()
+    want = [p for p, _, _ in fuselage.deck_rivets().kinds['rivets']]
+    assert len(want) > 100, len(want)
+    assert all(p.y > BULKHEAD_Y for p in want)
+
+    def places(o):
+        return [inv @ (o.matrix_world @ v.co) for v in o.data.vertices]
+    skin_pts = places(bpy.data.objects['skin_rivets'])
+    assert not [p for p in skin_pts if p.y > BULKHEAD_Y], 'none of the skin fasteners is forward'
+    deck = [o for o in bpy.data.collections['flight deck fasteners'].all_objects if o.name.endswith('_rivets')]
+    from mathutils.kdtree import KDTree
+    pts = [(o, p) for o in deck for p in places(o)]
+    kd = KDTree(len(pts))
+    for k, (_, p) in enumerate(pts):
+        kd.insert(p, k)
+    kd.balance()
+    holders = set()
+    for p in want:
+        _, k, d = kd.find(p)
+        assert d < 1e-4, (p, d)
+        holders.add(pts[k][0])
+    sheet = bpy.data.objects['flight deck skin']
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    sheet_built = sheet.material_slots[0].material.node_tree.nodes['built'].outputs[0]
+    for f in (bc['last'] - 2, (bc['first'] + 3 * bc['last']) // 4):
+        s.sc.frame_set(f)
+        assert 0 < sheet_built.default_value and not sheet.hide_render, f
+        for o in holders:
+            assert not o.hide_render, (o.name, f)
+            for slot in o.material_slots:
+                built = slot.material.node_tree.nodes['built'].outputs[0].default_value
+                assert abs(built - sheet_built.default_value) < 1e-6, (o.name, f, built, sheet_built.default_value)
+    layer = s.sc.view_layers['lines']
+
+    def find(lc, name):
+        if lc.name == name:
+            return lc
+        return next((hit for c in lc.children if (hit := find(c, name))), None)
+    assert find(layer.layer_collection, 'flight deck fasteners').exclude
+
+
 run([test_skin_is_corrugated_and_not_too_heavy, test_cabin_windows_are_cut, test_aft_skin_is_there,
      test_cabin_door, test_materials, test_structure_is_inside_the_skin_and_the_skin_inside_its_stand_ins,
-     test_seams_are_riveted, test_flight_deck_structure_is_inside_its_corrugated_sheet, test_no_cracks,
+     test_seams_are_riveted, test_flight_deck_structure_is_inside_its_corrugated_sheet, test_no_cracks, test_flight_deck_sheet_rivets_fade_in_with_it,
      test_flight_deck_sheet_is_corrugated_only_under_the_side_windows])
