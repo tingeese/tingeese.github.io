@@ -93,12 +93,14 @@ def pierces(skin_objs, structure=None):
     # it, but it is no skin to be inside, since its bulkheads face along the fuselage.
     deck = bpy.data.collections.get('flight deck corrugated')
     envelope = skins + [o for o in (deck.objects if deck else ()) if o.type == 'MESH' and o not in skins]
-    thick = max((m.thickness for o in skins for m in o.modifiers if m.type == 'SOLIDIFY'), default=SHEET)
+    # Each skin's own sheet: a pane is thicker than the metal.
+    thick = {o.name: max((m.thickness for m in o.modifiers if m.type == 'SOLIDIFY'), default=SHEET)
+             for o in skins}
     off = [m for o in envelope for m in o.modifiers if m.type == 'SOLIDIFY' and m.show_viewport]
     for m in off:
         m.show_viewport = False
     try:
-        trees = [t for t in (_tree([o]) for o in skins) if t]
+        trees = [(t, thick[o.name]) for o, t in ((o, _tree([o])) for o in skins) if t]
         whole = _tree(envelope)
     finally:
         for m in off:
@@ -115,10 +117,10 @@ def pierces(skin_objs, structure=None):
         worst = None
         for p in pts:
             near = []
-            for tree in trees:
+            for tree, sheet in trees:
                 loc, normal, _, _ = tree.find_nearest(p, REACH)
                 if loc is not None:
-                    near.append(((p - loc).dot(normal) + thick, normal))  # > 0: outside its inner face
+                    near.append(((p - loc).dot(normal) + sheet, normal))  # > 0: outside its inner face
             if not near or min(past for past, _ in near) <= 0:
                 continue
             past, normal = min(near, key=lambda n: n[0])

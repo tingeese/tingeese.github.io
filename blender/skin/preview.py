@@ -39,7 +39,7 @@ from skin import PARTS, check  # noqa: E402
 CLOSE = {
     'fuselage': ((-2.6, 0.6, 2.5), (-0.9, 0.0, 2.0), 30.0),  # the cabin's port wall, from aft of D
     'wing': ((-6.5, 7.0, 3.3), (-6.5, 2.4, 3.2), 40.0),  # the port wing's leading edge, from in front
-    'glazing': ((-2.4, -0.5, 2.2), (-0.95, -1.5, 2.15), 35.0),  # a port cabin window, from outside
+    'glazing': ((-1.9, -0.9, 2.55), (-0.75, -1.5, 2.40), 35.0),  # the 2nd port window, from forward
     'all': ((-3.0, 0.4, 2.3), (-0.9, -0.6, 2.1), 28.0),  # the cabin's windows at D
 }
 
