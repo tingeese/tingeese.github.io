@@ -165,10 +165,6 @@ SYSTEMS_SKIN_CTRL = (-4.36, 4.25, 2.56)
 LOOPS = [('engines', 24), ('complete', 24)]
 SHAKE = 0.015  # metres the aircraft shakes at most in a loop: a blockout guess
 SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
-# The propellers' turn a frame at full speed, until #32's motion blur replaces it: the painted
-# discs are retired (plan, "The spinning propellers"). A two-blade propeller looks the same every
-# half turn, and 24 frames of 45 degrees turn it six half turns, so a loop has no jump.
-SPIN_STEP = math.radians(45)
 
 # --- Drawn and real (issue #28) ---------------------------------------------------------------------
 # A part not yet built is white lines; a built part is rendered material; both are the same model
@@ -544,7 +540,7 @@ def reset(width, samples):
     sc.render.resolution_y = round(width / ASPECT / 2) * 2
     sc.render.resolution_percentage = 100
     sc.render.fps = 24
-    sc.render.use_motion_blur = False  # the blurred propellers at E are #32's
+    sc.render.use_motion_blur = False  # engines/spin.py's flags() turns it on, for the propellers alone
     sc.render.image_settings.file_format = 'PNG'
     sc.view_settings.view_transform = 'Standard'
     world = bpy.data.worlds.new('world')
@@ -3863,38 +3859,30 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     root.location = (0, 0, 0)
 
     # Engines: hidden until D to E, then they slide down onto their mounts and the propellers spin
-    # up after they land. The blades keep turning from then on, through E, the move to F, F, the
-    # takeoff and the return; #32's motion blur replaces these keys.
+    # up after they land (engines/spin.py). The blades keep turning at idle from then on, through
+    # E, the move to F, F, the takeoff and the return, motion blurred. Each engine is shown from
+    # half a frame before the move, so its blades are there for the whole shutter.
+    from engines import spin
     de = fr['skin-engines']
 
-    def spin_up(f):
-        """The propellers' speed at frame f, 0 to 1: they start after the engines are in place."""
-        t = progress('skin-engines', f) if f <= de['last'] else 1.0
-        return smooth((t - 0.55) / 0.45) if f >= de['first'] else 0.0
-
-    for unit in engines.values():
+    for name, unit in engines.items():
         eng, prop = unit.eng, unit.prop
         rest = eng.location.copy()
-        key_visible(unit.parts, 1, False)
-        key_visible(unit.parts, de['first'], True)
-        angle = 0.0
-        turned = {}
+        spin.show(unit.parts, 1, False)
+        spin.show(unit.parts, de['first'], True)
         for f in range(de['first'], route_end + 1):
             t = progress('skin-engines', f) if f <= de['last'] else 1.0
             eng.location = rest + Vector((0, 0, 5.0 * (1 - smooth(t / 0.6))))
             eng.keyframe_insert('location', frame=f)
-            if prop:
-                angle += SPIN_STEP * spin_up(f)
-                turned[f] = angle
-                prop.rotation_euler = (0, angle, 0)
-                prop.keyframe_insert('rotation_euler', frame=f)
-        # In a loop the blades go on from where the stop's still has them, by whole half turns, so
-        # its last frame leads into its first.
-        for lp in loop_ranges if prop else ():
-            start = turned[stop_frame[lp['stop']]]
-            for i in range(lp['last'] - lp['first'] + 1):
-                prop.rotation_euler = (0, start + SPIN_STEP * i, 0)
-                prop.keyframe_insert('rotation_euler', frame=lp['first'] + i)
+        if prop:
+            turned = spin.angles(range(de['first'], route_end + 1), spin.STARTS[name], de['first'], de['last'],
+                                 spin.OFFSETS[name])
+            # In a loop the blades go on from where the stop's still has them, at idle, so its last
+            # frame leads into its first.
+            for lp in loop_ranges:
+                loop = spin.loop_angles(turned[stop_frame[lp['stop']]], lp['last'] - lp['first'] + 1)
+                turned.update({lp['first'] + i: a for i, a in loop.items()})
+            spin.key(unit, turned)
         eng.location = rest + Vector((0, 0, 5.0))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
@@ -4105,6 +4093,9 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         key_visible(finished, start, True)
         key_visible([forward], done, False)
 
+    # Motion blur on the propellers alone, set last, once every object is made (the camera too).
+    spin.flags(sc)
+
     return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,
                            moves=move_ranges, loops=loop_ranges, subjects=subject_pts,
                            finished=finished, engines=engines)
@@ -4173,11 +4164,13 @@ def check_split(out, width=640, samples=16):
     with it split at the flight deck's bulkhead must match, fewer than 0.1% of their pixels
     differing by more than 8/255 in any channel, so the split draws no line. Writes the renders
     to out and returns whether both pass."""
+    from engines import spin
     renders = {}
     for split in (False, True):
         scene = build_scene(width, samples, split=split)
         for stop in ('drawing', 'structure'):
             go_to(scene.sc, scene.stop_frame[stop])
+            spin.flags(scene.sc)  # the propellers' blur, on them alone
             path = os.path.join(out, f'{stop}-{"split" if split else "whole"}.png')
             scene.sc.render.filepath = path
             bpy.ops.render.render(write_still=True)
@@ -4203,6 +4196,7 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
     its two stills, numbered from 001, and play at 24 frames a second, as rendered (#27 reviews
     them in the page). The format is in design/implementation-plan.md, "Frame player and manifest".
     """
+    from engines import spin
     out = os.path.join(a.out, 'frames')
     settings = sc.render.image_settings
     settings.file_format = 'WEBP'
@@ -4217,6 +4211,7 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
     def render(frame, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         go_to(sc, frame)
+        spin.flags(sc)  # the propellers' blur, on them alone, whatever was added since
         sc.render.filepath = path
         bpy.ops.render.render(write_still=True)
         print(f'wrote {path}')
