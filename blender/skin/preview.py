@@ -39,7 +39,7 @@ from skin import PARTS, check  # noqa: E402
 # for the parts' modules to set as they are built.
 CLOSE = {
     'fuselage': ((-2.6, 0.6, 2.5), (-0.9, 0.0, 2.0), 30.0),  # the cabin's port wall, from aft of D
-    'wing': ((-6.5, 7.0, 3.3), (-6.5, 2.4, 3.2), 40.0),  # the port wing's leading edge, from in front
+    'wing': ((-7.0, 4.2, 3.55), (-8.5, 1.6, 3.35), 40.0),  # the port leading edge, from in front and outboard
     'glazing': ((-1.9, -0.9, 2.55), (-0.75, -1.5, 2.40), 35.0),  # the 2nd port window, from forward
     'all': ((-3.0, 0.4, 2.3), (-0.9, -0.6, 2.1), 28.0),  # the cabin's windows at D
     'registration': ((-4.6, -3.2, 2.7), (-0.45, -6.0, 2.4), 35.0),  # NC2021 and the band, from the port side aft

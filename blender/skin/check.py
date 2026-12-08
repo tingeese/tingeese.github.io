@@ -141,8 +141,9 @@ def clearance(skin_objs, structure=None):
 
 
 def covered(skin_objs, standins):
-    """The names of the skin's objects with a vertex (or, for its rivets, a head's top) outside
-    every stand-in, sorted. Empty means the drawing's stand-ins cover the skin, so it hides none
+    """The names of the skin's objects with a vertex of its outer face (without its sheet's
+    thickness, whose inner face lies inside it) or, for its rivets, a head's top outside every
+    stand-in, sorted. Empty means the drawing's stand-ins cover the skin, so it hides none
     of their lines as it fades in.
 
     The stand-ins are surfaces, not all closed, whose faces face out, as the skins' do. A point is
@@ -169,7 +170,17 @@ def covered(skin_objs, standins):
     for o in skin_objs:
         if o.type != 'MESH':
             continue
-        pts, dirs = _heads(o) if _is_fastener(o) else _evaluated(o, normals=True)
+        if _is_fastener(o):
+            pts, dirs = _heads(o)
+        else:  # its outer face: its sheet's inner face lies inside it, facing in
+            sheets = [m for m in o.modifiers if m.type == 'SOLIDIFY' and m.show_viewport]
+            for m in sheets:
+                m.show_viewport = False
+            try:
+                pts, dirs = _evaluated(o, normals=True)
+            finally:
+                for m in sheets:
+                    m.show_viewport = True
         own = trees.get(o.name.removeprefix('skin '))
         order = ([own] if own else []) + [t for t in trees.values() if t is not own]
         if not all(any(inside(p, d, t) for t in order) for p, d in zip(pts, dirs)):
