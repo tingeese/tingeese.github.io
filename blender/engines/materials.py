@@ -1,7 +1,8 @@
 """The engines' materials (#32): the blockout's (aircraft.build_aircraft()'s aluminium, interior,
 tyre and blades, and the stand-ins' clear 'drawn'), which the parts' tasks replace, and the Wasp's
 (radial.py): its cylinders' dark paint, the heads' cast aluminium, the crankcase's grey enamel, the
-polished pushrod tubes, the heat-blued exhaust, the ignition leads and the cowls' Alclad. One
+polished pushrod tubes, the heat-blued exhaust, the ignition leads and the cowls' Alclad, and the propeller's (propeller.py): the polished blades with
+their painted tips and the hub's steel. One
 function per key, so each can be worked on alone; make() builds them once per scene and returns
 them by key. Colours are linear.
 
@@ -145,10 +146,61 @@ def cowl():
     return m
 
 
+TIP_YELLOW = aircraft.srgb((0.96, 0.76, 0.12))  # the blades' painted tips (N9637's, Claude's call)
+TIP_RED = aircraft.srgb((0.62, 0.08, 0.06))
+TIP_PAINT = 0.140  # the yellow's length from the tip, metres
+TIP_BAND = (0.145, 0.170)  # the red band's inner and outer edge from the tip
+
+
+def propeller():
+    """The propeller's blades: polished aluminium, brushed along the blade and a little mottled,
+    with the tips painted yellow and a narrow red band inboard of them, each paint edge crisp. By
+    the blade object's x, so the hub's axis is 0 and the tip PROP_R."""
+    from .layout import PROP_R
+    m = bpy.data.materials.new('propeller blade')
+    m.diffuse_color = (0.7, 0.7, 0.7, 1)
+    m.use_nodes = True
+    n = Nodes(m.node_tree)
+    bsdf = m.node_tree.nodes['Principled BSDF']
+    pos = n.new('ShaderNodeTexCoord').outputs['Object']
+    p = n.new('ShaderNodeSeparateXYZ', ((0, pos),))
+    out = n.math('SUBTRACT', PROP_R, n.math('ABSOLUTE', p.outputs[0]))  # the distance from the tip
+    yellow = n.math('LESS_THAN', out, TIP_PAINT)
+    red = n.math('MULTIPLY', n.math('GREATER_THAN', out, TIP_BAND[0]), n.math('LESS_THAN', out, TIP_BAND[1]))
+    streak = n.noise(n.xyz(n.math('MULTIPLY', p.outputs[0], 1.5), n.math('MULTIPLY', p.outputs[1], 90.0),
+                           n.math('MULTIPLY', p.outputs[2], 90.0)), 1.0, detail=3.0, roughness=0.6)
+    metal = n.scale((0.80, 0.81, 0.82, 1), n.math('ADD', 0.92, n.math('MULTIPLY', streak, 0.16)))
+    colour = n.mix(n.mix(metal, TIP_YELLOW, yellow), TIP_RED, red)
+    paint = n.math('MAXIMUM', yellow, red)
+    n.put(bsdf.inputs['Base Color'], colour)
+    n.put(bsdf.inputs['Metallic'], n.math('SUBTRACT', 1.0, paint))
+    n.put(bsdf.inputs['Roughness'], n.mix(n.math('ADD', 0.20, n.math('MULTIPLY', streak, 0.12)), 0.42, paint))
+    n.put(bsdf.inputs['Anisotropic'], n.math('MULTIPLY', n.math('SUBTRACT', 1.0, paint), 0.25))
+    n.put(bsdf.inputs['Tangent'], n.new('ShaderNodeTangent', direction_type='RADIAL', axis='Y').outputs[0])
+    return m
+
+
+def steel():
+    """The hub's steel: dark, machined, a little oiled."""
+    m = bpy.data.materials.new('propeller steel')
+    m.diffuse_color = (0.3, 0.3, 0.3, 1)
+    m.use_nodes = True
+    n = Nodes(m.node_tree)
+    bsdf = m.node_tree.nodes['Principled BSDF']
+    pos = n.new('ShaderNodeTexCoord').outputs['Object']
+    blot = n.noise(pos, 22.0, detail=4.0, roughness=0.6)
+    n.put(bsdf.inputs['Base Color'], n.scale((0.34, 0.35, 0.36, 1), n.math('ADD', 0.85, n.math('MULTIPLY', blot, 0.3))))
+    n.put(bsdf.inputs['Metallic'], 1.0)
+    n.put(bsdf.inputs['Roughness'], n.math('ADD', 0.32, n.math('MULTIPLY', blot, 0.2)))
+    return m
+
+
 MAKERS = {'metal': metal, 'dark': dark, 'tyre': tyre, 'blade': blade, 'drawn': drawn, 'paint': paint,
-          'head': head, 'case': case, 'polished': polished, 'lead': lead, 'exhaust': exhaust, 'cowl': cowl}
+          'head': head, 'case': case, 'polished': polished, 'lead': lead, 'exhaust': exhaust, 'cowl': cowl,
+          'propeller': propeller, 'steel': steel}
 NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'blade': 'blade', 'drawn': 'drawn',
-         **{key: f[0] for key, f in FINISHES.items()}, 'exhaust': 'engine exhaust', 'cowl': 'engine cowl'}
+         **{key: f[0] for key, f in FINISHES.items()}, 'exhaust': 'engine exhaust', 'cowl': 'engine cowl', 'propeller': 'propeller blade',
+         'steel': 'propeller steel'}
 
 
 def make():

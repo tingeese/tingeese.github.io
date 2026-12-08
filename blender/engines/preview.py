@@ -20,6 +20,8 @@ Options (after the `--`):
     --close NAME    the close-up to render, from CLOSE (default: the part's)
     --out DIR       where to write (default renders/issue-32/preview, git-ignored)
     --width N       render width in pixels; the height follows the 1.44:1 frame (default 640)
+    --sharp         render with the propellers' motion blur off, to judge their shape (the blades are
+                    at the angle E's still has them; the files end -sharp)
     --samples N     Cycles samples per pixel, denoised (default 16)
 """
 
@@ -45,7 +47,8 @@ STOPS = {'d': 'skin', 'e': 'engines'}
 CLOSE = {
     'radial': ((-1.3, 7.2, 2.45), (0.0, 4.45, 1.95), 40.0),  # the bare nose engine, from ahead and to port
     'ring': ((-3.3, 6.6, 2.75), (-4.3, 3.65, 2.3), 40.0),  # the port engine in its ring cowl, from ahead, inboard
-    'propeller': ((-3.0, 8.0, 2.6), (-4.3, 4.05, 2.3), 35.0),  # the port propeller and hub, from ahead
+    'propeller': ((-2.6, 9.6, 2.9), (-4.3, 4.2, 2.3), 35.0),  # the port propeller and hub, from ahead and inboard
+    'hub': ((-3.85, 5.5, 2.6), (-4.3, 4.05, 2.3), 50.0),  # the port propeller's hub and blade roots, close, from ahead
     'nacelle': ((-7.5, 6.5, 1.6), (-4.3, 2.5, 2.3), 30.0),  # the port nacelle, from ahead, outboard and below
     'gear': ((-7.0, 4.5, 1.0), (-4.3, 0.2, 1.0), 30.0),  # the port main gear, from ahead and outboard
     'nose': ((-1.8, 7.5, 3.3), (0.0, 4.0, 2.0), 30.0),  # the nose's bay, from ahead and above
@@ -62,6 +65,7 @@ def args():
     p.add_argument('--close', choices=tuple(CLOSE))
     p.add_argument('--out', default=os.path.join(HERE, '..', '..', 'renders', 'issue-32', 'preview'))
     p.add_argument('--width', type=int, default=640)
+    p.add_argument('--sharp', action='store_true')
     p.add_argument('--samples', type=int, default=16)
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
@@ -90,8 +94,11 @@ def main():
         print(f'checks: {", ".join(bad) if bad else "ok"}')
         failed = bool(bad)
 
+    if a.sharp:
+        sc.render.use_motion_blur = False
+    tag = '-sharp' if a.sharp else ''
     os.makedirs(a.out, exist_ok=True)
-    render(sc, scene.cam, os.path.join(a.out, f'{a.part}-{a.stop}.png'))
+    render(sc, scene.cam, os.path.join(a.out, f'{a.part}-{a.stop}{tag}.png'))
     eye, target, lens = CLOSE[a.close or a.part]
     m = scene.att.matrix_world
     data = bpy.data.cameras.new('close')
@@ -104,7 +111,7 @@ def main():
     close.rotation_mode = 'QUATERNION'
     close.location = m @ Vector(eye)
     close.rotation_quaternion = aircraft.look(m @ Vector(eye), m @ Vector(target))
-    render(sc, close, os.path.join(a.out, f'{a.close or a.part}-close.png'))
+    render(sc, close, os.path.join(a.out, f'{a.close or a.part}-close{tag}.png'))
     sys.exit(1 if failed else 0)
 
 
