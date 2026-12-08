@@ -853,6 +853,10 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
 - **Review.** Robert reviews stills of C, of the push in from B, and of the move to D, with
   close-ups of the panel and a sheet of the faces, before the PR. The safe-box report passes at
   every stop.
+- **Accepted for this pass** (Robert, 2026-12-08). After two rounds of stills (the second after
+  his corrections to the canopy, windows, cheeks, pull ring and pen), Robert called the flight
+  deck good enough for this pass. A later detail pass will refine it further against the
+  photograph; it is not yet an issue.
 
 ## Milestones and issues
 
