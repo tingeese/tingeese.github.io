@@ -173,10 +173,10 @@ def test_skins_are_in_the_airframes_frame():
 
 
 def test_the_metal():
-    """The skin's colour and roughness are the brief's: Alclad, metallic, roughness between the
-    sheets' 0.22 and 0.32 before wear."""
+    """The skin's colour and roughness: Alclad, metallic, and a subtle roughness from sheet to
+    sheet before wear, so the aircraft reads as one bare metal at F (Robert, 2026-12-08)."""
     assert materials.ALCLAD == (0.70, 0.71, 0.72)
-    assert materials.ROUGH == (0.22, 0.32)
+    assert materials.ROUGH[1] - materials.ROUGH[0] <= 0.04 and materials.SHEET_TONE <= 0.02
     m = materials.make()['skin']
     assert m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].is_linked
     assert any(n.type == 'GROUP' and n.node_tree.name == 'livery band' for n in m.node_tree.nodes)

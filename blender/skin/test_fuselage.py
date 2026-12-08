@@ -135,6 +135,9 @@ def test_seams_are_riveted():
     for y in [y for y in aircraft.frame_ys() if y < BULKHEAD_Y]:  # a ring at every heavy frame aft
         ring = [p for p in pts if abs(p.y - y) < 0.004]
         assert len(ring) > 20, (y, len(ring))
+    # Where the cabin's sheets lap over the flight deck's, just aft of the bulkhead.
+    lap = [p for p in pts if abs(p.y - (BULKHEAD_Y - fuselage.LAP)) < 0.004]
+    assert len(lap) > 40, len(lap)
     # Along the floor's corners, between the frames.
     corner = [p for p in pts if -1.0 < p.y < -0.2 and abs(p.z - 1.25) < 0.01 and p.x < 0]
     assert len(corner) > 10, len(corner)

@@ -21,10 +21,14 @@ from flight_deck import materials as deck
 # paint and the wear follow whatever surface they land on, smooth or corrugated, and need no UVs.
 
 ALCLAD = (0.70, 0.71, 0.72)  # the bare sheet's colour: brighter than the structure's duralumin (#65)
-ROUGH = (0.22, 0.32)  # its roughness, from panel to panel
+ROUGH = (0.235, 0.265)  # its roughness, from panel to panel: subtle, one bare aluminium aircraft at F (Robert, 2026-12-08)
+SHEET_TONE = 0.015  # each sheet's tone, at most this share brighter than the darkest (Robert, 2026-12-08: was 0.06)
+DULL = (0.012, 0.035)  # the dull patches' darkening and added roughness at their fullest (was 0.05, 0.14)
 PANEL = (0.6, aircraft.FRAME_STEP, 0.6)  # a sheet's size for its variety, (x, y, z): one frame bay long
 WING_PANEL = (0.6, aircraft.WING_CHORD / 2)  # the wing's sheets, (x, y): across the span, half the chord long
 SOOT = (0.075, 0.068, 0.060)  # the exhaust's staining
+GLASS_SPECULAR = 1.0  # the glass's Specular IOR Level: 0.5 is plain glass's reflection
+GLASS_COAT = 1.0  # the cabin panes' coat, as the flight deck's single-face panes have
 # The engines' backs along y, the wing engines' and the nose engine's (aircraft.build_aircraft()'s
 # blockout engines, #32's to replace): the staining starts behind them, where the exhausts end.
 SOOT_AHEAD = (3.5 - 0.3, 4.35 - 0.3)
@@ -242,14 +246,14 @@ def _metal(name, inside_rgb=None, need_faces=True):
     soot = n.math('MULTIPLY', streak, n.math('MAXIMUM', wing, nose))
     soot = n.math('MULTIPLY', soot, 0.6)
 
-    colour = n.scale((*ALCLAD, 1), n.math('ADD', 0.96, n.math('ADD', n.math('MULTIPLY', sheet, 0.06),
-                                                               n.math('MULTIPLY', tone, 0.03))))
-    colour = n.scale(colour, n.math('SUBTRACT', 1.0, n.math('ADD', n.math('MULTIPLY', dull, 0.05),
+    colour = n.scale((*ALCLAD, 1), n.math('ADD', 0.985, n.math('ADD', n.math('MULTIPLY', sheet, SHEET_TONE),
+                                                                n.math('MULTIPLY', tone, 0.01))))
+    colour = n.scale(colour, n.math('SUBTRACT', 1.0, n.math('ADD', n.math('MULTIPLY', dull, DULL[0]),
                                                             n.math('MULTIPLY', prints, 0.04))))
     colour = n.mix(colour, SOOT, soot)
     rough = n.math('ADD', ROUGH[0], n.math('MULTIPLY', sheet, ROUGH[1] - ROUGH[0]))
     rough = n.math('ADD', rough, n.math('MULTIPLY', n.math('SUBTRACT', grain, 0.5), 0.04))
-    rough = n.math('ADD', rough, n.math('MULTIPLY', dull, 0.14))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', dull, DULL[1]))
     rough = n.mix(rough, 0.45, n.math('MULTIPLY', prints, 0.7))
     rough = n.mix(rough, 0.55, soot)
     metallic = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', soot, 0.4))
@@ -319,8 +323,12 @@ def glass():
     real pane does. A pane of a single face (the flight deck's windscreen, sashes and roof panes,
     #30) would bend every ray through it for good, so there the transmission's IOR is 1 and a coat
     at 1.52 gives its surface glass's reflection. Faintly green, more so at grazing angles, as
-    glass is through more of its thickness. Faint dust and streaks running down it raise its
-    roughness to at most 0.15 and haze its colour a little. Both faces render. Shadow rays see it
+    glass is through more of its thickness, and a little grey through it, as old plate glass is.
+    Its reflection is stronger than plain glass's (Specular IOR Level, and a coat on the cabin's
+    panes too), so from outside it reflects more than it shows, rising towards grazing angles as
+    glass does (Robert, 2026-12-08). A faint, fine film of dust, and fainter streaks running down
+    it, raise its roughness to at most 0.07 and haze its colour a little: a film, not drops.
+    Both faces render. Shadow rays see it
     as clear, a little green: refracting glass would leave the cabin and the flight deck unlit
     behind it."""
     from .glazing import THICK
@@ -332,21 +340,23 @@ def glass():
     bsdf = nt.nodes['Principled BSDF']
     thick = n.new('ShaderNodeAttribute', attribute_name=THICK, attribute_type='GEOMETRY').outputs['Fac']
     ior = n.new('ShaderNodeMapRange', ((0, thick), (1, 0.0), (2, 1.0), (3, 1.0), (4, 1.52)), clamp=True)
-    # Dust in fine specks, and streaks running down the pane.
+    # A film of dust: fine, soft and faint, thicker in patches; and fainter streaks running down.
     obj = n.new('ShaderNodeTexCoord').outputs['Object']
     xyz = n.new('ShaderNodeSeparateXYZ', ((0, obj),)).outputs
-    specks = n.ramp(n.noise(obj, 220.0, detail=3.0), 0.56, 0.74)
+    film = n.math('MULTIPLY', n.ramp(n.noise(obj, 900.0, detail=2.0), 0.35, 0.75),
+                  n.ramp(n.noise(obj, 6.0, detail=2.0), 0.3, 0.8))
     runs = n.xyz(*(n.math('MULTIPLY', xyz[i], k) for i, k in ((0, 60.0), (1, 60.0), (2, 3.0))))  # long down
-    streaks = n.ramp(n.noise(runs, 1.0, detail=2.0), 0.58, 0.76)
-    dust = n.math('MAXIMUM', specks, n.math('MULTIPLY', streaks, 0.7))
-    rough = n.math('ADD', 0.02, n.math('MULTIPLY', dust, 0.13))
+    streaks = n.ramp(n.noise(runs, 1.0, detail=2.0), 0.58, 0.8)
+    dust = n.math('MULTIPLY', n.math('MAXIMUM', film, n.math('MULTIPLY', streaks, 0.5)), 0.5)
+    rough = n.math('ADD', 0.02, n.math('MULTIPLY', dust, 0.10))
     facing = n.new('ShaderNodeLayerWeight', ((0, 0.5),)).outputs['Facing']
-    tint = n.mix((0.97, 0.99, 0.975), (0.80, 0.90, 0.84), n.ramp(facing, 0.3, 1.0))
-    n.put(bsdf.inputs['Base Color'], n.mix(tint, (0.80, 0.79, 0.76), n.math('MULTIPLY', dust, 0.25)))
+    tint = n.mix((0.84, 0.86, 0.85), (0.70, 0.80, 0.75), n.ramp(facing, 0.3, 1.0))
+    n.put(bsdf.inputs['Base Color'], n.mix(tint, (0.80, 0.79, 0.76), n.math('MULTIPLY', dust, 0.2)))
+    n.put(bsdf.inputs['Specular IOR Level'], GLASS_SPECULAR)
     n.put(bsdf.inputs['Transmission Weight'], 1.0)
     n.put(bsdf.inputs['IOR'], ior.outputs[0])
     n.put(bsdf.inputs['Roughness'], rough)
-    n.put(bsdf.inputs['Coat Weight'], n.math('SUBTRACT', 1.0, thick))
+    n.put(bsdf.inputs['Coat Weight'], n.math('SUBTRACT', 1.0, n.math('MULTIPLY', thick, 1.0 - GLASS_COAT)))
     n.put(bsdf.inputs['Coat IOR'], 1.52)
     n.put(bsdf.inputs['Coat Roughness'], rough)
     shadow = n.new('ShaderNodeLightPath').outputs['Is Shadow Ray']

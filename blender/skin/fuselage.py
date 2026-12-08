@@ -52,6 +52,7 @@ DOOR_ARC = 12  # in each of the door's round ends, as its frame has (aircraft.do
 SEAM_PITCH = aircraft.RIVET_PITCH  # the rivets along the seams at the floor's corners and the top of the sides
 SIDE_LINES = ('floor', 'bottom', 'sill', 'head', 'top')  # a side's named points, from the floor's corner up
 ON_LINE = 1e-5  # metres: a point this near a line is on it (bmesh keeps single-precision points)
+LAP = 0.015  # metres: the row of rivets where the cabin's sheets lap over the flight deck's, aft of its edge
 DEGENERATE = 1e-4  # metres: edges shorter than this are slivers left by the cuts, and go
 CREASE = math.radians(45)  # faces meeting at more than this shade as a bend: the corrugation's are under 40
 
@@ -460,12 +461,16 @@ def _clean(bm):
 def shade(bm):
     """Shades bm smooth but for edges where the sheet bends sharply (CREASE), such as the nose
     deck's fold into the windscreen's surround and a bulkhead's edge, which shade as a bend in the
-    sheet does and do not darken the faces either side."""
+    sheet does and do not darken the faces either side, and but for the sheet's own edges."""
     bm.normal_update()
     for f in bm.faces:
         f.smooth = True
     for e in bm.edges:
         if len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0.0) > CREASE:
+            e.smooth = False
+        elif len(e.link_faces) == 1:
+            # A sheet's edge: its sheet's rim (the SOLIDIFY's) would otherwise round the shading
+            # off over the last row of faces, as at the bulkhead's seam, which read as a step.
             e.smooth = False
 
 
@@ -546,17 +551,22 @@ def _skin(part):
 
 
 def _rivets(fast, piece, sides, panels, inside=0.0):
-    """The seams' rivets: a ring on every trough at each heavy frame, and rows along the floor's
-    corners and the top of the sides where the top's sheet meets them; each inside by inside."""
+    """The seams' rivets: a ring on every trough at each heavy frame, and at the bulkhead behind
+    the flight deck, where the cabin's sheets lap over the flight deck's (LAP aft of their edge,
+    which stands out from the flight deck's sheet by its INSIDE_DRAWN, as a lap's does); and rows
+    along the floor's corners and the top of the sides where the top's sheet meets them; each
+    inside by inside."""
     size = aircraft.SMALL_RIVET
     lo, hi = piece.ys[-1] + 0.02, piece.ys[0] - 0.02
     ro = aircraft.ROOF_OPEN
 
     def put(p, n):
         fast.rivet(p - n * inside, n, size)
-    for y in aircraft.frame_ys():
-        if not lo < y < hi:
-            continue
+    seams = [y for y in aircraft.frame_ys() if lo < y < hi]
+    if piece.part == 'aft':  # the cabin's sheets lap over the flight deck's at its bulkhead
+        from flight_deck.layout import BULKHEAD_Y
+        seams.append(BULKHEAD_Y - LAP)
+    for y in seams:
         for side in sides:
             zl, zh = side.line_z(y, 0), side.line_z(y, 4)
             for m in range(math.ceil(_phase(zh) - 1e-9), math.floor(_phase(zl) + 1e-9) + 1):
