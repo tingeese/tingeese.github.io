@@ -1249,6 +1249,10 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     comes with the engine at E.
 - **Left for later:** the surroundings and the scene's light (#33); the brand on the nose (#34),
   which still meets the nose's exhaust staining as #31 left it, moved if the exhaust moves.
+  For the detail passes after the first full rendered animation: the engines sliding into place
+  not quite together, and starting one after another (Robert, 2026-12-08). This issue keeps them
+  together, but the slide and the spin-up each take a per-engine offset, zero for now, so the
+  pass only sets numbers; each engine still reaches idle before E, so the loops are unchanged.
 - **How it is built.** A package, `blender/engines/`, as `blender/flight_deck/` and `blender/skin/`
   are: a shared module holding where everything goes (the thrust lines, the nacelles, the gear's
   joints) and the materials, written and reviewed first; then one module per part, which can be
