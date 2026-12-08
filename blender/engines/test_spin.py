@@ -132,5 +132,31 @@ def test_loop_follows_the_still():
             assert abs(angle(u, lp['first']) - angle(u, still)) < 1e-4, (lp['stop'], u.eng.name)
 
 
+def test_only_the_turn_blurs():
+    """Through every shutter while the blades are shown, each hub (on the propeller's axis, so the
+    turn does not move it) stays where it is at the frame: the takeoff, the jump back for the
+    return, the slide and the loops' shake all happen between shutters."""
+    s = scene()
+    sc, h = s.sc, spin.SHUTTER / 2
+    first = move()[0]
+    hubs = [u.hub for u in s.engines.values()]
+    worst = (0.0, None)
+
+    def at(f):
+        sc.frame_set(math.floor(f), subframe=f - math.floor(f))
+        return [o.matrix_world.translation.copy() for o in hubs]
+
+    for f in range(first, sc.frame_end + 1):
+        mid = at(f)
+        for d in (-h, h):
+            for o, a, b in zip(hubs, at(f + d), mid):
+                if (a - b).length > worst[0]:
+                    worst = ((a - b).length, (o.name, f, d))
+    assert worst[0] < 1e-5, worst
+    # The aircraft does move in the takeoff, between shutters.
+    takeoff = next(m for m in s.moves if m['name'] == 'takeoff')
+    assert (at(takeoff['last'])[0] - at(takeoff['first'])[0]).length > 50
+
+
 run([test_step, test_loop_closes, test_spin_up, test_only_blades_blur, test_visible_before_shutter,
-     test_same_turn, test_loop_follows_the_still])
+     test_same_turn, test_loop_follows_the_still, test_only_the_turn_blurs])

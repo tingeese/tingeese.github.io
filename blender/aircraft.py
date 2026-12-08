@@ -3886,6 +3886,13 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         eng.location = rest + Vector((0, 0, 5.0))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
+    # Only the turn blurs: the aircraft's motion (the takeoff, its jump back for the return, the
+    # loops' shake) and each engine's slide are held still through every shutter while the
+    # blades are shown, so they move between frames and smear nothing.
+    shown = range(de['first'], sc.frame_end + 1)
+    spin.hold(root, 'location', shown)
+    for unit in engines.values():
+        spin.hold(unit.eng, 'location', shown)
 
     # Drawn and real (#28): each group's material fades in over the second half of the move into
     # the stop where it is built, and its lines fade out. The flight deck is left out of the

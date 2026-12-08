@@ -91,6 +91,27 @@ def key(unit, angles):
         o[BLUR] = True
 
 
+def hold(obj, data_path, frames):
+    """Holds obj's keyed data_path still through the shutter of each of frames: keys it at half the
+    shutter either side of the frame with the frame's value, constant from the first to the last,
+    so the blades blur by their turn alone and not by the aircraft's or an engine's motion. The
+    motion from frame to frame happens between the shutters. Run once every key of data_path is
+    in."""
+    h = SHUTTER / 2
+    for fc in obj.animation_data.action.fcurves:
+        if fc.data_path != data_path:
+            continue
+        values = {f: fc.evaluate(f) for f in frames}  # all of them before the curve changes
+        for f, v in values.items():
+            for x in (f - h, f, f + h):
+                fc.keyframe_points.insert(x, v)
+        held = {round(x, 3) for f in values for x in (f - h, f)}  # keys' frames are 32-bit
+        for k in fc.keyframe_points:
+            if round(k.co.x, 3) in held:
+                k.interpolation = 'CONSTANT'
+        fc.update()
+
+
 def flags(scene):
     """Motion blur on in the scene, with the shutter centred on the frame, and on only the objects
     key() marked, the blades and hubs: off on every other object, the camera included. Run again
