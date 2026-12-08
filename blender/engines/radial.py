@@ -1,17 +1,556 @@
-"""The three engines (#32): nine-cylinder Pratt & Whitney Wasp radials, the nose engine bare and
-the wing engines in their ring cowls, with their exhaust collectors and pipes, in the engines
+"""The three engines (#32): nine-cylinder Pratt & Whitney R-1340 Wasp radials, the nose engine bare
+and the wing engines in their ring cowls, with their exhaust collectors and pipes, in the engines
 group: each slides down onto its mount at E.
 
-For now its placeholder, the blockout's shapes (placeholders.radial()): each engine a cylinder
-ahead of its mount face, the nose engine's at full size, drawn by a stand-in of the same shape.
+Fitted by eye to photographs of 5-ATs (plan, "The engines, propellers and landing gear (#32)"):
+N9637's front view for the fit at E, and the Smithsonian's 5-AT-B for the bare engine. Each engine,
+in its own frame (its empty: the origin on the thrust line at the mount face, axes the airframe's,
+nose +y), from the back: the accessory case with its two magnetos, the supercharger section, the
+nine-sided main case, the domed nose case with its cam housing and the propeller shaft, and over
+the nose case the slotted front cover N9637's three engines carry (Claude's call: it is in the
+photograph E is fitted to). Round the main case, nine cylinders 40 degrees apart, the top one
+upright: each a steel barrel with close, deep fins, painted dark, a cast aluminium head with its
+own fins, two rocker boxes on the head (intake behind, exhaust ahead) joined by a bridge, two
+pushrod tubes down the front to the cam housing, a spark plug and its lead from the harness ring
+round the nose case, an intake pipe from the supercharger section to the back of the head, and an
+exhaust stub from the front of the head round its side, aft to the collector ring behind the
+heads. The collector's outlet runs aft and down under the nacelle on the wing engines, and out to
+the sides on the nose engine, where #31's staining lies along the nose's lower sides
+(skin.materials). The wing engines have a Townend ring round the heads, a narrow ring of airfoil
+section on three brackets to the rocker boxes; the nose engine has its accessory cowling, a smooth
+sheet closing from behind the cylinders to the firewall.
+
+The nine cylinders are one mesh, built once and shared by all 27 cylinder objects, each turned to
+its place, so the scene stays light. The engines are drawn until they land by their stand-ins
+(engines.Engines.standin()): nine plain cylinders, the crankcase, the exhaust ring and the ring cowl.
 """
 
-from . import placeholders
+import math
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+import aircraft
+from . import Unit, check
+from .layout import ENGINES, FIREWALL_Y, MOUNT_Y, WASP_R
+
+# Along y, in each engine's frame (metres ahead of its mount face).
+CYL_Y = 0.42  # the cylinders' axes
+CASE_R = 0.30  # the main case's corners: nine-sided, a flat under each cylinder
+CASE_Y = (0.33, 0.51)  # the main case's back and front
+# The rear sections and the nose case, as (radius, y) from the mount face forward: the accessory
+# case, the supercharger section, and from the main case's front the cam housing and the dome.
+REAR = [(0.20, 0.0), (0.24, 0.02), (0.24, 0.15), (0.29, 0.165), (0.33, 0.205), (0.33, 0.30), (0.29, 0.335)]
+NOSE = [(0.285, 0.505), (0.275, 0.555), (0.25, 0.585), (0.19, 0.62), (0.12, 0.65), (0.075, 0.665)]
+SHAFT = (0.06, 0.95)  # the propeller shaft's radius and its nose: the engine's whole length
+# The front cover over the nose case (N9637), (radius, y) from its rim in, and its slots: SLOTS
+# of them between the radii SLOT_R, each SLOT_W of a turn wide.
+COVER = [(0.405, 0.59), (0.39, 0.605), (0.36, 0.625), (0.31, 0.648), (0.25, 0.672), (0.19, 0.69), (0.12, 0.70),
+         (0.085, 0.70), (0.075, 0.685), (0.075, 0.665)]
+COVER_STEPS = 96  # steps round the cover
+SLOTS, SLOT_R, SLOT_W = 12, (0.19, 0.36), 2  # SLOT_W in steps round
+HARNESS = (0.23, 0.625, 0.012)  # the ignition harness ring: radius, y, tube radius
+
+# Each cylinder, in its own frame: x across (tangential), y along the thrust line, z out along the
+# cylinder from the thrust line.
+BARREL = (0.079, 0.105, 0.28, 0.445)  # the barrel's radius, its fins' outer radius, its foot and top
+FIN = (0.0088, 0.0035)  # the barrel's fins' pitch and thickness at the root
+HEAD = (0.445, 0.585)  # the head's foot and the top of its fins
+HEAD_FIN = (0.0115, 0.0045)
+HEAD_SIZE = ((0.108, 0.125), (0.080, 0.092))  # its fins' half width and half length, at the foot and top
+ROCKER = (0.065, 0.616, 0.031, 0.05)  # the rocker boxes: ahead of and behind CYL_Y, their axes' z, radius, half length
+PUSHROD = 0.011  # the pushrod tubes' radius
+EXHAUST_R = (0.53, 0.20, 0.045)  # the collector ring: radius, y, tube radius
+INTAKE_R = 0.023  # the intake pipes' radius
+STUB_R = 0.024  # the exhaust stubs' radius
+OUTLET_R = 0.05  # the collector's outlet pipes' radius
+
+# The wing engines' ring cowls: their chord, from the leading edge (RING_LE along y) aft, its
+# thickness as a share of the chord, and its inside's clearance over the rocker boxes.
+RING_LE = CYL_Y + 0.17
+RING_CHORD = 0.28
+RING_THICK = 0.20
+RING_CLEAR = 0.02
+# Its chord's lean out from the leading edge to the trailing edge, and its camber, outwards: from
+# ahead the ring shows as a band about a fifth of its radius deep, its lip curled in towards the
+# heads, as N9637's do.
+RING_FLARE, RING_CAMBER = 0.12, 0.02
+RING_BRACKETS = (0, 3, 6)  # the cylinders whose rocker boxes carry its brackets
+
+# The nose engine's accessory cowling: from behind the cylinders (y, radius) back to the firewall.
+ACCESSORY = (0.21, 0.40)
+
+
+def cowled(name):
+    """Whether the engine named has a ring cowl: the wing engines do; the nose engine is bare."""
+    return name != 'nose'
+
+
+class Part:
+    """A mesh built in bmesh piece by piece, each piece with one of its materials, by key (keys of
+    Engines.mats). The faces carry the structure's 'member' number, which the materials read for
+    each part's own tone (materials.py), and its 'grain'."""
+
+    def __init__(self, keys):
+        self.bm = bmesh.new()
+        self.layers = aircraft.finish_layers(self.bm)
+        self.keys = list(keys)
+
+    def _start(self):
+        return len(self.bm.verts), len(self.bm.faces)
+
+    def _done(self, start, key, member=None):
+        """Gives the faces made since start the material key (and member number); returns the
+        vertices made since start."""
+        bm = self.bm
+        bm.verts.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        idx = self.keys.index(key)
+        for i in range(start[1], len(bm.faces)):
+            bm.faces[i].material_index = idx
+            if member is not None:
+                bm.faces[i][self.layers[0]] = member
+        return [bm.verts[i] for i in range(start[0], len(bm.verts))]
+
+    def lathe(self, key, profile, segments, axis='Y', centre=(0, 0, 0), closed=False, caps=False, skip=None,
+              member=None, phase=0.0):
+        """The profile, (radius, along) points, turned round the axis through centre in segments
+        steps from phase radians: Y, the thrust line, from the top towards +x; Z, a cylinder's
+        axis; X across. closed joins its last point to its first; caps closes its open ends;
+        skip(i, j) leaves out the face between profile points i and i + 1 at step j round. Returns
+        the vertices made."""
+        start = self._start()
+        bm, c = self.bm, Vector(centre)
+        rings = []
+        for j in range(segments):
+            a = phase + 2 * math.pi * j / segments
+            s, co = math.sin(a), math.cos(a)
+            ring = []
+            for r, h in profile:
+                if axis == 'Y':
+                    p = (r * s, h, r * co)
+                elif axis == 'Z':
+                    p = (r * co, r * s, h)
+                else:
+                    p = (h, r * co, r * s)
+                ring.append(bm.verts.new(c + Vector(p)))
+            rings.append(ring)
+        n = len(profile)
+        for j in range(segments):
+            r0, r1 = rings[j], rings[(j + 1) % segments]
+            for i in range(n if closed else n - 1):
+                if skip and skip(i, j):
+                    continue
+                k = (i + 1) % n
+                bm.faces.new((r0[i], r1[i], r1[k], r0[k]))
+        if caps and not closed:
+            bm.faces.new([ring[0] for ring in reversed(rings)])
+            bm.faces.new([ring[-1] for ring in rings])
+        return self._done(start, key, member)
+
+    def rings(self, key, outlines, member=None):
+        """A solid lofted through outlines, each (points (x, y), z) in a cylinder's frame, all
+        with as many points, capped at both ends. Returns the vertices made."""
+        start = self._start()
+        bm = self.bm
+        loops = [[bm.verts.new((x, y, z)) for x, y in pts] for pts, z in outlines]
+        n = len(loops[0])
+        for a, b in zip(loops, loops[1:]):
+            for i in range(n):
+                k = (i + 1) % n
+                bm.faces.new((a[i], a[k], b[k], b[i]))
+        bm.faces.new(list(reversed(loops[0])))
+        bm.faces.new(loops[-1])
+        return self._done(start, key, member)
+
+    def tube(self, key, pts, radius, sides=12, bend=None, closed=False):
+        """A round tube along the points, its corners rounded to bend metres, capped unless
+        closed. Returns the vertices made."""
+        start = self._start()
+        pts = [Vector(p) for p in pts]
+        hints = [None] * len(pts)
+        if bend:
+            pts, hints = aircraft.rounded_run(pts, hints[:-1] if not closed else hints, closed, bend)
+        aircraft.sweep(self.bm, self.layers, pts, hints, closed, aircraft.oval(2 * radius, 2 * radius, sides), 0.0)
+        return self._done(start, key)
+
+    def mesh(self, name, mats, sharp=35):
+        """The mesh, named name, with its materials (mats by key), smooth shaded but for edges
+        sharper than sharp degrees. The Part is spent."""
+        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        me = bpy.data.meshes.new(name)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        for key in self.keys:
+            me.materials.append(mats[key])
+        me.shade_smooth()
+        me.set_sharp_from_angle(angle=math.radians(sharp))
+        return me
+
+    def object(self, name, mats, coll, parent):
+        """The mesh (mesh()) as an object named name in coll, hung from parent."""
+        o = bpy.data.objects.new(name, self.mesh(name, mats))
+        coll.objects.link(o)
+        o.parent = parent
+        return o
+
+
+def superellipse(w, l, n=40, p=3.0, y=0.0):
+    """A rounded rectangle's outline, w across and l along y from its middle at y: the head's fins'."""
+    out = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        c, s = math.cos(a), math.sin(a)
+        out.append((w * math.copysign(abs(c) ** (2 / p), c), y + l * math.copysign(abs(s) ** (2 / p), s)))
+    return out
+
+
+def turned(a):
+    """The rotation that turns a cylinder's frame to the cylinder at a radians round from the top,
+    towards +x."""
+    return Matrix.Rotation(a, 4, 'Y')
+
+
+# --- The cylinder ------------------------------------------------------------------------------------
+
+
+def cylinder(mats):
+    """The cylinder's mesh, the top one's, upright: the barrel, the head, the rocker boxes and
+    their bridge, the pushrod tubes, the spark plug and its lead from the harness ring, the intake
+    pipe and the exhaust stub. Built once and shared by every cylinder."""
+    p = Part(('paint', 'head', 'polished', 'case', 'exhaust', 'lead'))
+    axis = (0, CYL_Y, 0)
+    r, fin_r, foot, top = BARREL
+    # The barrel: its hold-down flange on the main case's flat, its core, and its fins.
+    p.lathe('paint', [(r, foot - 0.01), (0.118, foot - 0.01), (0.118, foot + 0.008), (0.095, foot + 0.02),
+                      (r, foot + 0.02)], 32, 'Z', axis, closed=True)
+    p.lathe('paint', [(r, foot), (r, top)], 32, 'Z', axis, caps=True)
+    pitch, thick = FIN
+    h = foot + 0.032
+    while h + thick < top - 0.004:
+        p.lathe('paint', [(r - 0.002, h), (fin_r, h + 0.0004), (fin_r, h + thick - 0.0009), (r - 0.002, h + thick)],
+                32, 'Z', axis, closed=True)
+        h += pitch
+    # The head: its core rising into a dome, and its fins, shrinking towards the top.
+    core = [(0.085, 0.098, HEAD[0] - 0.01), (0.085, 0.098, HEAD[1]), (0.074, 0.087, HEAD[1] + 0.013),
+            (0.052, 0.064, HEAD[1] + 0.021)]
+    p.rings('head', [(superellipse(w, l, y=CYL_Y), z) for w, l, z in core])
+    (w0, l0), (w1, l1) = HEAD_SIZE
+    pitch, thick = HEAD_FIN
+    count = round((HEAD[1] - HEAD[0] - thick) / pitch) + 1
+    for k in range(count):
+        z = HEAD[0] + 0.007 + k * pitch
+        s = (k / (count - 1)) ** 2
+        w, l = aircraft.lerp(w0, w1, s), aircraft.lerp(l0, l1, s)
+        p.rings('head', [(superellipse(w, l, y=CYL_Y), z), (superellipse(w - 0.002, l - 0.002, y=CYL_Y), z + thick)])
+    # The rocker boxes, across the head ahead (exhaust) and behind (intake), each on a foot, with
+    # its covers and their nuts, and the bridge between them.
+    dy, rz, rr, half = ROCKER
+    for sy in (-1, 1):
+        c = (0, CYL_Y + sy * dy, rz)
+        p.lathe('head', [(rr, -half), (rr, half)], 24, 'X', c, caps=True)
+        for sx in (-1, 1):
+            p.lathe('head', [(rr + 0.003, sx * half), (rr + 0.003, sx * (half + 0.008))], 24, 'X', c, caps=True)
+            p.lathe('polished', [(0.011, sx * (half + 0.008)), (0.011, sx * (half + 0.015))], 6, 'X', c, caps=True)
+        p.rings('head', [(superellipse(0.032, 0.022, 16, 4, CYL_Y + sy * dy), z) for z in (HEAD[1] - 0.005, rz)])
+    p.rings('head', [([(-0.012, CYL_Y - dy), (0.012, CYL_Y - dy), (0.012, CYL_Y + dy), (-0.012, CYL_Y + dy)], z)
+                     for z in (rz, rz + 0.022)])
+    # The pushrod tubes, down the front of the cylinder from the rocker arms' housings to the cam
+    # housing on the nose case, with a sleeve at each end.
+    for sx in (-1, 1):
+        a, b = Vector((sx * 0.028, 0.545, 0.60)), Vector((sx * 0.018, 0.572, 0.282))
+        p.tube('head', [(sx * 0.028, CYL_Y + dy + 0.015, rz), a], 0.014, 10)
+        p.tube('polished', [a, b], PUSHROD, 10)
+        for t0, t1 in ((0.0, 0.08), (0.88, 1.0)):
+            p.tube('polished', [a.lerp(b, t0), a.lerp(b, t1)], PUSHROD + 0.004, 10)
+    # The spark plug in the front of the head and its lead from the harness ring.
+    plug = [(0.06, 0.515, 0.50), (0.082, 0.552, 0.50)]
+    p.tube('polished', plug, 0.010, 6)
+    p.tube('lead', [plug[1], (0.098, 0.575, 0.50)], 0.008, 8)
+    hr, hy, _ = HARNESS
+    p.tube('lead', [(0.0, hy, hr), (0.09, hy - 0.015, 0.31), (0.125, 0.56, 0.43), (0.098, 0.575, 0.50)], 0.005, 8,
+           bend=0.04)
+    # The intake pipe from the supercharger section to the back of the head.
+    p.tube('case', [(0, 0.255, 0.31), (0, 0.255, 0.43), (0, 0.30, 0.49)], INTAKE_R, 12, bend=0.04)
+    p.lathe('case', [(INTAKE_R + 0.006, 0.29), (INTAKE_R + 0.006, 0.31)], 12, 'Y', (0, 0, 0.49), caps=True)
+    # The exhaust stub, out of the front of the head, round its side and aft to the collector.
+    ring_r, ring_y, _ = EXHAUST_R
+    x = 0.155
+    p.tube('exhaust', [(0.06, CYL_Y + 0.08, 0.515), (0.15, CYL_Y + 0.07, 0.515), (0.158, 0.36, 0.509),
+                       (x, ring_y, math.sqrt(ring_r ** 2 - x ** 2))], STUB_R, 12, bend=0.05)
+    return p.mesh('engine cylinder', mats)
+
+
+# --- The crankcase, the front cover, the exhaust and the cowls -----------------------------------------
+
+
+def crankcase(name, mats, coll, parent):
+    """The crankcase: the accessory case and supercharger section behind, the nine-sided main
+    case, the nose case with its cam housing, the propeller shaft, two magnetos on the accessory
+    case, and the ignition harness ring round the nose case."""
+    p = Part(('case', 'paint', 'polished', 'lead'))
+    p.lathe('case', REAR, 48, caps=True)
+    # The main case: nine flats, one under each cylinder, its corners between them.
+    y0, y1 = CASE_Y
+    corners = [(CASE_R * 0.95, y0 - 0.005), (CASE_R, y0 + 0.012), (CASE_R, y1 - 0.012), (CASE_R * 0.95, y1)]
+    p.lathe('case', corners, 9, caps=True, phase=math.radians(20))
+    p.lathe('case', NOSE + [(SHAFT[0] + 0.01, NOSE[-1][1])], 48, caps=True)
+    p.lathe('polished', [(SHAFT[0], NOSE[-1][1] - 0.01), (SHAFT[0], SHAFT[1] - 0.01), (SHAFT[0] - 0.012, SHAFT[1])],
+            24, caps=True)
+    # The magnetos, on the accessory case either side of the top, and their drive housings.
+    for side in (-1, 1):
+        a = math.radians(side * 38)
+        c = (0.30 * math.sin(a), 0.0, 0.30 * math.cos(a))
+        p.lathe('paint', [(0.05, 0.035), (0.05, 0.17)], 20, 'Y', c, caps=True)
+        p.lathe('case', [(0.035, 0.17), (0.035, 0.20)], 16, 'Y', c, caps=True)
+    hr, hy, ht = HARNESS
+    p.tube('lead', [(hr * math.sin(2 * math.pi * i / 72), hy, hr * math.cos(2 * math.pi * i / 72)) for i in range(72)],
+           ht, 10, closed=True)
+    return p.object(name, mats, coll, parent)
+
+
+def cover(name, mats, coll, parent):
+    """The front cover over the nose case, N9637's: a dished aluminium sheet, slotted."""
+    p = Part(('head',))
+    inside = [i for i, ((r0, _), (r1, _)) in enumerate(zip(COVER, COVER[1:]))
+              if min(r0, r1) >= SLOT_R[0] - 1e-9 and max(r0, r1) <= SLOT_R[1] + 1e-9]
+    period = COVER_STEPS // SLOTS
+    p.lathe('head', COVER, COVER_STEPS, skip=lambda i, j: i in inside and j % period < SLOT_W)
+    o = p.object(name, mats, coll, parent)
+    mod = o.modifiers.new('sheet', 'SOLIDIFY')
+    mod.thickness = 0.003
+    return o
+
+
+def collector(name, outlets, mats, coll, parent):
+    """The exhaust collector ring behind the cylinder heads, and its outlet pipes (each a list of
+    points from the ring)."""
+    p = Part(('exhaust',))
+    r, y, t = EXHAUST_R
+    p.tube('exhaust', [(r * math.sin(2 * math.pi * i / 72), y, r * math.cos(2 * math.pi * i / 72)) for i in range(72)],
+           t, 16, closed=True)
+    for pts in outlets:
+        p.tube('exhaust', pts, OUTLET_R, 16, bend=0.12)
+    return p.object(name, mats, coll, parent)
+
+
+def outlets(name):
+    """The collector's outlet pipes: one aft and down under the nacelle from the ring's foot on the
+    wing engines; on the nose engine one each side from low on the ring, out past the nose's
+    sides, ending aft of the firewall, where #31's staining lies along the nose's lower sides."""
+    r, y, _ = EXHAUST_R
+    if cowled(name):
+        return [[(0, y, -r), (0, y - 0.12, -0.60), (0, -0.30, -0.63), (0, -1.40, -0.65)]]
+    a = math.radians(125)
+    out = []
+    for side in (-1, 1):
+        out.append([(side * r * math.sin(a), y, r * math.cos(a)), (side * 0.52, y - 0.10, -0.34),
+                    (side * 0.70, -0.15, -0.34), (side * 0.73, -0.45, -0.33)])
+    return out
+
+
+def ring_section():
+    """The ring cowl's section, (radius, y) round from its trailing edge's outside, forward over
+    the outside and back along the inside: a cambered airfoil leaning out aft (RING_FLARE,
+    RING_CAMBER), its inside clear of the rocker boxes by RING_CLEAR."""
+    def thick(x):
+        return 5 * RING_THICK * RING_CHORD * (0.2969 * math.sqrt(x) - 0.126 * x - 0.3516 * x ** 2 + 0.2843 * x ** 3
+                                              - 0.1036 * x ** 4)
+
+    def mean(x):
+        return RING_FLARE * x + RING_CAMBER * 4 * x * (1 - x)
+    xs = [0.5 * (1 - math.cos(math.pi * i / 16)) for i in range(17)]  # 0 at the leading edge
+    inner = [(mean(x) - thick(x) / 2, x) for x in xs]
+    lift = WASP_R + RING_CLEAR - min(r for r, _ in inner)
+    outer = [(lift + mean(x) + thick(x) / 2, RING_LE - x * RING_CHORD) for x in reversed(xs)]
+    inside = [(lift + r, RING_LE - x * RING_CHORD) for r, x in inner[1:-1]]
+    return outer + inside
+
+
+def ring_cowl(name, mats, coll, parent):
+    """The Townend ring round a wing engine's cylinder heads."""
+    p = Part(('cowl',))
+    p.lathe('cowl', ring_section(), 96, closed=True)
+    return p.object(name, mats, coll, parent)
+
+
+def ring_brackets(name, mats, coll, parent):
+    """The ring cowl's brackets: a strap up from the bridge of each of three cylinders' rocker
+    boxes into the ring's inside."""
+    p = Part(('paint',))
+    inside = min(r for r, y in ring_section() if abs(y - CYL_Y) < 0.03)
+    rz = ROCKER[1]
+    for k in RING_BRACKETS:
+        made = p.rings('paint', [([(-0.012, CYL_Y - 0.03), (0.012, CYL_Y - 0.03), (0.012, CYL_Y + 0.03),
+                                   (-0.012, CYL_Y + 0.03)], z) for z in (rz + 0.015, inside + 0.004)])
+        bmesh.ops.transform(p.bm, matrix=turned(math.radians(40 * k)), verts=made)
+    return p.object(name, mats, coll, parent)
+
+
+def polar(poly, a):
+    """How far from the origin a ray at a radians from +z towards +x leaves the polygon poly, (x, z)
+    points round it."""
+    d = (math.sin(a), math.cos(a))
+    far = 0.0
+    for (x0, z0), (x1, z1) in zip(poly, poly[1:] + poly[:1]):
+        ex, ez = x1 - x0, z1 - z0
+        den = d[0] * ez - d[1] * ex
+        if abs(den) < 1e-12:
+            continue
+        t = (x0 * ez - z0 * ex) / den  # along the ray
+        u = (x0 * d[1] - z0 * d[0]) / den  # along the edge
+        if t > 0 and -1e-9 <= u <= 1 + 1e-9:
+            far = max(far, t)
+    return far
+
+
+def accessory_cowl(name, mats, coll, parent):
+    """The nose engine's accessory cowling: a smooth sheet from round the back of the cylinders to
+    the fuselage's outline at the firewall, leaving and meeting each along the thrust line."""
+    zc = ENGINES['nose'][2]
+    section = [(x, z - zc) for x, z in aircraft.fuselage_section(FIREWALL_Y)[0]]
+    y0, r0 = ACCESSORY
+    y1 = FIREWALL_Y - MOUNT_Y['nose']
+    around, steps = 72, 14
+    bm = bmesh.new()
+    loops = []
+    for i in range(steps + 1):
+        t = i / steps
+        s = aircraft.smooth(t)
+        y = aircraft.lerp(y0, y1, t)
+        loop = []
+        for j in range(around):
+            a = 2 * math.pi * j / around
+            r = aircraft.lerp(r0, polar(section, a), s)
+            loop.append(bm.verts.new((r * math.sin(a), y, r * math.cos(a))))
+        loops.append(loop)
+    for a, b in zip(loops, loops[1:]):
+        for j in range(around):
+            k = (j + 1) % around
+            bm.faces.new((a[j], a[k], b[k], b[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mats['cowl'])
+    me.shade_smooth()
+    o = bpy.data.objects.new(name, me)
+    coll.objects.link(o)
+    o.parent = parent
+    mod = o.modifiers.new('sheet', 'SOLIDIFY')
+    mod.thickness = 0.0015
+    mod.offset = 0.0
+    return o
+
+
+# --- The stand-ins ------------------------------------------------------------------------------------
+
+
+def standin_meshes(mats):
+    """The stand-ins' plain shapes, by kind: a cylinder (in a cylinder's frame), the crankcase,
+    the exhaust ring and the ring cowl (in an engine's)."""
+    def made(name, build):
+        p = Part(('drawn',))
+        build(p)
+        return p.mesh(name, mats)
+    r, y, _ = EXHAUST_R
+    section = ring_section()
+    le = max(section, key=lambda q: q[1])
+    te = min(section, key=lambda q: q[1])
+    quad = [te, max(section, key=lambda q: q[0]), le, min(section, key=lambda q: q[0])]
+    return {
+        'cylinder': made('drawn cylinder', lambda p: p.lathe(
+            'drawn', [(BARREL[1], BARREL[2]), (BARREL[1], ROCKER[1] + ROCKER[2])], 16, 'Z', (0, CYL_Y, 0), caps=True)),
+        'crankcase': made('drawn crankcase', lambda p: p.lathe(
+            'drawn', [(0.24, 0.0), (0.33, 0.20), (CASE_R, CASE_Y[1]), (0.10, 0.70)], 16, caps=True)),
+        'exhaust': made('drawn exhaust ring', lambda p: p.tube(
+            'drawn', [(r * math.sin(2 * math.pi * i / 24), y, r * math.cos(2 * math.pi * i / 24)) for i in range(24)],
+            EXHAUST_R[2], 4, closed=True)),
+        'ring': made('drawn ring cowl', lambda p: p.lathe('drawn', quad, 24, closed=True)),
+    }
+
+
+# --- The engines ----------------------------------------------------------------------------------------
 
 
 def build(eng):
-    return placeholders.radial(eng)
+    """Each engine: its empty at its mount face (Unit.eng, which slides), its crankcase, front
+    cover, nine cylinders, exhaust collector and outlets, and its ring cowl or accessory cowling,
+    each a child of the empty, and their stand-ins. Returns every object."""
+    mats, coll = eng.mats, eng.detail
+    cyl = cylinder(mats)
+    plain = standin_meshes(mats)
+    out = []
+    for name, (x, _, z) in ENGINES.items():
+        e = bpy.data.objects.new(f'engine_{name}', None)
+        e.location = (x, MOUNT_Y[name], z)
+        eng.add(e, 'engine')
+        unit = eng.units[name] = Unit(e)
+        made = []
+        case = crankcase(f'engine_{name}_crankcase', mats, coll, e)
+        made += [case, cover(f'engine_{name}_cover', mats, coll, e)]
+        cyls = []
+        for k in range(9):
+            o = bpy.data.objects.new(f'engine_{name}_cylinder_{k}', cyl)
+            coll.objects.link(o)
+            o.parent = e
+            o.matrix_basis = turned(math.radians(40 * k))
+            o['wasp'] = 'cylinder'
+            cyls.append(o)
+        made += cyls
+        exhaust = collector(f'engine_{name}_exhaust_ring', outlets(name), mats, coll, e)
+        made.append(exhaust)
+        ring = ring_cowl(f'engine_{name}_ring_cowl', mats, coll, e) if cowled(name) else None
+        if ring:
+            made += [ring, ring_brackets(f'engine_{name}_ring_brackets', mats, coll, e)]
+        else:
+            made.append(accessory_cowl(f'engine_{name}_accessory_cowl', mats, coll, e))
+        for o in made:
+            o['engine'] = name
+            unit.parts.append(eng.add(o, 'engine'))
+        for o in cyls:
+            eng.standin(o, unit, plain['cylinder'])
+        eng.standin(case, unit, plain['crankcase'])
+        eng.standin(exhaust, unit, plain['exhaust'])
+        if ring:
+            eng.standin(ring, unit, plain['ring'])
+        out += [e] + made
+    return out
+
+
+# --- Checks ----------------------------------------------------------------------------------------------
+
+
+def _parts(name):
+    return {o.name: o for o in bpy.data.objects if o.get('engine') == name}
+
+
+def reach(o):
+    """The farthest of o's vertices from its engine's thrust line, in the engine's frame."""
+    m = o.matrix_basis
+    return max(math.hypot(p.x, p.z) for p in (m @ v.co for v in o.data.vertices))
 
 
 def checks():
-    return []
+    """The radials' own checks, with the engines at rest: each engine's cylinders reach WASP_R over
+    their heads; each ring cowl clears its cylinders; the nose's accessory cowling clears its
+    cylinders and exhaust; and the nose's exhaust pipes clear the fuselage's drawing."""
+    bad = []
+    obj = bpy.data.objects
+    for name in ENGINES:
+        parts = _parts(name)
+        cyls = [o for o in parts.values() if o.get('wasp') == 'cylinder']
+        if not cyls:
+            continue  # built as its placeholder
+        far = max(reach(o) for o in cyls)
+        if abs(far - WASP_R) > 0.015:
+            bad.append(f'{name}: the cylinders reach {far:.3f} m, not {WASP_R}')
+        exhaust = parts[f'engine_{name}_exhaust_ring']
+        if cowled(name):
+            hit = check.clear([parts[f'engine_{name}_ring_cowl']], cyls + [exhaust], 0.005)
+        else:
+            hit = check.clear([parts[f'engine_{name}_accessory_cowl']], cyls + [exhaust], 0.005)
+            hit += check.clear([exhaust], [obj[n] for n in ('fuselage', 'fuselage forward') if n in obj], 0.005)
+        bad += [f'{a} touches {b}' for a, b in hit]
+    return bad

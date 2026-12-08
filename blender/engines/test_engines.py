@@ -86,10 +86,12 @@ def test_standins():
 
 def test_nose_full_size():
     from engines.layout import WASP_R
+    from engines.radial import reach
     s = scene()
-    radial = next(o for o in s.engines['nose'].parts if o.name == 'engine_nose_cylinders')
-    xs = [(radial.matrix_world @ v.co).x for v in radial.data.vertices]
-    assert abs((max(xs) - min(xs)) - 2 * WASP_R) <= 0.03, max(xs) - min(xs)
+    cylinders = [o for o in s.engines['nose'].parts if o.get('wasp') == 'cylinder']
+    assert cylinders
+    across = 2 * max(reach(o) for o in cylinders)
+    assert abs(across - 2 * WASP_R) <= 0.03, across
 
 
 def test_checks():

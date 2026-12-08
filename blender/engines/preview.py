@@ -43,7 +43,8 @@ STOPS = {'d': 'skin', 'e': 'engines'}
 # Each part's close-up: (eye, target, lens in mm), in the level airframe's frame. Starting views,
 # for the parts' modules to set as they are built.
 CLOSE = {
-    'radial': ((-1.5, 8.5, 2.4), (0.0, 4.35, 1.95), 35.0),  # the nose engine, from ahead and to port
+    'radial': ((-1.3, 7.2, 2.45), (0.0, 4.45, 1.95), 40.0),  # the bare nose engine, from ahead and to port
+    'ring': ((-3.3, 6.6, 2.75), (-4.3, 3.65, 2.3), 40.0),  # the port engine in its ring cowl, from ahead, inboard
     'propeller': ((-3.0, 8.0, 2.6), (-4.3, 4.05, 2.3), 35.0),  # the port propeller and hub, from ahead
     'nacelle': ((-7.5, 6.5, 1.6), (-4.3, 2.5, 2.3), 30.0),  # the port nacelle, from ahead, outboard and below
     'gear': ((-7.0, 4.5, 1.0), (-4.3, 0.2, 1.0), 30.0),  # the port main gear, from ahead and outboard
