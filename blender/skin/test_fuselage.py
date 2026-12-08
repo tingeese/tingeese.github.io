@@ -104,16 +104,16 @@ def test_cabin_door():
     for y in (yc - r + 0.0015, yc + r - 0.0015):
         assert outward(t, 1, y, zm) is None and outward(td, 1, y, zm) is None, y
     assert outward(t, 1, yc + r + 0.01, zm) is not None
-    assert [m.name for m in door.data.materials] == ['skin']
+    assert [m.name for m in door.data.materials] == ['skin metal']
     fittings = bpy.data.objects['skin cabin door fittings']
     assert len(fittings.data.polygons) >= 18, 'two hinge plates and a handle'
 
 
 def test_materials():
     scene()
-    assert [m.name for m in bpy.data.objects['skin fuselage'].data.materials] == ['skin']
+    assert [m.name for m in bpy.data.objects['skin fuselage'].data.materials] == ['skin metal']
     sheet = bpy.data.objects['flight deck skin']
-    assert [m.name for m in sheet.data.materials] == ['deck skin (flight deck skin)']
+    assert [m.name for m in sheet.data.materials] == ['skin deck metal (flight deck skin)']
 
 
 def test_structure_is_inside_the_skin_and_the_skin_inside_its_stand_ins():

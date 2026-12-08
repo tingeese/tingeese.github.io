@@ -1,4 +1,5 @@
-"""The flight deck's materials (#30): paint, rubber, metal, fabric, glass and the placeholder skin.
+"""The flight deck's materials (#30): paint, rubber, metal, fabric and glass. The skin is #31's
+(skin/materials.py).
 
 Each is a Principled material whose colour and roughness vary a little from part to part, as the
 structure's do (#65): by the 'member' number members() and plates() give each member, and by the
@@ -20,7 +21,6 @@ FINISHES = {
     'cable': ((0.50, 0.50, 0.49), 0.40, 1.0, 0.06),  # the control cables: galvanised steel
     'fabric': ((0.42, 0.40, 0.36), 0.92, 0.0, 0.10),  # the seats' cushions
     'glass': ((1.0, 1.0, 1.0), 0.0, 0.0, 0.0),  # thin, clear, non-refracting (glass())
-    'skin_placeholder': ((0.46, 0.47, 0.47), 0.50, 0.0, 0.05),  # plain painted metal, until #31
 }
 
 

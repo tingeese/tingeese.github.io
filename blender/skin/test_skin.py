@@ -1,5 +1,5 @@
 """Tests of the skin's shared module (common.py) and of its plumbing in aircraft.py (#31): the
-corrugation's profile, the corrugating helper, the cabin windows, and in the built scene the
+corrugation's profile, the cabin windows, and in the built scene the
 corrugated skin's collections, the lines layer and when the skin is seen.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/skin/test_skin.py
@@ -8,7 +8,6 @@ Each test prints 'ok <name>' as it passes; a failing test prints its traceback a
 (testing.run()).
 """
 
-import math
 import os
 import sys
 
@@ -16,17 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
-from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
 from skin import common  # noqa: E402
 from skin.testing import run  # noqa: E402
-
-
-def flat_grid(n=11, m=41):
-    """A flat 1 m x 1 m sheet at z 0: n lines along y, each of m points across x, so its normal
-    (across x along) is +z."""
-    return [[Vector((j / (m - 1), i / (n - 1), 0.0)) for j in range(m)] for i in range(n)]
 
 
 def test_profile():
@@ -34,23 +26,6 @@ def test_profile():
     assert abs(common.profile(0.5) - 1) < 1e-9
     for k in range(100):
         assert 0 <= common.profile(k / 37.3) <= 1
-
-
-def test_corrugate_flat():
-    out = common.corrugate(flat_grid(), closed=False)
-    assert len({len(line) for line in out}) == 1, 'every line has the same number of points'
-    for line in out:
-        for p in line:
-            assert -1e-12 <= p.z <= common.DEPTH + 1e-9, p
-        for a, b in zip(line, line[1:]):  # apart across the sheet, before the push out
-            assert (b - a).xy.length <= common.PITCH / 8 + 1e-6
-    zs = [p.z for line in out for p in line]
-    assert max(zs) > 0.99 * common.DEPTH, 'the crests reach the full depth'
-
-
-def test_corrugate_smooth_where_depth_is_zero():
-    out = common.corrugate(flat_grid(), closed=False, depth_at=lambda p: 0)
-    assert all(p.z == 0 for line in out for p in line)
 
 
 def test_cabin_windows():
@@ -120,6 +95,9 @@ def test_lines_layer_leaves_out_the_corrugated_skin():
     # The flight deck's finished skin lies inside its stand-in, so it stays in the drawing's view.
     assert not find(layer.layer_collection, 'flight deck corrugated').exclude
     assert not find(sc.view_layers[0].layer_collection, 'corrugated skin').exclude
+    # In composite the stand-ins are only drawn: the scene's layer leaves them out.
+    assert find(sc.view_layers[0].layer_collection, 'skin stand-ins').exclude
+    assert not find(layer.layer_collection, 'skin stand-ins').exclude
 
 
 def test_skin_is_seen_from_the_move_into_d():
@@ -190,9 +168,15 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
     aircraft.go_to(sc, cd['last'] - 2)
     assert sc.render.use_freestyle and main.use and not main.use_freestyle and lines.use
     assert not sc.node_tree.nodes['lines over'].mute
+    # Once nothing is drawn (the engines landed), no Freestyle and no lines layer.
+    aircraft.go_to(sc, sc['lines_until'])
+    assert not sc.render.use_freestyle and not main.use_freestyle and not lines.use
+    assert sc.node_tree.nodes['lines over'].mute
+    # The scene's layer keeps the stand-ins: it draws the lines itself until the move into D.
+    assert not find(main.layer_collection, 'skin stand-ins').exclude
 
 
-run([test_profile, test_corrugate_flat, test_corrugate_smooth_where_depth_is_zero, test_cabin_windows,
+run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,

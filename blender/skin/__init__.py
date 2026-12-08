@@ -25,13 +25,15 @@ PARTS = ('fuselage', 'wing', 'glazing')
 class Skin:
     """What a part needs to build: the corrugated skin's collection (coll, 'corrugated skin' in
     the skin group), the 'attitude' empty every part hangs from (parent), the Fasteners its rivets
-    go to (fast), the materials (mats, from materials.make()) and the flight deck's finished skin's
+    go to (fast), the flight deck's sheet's rivets (deck_fast, on the flight deck's schedule),
+    the materials (mats, from materials.make()) and the flight deck's finished skin's
     collection (deck_coll, 'flight deck skin'). need_faces makes a missing registration image an
     error, as for a full build (materials.make())."""
 
     def __init__(self, coll, parent, deck_coll, need_faces=True):
         self.coll, self.parent, self.deck_coll = coll, parent, deck_coll
         self.fast = aircraft.Fasteners()
+        self.deck_fast = aircraft.Fasteners()  # the flight deck's sheet's, which the fuselage fills
         self.mats = materials.make(need_faces)
 
     def add(self, o):

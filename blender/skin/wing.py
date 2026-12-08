@@ -9,9 +9,9 @@ smooth surface as its loft has it, straight between its sections, so the corruga
 inside its stand-in. Each line is sampled every PITCH / 8 across the span, and each point pushed
 out along the surface's normal by the corrugation's profile.
 
-The ridges are placed by position across the span, not by distance along each line as
-common.corrugate() places them: the lines' lengths differ where the wing tapers and where its tips
-round off, and placed along each line the ridges would skew across the chord. Placed by span they
+The ridges are placed by position across the span, not by distance along each line: the lines'
+lengths differ where the wing tapers and where its tips round off, and placed along each line the
+ridges would skew across the chord. Placed by span they
 run straight fore and aft, mirrored about the centreline with a trough on it; the tailplane's
 line up with the elevators', and the fin's with the rudder's.
 
@@ -64,6 +64,7 @@ SPAR_END = 0.25  # metres: the tail's spars end this short of a surface's end (a
 # wing (y), its corners' radius in plan, and how far its edges tuck into the fuselage and the wing.
 FAIRING = (1.62, 2.09, 2.03)
 FAIRING_R = 0.10
+FAIRING_MIDDLE = (FAIRING[0] + FAIRING[1]) / 2  # y: the middle under it, which it faces away from
 FAIRING_TUCK = (0.02, 0.006)
 FAIRING_STEP = aircraft.RIVET_PITCH / 3  # its points along its outline: every third has a rivet
 FAIRING_RIVETS = (0.015, 0.020)  # its rows of rivets this far off the fuselage and the wing
@@ -355,9 +356,10 @@ def fairing_mesh():
             bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
     bm.normal_update()
     bm.faces.ensure_lookup_table()
-    # Facing out: away from the fuselage's middle under the wing.
+    # Facing out: away from the fuselage's middle under the wing (FAIRING_MIDDLE).
     f = bm.faces[len(bm.faces) // 2]
-    if f.normal.dot(f.calc_center_median() - Vector((0.0, 1.8, f.calc_center_median().z))) < 0:
+    c = f.calc_center_median()
+    if f.normal.dot(c - Vector((0.0, FAIRING_MIDDLE, c.z))) < 0:
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
     me = bpy.data.meshes.new('wing fairing')
     bm.to_mesh(me)
@@ -381,7 +383,7 @@ def fairing_rivets(fast):
         j = min(max(k, 1), len(foot) - 2)
         along = Vector((foot[j + 1][0] - foot[j - 1][0], foot[j + 1][1] - foot[j - 1][1], 0.0))
         facing = along.cross(up).normalized()
-        if facing.dot(Vector((x0, y0 - 1.8, 0.0))) < 0:
+        if facing.dot(Vector((x0, y0 - FAIRING_MIDDLE, 0.0))) < 0:
             facing.negate()
         for t in ((FAIRING_TUCK[0] + FAIRING_RIVETS[0]) / up.length,
                   1 - (FAIRING_TUCK[1] + FAIRING_RIVETS[1]) / up.length):

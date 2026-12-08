@@ -162,7 +162,7 @@ def test_skins_are_in_the_airframes_frame():
     """The livery is projected in object space, which is the airframe's frame only if no skin
     object has a transform of its own."""
     scene()
-    names = {'skin', 'deck skin'}
+    names = {'skin metal', 'skin deck metal'}
     objs = [o for o in bpy.data.objects if o.type == 'MESH' and any(
         s.material and s.material.name.split(' (')[0] in names for s in o.material_slots)]
     assert any(o.name == 'skin fuselage' for o in objs) and any(o.name == 'flight deck skin' for o in objs)

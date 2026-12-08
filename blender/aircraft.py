@@ -441,8 +441,9 @@ def line_layers(sc, mode):
     finished skin ('flight deck corrugated') stays in: it lies inside its stand-in, so it hides
     only the lines #30's sheet hid, as it fades in over the push in (2026-12-08).
 
-    composite: the scene's layer renders everything without Freestyle, and the lines layer draws
-    every line, without the fasteners either: the tens of thousands of rivets and bolts (#66) slow
+    composite: the scene's layer renders everything without Freestyle, but the skin's stand-ins,
+    which there would only be clear layers to trace through, and the lines layer draws every
+    line, without the fasteners either: the tens of thousands of rivets and bolts (#66) slow
     Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
     in front of them: accepted for development renders only (Robert, 2026-12-07).
     single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
@@ -470,6 +471,8 @@ def line_layers(sc, mode):
         left_out += ['fasteners', 'flight deck fasteners']
     for name in left_out:
         find(lines.layer_collection, name).exclude = True
+    if mode == 'composite':  # the stand-ins only draw lines: in the render they are clear layers
+        find(main.layer_collection, 'skin stand-ins').exclude = True
     sc.use_nodes = True
     nt = sc.node_tree
     nt.nodes.clear()
@@ -3042,9 +3045,10 @@ def structure_lights(structure):
 
 # --- The flight deck's skin and glazing (#30) ------------------------------------------------------
 # The flight deck is finished at C: its skin forward of the bulkhead behind the seats, the bulkhead
-# and the forward bulkhead under the panel, and its glazing and frames, in placeholder materials
-# until #31 (plan, "The flight deck (#30)"). They are in no build group, but fade in on the
-# systems group's schedule, over the push in's second half (build_scene(); Robert, 2026-12-07).
+# and the forward bulkhead under the panel, and its glazing and frames, the skin and the glass in
+# the skin's materials since #31 (plan, "The flight deck (#30)", "The skin (#31)"). They are in
+# no build group, but fade in on the systems group's schedule, over the push in's second half
+# (build_scene(); Robert, 2026-12-07).
 
 SKIN_THICK = 0.0015  # the flight deck's sheet
 DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, its top's z (1.22 m above FLOOR_Z), corner radius
@@ -3141,7 +3145,6 @@ def flight_deck_skin(coll, parent, fast, faces, skin):
     from flight_deck.layout import BULKHEAD_Y, PANEL_Z
     from skin import fuselage
     sources = materials.make()
-    del sources['skin_placeholder']  # the skin's own now (#31)
     sources['deck_skin'], sources['glass'] = skin.mats['deck_skin'], skin.mats['glass']
     mats = {}
     for key, m in sources.items():
@@ -3638,8 +3641,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     flight_deck.build(deck, deck_parts)
     finished = flight_deck_skin(corrugated.deck_coll, att, deck.fast, deck.faces, corrugated) if split else []
     if split:  # the flight deck's corrugated sheet's rivets (#31), on its schedule, not the skin's
-        for kind, places in getattr(corrugated, 'deck_fast', Fasteners()).kinds.items():
-            deck.fast.kinds[kind] += places
+        for p, facing, size in corrugated.deck_fast.kinds['rivets']:
+            deck.fast.rivet(p, facing, size)  # one rivet where the deck's own already has one
     deck_fasteners(deck.fast, collection('flight deck fasteners', groups['systems']),
                    list(groups['systems'].all_objects) + finished, att)
     # The flight deck is lit through its glazing by the scene's light, which alone leaves it dim

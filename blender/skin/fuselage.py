@@ -18,7 +18,7 @@ way the real one was built, each corrugated with ridges running nose to tail (pl
   (Claude's call: the photographs show the side's ridges level along the cabin; how they meet the
   floor's line where it rises at the nose and tail is settled in the stills.)
 - The belly, between the floor's corners, and the top behind the wing are a sheet each, resampled
-  round each ring as common.corrugate() does, with a whole number of ridges (set from the cabin's
+  round each ring with a whole number of ridges (set from the cabin's
   section), which close up where the fuselage narrows; there their depth closes up with them.
 - Forward of the bulkhead (the flight deck) only the sides below the windows, the walls beside and
   below the windscreen and the belly are corrugated. The nose deck, the windscreen's surround
@@ -663,8 +663,10 @@ def deck_rivets():
 def forward_mesh():
     """The flight deck's finished skin, forward of the bulkhead behind it, before its bulkheads are
     added: corrugated as the cabin is on its sides below the windows and on its belly, smooth over
-    the nose deck, round the windscreen and on the roof, and a millimetre inside the drawn fuselage
-    (aircraft.INSIDE_DRAWN), as #30 has it."""
+    the nose deck, round the windscreen and on the roof, and a millimetre inside today's smooth skin
+    (aircraft.INSIDE_DRAWN), as #30 had it inside the drawn fuselage; the drawing's stand-in is now
+    STANDIN_OUT outside that smooth skin (common.standin()). So the cabin's sheets stand a millimetre
+    proud of it at the bulkhead, as a lap does."""
     _, bm, _, _, _ = _skin('forward')
     bm.normal_update()
     for v in bm.verts:

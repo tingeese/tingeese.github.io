@@ -41,7 +41,7 @@ def skins():
 def test_built_with_the_skin_metal():
     for o in skins():
         assert o.name in bpy.data.collections['corrugated skin'].objects, o.name
-        assert [m.name for m in o.data.materials] == ['skin'], o.name
+        assert [m.name for m in o.data.materials] == ['skin metal'], o.name
         assert any(m.type == 'SOLIDIFY' for m in o.modifiers), o.name
 
 
@@ -127,7 +127,7 @@ def test_the_fairing_closes_the_wing_root():
     s = scene()
     f = bpy.data.objects['skin wing fairing']
     assert f.name in bpy.data.collections['corrugated skin'].objects
-    assert [m.name for m in f.data.materials] == ['skin']
+    assert [m.name for m in f.data.materials] == ['skin metal']
     assert any(m.type == 'SOLIDIFY' for m in f.modifiers)
     standin = bpy.data.objects['wing fairing']
     assert standin.name in bpy.data.collections['skin stand-ins'].objects

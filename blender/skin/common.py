@@ -1,12 +1,13 @@
-"""What the skin's parts share (#31): the corrugation's size and profile, the helper that corrugates
-a lofted surface and makes it a mesh and a sheet, the smooth stand-ins the drawing keeps, and the
-cabin windows' places.
+"""What the skin's parts share (#31): the corrugation's size and profile, the resampling of a line
+into equal steps, the sheet's thickness, the smooth stand-ins the drawing keeps, and the cabin
+windows' places.
 
 The corrugation is real geometry (Robert, 2026-12-08): each skin is resampled densely across its
 ridges and coarsely along them, and each point pushed outwards along the surface's normal by the
 profile, from nothing at the trough (on today's smooth surface) to DEPTH at the crest. So the skin
-only grows outwards, and the structure inside it stays clear. Its pitch and depth are Claude's
-starting guesses, to be set against photographs in the stills (plan, "The skin (#31)").
+only grows outwards, and the structure inside it stays clear. Each part places its ridges its own
+way (fuselage.py, wing.py), from profile(). PITCH and DEPTH were confirmed in the stills (plan,
+"The skin (#31)", What the build settled).
 
 Units are metres, in the level airframe's frame (aircraft.py).
 """
@@ -14,7 +15,6 @@ Units are metres, in the level airframe's frame (aircraft.py).
 import math
 from collections import namedtuple
 
-import bmesh
 import bpy
 
 import aircraft
@@ -56,67 +56,6 @@ def resample(line, closed, n):
         seg = (pts[i + 1] - pts[i]).length
         out.append(pts[i].lerp(pts[i + 1], min(max((s - start) / seg, 0.0), 1.0) if seg else 0.0))
     return out
-
-
-def corrugate(grid, closed, depth_at=lambda p: 1.0):
-    """The corrugated surface through grid, as a grid of the same shape.
-
-    grid[i] is a line of points across the ridges, and i steps along them: at least two lines.
-    closed says whether each line goes round (a fuselage's ring) or runs end to end. The surface's
-    outward normal is (across the line) x (along the lines, towards higher i), so a caller orders
-    its grid to face out.
-
-    Each line is resampled into the same number of equal steps, none longer than PITCH / 8, and
-    each point pushed out along the surface's normal (from its neighbours on its line and on the
-    lines either side) by DEPTH * depth_at(p) * profile(s / PITCH). s is the point's distance along
-    its line, scaled so that the lines' mean length holds a whole number of ridges: so every line
-    has the same ridges, which run straight from line to line, and a closed line's last ridge
-    meets its first. Where the lines differ in length the pitch differs a little with them, as the
-    real sheet's ridges close up where a fuselage narrows. depth_at(p), from 0 to 1, is 0 where
-    the sheet is smooth.
-    """
-    lengths = [length(line, closed) for line in grid]
-    ridges = max(1, round(sum(lengths) / len(lengths) / PITCH))
-    n = max(math.ceil(max(lengths) / (PITCH / 8) - 1e-9), 8 * ridges)
-    lines = [resample(line, closed, n) for line in grid]
-    m = len(lines[0])
-    out = []
-    for i, line in enumerate(lines):
-        before, after = lines[max(i - 1, 0)], lines[min(i + 1, len(lines) - 1)]
-        row = []
-        for k, p in enumerate(line):
-            if closed:
-                across = line[(k + 1) % m] - line[k - 1]
-            else:
-                across = line[min(k + 1, m - 1)] - line[max(k - 1, 0)]
-            normal = across.cross(after[k] - before[k])
-            if normal.length > 0:
-                normal.normalize()
-            row.append(p + normal * (DEPTH * depth_at(p) * profile(ridges * k / n)))
-        out.append(row)
-    return out
-
-
-def grid_mesh(name, grid, closed, keep=lambda i, j: True):
-    """A mesh of quads between grid's neighbouring lines (as corrugate() gives them), facing as
-    corrugate()'s normals do, smooth-shaded: the face between points j and j + 1 of lines i and
-    i + 1 only where keep(i, j). Points left with no face are left out. Give its object its
-    thickness with sheet()."""
-    bm = bmesh.new()
-    verts = [[bm.verts.new(p) for p in line] for line in grid]
-    m = len(grid[0])
-    for i in range(len(grid) - 1):
-        a, b = verts[i], verts[i + 1]
-        for j in range(m if closed else m - 1):
-            if keep(i, j):
-                k = (j + 1) % m
-                bm.faces.new((a[j], a[k], b[k], b[j]))
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    me.shade_smooth()
-    return me
 
 
 def sheet(obj):

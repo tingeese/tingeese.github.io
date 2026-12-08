@@ -965,6 +965,101 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   `--check-split` still passes.
 - **Render time.** Corrugation adds geometry, and the skin's rivets add instances; render times are
   measured and given in the PR.
+- **What the build settled** (Claude, 2026-12-08, for and after Robert's review of the stills):
+  - **The corrugation's size.** The pitch, 40 mm, and the depth, 10 mm, with rounded crests,
+    stand as they were guessed; Robert approved the stills with them (2026-12-08).
+  - **How the ridges are built.** Each part places its ridges its own way, from the shared
+    profile, so the shared helper that would corrugate any lofted surface (`common.corrugate()`)
+    did not survive. The fuselage's sides are built flat and put on the skin: their ridges are
+    level, 40.0 mm apart (45 of them between the floor's corner and the top of the side, both in a
+    trough), and at the nose and the tail the sheet's edge cuts across them. The belly (37 ridges)
+    and the top behind the wing (40) are resampled round each ring, so their ridges close up
+    where the fuselage narrows. The wing's and the tail's ridges run fore and aft, placed by
+    position across the span, so they run straight on the taper: mirrored about the centreline
+    with a trough on it, the tailplane's lined up with the elevators' and the fin's with the
+    rudder's.
+  - **Where the sheet is smooth**, as built: the nose deck, the roof and the strip over the side
+    windows; the walls within 60 mm of the windscreen (ramping in over 50 mm); the leading edge of
+    the wing and the tail's fixed surfaces, smooth ahead of 10% of the chord and fully corrugated
+    from 12%; a strip behind each control surface's hinge (to 4%); the trailing edges, from 97% to
+    99%; within 50 mm of a tip's outline, ramping in over 50 mm more; and the fuselage's top under
+    the tailplane.
+  - **The cabin windows**: five a side, one in each window bay from the door's bay forward to the
+    bulkhead behind the flight deck, 30 mm inside the frames, the sill and the head, with
+    corners of 60 mm radius and a pressed frame riveted round each; the starboard door's bay has
+    the door.
+  - **The stand-ins** lie 14 mm outside today's smooth skins (the depth, a rivet head's 3 mm and
+    1 mm more), so the corrugated skin and its rivets are inside them (`check.covered()`). They
+    stay in the drawing until the engines land, not only until the skin is built: the engines'
+    outlines are drawn until E, and the corrugated skin is in no line computation, so without the
+    stand-ins the starboard engine's lines would show through the fuselage at D. Pushed out, they
+    move A's and B's lines by about half a pixel: about 1.5% of A's pixels and 2.7% of B's differ
+    from develop's by more than 4/255, all along lines. The wing-root fairing (below) adds one
+    hidden line across the fuselage behind the leading edge at A and a short outline at the wing
+    root at B. In composite renders the scene's layer leaves the stand-ins out; only the lines
+    layer needs them.
+  - **The wing-root fairing.** Ahead of the cabin roof the wing's underside curves up to its
+    leading edge while the flight deck's roof curves down to its rails, so the wing's fittings on
+    the fuselage showed at D in an open wedge between them. The real aircraft closes it with
+    smooth sheet, so the skin has a fairing (realism first, the ruling for #31): from the cabin
+    roof's end (y 1.62) to the roof glazing's aft edge, the fuselage's sides run up to the wing's
+    underside, rounding (0.10 m radius) into a panel that leans back from the roof (y 2.09) to
+    just under the leading edge (y 2.03), with a row of rivets along each edge, and a stand-in in
+    the drawing. Its shape is Claude's call; it was shown to Robert in the stills, with no
+    objection (2026-12-08).
+  - **#29's structure** changes in two small ways, so that nothing pierces the skin: the outer
+    panels' joint fittings are 5 mm thinner each side (`JOINT`, the spar chord plus 0.010 m, was
+    plus 0.022), and a joint plate's arm along a post or diagonal now reaches no further than the
+    far chord's face, where the spars are shallow near the tips. The one structure still known to
+    pierce a skin is the rudder's frame, by 1 mm near its foot, unseen (`check.KNOWN`).
+  - **The band** as built: from 60 mm below the cabin windows' foot to 60 mm above their head
+    (z 2.06 to 2.73); at the flight deck it steps up over 0.25 m at the bulkhead to run through the
+    side windows (z 2.25 to 2.75) and ends ahead of them in a 45-degree cut, its top 20 mm ahead
+    of the corner posts; aft of the cabin its foot sweeps up from y −3.0 to z 2.60 at y −4.4 and
+    runs on as a narrow line to a point at y −9.0, z 2.72, so NC2021 fits on the side below it. On
+    the starboard side the sweep crosses the cabin door. Shown to Robert in the stills
+    (2026-12-08).
+  - **The registration** as built: NC2021 in black satin paint, set in Barlow SemiBold (600)
+    from `site/fonts/barlow/`, 2.4 m by 0.4 m (its placard in `flight_deck/instruments.json`, the
+    one place its size is kept), centred at y −6.2, 0.28 m below the band's foot (z about 2.37), on
+    both sides, projected from the side so the paint follows the ridges.
+  - **The lines in single mode.** The corrugated skin and its rivets are left out of the lines
+    layer in both modes; in single mode the scene's layer draws the lines itself until the move
+    into D, and from that move's first frame until the engines land the lines layer draws them,
+    with the fasteners, laid over the render (`sc['layered_from']`). The flight deck's
+    corrugated sheet stays in the lines layer: it lies inside its stand-in, so it hides only the
+    lines #30's sheet hid.
+  - **The seam at the bulkhead.** The cabin's sheets lap over the flight deck's at the bulkhead
+    behind it: the flight deck's sheet lies 1 mm inside the smooth skin, as #30 had it, so the
+    cabin's stands proud of it as a lap's edge does, with a ring of rivets on its troughs 15 mm aft
+    of the edge. A sheet's own edges shade sharp, and so do bends of more than 45° (the
+    corrugation's are under 40°), as at the nose deck's fold into the windscreen's surround.
+  - **Robert's review** (2026-12-08):
+    - The metal is calmer, so at F the aircraft reads as one bare aluminium (Robert): each
+      sheet's tone varies by 1.5% (it was 6%), its roughness from 0.235 to 0.265 (it was 0.22 to
+      0.32), and the dull patches darken by 1.2% and roughen by 0.035 at most (they were 5% and
+      0.14). On the wing the sheets are strips across the span, half the chord long.
+    - The glass reflects more, as glass does at grazing angles (Specular IOR Level 1.0, a coat
+      on the cabin's panes as on the flight deck's, a little grey through), and its dust is a fine,
+      faint film with fainter streaks, not drops (Robert). C's windscreen still reads clearly.
+    - The seam at the bulkhead is lapped and riveted, not a step in the shading (Robert).
+    - The cabin stays visible through the windows (Robert).
+    - The nose deck's faceting is deferred to #32, since the nose is reworked with the engines
+      (Robert).
+  - **Left for #34:** the nose's exhaust staining (from y 0.8 forward, z 1.3 to 1.8, fading out to
+    about z 2.05) reaches over the lower part of the nose art's area (z 1.66 to 2.20) and the
+    lettering's forward end; #34 decides how the brand's paint meets it.
+  - **Render times** on Robert's machine (Apple M1 Max, Metal), with the lines composited, at
+    1280 px and 64 samples: 14 s at A, 92 s at B, 39 to 56 s at C, 68 to 70 s at D, 11 to 12 s at
+    E, 9 s at F and 7 s at the contact; D at 2560 px and 128 samples, 3 min; close-ups at D 54 to
+    109 s; frames of the move from C to D 39 to 90 s, the later ones slower as the skin fades in.
+    In single mode, D takes 2 min 7 s (1 min 10 s composited) and a frame halfway through the move
+    from C to D 121 s (74 s): their lines match the composited ones but for 0.4% of the line pixels,
+    where single's rivets hide lines behind them.
+  - **The checks:** the skin's tests (`blender/skin/test_*.py`, five files), `preview.py --part
+    all --check` (the structure inside the skin but for the tail's struts, wires and post, built
+    outside it, and the known 1 mm; the skin and its rivets inside the stand-ins),
+    `--check-split`, `npm run check`, and the safe-box report, inside at every stop.
 
 ## Milestones and issues
 
@@ -1027,7 +1122,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #29 | Airframe from the drawings: fuselage frames, truss, wing and tail structure | Claude | #28 |
 | #30 | Flight deck: controls and instruments for C | Claude | #29 |
 | #31 | Corrugated skin, glazing, invented registration and livery, "Tin Geese" lettering | Claude | #18, #29 |
-| #32 | Engines and propellers: slide into place, spin up, blurred-propeller still | Claude | #29 |
+| #32 | Engines and propellers: slide into place, spin up, blurred-propeller still; with them, the nose deck's faceted smooth sheet (Robert, 2026-12-08) | Claude | #29 |
 | #61 | Engine-running loops at E and F, with a pause control; reduced motion shows stills | Claude, Robert reviews | #23, #24, #27 |
 | #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
 | #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |

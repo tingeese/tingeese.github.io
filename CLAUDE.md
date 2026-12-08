@@ -148,7 +148,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   in the safe box.
   The lines are drawn one of two ways (`-- --lines`): `composite`, the default, for development
   renders, draws them on a view layer of their own without the rivets and bolts and lays them over
-  the render, which is fast but lets the lines show through the fasteners; `single`, for the final
+  the render (which leaves out the skin's stand-ins, #31), which is fast but lets the lines show
+  through the fasteners; `single`, for the final
   render (#35, #38), draws them in the same render, as the design intends, and is slow from A to
   the push in (the plan, Lines for development and final renders). In both, the corrugated skin
   (#31) and its rivets are in no line computation (the flight deck's corrugated sheet stays in:
@@ -162,8 +163,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
   model and camera path). Beyond the skin's tests (below), there is no automated check for it: read
-  its safe-box report and look at the stills. `-- --check-split` is the one test it runs on itself: it renders A and B with the
-  drawn fuselage whole and split at the flight deck, and fails if they differ (#30).
+  its safe-box report and look at the stills. `-- --check-split` is the one test it runs on
+  itself: it renders A and B with the drawn fuselage whole and split at the flight deck, and fails
+  if they differ (#30).
 - **The flight deck** (#30, the plan, The flight deck) is built by the modules in
   `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
   `controls`, `pedals`, `pedestal`, `seats`, `overhead`, `cables`), each with a `build(deck)`, and

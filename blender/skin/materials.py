@@ -44,8 +44,9 @@ BAND_TAIL = -9.0  # where the band ends aft, in a point
 # the cabin's height at SWEEP[0] to SWEEP[1] at SWEEP[2], then runs on to the point.
 SWEEP = (-3.0, 2.60, -4.4)
 TAIL_POINT = 2.72  # the point's height
-REGISTRATION = (-6.2, 2.4, 0.4, 0.28)  # its centre along y, its width and height, and how far its
-# centre is below the band's foot there
+REGISTRATION = (-6.2, 0.28)  # its centre along y, and how far its centre is below the band's foot
+# there; its width and height are its placard's in flight_deck/instruments.json, which the faces
+# script draws it from (one source)
 # The fuselage's middle height along it, (y, z), from which the paint tells the outside from the
 # inside of the sheet.
 MIDDLE = [(-9.8, 2.73), (-8.0, 2.57), (-5.6, 2.37), (-3.4, 2.20), (1.6, 2.15), (4.0, 2.09)]
@@ -87,8 +88,12 @@ def band(x, y, z):
 
 def registration_box():
     """The registration's place on each side: (y, z) of its centre, its width and height."""
-    y, w, h, below = REGISTRATION
-    return y, piecewise(band_edges()[0], y) - below, w, h
+    import json  # here, not at the top: only this reads the placards
+    y, below = REGISTRATION
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           'flight_deck', 'instruments.json')) as fh:
+        plate = next(p for p in json.load(fh)['placards'] if p['id'] == 'registration')
+    return y, piecewise(band_edges()[0], y) - below, plate['w'], plate['h']
 
 
 def piecewise_node(n, y, points):
@@ -308,13 +313,13 @@ def _metal(name, inside_rgb=None, need_faces=True):
 def skin(need_faces=True):
     """The outside metal, with the band and the registration (_metal()); clear from inside
     (aircraft.outside_only()), as the smooth skin was."""
-    return aircraft.outside_only(_metal('skin', need_faces=need_faces))
+    return aircraft.outside_only(_metal('skin metal', need_faces=need_faces))
 
 
 def deck_skin(need_faces=True):
     """The flight deck's skin: the same metal and band outside, and inside the flight deck's grey
     paint (#30, flight_deck.materials 'grey_paint'), as the reference photograph's walls are."""
-    return _metal('deck skin', inside_rgb=aircraft.deck_paint(), need_faces=need_faces)
+    return _metal('skin deck metal', inside_rgb=aircraft.deck_paint(), need_faces=need_faces)
 
 
 def glass():
@@ -371,7 +376,7 @@ def glass():
 def window_frame():
     """The cabin windows' pressed frames: bare aluminium, pressed from sheet, a little duller than
     the skin, each frame a little different in tone and finish."""
-    m = aircraft.material('window frame', (0.70, 0.71, 0.72))
+    m = aircraft.material('skin window frame', (0.70, 0.71, 0.72))
     n = aircraft.Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     vary = n.noise(n.new('ShaderNodeTexCoord').outputs['Object'], 3.0, detail=1.0)  # 0 to 1, slowly
@@ -383,7 +388,8 @@ def window_frame():
 
 
 MAKERS = {'skin': skin, 'deck_skin': deck_skin, 'glass': glass, 'window_frame': window_frame}
-NAMES = {'skin': 'skin', 'deck_skin': 'deck skin', 'glass': 'skin glass', 'window_frame': 'window frame'}
+NAMES = {'skin': 'skin metal', 'deck_skin': 'skin deck metal', 'glass': 'skin glass',
+         'window_frame': 'skin window frame'}
 
 
 def make(need_faces=True):
