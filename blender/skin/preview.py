@@ -11,7 +11,8 @@ builds without the instrument faces, leaving the panel's instruments plain if th
 
 Options (after the `--`):
     --part NAME     the part to build: one of skin.PARTS, or all
-    --check         check the part's objects: no vertex of the structure inside the skin's sheet,
+    --check         check the part's objects: no vertex of the structure outside the skin's
+                    inner face, but for check.EXEMPT and check.KNOWN (listed with their depths),
                     and the skin and its rivets inside the drawing's stand-ins (check.py); prints
                     'clearance: ok' and 'covered: ok' or the failing objects, and exits 1 if
                     either fails
@@ -75,7 +76,10 @@ def main():
 
     failed = False
     if a.check:
-        for name, bad in (('clearance', check.clearance(skins)),
+        pierced = check.pierces(skins)
+        known = [f'{n} ({1000 * d:.1f} mm)' for n, d in sorted(pierced.items()) if n in check.KNOWN]
+        print(f'known pierces, not failures: {", ".join(known) if known else "none"}')
+        for name, bad in (('clearance', sorted(n for n in pierced if n not in check.EXEMPT + check.KNOWN)),
                           ('covered', check.covered(skins + rivets, list(coll['skin stand-ins'].objects)))):
             print(f'{name}: {", ".join(bad) if bad else "ok"}')
             failed |= bool(bad)

@@ -76,8 +76,8 @@ Options (after the `--`):
                     single (for the final render, #35 and #38): Freestyle draws them in the same
                         render, so every surface hides the lines behind it, as the design intends.
                         Slow wherever much of the structure is in view (A to the push in). From
-                        the push in, where the first corrugated skin is seen, they are drawn on
-                        the lines layer, with the fasteners.
+                        the move into D, where the corrugated skin is first seen, they are drawn
+                        on the lines layer, with the fasteners.
     --check-split   test the drawn fuselage's split at the flight deck (#30): render A and B at
                     640 px with the fuselage whole and split into OUT, and exit 1 unless they
                     match (check_split())
@@ -435,18 +435,20 @@ def line_layers(sc, mode):
     Both modes have a second view layer, 'lines', which draws the lines at one sample, since only
     its strokes are kept, as a pass of their own; the compositor lays them over the scene's layer's
     render with their alpha. It leaves out the corrugated skin and its rivets ('corrugated skin',
-    'skin fasteners', 'flight deck corrugated'): Freestyle would draw every ridge, and builds its
-    view of every surface in view on each frame it draws, so they are in no line computation in
-    either mode (Robert, 2026-12-08). The skin's smooth stand-ins hide the same lines instead.
+    'skin fasteners'): Freestyle would draw every ridge, and builds its view of every surface in
+    view on each frame it draws, so they are in no line computation in either mode (Robert,
+    2026-12-08). The skin's smooth stand-ins hide the same lines instead. The flight deck's
+    finished skin ('flight deck corrugated') stays in: it lies inside its stand-in, so it hides
+    only the lines #30's sheet hid, as it fades in over the push in (2026-12-08).
 
     composite: the scene's layer renders everything without Freestyle, and the lines layer draws
     every line, without the fasteners either: the tens of thousands of rivets and bolts (#66) slow
     Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
     in front of them: accepted for development renders only (Robert, 2026-12-07).
     single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
-    before #71, until the flight deck's skin starts to fade in on the push in (sc['split_from']),
-    when the first corrugated skin is seen; from then until nothing is drawn, the lines layer draws
-    them, with the fasteners, so only the corrugated skin is left out (go_to()).
+    before #71, until the corrugated skin is first seen, on the move into D (sc['layered_from']);
+    from then until nothing is drawn, the lines layer draws them, with the fasteners, so only the
+    corrugated skin and its rivets are left out (go_to()).
     """
     sc.render.use_freestyle = True  # before the compositor's nodes, which offer its pass only then
     main = sc.view_layers[0]
@@ -463,13 +465,11 @@ def line_layers(sc, mode):
             return lc
         return next((hit for c in lc.children if (hit := find(c, name))), None)
 
-    left_out = ['corrugated skin', 'skin fasteners', 'flight deck corrugated']
+    left_out = ['corrugated skin', 'skin fasteners']
     if mode == 'composite':
         left_out += ['fasteners', 'flight deck fasteners']
     for name in left_out:
-        lc = find(lines.layer_collection, name)
-        if lc:  # check_split()'s whole fuselage has no flight deck skin
-            lc.exclude = True
+        find(lines.layer_collection, name).exclude = True
     sc.use_nodes = True
     nt = sc.node_tree
     nt.nodes.clear()
@@ -3122,8 +3122,9 @@ def flight_deck_skin(coll, parent, fast, faces, skin):
     the bulkhead (the skin package's skin.fuselage.forward_mesh(), #31) with the bulkhead and its
     doorway and the forward bulkhead (FIREWALL_Y) under the panel, both faces seen, inside the drawn
     fuselage so its lines are not hidden as it fades in, in a collection of its own, 'flight deck
-    corrugated', which the lines layer leaves out (line_layers()); 'flight deck glazing', the
-    panes; the frames (cockpit_frames()): 'flight deck header', 'flight deck posts' (the windscreen's centre post, the compass's, and its corner
+    corrugated', which, unlike the rest of the corrugated skin, the lines layer keeps
+    (line_layers()); 'flight deck glazing', the panes; the frames (cockpit_frames()): 'flight deck
+    header', 'flight deck posts' (the windscreen's centre post, the compass's, and its corner
     posts), 'flight deck window frames' (the windscreen's sill and the side windows' heads and aft
     posts), 'flight deck sill ledges', 'flight deck roof frames' (the arch, the rails and the back
     member), 'flight deck spine' (the pull ring's), 'flight deck hatch frame', and the open sashes,
@@ -3821,13 +3822,13 @@ def move_shot(kind, a, b, t, ctx):
 
 def go_to(sc, frame):
     """Sets the scene to frame for a render: Freestyle, and the lines layer, only while some part
-    is drawn. In single mode the scene's layer draws the lines itself until the first corrugated
-    skin is seen (sc['split_from']), and the lines layer from then on (line_layers())."""
+    is drawn. In single mode the scene's layer draws the lines itself until the corrugated skin is
+    first seen (sc['layered_from']), and the lines layer from then on (line_layers())."""
     sc.frame_set(frame)
     drawn = frame < sc.get('lines_until', frame + 1)
     layered = drawn
     if sc.get('lines_mode') == 'single':
-        layered = drawn and frame >= sc['split_from']
+        layered = drawn and frame >= sc['layered_from']
         sc.view_layers[0].use_freestyle = drawn and not layered
     sc.render.use_freestyle = drawn
     sc.view_layers['lines'].use = layered
@@ -4098,6 +4099,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # the fuselage until they land.
     key_visible(corrugated, 1, False)
     key_visible(corrugated, fr['systems-skin']['first'], True)
+    # Where single mode's lines move to the lines layer, which leaves them out (go_to()).
+    sc['layered_from'] = fr['systems-skin']['first']
     key_visible(standins, 1, True)
     key_visible(standins, landed, False)
 
@@ -4206,8 +4209,6 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         key_visible(finished, 1, False)
         key_visible(finished, start, True)
         key_visible([forward], done, False)
-    # Where single mode's lines move to the lines layer: the first corrugated skin seen (go_to()).
-    sc['split_from'] = start if split else fr['systems-skin']['first']
 
     return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,
                            moves=move_ranges, loops=loop_ranges, subjects=subject_pts,

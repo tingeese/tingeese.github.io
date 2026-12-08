@@ -152,7 +152,7 @@ before opening a PR and before each later push with new work, and say in the PR 
   render (#35, #38), draws them in the same render, as the design intends, and is slow from A to
   the push in (the plan, Lines for development and final renders). In both, the corrugated skin
   (#31) is in no line computation: `single` moves the lines to the lines layer, with the
-  fasteners, from the push in, where the first corrugated skin is seen.
+  fasteners, from the move into D, where the corrugated skin is first seen.
   `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames, the
   engine loops at E and F and the stills as WebP into `renders/blockout/frames/`, with a manifest
   the frame player reads, to play
@@ -184,10 +184,12 @@ before opening a PR and before each later push with new work, and say in the PR 
   corrugation, the stand-ins and the cabin windows' places), `materials.py` and `check.py`. The
   corrugated skin is in the skin group but in no drawing: the drawing keeps the smooth skins as
   clear stand-ins pushed out past the crests, in `skin stand-ins` under `lines`, and the lines
-  layer leaves out `corrugated skin`, `skin fasteners` and `flight deck corrugated`.
+  layer leaves out `corrugated skin` and `skin fasteners`; the flight deck's finished skin
+  (`flight deck corrugated`) lies inside its stand-in and stays in.
   `blender/skin/preview.py` builds the scene with one part (or `--part all`) and renders it at D
-  and in a close-up; `--check` also checks that the structure is clear of the skin's sheet and
-  that the stand-ins cover the skin. Its docstring lists the options. Its tests run headless,
+  and in a close-up; `--check` also checks that the structure is inside the skin's inner face
+  (but for the structure built outside it and the known pierces, `check.EXEMPT` and
+  `check.KNOWN`) and that the stand-ins cover the skin. Its docstring lists the options. Its tests run headless,
   one file per module (`test_skin.py`, and each part's own), with
   `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/skin/test_skin.py`; each
   prints `ok <name>` per test and exits 1 on a failure. They are not part of `npm run check`.

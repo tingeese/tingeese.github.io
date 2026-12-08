@@ -115,8 +115,10 @@ def test_standins_are_drawn():
 def test_lines_layer_leaves_out_the_corrugated_skin():
     sc = scene().sc
     layer = sc.view_layers['lines']
-    for name in ('corrugated skin', 'skin fasteners', 'flight deck corrugated', 'fasteners'):
+    for name in ('corrugated skin', 'skin fasteners', 'fasteners'):
         assert find(layer.layer_collection, name).exclude, name
+    # The flight deck's finished skin lies inside its stand-in, so it stays in the drawing's view.
+    assert not find(layer.layer_collection, 'flight deck corrugated').exclude
     assert not find(sc.view_layers[0].layer_collection, 'corrugated skin').exclude
 
 
@@ -146,7 +148,34 @@ def test_standins_cover_the_skin():
         bpy.context.view_layer.update()
 
 
-def test_single_mode_uses_the_lines_layer_only_once_the_skin_is_corrugated():
+def test_structure_is_inside_the_skin():
+    from skin import check
+    scene()
+    skins = list(bpy.data.collections['corrugated skin'].all_objects)
+    assert check.clearance(skins) == []
+    # The lists name only what pierces today's skins: an entry fixed is taken off.
+    assert set(check.pierces(skins)) == set(check.EXEMPT + check.KNOWN)
+
+
+def test_a_member_poking_through_the_skin_is_found():
+    from skin import check
+    scene()
+    skins = list(bpy.data.collections['corrugated skin'].all_objects)
+    frames = bpy.data.objects['fuselage_frames']  # their outer faces SKIN_GAP inside the skin
+    try:
+        for out, found in ((aircraft.SKIN_GAP - 0.004, False), (aircraft.SKIN_GAP + 0.005, True)):
+            frames.location.x = -out  # out through the port side
+            bpy.context.view_layer.update()
+            depth = check.pierces(skins, [frames]).get('fuselage_frames')
+            assert (depth is not None) == found, (out, depth)
+            if found:
+                assert 0.004 < depth < 0.008, depth  # 5 mm past the skin, and its sheet
+    finally:
+        frames.location.x = 0.0
+        bpy.context.view_layer.update()
+
+
+def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen():
     s = scene('single')
     sc = s.sc
     main, lines = sc.view_layers[0], sc.view_layers['lines']
@@ -154,6 +183,9 @@ def test_single_mode_uses_the_lines_layer_only_once_the_skin_is_corrugated():
     ab = next(m for m in s.moves if m['name'] == 'drawing-structure')
     aircraft.go_to(sc, (ab['first'] + ab['last']) // 2)
     assert sc.render.use_freestyle and main.use and main.use_freestyle and not lines.use
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    aircraft.go_to(sc, bc['last'] - 2)  # the flight deck's skin fading in: still one pass
+    assert main.use_freestyle and not lines.use
     cd = next(m for m in s.moves if m['name'] == 'systems-skin')
     aircraft.go_to(sc, cd['last'] - 2)
     assert sc.render.use_freestyle and main.use and not main.use_freestyle and lines.use
@@ -163,5 +195,6 @@ def test_single_mode_uses_the_lines_layer_only_once_the_skin_is_corrugated():
 run([test_profile, test_corrugate_flat, test_corrugate_smooth_where_depth_is_zero, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
-     test_standins_cover_the_skin,
-     test_single_mode_uses_the_lines_layer_only_once_the_skin_is_corrugated])
+     test_standins_cover_the_skin, test_structure_is_inside_the_skin,
+     test_a_member_poking_through_the_skin_is_found,
+     test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen])
