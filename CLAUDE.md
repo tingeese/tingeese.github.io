@@ -150,15 +150,17 @@ before opening a PR and before each later push with new work, and say in the PR 
   renders, draws them on a view layer of their own without the rivets and bolts and lays them over
   the render, which is fast but lets the lines show through the fasteners; `single`, for the final
   render (#35, #38), draws them in the same render, as the design intends, and is slow from A to
-  the push in (the plan, Lines for development and final renders).
+  the push in (the plan, Lines for development and final renders). In both, the corrugated skin
+  (#31) is in no line computation: `single` moves the lines to the lines layer, with the
+  fasteners, from the push in, where the first corrugated skin is seen.
   `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames, the
   engine loops at E and F and the stills as WebP into `renders/blockout/frames/`, with a manifest
   the frame player reads, to play
   the blockout in the page with `npm run serve -- --frames renders/blockout/frames --bare`. The script's
   docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
-  model and camera path). There is no automated check for it: read its safe-box report and look at
-  the stills. `-- --check-split` is the one test it runs on itself: it renders A and B with the
+  model and camera path). Beyond the skin's tests (below), there is no automated check for it: read
+  its safe-box report and look at the stills. `-- --check-split` is the one test it runs on itself: it renders A and B with the
   drawn fuselage whole and split at the flight deck, and fails if they differ (#30).
 - **The flight deck** (#30, the plan, The flight deck) is built by the modules in
   `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
@@ -176,6 +178,19 @@ before opening a PR and before each later push with new work, and say in the PR 
   than the script, `instruments.json`, `layout.py` or the fonts. Their type is Barlow Condensed,
   from `site/fonts/`; a font used only in renders would go in `blender/fonts/`, one folder per
   family with its licence, but none is yet.
+- **The skin** (#31, the plan, The skin) is built by the modules in `blender/skin/`, which
+  `aircraft.py` imports: one per part (`fuselage`, with the flight deck's finished skin; `wing`,
+  with the tail; `glazing`), each with a `build(skin)`, and the shared `common.py` (the
+  corrugation, the stand-ins and the cabin windows' places), `materials.py` and `check.py`. The
+  corrugated skin is in the skin group but in no drawing: the drawing keeps the smooth skins as
+  clear stand-ins pushed out past the crests, in `skin stand-ins` under `lines`, and the lines
+  layer leaves out `corrugated skin`, `skin fasteners` and `flight deck corrugated`.
+  `blender/skin/preview.py` builds the scene with one part (or `--part all`) and renders it at D
+  and in a close-up; `--check` also checks that the structure is clear of the skin's sheet and
+  that the stand-ins cover the skin. Its docstring lists the options. Its tests run headless,
+  one file per module (`test_skin.py`, and each part's own), with
+  `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/skin/test_skin.py`; each
+  prints `ok <name>` per test and exits 1 on a failure. They are not part of `npm run check`.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills
