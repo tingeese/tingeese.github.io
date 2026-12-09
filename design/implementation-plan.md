@@ -1241,6 +1241,8 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     stays the page's `--paper` exactly. The exposures are set again under AgX from stills.
   - **More wear, not less** (Robert, 2026-12-09): wear is detail, and detail makes a surface
     interesting, so the runway and the apron are worn as much as the floors.
+  - **The apron is asphalt** (Robert, 2026-12-09), cracked and patched, not concrete: a new
+    material, `asphalt`, in `common.py`. The apron keeps its geometry.
   - **The materials.** `common.py`'s concrete, brick and mortar, timber, paint, steel, corrugated
     sheet, glass and grass are reworked with their call signatures kept, so the forty-odd
     materials the places build from them change without edits to the places' modules. Each gets
