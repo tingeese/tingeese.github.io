@@ -49,10 +49,11 @@ drawing and in no line computation, in either lines mode: the drawing keeps the 
 clear stand-ins pushed out past the corrugation's crests, which carry the lines. The design is in
 the plan's "The skin (#31)".
 
-The surroundings (issue #33): the workshop at C and D, the hangar at E and the runway at F and the
-takeoff, with the address painted on it, built by the modules in blender/surroundings/ (one per
-place) and faded from one to the next on the moves between them; one sun and the Nishita sky
-light them after B. The design is in the plan's "The surroundings (#33)".
+The surroundings (issue #33): the workshop at C and D, the apron in front of the hangar at E
+(#80) and the runway at F and the takeoff, with the address painted on it, built by the modules in
+blender/surroundings/ (one per place) and faded from one to the next on the moves between them;
+one sun and the Nishita sky light them after B. The design is in the plan's "The surroundings
+(#33)".
 
 Run it with `npm run blockout`, or directly:
 
@@ -3685,9 +3686,9 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
 
 
 def build_surroundings(sc):
-    """The surroundings (#33): the workshop, the hangar and the runway with its painted address,
-    built by the surroundings package (blender/surroundings/), and the Nishita sky in the world
-    beside A and B's grey. They are in no drawing, so the lines layer leaves them out. Returns
+    """The surroundings (#33): the workshop, the apron with the hangar (#80) and the runway with its
+    painted address, built by the surroundings package (blender/surroundings/), and the Nishita sky
+    in the world beside A and B's grey. They are in no drawing, so the lines layer leaves them out. Returns
     {name: surroundings.Place}."""
     import surroundings  # here, not at the top: its modules import from this one
     places = surroundings.build()
@@ -4098,8 +4099,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     key_visible(standins, landed, False)
 
     # The surroundings (#33): none at A and B; the workshop fades in late in the push in to C, the
-    # hangar in halfway from D to E and the runway halfway from E to F, as the blueprint blue gives
-    # way to the workshop and the grey world to the sky (plan, "The surroundings (#33)").
+    # apron (#80) in halfway from D to E and the runway halfway from E to F, as the blueprint blue
+    # gives way to the workshop and the grey world to the sky (plan, "The surroundings (#33)").
     import surroundings  # here, not at the top: its modules import from this one
     from surroundings import check as surroundings_check
     ef = fr['engines-complete']
@@ -4110,7 +4111,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         return mid - n // 2, mid - n // 2 + n - 1
 
     ws, hs, rs = fade(bc, 0.8, 8), fade(de, 0.5, 12), fade(ef, 0.5, 12)
-    windows = {'workshop': (*ws, *hs), 'hangar': (*hs, *rs), 'runway': (*rs, None, None)}
+    windows = {'workshop': (*ws, *hs), 'apron': (*hs, *rs), 'runway': (*rs, None, None)}
     # Keyed once the camera is baked, below, so each cross-fade can be fitted to its path.
 
     # The camera: every frame baked from the stops' shots and the moves between them.
@@ -4178,14 +4179,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         cam_data.keyframe_insert('clip_end', frame=f)
 
     # The surroundings' fades (#33), each cross-fade moved earlier where the camera would leave the
-    # place going before it ends (check.fit_windows(): the move from E to F climbs out through the
-    # hangar's roof before its halfway). Then no move passes through the surroundings while they
-    # are shown, and nothing in them stands in the aircraft.
+    # place going before it ends (check.fit_windows(); since the apron (#80), the move from E to F
+    # climbs through open air and none moves). Then no move passes through the surroundings while
+    # they are shown, and nothing in them stands in the aircraft.
     path = surroundings_check.camera_path(cam, range(1, sc.frame_end + 1))
     windows, notes = surroundings_check.fit_windows(windows, groups, path)
     for note in notes:
         print(f'surroundings: {note}')
-    place_of = {'engines': 'hangar', 'complete': 'runway'}
+    place_of = {'engines': 'apron', 'complete': 'runway'}
     loop_places = [(lp['first'], lp['last'], place_of[lp['stop']]) for lp in loop_ranges]
     surroundings.animate(sc, groups, windows, route_end, [(first, here) for first, _, here in loop_places],
                          sc.world.node_tree.nodes['blueprint'].outputs[0])

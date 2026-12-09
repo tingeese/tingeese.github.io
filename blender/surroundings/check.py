@@ -1,8 +1,10 @@
-"""Checks on the surroundings (#33), run by aircraft.py on every build, before anything renders.
+"""Checks on the surroundings (#33, #80), run by aircraft.py on every build, before anything renders.
 
 camera_clear(): on every frame, the camera is inside each place shown at that frame (its
 INSIDE), and clear of every one of its smaller objects (their bounding boxes, with a margin), so
 no move passes through a wall, a roof, a column or a lamp while a place is shown.
+fit_windows(): each cross-fade moved earlier until the camera is inside both places on every frame
+of it.
 clear_of_aircraft(): no object of a place but its floors and walls reaches into the aircraft's
 bounding box, so nothing stands in the aircraft or hangs into it.
 """
@@ -82,7 +84,7 @@ def clear_of_aircraft(places, aircraft_pts):
     return problems
 
 
-def fit_windows(windows, places, path, order=('workshop', 'hangar', 'runway')):
+def fit_windows(windows, places, path, order=('workshop', 'apron', 'runway')):
     """windows with each cross-fade moved earlier, frame by frame, until the camera is inside both
     the place fading out and the one fading in on every frame of it, so no fade ends after the
     camera has left the place going. Returns the new windows and a note of each move."""

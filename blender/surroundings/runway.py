@@ -79,10 +79,11 @@ def paint_material():
     return n.finish(mix)
 
 
-def trees(coll, rng):
+def trees(coll, rng, name='tree line'):
     """A low tree line round the field, 800 to 1100 m out: canopies as rough ellipsoids, dark,
-    seen only small and far off on the move from E to F."""
-    leaf = common.paint('tree line', (0.13, 0.18, 0.09), rough=0.9)
+    seen only small and far off on the move from E to F. The apron has the same one, from the same
+    rng's seed, under its own material, name."""
+    leaf = common.paint(name, (0.13, 0.18, 0.09), rough=0.9)
     objs = []
     for i in range(320):
         a = rng.uniform(0, 2 * math.pi)

@@ -1,13 +1,19 @@
-"""The hangar (#33), at E: a late-1920s steel hangar (Robert chose the era, 2026-12-09), its roof
-of corrugated sheet on lattice arches with strips of skylight, its side walls clad in corrugated
-sheet over a concrete plinth with a band of clerestory windows, and its north end open, the
-sliding doors run back to either side under the door girder. Camera E stands inside the open
-doors facing aft, so the engines are lit by the open sky behind it, and sees the south end wall,
-the roof and floor, and what stands against the wall: a long bench, a rolling work platform, a
-ladder, fire buckets, drums, crates and a hand cart.
+"""The hangar (#33, #80), behind the aircraft at E: a late-1920s steel hangar (Robert chose the era,
+2026-12-09), its roof of corrugated sheet on lattice arches with strips of skylight, its side walls
+clad in corrugated sheet over a concrete plinth with a band of clerestory windows, and its north
+end open, the sliding doors run back to either side under the clad door girder.
 
-check.py holds the camera to INSIDE (under the arches and inside the walls) and clear of every
-object while the hangar is shown.
+It is part of the apron (apron.py), not a place of its own: the aircraft stands on the apron in
+front of it, because engines are not run in a hangar (Robert, 2026-12-09, #78). The hangar stands
+south of the aircraft, its open north end facing the tail across the apron, so camera E, in front
+of the aircraft looking aft, sees the aircraft against the open doors and the hangar's dark inside.
+Its outside is built as far as the views at E and the moves either side show it: the north façade
+with the clad door girder, the door leaves run back on their tracks, the gable's verge, and the
+side walls' gutters and downpipes. Inside, the south end wall and what stands against it: a long
+bench, a rolling work platform, a ladder, fire buckets, drums, crates and a hand cart.
+
+INSIDE is the space under the arches and inside the walls, which apron.INSIDE uses to keep the
+camera out of the hangar's shell.
 """
 
 import math
@@ -21,7 +27,11 @@ import aircraft
 from . import common
 
 HALF_W = 34.0  # the inside's half width, across X
-Y0, Y1 = -34.0, 40.0  # the south end wall and the open north end
+# The south end wall and the open north end. The north end is 36 m south of the aircraft's
+# origin, 25 m behind the tail: far enough that the door girder is in view at E, above the aircraft,
+# and that the hangar's shadow, cast by the sun from the south-west, ends short of the tail.
+Y1 = -36.0
+Y0 = Y1 - 74.0
 SPRING = 8.0  # the side walls' height, where the arches spring
 CROWN = 18.0  # the arches' height at the middle
 RIBS = 11  # lattice arches, from end to end
@@ -42,8 +52,8 @@ def arch(x, inset=0.0):
 
 
 def INSIDE(p):
-    """Whether point p is in the space the camera may be in: inside the walls, under the arches'
-    inner chords with a margin, and under the door girder where it passes the doorway."""
+    """Whether point p is inside the hangar, where the camera may be: inside the walls, under the
+    arches' inner chords with a margin, and under the door girder where it passes the doorway."""
     if not (-HALF_W + 0.5 < p.x < HALF_W - 0.5 and Y0 + 0.5 < p.y < Y1 + 8.0 and 0.2 < p.z):
         return False
     if p.y > Y1 - 1.0 and p.z > DOOR_TOP - 0.3:
@@ -153,8 +163,8 @@ def end_cladding(name, y, c, mat, holes, z_from=0.0):
 
 
 def ends(c, m, place):
-    """The south end wall, which E sees, with its window band and a door, its girts and wind
-    columns; and the north end, open under the door girder, its leaves run back to either side."""
+    """The south end wall, seen through the doors from E, with its window band and a door, its girts
+    and wind columns; and the north end, open under the door girder, its leaves run back to either side."""
     objs = []
     win = (8.5, 11.0)
     windows = [(x, x + 4.0) for x in (-22.0, -16.0, -10.0, -4.0, 2.0, 8.0, 14.0, 20.0)]
@@ -195,6 +205,46 @@ def ends(c, m, place):
                                      m['cladding door']))
     place.lamp(common.area_lamp('hangar door portal', (0, Y1 - 0.5, DOOR_TOP / 2), (2 * HALF_W - 2 * DOOR_STACK, DOOR_TOP),
                                 0.0, c, aim=Vector((0, -1, 0)), portal=True))
+    return objs
+
+
+def outside(c, m):
+    """The outside, as far as the views show it: the door girder clad on its outer face, with a
+    capping over it; the tracks the door leaves run on; the verge along the gable's arch; posts at
+    the north corners; and the gutters along the eaves with their downpipes."""
+    objs = []
+    # The girder's cladding stands just outside the leaves, down over their top guides.
+    front = Y1 + 0.3 + 0.25 * 3 + 0.25
+    objs.append(aircraft.box('hangar girder cladding', (2 * HALF_W + 0.5, 0.08, DOOR_GIRDER + 0.25),
+                             (0, front, DOOR_TOP + (DOOR_GIRDER - 0.25) / 2), c, m['cladding door']))
+    objs.append(aircraft.box('hangar girder capping', (2 * HALF_W + 0.6, front - Y1 + 0.2, 0.06),
+                             (0, (front + Y1) / 2, DOOR_TOP + DOOR_GIRDER + 0.03), c, m['flashing']))
+    # A steel track under each line of leaves, let into the floor.
+    for j in range(4):
+        yy = Y1 + 0.3 + 0.25 * j
+        objs.append(aircraft.box('hangar door track', (2 * HALF_W, 0.07, 0.012), (0, yy, 0.006), c, m['iron']))
+    # The verge: a flashing along the gable's arch, over the cladding's edge.
+    n = 48
+    pts = [Vector((x, Y1 + 0.1, arch(x) + 0.1)) for x in (-HALF_W - 0.3 + (2 * HALF_W + 0.6) * i / n
+                                                         for i in range(n + 1))]
+    objs.append(common.join('hangar verge', [common.beam('verge', a, b, 0.3, 0.12, c, m['flashing'],
+                                                           up=Vector((0, 1, 0))) for a, b in zip(pts, pts[1:])]))
+    pipes = []
+    for side in (-1, 1):
+        x = side * (HALF_W + 0.12)
+        objs.append(aircraft.box('hangar corner post', (0.3, 0.3, SPRING + 0.3), (x, Y1 - 0.1, (SPRING + 0.3) / 2),
+                                 c, m['flashing']))
+        # The gutter along the eaves, and a downpipe every other bay.
+        gx = side * (HALF_W + 0.35)
+        pipes.append(common.beam('gutter', (gx, Y0 - 0.3, SPRING + 0.25), (gx, Y1 + 0.3, SPRING + 0.25), 0.2, 0.14,
+                                 c, m['flashing']))
+        for k in range(1, RIBS - 1, 2):
+            y = Y1 - (Y1 - Y0) * k / (RIBS - 1)
+            pipes.append(common.beam('downpipe', (gx, y, 0.15), (gx, y, SPRING + 0.2), 0.1, 0.1, c, m['flashing'],
+                                     up=Vector((0, 1, 0))))
+            pipes.append(aircraft.box('downpipe shoe', (0.25, 0.12, 0.12), (gx + side * 0.08, y, 0.12), c,
+                                      m['flashing']))
+    objs.append(common.join('hangar gutters', pipes))
     return objs
 
 
@@ -287,6 +337,8 @@ def materials():
         'plinth': common.concrete('hangar plinth', (0.6, 0.59, 0.56), stains=0.2),
         'floor': common.concrete('hangar floor', (0.58, 0.57, 0.54), stains=0.6, joints=(6.0, 6.0, 0.015)),
         'steel': common.steel('hangar steel', (0.30, 0.32, 0.31)),
+        'flashing': common.paint('hangar flashing', (0.30, 0.33, 0.31), rough=0.5, metallic=0.4, wear=0.3,
+                                 under=(0.32, 0.18, 0.10)),
         'sash': common.steel('hangar sash', (0.17, 0.19, 0.18), rough=0.5, rust=0.3),
         'glass': common.glass('hangar glass', dirt=0.35),
         'door': common.timber('hangar door', grain='Z', painted=(0.36, 0.42, 0.38)),
@@ -310,11 +362,10 @@ def build(place):
     c = place.coll
     m = materials()
     aircraft.box('hangar floor', (2 * HALF_W + 1.0, Y1 - Y0 + 1.0, 0.2), (0, (Y0 + Y1) / 2, -0.1), c, m['floor'])
-    # The apron outside the doors, so the open end shows ground, not the world.
-    aircraft.box('hangar apron', (2 * HALF_W + 40.0, 80.0, 0.2), (0, Y1 + 40.5, -0.105), c, m['floor'])
     roof(c, m, place)
     ribs(c, m)
     side_walls(c, m, place)
     ends(c, m, place)
+    outside(c, m)
     props(c, m, rng)
     lamps(c, m, place)
