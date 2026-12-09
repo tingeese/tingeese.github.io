@@ -135,7 +135,7 @@ before opening a PR and before each later push with new work, and say in the PR 
 - **No rendered frames in git.** Frames live in the bucket, versioned by folder (`v1/`, `v2/`).
   Test frames and blockout frames are written to git-ignored folders. Blender scripts and the
   small source files they need are in git.
-- **The model script renders every stop.** It is `blender/aircraft.py` (Blender 4.5). Parts not yet
+- **The model script renders every stop.** It is `blender/aircraft.py` (Blender 5.3). Parts not yet
   detailed stay as blockout shapes, so the whole sequence can be rendered after any issue. It builds
   the aircraft, its surroundings and the camera path, and renders a still at every stop with Cycles
   on the GPU. Parts not yet built at a stop are drawn as white lines by Freestyle, on blueprint blue

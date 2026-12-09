@@ -41,7 +41,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from aircraft import Nodes, mesh_object
+from aircraft import Nodes, mark_freestyle, mesh_object
 
 from .layout import PANEL_UV
 from .panel import AFT, HOLE_GAP, faces_dir, panel_instruments, print_image
@@ -142,8 +142,7 @@ class Builder:
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)
         self.bm.free()
-        for i in tagged:
-            me.edges[i].use_freestyle_mark = True
+        mark_freestyle(me, tagged)
         me.set_sharp_from_angle(angle=math.radians(35))
         o = mesh_object(name, me, coll, None)
         for m in self.mats:
@@ -335,7 +334,6 @@ def face_material(iid, entry, folder, clear_window=False):
     tinted greenish cream with a touch of sheen, and the aged print yellowed and duller."""
     m = bpy.data.materials.new(f'instrument {iid} face')
     m.diffuse_color = (*BLACK, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     face = image(n, os.path.join(folder, entry['face']), True)
@@ -370,7 +368,6 @@ def needle_material(iid, entry, path):
     """A needle's plain paint: its image's colour, clear outside it."""
     m = bpy.data.materials.new(f'instrument {iid} needle {entry["name"]}')
     m.diffuse_color = (0.8, 0.78, 0.7, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     tex = image(n, path, True)
@@ -384,7 +381,6 @@ def ball_material(path):
     """The ball's painted sky and ground."""
     m = bpy.data.materials.new('instrument attitude ball')
     m.diffuse_color = (0.2, 0.3, 0.4, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     tex = image(n, path, True)
@@ -399,7 +395,6 @@ def plain_face():
     if m is None:
         m = bpy.data.materials.new('instrument plain face')
         m.diffuse_color = (*BLACK, 1)
-        m.use_nodes = True
         bsdf = m.node_tree.nodes['Principled BSDF']
         bsdf.inputs['Base Color'].default_value = (*BLACK, 1)
         bsdf.inputs['Roughness'].default_value = 0.62

@@ -200,7 +200,6 @@ def floor_material():
         m = bpy.data.materials.new('floor plate')
         grey = FINISHES['grey_paint'][0]  # the flight deck's grey paint
         m.diffuse_color = (*grey, 1)
-        m.use_nodes = True
         nt = m.node_tree
         n = Nodes(nt)
         bsdf = nt.nodes['Principled BSDF']

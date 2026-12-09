@@ -59,7 +59,6 @@ def _finish(key):
     name, rgb, rough, metallic, spread, mottle = FINISHES[key]
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*rgb, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     member = n.new('ShaderNodeAttribute', attribute_name='member', attribute_type='GEOMETRY').outputs['Fac']
@@ -106,7 +105,6 @@ def exhaust():
     sooted towards the outlets."""
     m = bpy.data.materials.new('engine exhaust')
     m.diffuse_color = (*BLUED, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     pos = n.new('ShaderNodeTexCoord').outputs['Object']
@@ -129,7 +127,6 @@ def cowl():
     registration in the airframe's frame, where the engines' parts, which slide, are not."""
     m = bpy.data.materials.new('engine cowl')
     m.diffuse_color = (*ALCLAD, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     pos = n.new('ShaderNodeTexCoord').outputs['Object']
@@ -166,7 +163,6 @@ def propeller():
     from . import propeller as prop
     m = bpy.data.materials.new('propeller wood')
     m.diffuse_color = (*MAHOGANY, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     pos = n.new('ShaderNodeTexCoord').outputs['Object']
@@ -237,7 +233,6 @@ def steel():
     """The hub's steel: dark, machined, a little oiled."""
     m = bpy.data.materials.new('propeller steel')
     m.diffuse_color = (0.3, 0.3, 0.3, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     pos = n.new('ShaderNodeTexCoord').outputs['Object']
@@ -253,7 +248,6 @@ def nacelle():
     behind the engines, beaten to shape, so a little less even than the cowls' spun rings."""
     m = bpy.data.materials.new('nacelle sheet')
     m.diffuse_color = (*ALCLAD, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     pos = n.new('ShaderNodeTexCoord').outputs['Object']

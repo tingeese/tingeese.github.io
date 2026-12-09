@@ -147,7 +147,6 @@ def placard_material(deck, pid):
         print(f'pedestal: no placard image for {pid}; using a plain plate')
         return None, None
     m = bpy.data.materials.new(f'placard {pid}')
-    m.use_nodes = True
     nt = m.node_tree
     n = Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']

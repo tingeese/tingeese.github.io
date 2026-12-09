@@ -348,7 +348,6 @@ def face_material(name, folder, stem, needle=False):
     if not os.path.exists(path):
         return None
     m = bpy.data.materials.new(name)
-    m.use_nodes = True
     nt = m.node_tree
     n = Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']
@@ -477,7 +476,6 @@ def compass_card():
     """The card's material: dark, with white marks every 5 degrees, longer ones every 30, bolder
     cardinal points and a bright ring at its edge, from the disc's own coordinates."""
     cm = bpy.data.materials.new('compass card')
-    cm.use_nodes = True
     nt = cm.node_tree
     n = Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']

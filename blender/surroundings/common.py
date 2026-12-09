@@ -145,7 +145,6 @@ class Nodes:
 
     def __init__(self, name):
         self.m = bpy.data.materials.new(name)
-        self.m.use_nodes = True
         self.nt = self.m.node_tree
         self.nt.nodes.clear()
         self.out = self.new('ShaderNodeOutputMaterial')
