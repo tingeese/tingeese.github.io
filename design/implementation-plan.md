@@ -1362,12 +1362,13 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     airfoil 36% of its chord thick, clear of the rocker boxes by 3 cm. The exhaust collector's
     outlet on each wing engine is a stub that ends in the mount face, and the pipe aft along the
     nacelle is airframe, built at D: nothing of an engine may reach aft of its mount face, since it
-    slides straight down onto it. The nose engine's two side outlets reach aft past the firewall
+    slides straight down onto it (so it was; the engines now come in from ahead, below). The nose engine's two side outlets reach aft past the firewall
     to y 3.60, outside the fuselage's sides.
   - **The slide and the spin-up.** Each engine comes down 5 m along the airframe's up, easing, over
     the first 60% of the move from D to E (`aircraft.SLIDE`), with an offset in frames of its own
     (`SLIDE_OFFSETS`, zero for now; the per-engine offsets for the slide and the spin-up are
-    Robert's, 2026-12-08). The wing engines drop straight onto their mounts. The nose engine is hung
+    Robert's, 2026-12-08). The wing engines drop straight onto their mounts (so they did; they now
+    come in as the nose engine does, below). The nose engine is hung
     as a real engine is (Claude, 2026-12-09), so its accessory cowling, a closed ring round the bay,
     passes through nothing: it comes down on its thrust line 0.6 m ahead of its mount
     (`SLIDE_AHEAD`), where its accessory cowling's back clears the nose deck, the firewall and the
@@ -1486,6 +1487,69 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     sooted inside (a material of its own, `exhaust soot`), its open end rolled over a bead, and a
     flange 14.4 cm across round its mouth, its face in the mount face, which the outlet stub lands
     on. Nothing of it stands ahead of the mount face, so the engine's way down stays clear.
+  - **The accessory section behind each engine** (Claude, 2026-12-09, answering Robert's review
+    below: the space between the nose engine and the firewall was only the mount's tubes). On the
+    Wasp the mount ring bolts to the rear of the supercharger section, and aft of it, inside the
+    mount's cage, are the rear accessory case and what it drives. Each of the three engines now
+    carries it (`radial.accessories()`, `engine_<name>_accessories`, in the engines group, drawn
+    until it lands by a plain drum, `drawn engine_<name>_accessories`): the case, 0.34 m across
+    and 7 cm deep, studded round its rim; on its back the two magnetos high either side (50
+    degrees off the top), black, each with its distributor cap and three leads forward along it
+    into the case, and a ground terminal; the starter, an inertia starter's drum in the middle with
+    its crank's jaw, reaching 0.28 m behind the mount face; the generator low on the port side and
+    the fuel pump on the starboard; the oil pump at the top; and the carburettor under the case, its
+    air intake's screen facing down, with the throttle and mixture levers' bosses on its port side.
+    The engine passes aft through its mount's ring as it is hung, so all of this stays within
+    0.175 m of the thrust line (`ACC_R`), and the mount's lugs, which reached in to 0.17 m, now
+    reach in to 0.195 (`nacelle.LUG_IN`); the supercharger section still seats on them. The old
+    magnetos on the forward crankcase are gone. What passes through each firewall now ends
+    beside the accessory it serves (`radial.PORTS`, `radial.port()`): the oil lines by the oil
+    pump, the fuel line by the fuel pump, the rods' ends by the carburettor's levers (in the nose,
+    straight from their bushes) and the ground leads by the magnetos (the nose's grommet is 4 cm
+    higher, 2.16); in the wing nacelles each turns out to its line 11 cm ahead of the firewall,
+    behind the accessories, and runs forward to its fitting. Measured landed, surface to surface
+    (`test_radial.py`): 2.3 cm to the mount's lugs, 2.4 to the rods' ends, 2.6 to the leads' fittings, 3.0 to the oil and
+    fuel lines' fittings, 4.6 cm to the nose's firewall and 16.4 to its oil tank, 19.5 to the
+    nose's accessory cowling; in the wing nacelles the same at the mount and the fittings, 16.8 cm
+    to the firewall, 25 to the fairing's lip. The nose's cage is filled to within 4.6 cm of its
+    firewall; the wing nacelles' cages are deeper (0.45 m), and the same engine fills them to
+    within 16.8 cm.
+  - **The engines' way in** (Claude, 2026-12-09; the controller's ruling). The accessory sections
+    reach aft of the mount faces, so a straight drop would carry the wing engines' through their
+    nacelles' fronts: all three engines now come in as the nose engine did, straight down to
+    `SLIDE_AHEAD` (0.6 m for each) ahead of the mount, then aft along the thrust line onto it over
+    the slide's last 35%, landing on the same frame (133, 23 frames into the move from D to E,
+    where the spin-up starts; `test_engines.py`'s `test_landing_frame`). At 0.6 m the wing
+    engines' backs pass the wing's leading edge with 0.37 m to spare; the closest anything comes on
+    the way in is the accessory section passing the mount's lugs, 2.3 cm, two frames before it
+    lands; the frame before, each engine is 2.3 cm ahead of its mount. `test_slide_clear` now also
+    holds each wing engine 2 cm clear of everything at its nacelle's front (its mount, fairing,
+    lip, firewall, frames, lines, rods, leads and exhaust pipe), with no new exemptions.
+  - **The wooden propellers** (the wood is Robert's, 2026-12-09, below; the details are Claude's,
+    2026-12-09). Two-blade laminated fixed-pitch propellers, 3.0 m across (`PROP_R` 1.50, was
+    1.37): measured on N9637's photograph from ahead against the nose engine's cylinder heads and
+    the wing engines' front covers, allowing for the propellers being nearer the camera, 2.95 to
+    3.15 m. Each blade is an airfoil, flat face behind and cambered back ahead, 0.19 m wide where
+    the airfoil begins (0.42 m out), widest a little past halfway (0.255 m at 0.55 of the radius,
+    against the metal blade's 0.225 at a third), rounding to the tip; 30% of its chord thick
+    where the airfoil begins, thinning to 7.5% at the tip; with the metal blade's twist. The blades
+    grow out of a round wooden boss 0.30 m across and 0.15 m thick, as a rounded block that
+    blends into the airfoil. The grain is procedural (`materials.propeller()`, no image): planks
+    19 mm thick stacked along the thrust line, so each glue line is the contour where a plane
+    across the thrust line cuts the carved blade; mahogany with every other plank a darker
+    walnut, each plank's tone its own, a long grain along the blade and fine pores, under a clear
+    varnish coat a little uneven. A brass sheath runs along each leading edge from 0.45 of the
+    radius, 2 to 3.2 cm back over each face, and over the whole tip from 0.88, with rows of small
+    screw heads inside its edge (from the mesh's `span` and `edge` attributes, in the same
+    material, so there is still one blades object). The tips are not painted: the period's wooden
+    propellers were varnished, the bright brass marking the tips. The hub is steel: a flange plate
+    behind the boss and a face plate in front, six bolts through both with their heads behind and
+    nuts and washers in front, and the retaining nut on the shaft. Clearances at E: the tips pass
+    the ground by 1.01 m at their lowest (nose) and 0.80 m (wing engines); the wing propellers'
+    discs pass the nose's flight deck skin by 0.87 m and the wing by 0.86 m, the nearest thing to
+    them being the tyres, 0.56 m; the nose propeller's nearest is the nose's skin, 1.16 m; and the
+    wing propellers' discs clear the nose propeller's by 0.10 m across (it was 0.36 m; they are
+    1.90 m apart along y). The camera at E, which fits the propellers' discs, widens a little.
 - **Robert's review of the stills and loops** (Robert, 2026-12-09):
   - **The propellers are wood,** with the grain showing, not bare metal: a laminated wooden
     propeller in place of the metal Hamilton Standard type, so its shape and hub change with it.

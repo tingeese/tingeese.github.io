@@ -59,8 +59,8 @@ The engines, propellers and landing gear (issue #32): built by the modules in bl
 (one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
 mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
 its propeller is the engines group, in no line computation, drawn until it lands by plain stand-ins
-with clear faces. On the move from D to E each engine comes down SLIDE_DROP onto its mount, the nose
-engine down ahead of its bay and then aft onto it (slide(), each with its offset in SLIDE_OFFSETS),
+with clear faces. On the move from D to E each engine comes down SLIDE_DROP to ahead of its mount and
+then aft onto it (slide(), each with its offset in SLIDE_OFFSETS),
 and its propeller spins up once it has landed, reaching idle at E (engines/spin.py). The propellers'
 painted discs are retired: the blades turn, and they alone are motion blurred, the aircraft and the
 engines held still through each shutter. The design is in the plan's "The engines, propellers and
@@ -162,7 +162,11 @@ PITCH = ground_pitch()  # about 11.0 degrees, near the ground angle in the photo
 # photographs of N9637 and NC9645 from ahead (Claude, 2026-12-09, for Robert's review of #32): 3.1 m,
 # give or take 0.15, with the Wasp's 1.31 m as the scale. It was the blockout's 4.3.
 ENGINE_X = 3.10
-PROP_R = 1.37
+# The propellers' radius: laminated wooden propellers 3.0 m across (Robert, 2026-12-09, for the wood;
+# Claude, 2026-12-09, for the size), measured on N9637's photograph from ahead against the nose
+# engine's cylinder heads (1.31 m) and the wing engines' front covers, allowing for the propellers
+# standing nearer the camera: 2.95 to 3.15 m. It was 1.37, the Hamilton Standard metal propeller's.
+PROP_R = 1.50
 # The engines' and the main wheels' other places are in blender/engines/layout.py (#32).
 
 # --- Stops and moves -------------------------------------------------------------------------------
@@ -197,15 +201,19 @@ SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
 # The engines' slide onto their mounts (#32): each comes down SLIDE_DROP metres along the airframe's
 # up, easing in, over the first SLIDE of the move from D to E, still to still, and lands as its
 # propeller's spin-up starts (engines/spin.py's SPIN_UP), so the blades turn only once it is on its
-# mount, as its stand-ins' lines fade out. The wing engines drop straight onto their mounts. The
-# nose engine would pass its accessory cowling, a closed ring round the bay, through the bay's
-# firewall, mount and nose deck on the way down, so it is hung as a real engine is (Claude,
-# 2026-12-09): it comes down SLIDE_AHEAD[name] ahead of its mount, on its thrust line, where the
-# cowling's back clears them all, and then moves straight aft onto the mount, easing, over the last
-# SLIDE_AFT of its slide.
+# mount, as its stand-ins' lines fade out. Each engine reaches aft of its mount face (its accessory
+# section, and the nose engine's accessory cowling, a closed ring round the bay), so a straight drop
+# would pass it through its mount, its firewall and the nose deck or the nacelle's front; so each is
+# hung as a real engine is (Claude, 2026-12-09; the nose engine's first, then all three, answering
+# Robert's review): it comes down SLIDE_AHEAD[name] ahead of its mount, on its thrust line, where
+# its back clears them all and the wing's leading edge, and then moves straight aft onto the mount,
+# through the mount's ring, easing, over the last SLIDE_AFT of its slide. 0.6 for each: the nose's
+# cowling reaches 0.35 m aft of its mount face and the wing engines' accessory sections 0.28 m
+# (engines/radial.py's STARTER_JAW), and at 0.6 the frame before each lands still leaves 2.4 cm to
+# its mount (test_engines.py's test_slide_clear asks 2).
 SLIDE_DROP = 5.0
 SLIDE = 0.6
-SLIDE_AHEAD = {'nose': 0.6, 'left': 0.0, 'right': 0.0}
+SLIDE_AHEAD = {'nose': 0.6, 'left': 0.6, 'right': 0.6}
 SLIDE_AFT = 0.35
 # Frames each engine's slide starts and lands after the others', zero for now, so a later detail
 # pass can bring them down one after another by setting numbers (Robert, 2026-12-08). Each must

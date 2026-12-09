@@ -314,8 +314,9 @@ def test_engine_path_clear():
 
 
 def test_slide_clears_wing():
-    """At E, every part of each engine (and its propeller) is ahead of the wing's leading edge over
-    the span it covers, by SLIDE_MARGIN: it slides straight down onto its mount past the wing."""
+    """Where each engine comes down, SLIDE_AHEAD ahead of its place at E, every part of it (and its
+    propeller) is ahead of the wing's leading edge over the span it covers, by SLIDE_MARGIN: it
+    comes down past the wing, and only then aft onto its mount (aircraft.slide())."""
     s = scene()
     aircraft.go_to(s.sc, s.stop_frame['engines'])
     try:
@@ -334,7 +335,7 @@ def test_slide_clears_wing():
             pts = np.concatenate(pts)
             x0, x1 = pts[:, 0].min(), pts[:, 0].max()
             le = max(aircraft.wing_at(x)[0] for x in np.linspace(x0, x1, 41))
-            aft = pts[:, 1].min()
+            aft = pts[:, 1].min() + aircraft.SLIDE_AHEAD[name]
             assert aft >= le + SLIDE_MARGIN, (name, round(float(aft), 4), round(le, 4))
     finally:
         aircraft.go_to(s.sc, s.stop_frame['skin'])

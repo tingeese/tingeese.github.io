@@ -26,6 +26,12 @@ Options (after the `--`):
     --loop N        render the Nth frame (from 1) of E's engine loop (with --stop e) instead of its
                     still, with the close-up's camera where it is at rest, to see the gear take the
                     shake (the files end -loopN)
+    --frame N       render route frame N from the route's own camera instead of the stop, and no
+                    close-up: a frame of a move, such as the engines' arrival on the move from D to
+                    E (the file is <part>-frameN.png)
+    --hide NAME ... hide these objects (exact names) from the renders, to see what they cover,
+                    such as the nose's accessory cowling or a nacelle's fairing (the files end
+                    -cut)
 """
 
 import argparse
@@ -65,6 +71,10 @@ CLOSE = {
     'nose': ((-1.5, 5.6, 2.75), (0.0, 3.85, 2.0), 32.0),  # the nose's bay, from ahead and to port, a little above
     'nose_side': ((-3.4, 3.85, 2.15), (0.0, 3.85, 2.0), 32.0),  # the nose's bay from port, square on
     'all': ((0.0, 14.0, 2.6), (0.0, 3.5, 2.0), 28.0),  # the three engines and the gear, from ahead
+    # the nose engine's accessory section, from port, square on, into the bay behind the engine
+    'accessories': ((-1.75, 3.92, 2.02), (0.0, 3.90, 1.95), 35.0),
+    # the port engine's accessory section, from outboard, a little ahead and below (hide its fairing)
+    'wing_accessories': ((-1.6 - X, 2.35, 1.80), (-X, 1.98, 2.08), 35.0),
 }
 
 
@@ -80,6 +90,8 @@ def args():
     p.add_argument('--sharp', action='store_true')
     p.add_argument('--samples', type=int, default=16)
     p.add_argument('--loop', type=int)
+    p.add_argument('--frame', type=int)
+    p.add_argument('--hide', nargs='+', default=[])
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stop = a.stop or ('d' if a.part in AIRFRAME else 'e')
@@ -114,10 +126,22 @@ def main():
         print(f'checks: {", ".join(bad) if bad else "ok"}')
         failed = bool(bad)
 
+    for name in a.hide:  # hidden for good: any keys that show it at the frame go first
+        o = bpy.data.objects[name]
+        ad = o.animation_data
+        if ad and ad.action:
+            for fc in [fc for fc in ad.action.fcurves if fc.data_path == 'hide_render']:
+                ad.action.fcurves.remove(fc)
+        o.hide_render = True
+
     if a.sharp:
         sc.render.use_motion_blur = False
-    tag = ('-sharp' if a.sharp else '') + (f'-loop{a.loop}' if a.loop is not None else '')
+    tag = ('-sharp' if a.sharp else '') + (f'-loop{a.loop}' if a.loop is not None else '') + ('-cut' if a.hide else '')
     os.makedirs(a.out, exist_ok=True)
+    if a.frame is not None:
+        aircraft.go_to(sc, a.frame)
+        render(sc, scene.cam, os.path.join(a.out, f'{a.part}-frame{a.frame}{tag}.png'))
+        sys.exit(1 if failed else 0)
     render(sc, scene.cam, os.path.join(a.out, f'{a.part}-{a.stop}{tag}.png'))
     eye, target, lens = CLOSE[a.close or a.part]
     data = bpy.data.cameras.new('close')

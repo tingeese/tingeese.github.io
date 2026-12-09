@@ -1,6 +1,8 @@
-"""Tests of the propellers (#32, blender/engines/propeller.py): the tips at the radius, two alike
-blades, the turn about the thrust line, the tips clear of the ground at every turn, the hub clear
-of the engine's front cover, one blades object and one hub a unit and their stand-ins.
+"""Tests of the propellers (#32, blender/engines/propeller.py): the tips at the radius, 3.0 m
+across, two alike blades of the wooden propeller's shape, the wood's procedural material and its
+brass sheath, the turn about the thrust line, the tips clear of the ground at every turn and of the
+airframe, the hub clear of the engine's front cover, one blades object and one hub a unit and their
+stand-ins.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_propeller.py
 
@@ -68,15 +70,72 @@ def test_two_blades():
 
 
 def test_blade_shape():
-    """Widest about a third of the way out, a chord of 0.20 to 0.24 m, narrowing to the tip; twisted
-    38 degrees near the root to 12 to 15 at the tip."""
-    rs = [i / 200 for i in range(1, 200)]
+    """A wooden blade: broader than the metal one (whose chord was 0.20 to 0.24 m, widest a third
+    out), widest a little past halfway, 0.24 to 0.27 m there, narrowing to the tip; thick at the
+    root (a quarter of the chord or more where the airfoil starts, against the metal blade's 16%);
+    twisted 38 degrees near the root to 12 to 15 at the tip."""
+    rs = [i / 200 for i in range(60, 200)]
     widest = max(rs, key=propeller.chord)
-    assert 0.30 <= widest <= 0.37, widest
-    assert 0.20 <= propeller.chord(widest) <= 0.24
+    assert 0.48 <= widest <= 0.62, widest
+    assert 0.24 <= propeller.chord(widest) <= 0.27
     assert propeller.chord(0.95) < propeller.chord(widest) and propeller.chord(0.999) < 0.05
+    r0 = propeller.AIRFOIL_FROM / PROP_R
+    assert propeller.thickness(r0) >= 0.25 * propeller.chord(r0)
+    assert propeller.thickness(0.9) <= 0.09 * propeller.chord(0.9)
     assert 35 <= math.degrees(propeller.twist(0.28)) <= 40
     assert 12 <= math.degrees(propeller.twist(1.0)) <= 15
+
+
+def test_diameter():
+    """3.0 m across (PROP_R, measured on N9637's photograph, Claude, 2026-12-09), the wooden
+    propeller's, not the metal one's 2.74; and the wing propellers' discs clear the nose
+    propeller's across."""
+    assert abs(2 * PROP_R - 3.0) < 1e-9
+    nose, left = ENGINES['nose'], ENGINES['left']
+    across = abs(left[0] - nose[0]) - 2 * PROP_R
+    assert across > 0.05, across
+    print(f'  the wing propellers\' discs clear the nose propeller\'s by {across:.2f} m across, '
+          f'{nose[1] - left[1]:.2f} m apart along y')
+
+
+def test_wood():
+    """The blades are wood: their material is procedural, the laminations a stripe along the
+    thrust line (the object's y, in planks of materials.LAMINATION), with a clear coat, and no
+    image anywhere; the brass sheath is in the same material, read from the mesh's 'span' and
+    'edge' attributes, along the leading edge and over the tip."""
+    from engines import materials
+    for unit in scene().engines.values():
+        mats = [m for m in unit.blades.data.materials]
+        assert [m.name for m in mats] == ['propeller wood'], [m.name for m in mats]
+        nodes = mats[0].node_tree.nodes
+        assert not [nd for nd in nodes if nd.type == 'TEX_IMAGE']
+        kinds = {nd.type for nd in nodes}
+        assert {'TEX_NOISE', 'TEX_WHITE_NOISE', 'TEX_COORD', 'ATTRIBUTE', 'BUMP'} <= kinds, kinds
+        assert any(nd.type == 'MATH' and nd.operation == 'FLOOR' for nd in nodes)  # the planks
+        assert any(nd.type == 'MATH' and nd.operation == 'DIVIDE' and abs(nd.inputs[1].default_value
+                                                                       - materials.LAMINATION) < 1e-9 for nd in nodes)
+        assert {nd.attribute_name for nd in nodes if nd.type == 'ATTRIBUTE'} >= {'span', 'edge'}
+        bsdf = nodes['Principled BSDF']
+        assert bsdf.inputs['Coat Weight'].is_linked  # the varnish, off where the brass is
+        names = {a.name for a in unit.blades.data.attributes}
+        assert {'span', 'edge'} <= names, names
+
+
+def test_sheath():
+    """The sheath covers every point of the tip from SHEATH_TIP out and a strip along the leading
+    edge from SHEATH_FROM, on both faces, and nothing of the wood inboard of SHEATH_FROM or back
+    from the leading edge; its screws' row stays on it."""
+    me = scene().engines['left'].blades.data
+    span = [d.value for d in me.attributes['span'].data]
+    edge = [d.value for d in me.attributes['edge'].data]
+    under = [propeller.sheathed(s_, e) for s_, e in zip(span, edge)]
+    tip = [u for u, s_ in zip(under, span) if s_ >= propeller.SHEATH_TIP * PROP_R]
+    assert tip and all(tip)
+    assert not any(u for u, s_ in zip(under, span) if s_ < propeller.SHEATH_FROM * PROP_R)
+    mid = [(e, u) for u, s_, e in zip(under, span, edge) if abs(s_ / PROP_R - 0.7) < 0.03]
+    assert any(u for _, u in mid) and not all(u for _, u in mid)  # the strip, and wood behind it
+    assert all(u == (e <= propeller.sheath_width(0.7 * PROP_R)) for e, u in mid if abs(e - 0.03) > 0.004)
+    assert propeller.SCREW_IN + propeller.SCREW_R < propeller.SHEATH_W[0]
 
 
 def test_turns_about_thrust_line():
@@ -96,10 +155,41 @@ def test_clear_of_ground():
     for name, unit in scene().engines.items():
         tips = [v.co for v in unit.blades.data.vertices if math.hypot(v.co.x, v.co.z) > PROP_R - 0.02]
         assert tips
-        for k in range(36):
-            m = turned_by(unit, math.radians(10 * k))
-            low = min((m @ p).z for p in tips)
-            assert low >= 0.20, (name, k * 10, low)
+        lowest = min(min((turned_by(unit, math.radians(10 * k)) @ p).z for p in tips) for k in range(36))
+        assert lowest >= 0.20, (name, lowest)
+        print(f'  {name}: the tips pass {lowest:.2f} m over the ground at their lowest')
+
+
+def test_clear_of_airframe():
+    """The disc each propeller sweeps (its blades' thickness either side of the plane of the turn)
+    clears the fuselage, the wing and its fairing, the nacelles, their struts and the gear by
+    0.25 m or more at E."""
+    from engines import check as chk
+    from mathutils.bvhtree import BVHTree
+    s = scene()
+    obj = bpy.data.objects
+    others = [o for o in obj if o.type == 'MESH' and not o.hide_render and (
+        o.name in ('skin fuselage', 'skin wing', 'skin wing fairing', 'flight deck skin')
+        or o.name.startswith(('nacelle_', 'gear_')))]
+    assert {'skin fuselage', 'skin wing', 'flight deck skin'} <= {o.name for o in others}
+    trees = []
+    for o in others:
+        pts, faces = chk._evaluated(o)
+        if faces:
+            trees.append((o.name, BVHTree.FromPolygons(pts, faces)))
+    for name, unit in s.engines.items():
+        m = unit.prop.matrix_world
+        disc = [m @ Vector((r * math.cos(a), t, r * math.sin(a)))
+                for r in [0.2 + 0.05 * i for i in range(int((PROP_R - 0.2) / 0.05) + 1)] + [PROP_R]
+                for a in (math.radians(5 * k) for k in range(72)) for t in (-0.04, 0.0, 0.04)]
+        near = {}
+        for oname, tree in trees:
+            ds = [hit[3] for hit in (tree.find_nearest(p) for p in disc) if hit[0] is not None]
+            near[oname] = min(ds)
+        worst = min(near, key=near.get)
+        print(f'  {name}: nearest {worst} {near[worst]:.2f} m; the fuselage\'s skin {near["skin fuselage"]:.2f} m, '
+              f'the nose\'s {near["flight deck skin"]:.2f} m, the wing\'s {near["skin wing"]:.2f} m')
+        assert near[worst] >= 0.25, (name, worst, near[worst])
 
 
 def test_hub_clear_of_cover():
@@ -165,5 +255,6 @@ def test_no_markings():
             assert not [n for m in o.data.materials for n in m.node_tree.nodes if n.type == 'TEX_IMAGE']
 
 
-run([test_radius, test_two_blades, test_blade_shape, test_turns_about_thrust_line, test_clear_of_ground,
+run([test_radius, test_two_blades, test_blade_shape, test_diameter, test_wood, test_sheath,
+     test_turns_about_thrust_line, test_clear_of_ground, test_clear_of_airframe,
      test_hub_clear_of_cover, test_one_blades_one_hub, test_standins, test_standin_blades_match, test_no_markings])

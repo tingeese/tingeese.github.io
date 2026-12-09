@@ -8,7 +8,8 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
 
 - the mount ('mount_<name>', which eng.mounts holds): a welded ring of steel tube round the thrust
   line, its front face in the mount face (layout.MOUNT_Y), with eight bolting lugs inside it, which
-  the engine's accessory case seats on, and eight tubes (four Vs) back to the nacelle's firewall.
+  the engine's supercharger section seats on, its accessory section passing aft through them into
+  the tubes' cage, and eight tubes (four Vs) back to the nacelle's firewall.
   The nose engine's is the same, its tubes back to the fuselage's foremost frame
   (layout.FIREWALL_Y), where the nose's firewall (#32's nose bay) will be.
 - the fairing ('nacelle_<name>'): smooth beaten sheet, as the photographs show it, round behind the
@@ -20,9 +21,9 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
   REAR_FRAME, which the struts and the gear's fittings meet; and the oil tank behind the firewall.
 - what passes through the firewall, as in the nose's bay (nose.py): the oil lines, the fuel line
   from a strainer on the firewall, the throttle and mixture rods and the ignition leads
-  ('nacelle_<name>_lines', '_controls', '_leads'), each ending at a fitting inside the mount's
-  ring END_BACK behind the mount face, so the engine's back and the ring cowl's hide them once it
-  lands.
+  ('nacelle_<name>_lines', '_controls', '_leads'), each ending at a fitting beside the accessory
+  of the engine's it serves (radial.port()), clear of the engine's accessory section, so the ring
+  cowl hides them once it lands.
 - the exhaust pipe ('exhaust_pipe_<name>', outside the 'nacelle_' names, which radial.checks()
   keeps the engines' exhausts clear of): from where the engine's outlet stub ends in the mount
   face (radial.outlet_end()), of the stub's radius, aft along the nacelle's lower outboard side,
@@ -60,6 +61,7 @@ import aircraft
 from aircraft import SPAR_CHORD, SKIN_GAP, SPARS, members, plates
 from . import check
 from .layout import ENGINES, FIREWALL_Y, MOUNT_Y, WASP_R
+from . import radial
 from .radial import OUTLET_R, Part, outlet_end
 
 WINGS = (('left', -1), ('right', 1))
@@ -82,10 +84,11 @@ LIP_FRAME = (0.010, 0.055)
 LIP_WEB, LIP_T = 0.035, 0.002
 LIP_RIVETS = 0.032
 # What passes through the firewall, as in the nose's bay (nose.py): the oil lines, the fuel line,
-# the throttle and mixture rods and the ignition leads, each ending at a fitting END_BACK behind
-# the mount face, inside the mount's ring, where the engine's own connect once it is hung.
+# the throttle and mixture rods and the ignition leads, each turned out to its end's line by
+# TURN_AHEAD ahead of the firewall, behind the engine's accessory section, and ending at a fitting
+# beside the accessory it serves (radial.port()), where the engine's own connect once it is hung.
 LINE_R, ROD_R, LEAD_R = 0.008, 0.005, 0.006
-END_BACK = 0.04
+TURN_AHEAD = 0.11
 # The exhaust pipe: a steel tube EXHAUST_WALL thick, sooted inside, its open end rolled over a bead
 # of RIM_R, and a flange FLANGE = (radius, thickness) round its mouth in the mount face, which the
 # engine's outlet stub lands on.
@@ -94,9 +97,11 @@ RIM_R = 0.0035
 FLANGE = (0.072, 0.006)
 
 # The mount: the ring's radius on its tube's centre, the tube's radius, the lugs' inner radius and
-# thickness, and where its tubes meet the firewall, at radius MOUNT_FOOT on the diagonals.
+# thickness, and where its tubes meet the firewall, at radius MOUNT_FOOT on the diagonals. The lugs
+# stand clear of the engine's accessory section (radial.ACC_R) by radial.ACC_CLEAR, since the engine
+# is hung by moving it aft through the ring (Claude, 2026-12-09; they reached in to 0.17).
 RING_R, TUBE_R = 0.245, 0.016
-LUG_IN, LUG_T, LUG_W = 0.17, 0.008, 0.04
+LUG_IN, LUG_T, LUG_W = 0.195, 0.008, 0.04
 MOUNT_FOOT = 0.36
 MOUNT_TUBE = 0.014  # the tubes back to the firewall
 
@@ -298,53 +303,69 @@ def _sleeve(p, key, at, r, length=0.024, sides=6):
 
 def through_firewall(eng, name):
     """What passes through the firewall, forward to the engine: the oil tank's supply and return
-    lines, through bulkhead fittings over the tank; the fuel line, from a strainer on the firewall
-    low on the inboard side, to the carburettor under the engine's back; the throttle and mixture
-    rods, through bushes on the inboard side; and the magnetos' ignition leads, through a grommet
-    high in it. Each ends inside the mount's ring END_BACK behind the mount face, at a fitting, so
-    nothing stands where the engine lands, and once it lands its back and the ring cowl's hide
-    them. Modest and plain, as the nose's (nose.py; Claude's call). Returns the objects."""
+    lines, through bulkhead fittings over the tank, to the engine's oil pump; the fuel line, from a
+    strainer on the firewall low on the inboard side, to its fuel pump; the throttle and mixture
+    rods, through bushes on the inboard side, to the carburettor's levers; and the magnetos'
+    ground leads, through a grommet high in it. Each leaves the firewall where it did, turns out to
+    where it ends close behind it, behind the engine's accessory section (radial.STARTER_JAW), and
+    runs forward beside the accessory it serves to a fitting at radial.port(), so nothing stands
+    where the engine lands, and once it lands the ring cowl's hide them. Modest and plain, as the
+    nose's (nose.py; Claude's call). Returns the objects."""
     at = _local(name)
     y0 = MOUNT_Y[name]
     back = y0 - FIREWALL_BACK - 0.0015  # the firewall's back face
     front = y0 - FIREWALL_BACK + 0.0015  # and its front, which the mount's pads stand on
-    end = y0 - END_BACK
+    turn = front + TURN_AHEAD  # where each has turned out to its end's line, behind the accessories
     out = []
 
+    def port(key, i=0):
+        return radial.port(name, key, i)
+
+    def beside(key, i, y):
+        """On the line to port(key, i), at y."""
+        q = port(key, i)
+        return Vector((q.x, y, q.z))
+
     p = Part(['polished', 'case'])
-    for u in (-0.07, 0.07):  # the oil lines, through the firewall over the tank
-        p.tube('polished', [at(u, back, 0.10), at(u, front + 0.06, 0.10), at(u, end, 0.06)], LINE_R, 10, bend=0.04)
+    for i, u in enumerate((-0.07, 0.07)):  # the oil lines, through the firewall over the tank
+        q = port('oil', i)
+        p.tube('polished', [at(u, back, 0.10), at(u, front + 0.04, 0.10), beside('oil', i, turn), q], LINE_R, 10,
+               bend=0.04)
         _sleeve(p, 'case', at(u, front + 0.006, 0.10), LINE_R + 0.007, 0.012)
-        _sleeve(p, 'case', at(u, end, 0.06), LINE_R + 0.005)
+        _sleeve(p, 'case', q, LINE_R + 0.005)
     # The fuel strainer: a bowl on a bracket on the firewall; its line in through the firewall
-    # above it, and out of its head forward to the carburettor.
+    # above it, and out of its head forward to the fuel pump.
     s = at(0.12, front + 0.03, -0.17)
     block(p, 'case', at(0.12, front + 0.0075, -0.14), (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
           (0.03, 0.0075, 0.012))
     p.lathe('case', [(0.001, -0.05), (0.022, -0.045), (0.025, -0.01), (0.025, 0.012)], 16, 'Z', s, caps=True)
     p.tube('polished', [at(0.15, back, -0.09), at(0.15, front + 0.03, -0.09), at(0.13, front + 0.03, -0.148)],
            LINE_R * 0.8, 10, bend=0.02)
-    p.tube('polished', [at(0.11, front + 0.03, -0.148), at(0.11, front + 0.09, -0.15), at(0.0, end, -0.17)],
+    q = port('fuel')
+    p.tube('polished', [at(0.11, front + 0.03, -0.148), at(0.11, front + 0.06, -0.15), beside('fuel', 0, turn), q],
            LINE_R, 10, bend=0.04)
-    _sleeve(p, 'case', at(0.0, end, -0.17), LINE_R + 0.005)
+    _sleeve(p, 'case', q, LINE_R + 0.005)
     out.append(eng.add(p.object(f'nacelle_{name}_lines', eng.mats, eng.airframe, eng.parent), 'airframe',
                        drawn=True))
 
     p = Part(['polished', 'case'])
-    for (u, v), (eu, ev) in (((0.17, -0.02), (0.07, -0.15)), ((0.20, 0.03), (0.10, -0.12))):
+    for i, (u, v) in enumerate(((0.17, -0.02), (0.20, 0.03))):
+        q = port('controls', i)
         _sleeve(p, 'case', at(u, front + 0.006, v), 0.014, 0.012, 12)  # the bush
-        p.tube('polished', [at(u, back, v), at(u, front + 0.05, v), at(eu, end, ev)], ROD_R, 8, bend=0.05)
-        block(p, 'case', at(eu, end, ev), (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
+        p.tube('polished', [at(u, back, v), at(u, front + 0.04, v), beside('controls', i, turn), q], ROD_R, 8,
+               bend=0.05)
+        block(p, 'case', q, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
               (0.006, 0.012, 0.012))  # the rod end
     out.append(eng.add(p.object(f'nacelle_{name}_controls', eng.mats, eng.airframe, eng.parent), 'airframe',
                        drawn=True))
 
     p = Part(['lead', 'case'])
     _sleeve(p, 'case', at(0.0, front + 0.005, 0.20), 0.026, 0.010, 16)  # the grommet
-    for u in (-0.12, 0.12):
-        p.tube('lead', [at(u * 0.1, back, 0.20), at(u * 0.1, front + 0.06, 0.20), at(u, end - 0.06, 0.17),
-                        at(u, end, 0.17)], LEAD_R, 8, bend=0.05)
-        _sleeve(p, 'case', at(u, end, 0.17), LEAD_R + 0.004)
+    for i, u in enumerate((-0.012, 0.012)):
+        q = port('leads', i)
+        p.tube('lead', [at(u, back, 0.20), at(u, front + 0.04, 0.20), beside('leads', i, turn), q], LEAD_R, 8,
+               bend=0.05)
+        _sleeve(p, 'case', q, LEAD_R + 0.004)
     out.append(eng.add(p.object(f'nacelle_{name}_leads', eng.mats, eng.airframe, eng.parent), 'airframe',
                        drawn=True))
     return out

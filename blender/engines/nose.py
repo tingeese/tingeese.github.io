@@ -15,9 +15,11 @@ and ahead of it the bay is open. In the level airframe's frame (metres; nose +y,
   upper tubes, on two cradles from the firewall; its supply and return lines down between the upper
   tubes into the mount ('nose_lines'), with the fuel line from a strainer on the firewall; the
   throttle and mixture rods through the firewall ('nose_controls'); and the magnetos' ignition leads
-  through a grommet in it ('nose_leads'). Each ends inside the mount just short of its face
-  (layout.MOUNT_Y), at a fitting where the engine's own connects, so nothing stands where the engine
-  lands, and everything is inside its accessory cowling.
+  through a grommet in it ('nose_leads'). Each ends inside the mount's cage, at a fitting beside the
+  accessory of the engine's it serves (radial.port(): the oil pump, the fuel pump, the carburettor's
+  levers and the magnetos' ground terminals), clear of the engine's accessory section by
+  radial.ACC_CLEAR, so nothing stands where the engine lands, and everything is inside its
+  accessory cowling.
 """
 
 import math
@@ -27,8 +29,9 @@ from mathutils import Vector
 
 import aircraft
 from . import check
-from .layout import ENGINES, FIREWALL_Y, MOUNT_Y
+from .layout import ENGINES, FIREWALL_Y
 from .nacelle import MOUNT_FOOT, block
+from . import radial
 from .radial import Part
 
 FIREWALL_T = 0.0015  # the firewall's sheet
@@ -38,7 +41,7 @@ TANK = (0.07, 0.22, 2.31)  # the oil tank's radius, half length across and the h
 LINE_R = 0.008  # the oil and fuel lines' radius
 ROD_R = 0.005  # the throttle and mixture rods'
 LEAD_R = 0.006  # the ignition leads'
-END_Y = MOUNT_Y['nose'] - 0.04  # where the lines, rods and leads end, at their fittings
+GROMMET_Z = 2.16  # the leads' grommet's height in the firewall, over the magnetos
 
 
 def outline():
@@ -118,52 +121,56 @@ def _fitting(p, key, at, r):
 
 def lines(eng):
     """The oil tank's supply and return lines, down from its underside between the mount's upper
-    tubes and forward to the engine; and the fuel line, from a strainer on the firewall low in the
-    bay, forward to the carburettor under the engine's back."""
+    tubes and forward to the engine's oil pump; and the fuel line, from a strainer on the firewall
+    low in the bay, forward to the fuel pump on the engine's accessory case. Each ends at its
+    fitting at radial.port(), beside the accessory it serves."""
     r, _, zt = TANK
     y = FIREWALL_FRONT + 0.012 + r
     p = Part(['polished', 'case'])
-    for x in (-0.06, 0.06):
-        run = [(x, y, zt - r + 0.004), (x, y, 2.12), (x, END_Y, 2.06)]
+    for i, x in enumerate((-0.06, 0.06)):
+        end = radial.port('nose', 'oil', i)
+        run = [(x, y, zt - r + 0.004), (x, y, end.z + 0.005), (end.x, end.y - 0.06, end.z), end]
         p.tube('polished', run, LINE_R, 10, bend=0.04)
-        _fitting(p, 'case', (x, END_Y, 2.06), LINE_R + 0.005)
+        _fitting(p, 'case', end, LINE_R + 0.005)
     # The fuel strainer, a bowl on a bracket on the firewall, and the line from it.
     sx, sz = 0.13, 1.76
     block(p, 'case', Vector((sx, FIREWALL_FRONT + 0.015, sz + 0.03)),
           (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (0.03, 0.015, 0.012))
     p.lathe('case', [(0.001, -0.05), (0.022, -0.045), (0.025, -0.01), (0.025, 0.01)], 16, 'Z',
             (sx, FIREWALL_FRONT + 0.03, sz + 0.008), caps=True)
+    end = radial.port('nose', 'fuel')
     run = [(sx, FIREWALL_FRONT + 0.03, sz + 0.042), (sx, FIREWALL_FRONT + 0.03, sz + 0.07),
-           (0.07, END_Y, 1.80)]
+           (end.x, end.y - 0.07, end.z), end]
     p.tube('polished', run, LINE_R, 10, bend=0.04)
-    _fitting(p, 'case', (0.07, END_Y, 1.80), LINE_R + 0.005)
+    _fitting(p, 'case', end, LINE_R + 0.005)
     return eng.add(p.object('nose_lines', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
 
 
 def controls(eng):
-    """The throttle and mixture rods, through bushes in the firewall, forward to the carburettor's
-    levers, each ending in a rod end."""
+    """The throttle and mixture rods, through bushes in the firewall, straight forward beside the
+    engine's generator and carburettor to its levers, each ending in a rod end at radial.port()."""
     p = Part(['polished', 'case'])
-    for x, z in ((-0.12, 1.86), (-0.17, 1.90)):
+    for i in range(2):
+        end = radial.port('nose', 'controls', i)
+        x, z = end.x, end.z
         p.lathe('case', [(0.014, 0.0), (0.014, 0.012)], 12, 'Y', (x, FIREWALL_FRONT, z), caps=True)  # the bush
-        end = (x * 0.5, END_Y, 1.82)
-        p.tube('polished', [(x, FIREWALL_FRONT, z), (x, FIREWALL_FRONT + 0.05, z), end], ROD_R, 8, bend=0.05)
-        block(p, 'case', Vector(end), (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
-              (0.006, 0.012, 0.012))
+        p.tube('polished', [(x, FIREWALL_FRONT, z), (x, end.y, z)], ROD_R, 8)
+        block(p, 'case', end, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (0.006, 0.012, 0.012))
     return eng.add(p.object('nose_controls', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
 
 
 def leads(eng):
-    """The magnetos' ignition leads, through a grommet high in the firewall, each to its magneto
-    either side of the top of the engine's accessory case."""
+    """The magnetos' ground leads, through a grommet high in the firewall, out each side and
+    forward beside each magneto to its ground terminal, ending at a fitting at radial.port()."""
     p = Part(['lead', 'case'])
-    gz = 2.12
+    gz = GROMMET_Z
     p.lathe('case', [(0.026, 0.0), (0.026, 0.01)], 16, 'Y', (0.0, FIREWALL_FRONT, gz), caps=True)  # the grommet
-    for x in (-0.12, 0.12):
-        run = [(x * 0.1, FIREWALL_FRONT, gz), (x * 0.1, FIREWALL_FRONT + 0.06, gz), (x, END_Y - 0.06, gz - 0.02),
-               (x, END_Y, gz - 0.02)]
-        p.tube('lead', run, LEAD_R, 8, bend=0.05)
-        _fitting(p, 'case', (x, END_Y, gz - 0.02), LEAD_R + 0.004)
+    for i, side in enumerate((-1, 1)):
+        end = radial.port('nose', 'leads', i)
+        run = [(side * 0.012, FIREWALL_FRONT, gz), (side * 0.012, FIREWALL_FRONT + 0.03, gz),
+               (end.x, FIREWALL_FRONT + 0.08, end.z + 0.02), (end.x, end.y - 0.04, end.z), end]
+        p.tube('lead', run, LEAD_R, 8, bend=0.04)
+        _fitting(p, 'case', end, LEAD_R + 0.004)
     return eng.add(p.object('nose_leads', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
 
 

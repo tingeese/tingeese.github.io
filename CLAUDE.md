@@ -238,15 +238,17 @@ before opening a PR and before each later push with new work, and say in the PR 
   group, drawn by their own edges; each engine with its propeller is the engines group: in no line
   computation, drawn until it lands by clear stand-ins (`engine stand-ins` under `lines`), it comes
   down onto its mount on the move into E (`aircraft.slide()`, with a per-engine offset in
-  `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up): the wing engines straight down, the nose
-  engine down ahead of its bay and then aft onto its mount (`SLIDE_AHEAD`), so its accessory cowling
-  passes through nothing in the bay; every engine clears what it passes by 2 cm (`test_engines.py`);
+  `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up): each engine down ahead of its mount and
+  then aft onto it through the mount's ring (`SLIDE_AHEAD`), so its accessory section behind the
+  mount face, and the nose's accessory cowling, pass through nothing; every engine clears what it
+  passes by 2 cm (`test_engines.py`);
   its propeller spins up once it has landed. Only the blades and hubs have motion blur
   (`spin.flags()`, run again before each render), and the aircraft and the engines are held still
   through each shutter (`spin.hold()`), so only the turn blurs. `blender/engines/preview.py` builds
   the scene with one part (or `--part all`) and renders it at E (D for the airframe's parts, or
-  `--stop`) and in the part's close-up (`--close NAME`); `--check` runs the parts' own checks, and
-  `--sharp` renders without the blur. Its docstring lists the options. Its tests run headless, one
+  `--stop`) and in the part's close-up (`--close NAME`); `--check` runs the parts' own checks,
+  `--sharp` renders without the blur, `--hide` leaves objects out (a cowling, a fairing) and
+  `--frame N` renders a frame of a move instead. Its docstring lists the options. Its tests run headless, one
   file per module: `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject),
   `test_spin.py`, `test_radial.py`, `test_propeller.py`, `test_nacelle.py`, `test_gear.py` and
   `test_nose.py`, each with `$BLENDER -b --factory-startup --python-exit-code 1 --python

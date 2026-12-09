@@ -1,6 +1,7 @@
 """Tests of the Wasp radials (#32, blender/engines/radial.py): nine cylinders 40 degrees apart, the
 size over the cylinder heads, the ring cowls on the wing engines and the nose engine's accessory
-cowling, the stand-ins, and no lettering on the engines.
+cowling, the accessory section behind each mount face and its clearances, the stand-ins, and no
+lettering on the engines.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_radial.py
 
@@ -124,13 +125,64 @@ def test_standins():
     for name, unit in scene().engines.items():
         drawn = {o.name for o in unit.standins}
         want = [f'drawn engine_{name}_cylinder_{k}' for k in range(9)]
-        want += [f'drawn engine_{name}_crankcase', f'drawn engine_{name}_exhaust_ring']
+        want += [f'drawn engine_{name}_crankcase', f'drawn engine_{name}_exhaust_ring',
+                 f'drawn engine_{name}_accessories']
         if radial.cowled(name):
             want.append(f'drawn engine_{name}_ring_cowl')
         missing = [n for n in want if n not in drawn]
         assert not missing, missing
         for o in unit.standins:
             assert len(o.data.edges) <= 200, (o.name, len(o.data.edges))
+
+
+def test_accessory_section():
+    """Each engine's accessory section is behind its mount face, inside the mount's cage: from the
+    mount face back towards the firewall, within ACC_R of the thrust line, inside the mount's lugs
+    and ring, which it passes through as the engine is hung; it fills most of the cage's depth,
+    to within 6 cm of the nose's firewall (whose bay is the shallowest); and it carries two
+    magnetos, the starter, the generator, the fuel and oil pumps and the carburettor (their
+    places are radial's, so check what was built reaches each)."""
+    from engines import nacelle
+    from engines.nose import FIREWALL_FRONT
+    scene()
+    obj = bpy.data.objects
+    for name, unit in scene().engines.items():
+        o = obj[f'engine_{name}_accessories']
+        assert o in unit.parts and o.parent is unit.eng, name
+        m = to_engine(o, unit)
+        pts = [m @ v.co for v in o.data.vertices]
+        assert max(p.y for p in pts) <= 1e-6, (name, max(p.y for p in pts))  # behind the mount face
+        far = max(math.hypot(p.x, p.z) for p in pts)
+        assert far <= radial.ACC_R + 1e-4, (name, far)
+        assert far + radial.ACC_CLEAR <= nacelle.LUG_IN + 1e-6  # through the lugs on the way in
+        assert far + radial.ACC_CLEAR <= nacelle.RING_R - nacelle.TUBE_R  # and the ring
+        back = min(p.y for p in pts)
+        firewall = (FIREWALL_FRONT if name == 'nose' else MOUNT_Y[name] - nacelle.FIREWALL_BACK) - MOUNT_Y[name]
+        assert back > firewall + radial.ACC_CLEAR, (name, back, firewall)
+        if name == 'nose':
+            assert back - firewall < 0.06, (back, firewall)
+        # Something of it at each accessory's place.
+        places = [radial.MAGNETO, (-radial.MAGNETO[0], *radial.MAGNETO[1:]), radial.STARTER, radial.GENERATOR,
+                  radial.FUEL_PUMP, radial.OIL_PUMP]
+        for angle, dist, r, end in places:
+            x, z = dist * math.sin(angle), dist * math.cos(angle)
+            assert any(math.hypot(p.x - x, p.z - z) <= r + 1e-4 and p.y <= end + 0.02 for p in pts), (name, angle)
+        half, (z0, z1), (y0, y1) = radial.CARB
+        assert any(abs(p.x) <= half and z0 - 1e-4 <= p.z <= z0 + 0.01 and y0 <= p.y <= y1 for p in pts), name
+
+
+def test_accessory_clearances():
+    """Landed, each accessory section clears its mount (tubes, lugs and ring), its firewall and what
+    passes through it, and the nose's accessory cowling or the wing nacelle's front by ACC_CLEAR,
+    measured surface to surface; and the radials' checks pass."""
+    scene()
+    for name in ('nose', 'left', 'right'):
+        near = radial.accessory_clearances(name)
+        assert set(near) == set(radial.around_accessories(name)), (name, sorted(near))
+        close = {k: round(d, 4) for k, d in near.items() if d < radial.ACC_CLEAR}
+        assert not close, (name, close)
+        print(f'  {name}: ' + ', '.join(f'{k} {d * 100:.1f} cm' for k, d in sorted(near.items(), key=lambda kv: kv[1])))
+    assert radial.checks() == [], radial.checks()
 
 
 def test_no_lettering():
@@ -147,4 +199,4 @@ def test_no_lettering():
 
 
 run([test_nine_cylinders, test_size, test_cowls, test_wing_outlets_end_at_the_mount_face, test_standins,
-     test_no_lettering])
+     test_accessory_section, test_accessory_clearances, test_no_lettering])

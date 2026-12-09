@@ -162,10 +162,13 @@ def test_one_part_with_the_others_as_placeholders():
 # slide before it lands (where it meets its mount, and the nose's accessory cowling the skin's
 # end: test_lands_on_mount): the wing and its fairing (their drawing's stand-ins, 14 mm outside the
 # corrugated skin), the nacelles' struts and braces, and the nose deck (the flight deck's finished
-# skin and its drawing); and for the nose engine, whose accessory cowling closes round the bay and
+# skin and its drawing); for the nose engine, whose accessory cowling closes round the bay and
 # whose side outlets reach aft past the firewall, everything in the bay: the firewall, its mount,
-# the oil tank, the lines, the leads and the controls. The nose engine comes down ahead of the
-# bay and moves aft into it (aircraft.slide()), so nothing passes through anything. Moving aft,
+# the oil tank, the lines, the leads and the controls; and for each wing engine, whose accessory
+# section reaches into its nacelle, everything at the nacelle's front: its mount, the fairing, its
+# lip, the firewall, the frames, the lines, rods and leads through the firewall and the exhaust
+# pipe its outlet lands on. Each engine comes down ahead of its mount and moves aft onto it
+# (aircraft.slide()), so nothing passes through anything. Moving aft,
 # the cowling sleeves over the firewall's edge and the oil tank, which it clears by 1.4 to 1.5 cm
 # once landed (nacelle.checks() asks 5 mm), so in that last part of the slide, and only against
 # them, it is asked SLEEVE_GAP, its real clearance there.
@@ -173,6 +176,8 @@ SLIDE_GAP = 0.02
 SLEEVE_GAP = 0.01
 SLIDE_PAST = ['wing', 'wing fairing', 'flight deck skin', 'fuselage forward']
 NOSE_PAST = ['nose_firewall', 'mount_nose', 'nose_oil_tank', 'nose_lines', 'nose_leads', 'nose_controls']
+WING_PAST = ['mount_{}', 'nacelle_{}', 'nacelle_{}_lip', 'nacelle_{}_firewall', 'nacelle_{}_frames', 'nacelle_{}_lines',
+             'nacelle_{}_controls', 'nacelle_{}_leads', 'exhaust_pipe_{}']
 SLEEVED = {('engine_nose_accessory_cowl', 'nose_firewall'), ('engine_nose_accessory_cowl', 'nose_oil_tank')}
 
 
@@ -187,7 +192,8 @@ def test_slide_clear():
     hits = []
     for name, unit in s.engines.items():
         parts = [o for o in unit.parts if o.type == 'MESH']
-        past = [obj[n] for n in SLIDE_PAST + (NOSE_PAST if name == 'nose' else [])] + struts
+        own = NOSE_PAST if name == 'nose' else [n.format(name) for n in WING_PAST]
+        past = [obj[n] for n in SLIDE_PAST + own] + struts
         # Up to the frame before the landing frame. The last frame tested passes the mount's
         # fittings by only about 4 mm, and only because SLIDE * 40 (the move's 40 frames) is a
         # whole number, so the engine lands on a frame: a landing between frames would fail
@@ -209,11 +215,43 @@ def test_slide_clear():
                     if p in SLEEVED]
             hits += [(f, a, b) for a, b in close]
     assert not hits, hits
-    # The nose engine came down ahead of its bay and then aft into it.
-    path = [aircraft.slide(f, de['first'], de['last'], 0, aircraft.SLIDE_AHEAD['nose']) for f in slide_frames(s, 'nose')]
-    assert any(a > 0 and h == 0.0 for a, h in path[:-1])
-    # The nose's side outlets, which reach farthest aft, are among what was tested.
+    # Each engine came down ahead of its mount and then aft onto it.
+    for name in s.engines:
+        path = [aircraft.slide(f, de['first'], de['last'], aircraft.SLIDE_OFFSETS[name], aircraft.SLIDE_AHEAD[name])
+                for f in slide_frames(s, name)]
+        assert any(a > 0 and h == 0.0 for a, h in path[:-1]), name
+    # What reaches farthest aft is among what was tested: the nose's side outlets and each
+    # engine's accessory section.
+    for name, unit in s.engines.items():
+        names = [o.name for o in unit.parts]
+        assert f'engine_{name}_accessories' in names, name
     assert 'engine_nose_exhaust_ring' in [o.name for o in s.engines['nose'].parts]
+
+
+# The frame each engine lands on: unchanged by its way in (Claude, 2026-12-09), so the spin-up
+# starts there (spin.SPIN_UP). With the move from D to E's frames, from the blockout's timeline.
+LANDS_AFTER = 23  # frames after the move's first: frame 133 of 110 to 148
+
+
+def test_landing_frame():
+    """Each engine lands where its propeller's spin-up starts, on the frame it landed on when the
+    wing engines came straight down (the way in changes the path, not the timing), and is still
+    off its mount the frame before."""
+    from engines import spin
+    s = scene()
+    de = next(m for m in s.moves if m['name'] == 'skin-engines')
+    for name, unit in s.engines.items():
+        land = slide_frames(s, name)[-1]
+        assert land == math.ceil(aircraft.landing(de['first'], de['last'], aircraft.SLIDE_OFFSETS[name]))
+        assert land == math.ceil(spin.spin_up_start(de['first'], de['last'], spin.OFFSETS[name])), name
+        assert land - de['first'] == LANDS_AFTER, (name, land - de['first'])
+        s.sc.frame_set(s.stop_frame['engines'])
+        rest = unit.eng.matrix_world.translation.copy()
+        s.sc.frame_set(land)
+        assert (unit.eng.matrix_world.translation - rest).length < 1e-6, name
+        s.sc.frame_set(land - 1)
+        assert (unit.eng.matrix_world.translation - rest).length > 0.02, name
+    s.sc.frame_set(s.stop_frame['engines'])
 
 
 def test_lands_on_mount():
@@ -263,14 +301,14 @@ def test_slide_offset():
         land = slide_frames(s, 'nose')[-1]
         assert slide_frames(s, 'left')[-1] == land + 3
 
-        def height(eng, f):
+        def place(eng, f):
             s.sc.frame_set(f)
-            return eng.location.z
+            return eng.location.copy()
 
-        rest = height(left, s.stop_frame['engines'])
-        assert height(left, land) - rest > 0.05
-        assert abs(height(left, land + 3) - rest) < 1e-6
-        assert abs(height(nose, land) - height(nose, s.stop_frame['engines'])) < 1e-6
+        rest = place(left, s.stop_frame['engines'])
+        assert (place(left, land) - rest).length > 0.05  # still on its way: ahead of its mount
+        assert (place(left, land + 3) - rest).length < 1e-6
+        assert (place(nose, land) - place(nose, s.stop_frame['engines'])).length < 1e-6
         # A slide that lands after its spin-up starts fails the build.
         SCENES.clear()
         aircraft.SLIDE_OFFSETS['left'] = 4
@@ -340,5 +378,5 @@ def test_cowl_meets_the_firewall():
 
 
 run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_full_size, test_checks,
-     test_one_part_with_the_others_as_placeholders, test_slide_clear, test_lands_on_mount, test_slide_offset,
+     test_one_part_with_the_others_as_placeholders, test_slide_clear, test_landing_frame, test_lands_on_mount, test_slide_offset,
      test_subjects, test_staining_behind_outlets, test_cowl_meets_the_firewall])

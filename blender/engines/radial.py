@@ -5,8 +5,10 @@ group: each slides down onto its mount at E.
 Fitted by eye to photographs of 5-ATs (plan, "The engines, propellers and landing gear (#32)"):
 N9637's front view for the fit at E, and the Smithsonian's 5-AT-B for the bare engine. Each engine,
 in its own frame (its empty: the origin on the thrust line at the mount face, axes the airframe's,
-nose +y), from the back: the accessory case with its two magnetos, the supercharger section, the
-nine-sided main case, the domed nose case with its cam housing and the propeller shaft, and over
+nose +y), from the back: behind the mount face, inside the mount's tubes, the accessory section
+(the rear accessory case, its two magnetos, the starter, the generator, the fuel and oil pumps and
+the carburettor under it; accessories()); ahead of it the supercharger section, the nine-sided
+main case, the domed nose case with its cam housing and the propeller shaft, and over
 the nose case the slotted front cover N9637's three engines carry (Claude's call: it is in the
 photograph E is fitted to). Round the main case, nine cylinders 40 degrees apart, the top one
 upright: each a steel barrel with close, deep fins, painted dark, a cast aluminium head with its
@@ -22,7 +24,8 @@ sheet closing from behind the cylinders to the firewall.
 
 The nine cylinders are one mesh, built once and shared by all 27 cylinder objects, each turned to
 its place, so the scene stays light. The engines are drawn until they land by their stand-ins
-(engines.Engines.standin()): nine plain cylinders, the crankcase, the exhaust ring and the ring cowl.
+(engines.Engines.standin()): nine plain cylinders, the crankcase, the exhaust ring, the accessory
+section and the ring cowl.
 """
 
 import math
@@ -87,6 +90,38 @@ RING_BRACKETS = (0, 3, 6)  # the cylinders whose rocker boxes carry its brackets
 
 # The nose engine's accessory cowling: from behind the cylinders (y, radius) back to the firewall.
 ACCESSORY = (0.21, 0.40)
+
+# The accessory section behind the mount face (Claude, 2026-12-09, answering Robert's review: the
+# mount's cage stood empty behind the engine). On the Wasp the mount ring bolts to the rear of the
+# supercharger section, and aft of it, inside the mount's tubes, are the rear accessory case and
+# what it drives: two magnetos high either side, the starter in the middle of its back, the
+# generator low on one side and the fuel pump on the other, the oil pump at the top, and the
+# carburettor under it, with the throttle and mixture levers on its side. The engine is hung by
+# moving it straight aft through the mount's ring (aircraft.slide()), so everything of it behind
+# the mount face stays within ACC_R of the thrust line: inside the mount's lugs (nacelle.LUG_IN) by
+# ACC_CLEAR. Each accessory: (its axis's angle from the top towards +x, the axis's distance from the
+# thrust line, its body's radius, its back along y); all stand on the case's back, CASE_BACK.
+ACC_R = 0.175
+ACC_CLEAR = 0.02  # what the accessory section clears round it, landed and on its way in
+ACC_CASE = [(0.0005, 0.0), (0.172, 0.0), (0.172, -0.035), (0.166, -0.05), (0.150, -0.062), (0.10, -0.07),
+            (0.0005, -0.07)]
+CASE_BACK = -0.07
+MAGNETO = (math.radians(50), 0.115, 0.044, -0.19)  # each side, at the angle and its mirror
+STARTER = (0.0, 0.0, 0.062, -0.20)  # its drum; its crank's jaw reaches STARTER_JAW
+STARTER_JAW = -0.28
+GENERATOR = (math.radians(250), 0.125, 0.045, -0.25)
+FUEL_PUMP = (math.radians(110), 0.125, 0.033, -0.16)
+OIL_PUMP = (0.0, 0.125, 0.032, -0.14)
+CARB = (0.05, (-0.165, -0.085), (-0.215, -0.075))  # the carburettor: its half width, its z range, its y range
+# Where the airframe's lines, rods and leads end, at their fittings, in the engine's frame (x, y, z
+# from the thrust line at the mount face): beside the accessory each serves and clear of it by
+# ACC_CLEAR, so the engine slides in past them (nose.py, nacelle.through_firewall()).
+PORTS = {
+    'oil': ((-0.07, -0.11, 0.165), (0.07, -0.11, 0.165)),  # the oil pump's inlet and outlet
+    'fuel': ((0.17, -0.10, -0.10),),  # the fuel pump's inlet
+    'controls': ((-0.085, -0.10, -0.125), (-0.095, -0.10, -0.16)),  # the carburettor's throttle and mixture levers
+    'leads': ((-0.16, -0.14, 0.13), (0.16, -0.14, 0.13)),  # each magneto's ground terminal
+}
 
 
 def cowled(name):
@@ -293,9 +328,10 @@ def cylinder(mats):
 
 
 def crankcase(name, mats, coll, parent):
-    """The crankcase: the accessory case and supercharger section behind, the nine-sided main
-    case, the nose case with its cam housing, the propeller shaft, two magnetos on the accessory
-    case, and the ignition harness ring round the nose case."""
+    """The crankcase: the supercharger section's rear housing, which seats on the mount's lugs, and
+    the supercharger section, the nine-sided main case, the nose case with its cam housing, the
+    propeller shaft and the ignition harness ring round the nose case. What is behind the mount
+    face, the accessory section, is accessories()."""
     p = Part(('case', 'paint', 'polished', 'lead'))
     p.lathe('case', REAR, 48, caps=True)
     # The main case: nine flats, one under each cylinder, its corners between them.
@@ -305,12 +341,6 @@ def crankcase(name, mats, coll, parent):
     p.lathe('case', NOSE + [(SHAFT[0] + 0.01, NOSE[-1][1])], 48, caps=True)
     p.lathe('polished', [(SHAFT[0], NOSE[-1][1] - 0.01), (SHAFT[0], SHAFT[1] - 0.01), (SHAFT[0] - 0.012, SHAFT[1])],
             24, caps=True)
-    # The magnetos, on the accessory case either side of the top, and their drive housings.
-    for side in (-1, 1):
-        a = math.radians(side * 38)
-        c = (0.30 * math.sin(a), 0.0, 0.30 * math.cos(a))
-        p.lathe('paint', [(0.05, 0.035), (0.05, 0.17)], 20, 'Y', c, caps=True)
-        p.lathe('case', [(0.035, 0.17), (0.035, 0.20)], 16, 'Y', c, caps=True)
     hr, hy, ht = HARNESS
     p.tube('lead', [(hr * math.sin(2 * math.pi * i / 72), hy, hr * math.cos(2 * math.pi * i / 72)) for i in range(72)],
            ht, 10, closed=True)
@@ -348,6 +378,13 @@ def outlet_end(name):
     assert cowled(name), 'the nose engine\'s outlets are its own, out to the sides'
     x, _, z = ENGINES[name]
     return Vector((x, MOUNT_Y[name], z)) + Vector(OUTLET_END)
+
+
+def port(name, key, i=0):
+    """Where the airframe's line, rod or lead PORTS[key][i] ends for the engine named, at rest, in
+    the level airframe's frame."""
+    x, _, z = ENGINES[name]
+    return Vector((x, MOUNT_Y[name], z)) + Vector(PORTS[key][i])
 
 
 def outlets(name):
@@ -470,12 +507,104 @@ def accessory_cowl(name, mats, coll, parent):
     return o
 
 
+def _axis(angle, dist):
+    """The point (x, z) dist from the thrust line at angle from the top towards +x."""
+    return dist * math.sin(angle), dist * math.cos(angle)
+
+
+def accessories(name, mats, coll, parent):
+    """The accessory section behind the mount face (ACC_CASE and the accessories after it): the
+    rear accessory case; on its back the two magnetos with their distributor caps and the leads
+    from each to the harness, round the starter in the middle with its crank's jaw, the generator,
+    the fuel pump and the oil pump; and under it the carburettor, with its air intake's screen
+    facing down and its throttle and mixture levers. Plain shapes at plausible sizes, fitted by eye
+    to the references; all within ACC_R."""
+    p = Part(('case', 'paint', 'polished', 'lead', 'head'))
+    p.lathe('case', ACC_CASE, 48, closed=True)
+    # The studs round the case's rim, where it bolts to the supercharger section.
+    for k in range(16):
+        x, z = _axis(2 * math.pi * (k + 0.5) / 16, 0.160)
+        p.lathe('polished', [(0.006, -0.050), (0.006, -0.040)], 6, 'Y', (x, 0.0, z), caps=True)
+
+    def body(spec, key, front_r=None, cap=None):
+        """An accessory's round body along -y from the case's back, on a flange, with a cap."""
+        angle, dist, r, back = spec
+        x, z = _axis(angle, dist)
+        c = (x, 0.0, z)
+        fr = front_r or r + 0.004
+        p.lathe('case', [(0.0005, CASE_BACK + 0.002), (fr, CASE_BACK + 0.002), (fr, CASE_BACK - 0.008),
+                         (0.0005, CASE_BACK - 0.008)], 24, 'Y', c, closed=True)  # its mounting flange
+        p.lathe(key, [(0.0005, CASE_BACK - 0.006), (r, CASE_BACK - 0.006), (r, back + 0.012), (r - 0.010, back),
+                      (0.0005, back)], 24, 'Y', c, closed=True)
+        if cap:
+            p.lathe(cap[0], cap[1], 24, 'Y', c, closed=True)
+        return Vector(c)
+
+    # The magnetos, black, each with its distributor cap and three leads from it forward along its
+    # outer side into the case's back, which carries them to the harness ring round the nose case.
+    for side in (-1, 1):
+        angle, dist, r, back = MAGNETO
+        spec = (side * angle, dist, r, back)
+        cap = [(0.0005, back + 0.002), (0.040, back + 0.002), (0.040, back - 0.018), (0.030, back - 0.034),
+               (0.0005, back - 0.040)]
+        c = body(spec, 'paint', cap=('lead', cap))
+        out = Vector((math.sin(side * angle), 0, math.cos(side * angle)))
+        across = Vector((0, 1, 0)).cross(out)
+        lead_r = 0.0055
+        for k in (-1, 0, 1):
+            off = across * (k * 0.016)
+            on = out * (r + lead_r + 0.0005)  # lying along the body's outside
+            p.tube('lead', [c + out * 0.022 + off + Vector((0, back - 0.030, 0)),
+                            c + out * 0.034 + off + Vector((0, back - 0.036, 0)),
+                            c + on + off + Vector((0, back - 0.010, 0)),
+                            c + on + off + Vector((0, CASE_BACK - 0.004, 0)),
+                            c + out * (r - 0.004) + off + Vector((0, -0.064, 0))], lead_r, 8, bend=0.010)
+        # The ground terminal on the magneto's side, which the airframe's lead meets.
+        d = Vector((math.sin(side * (angle + 0.7)), 0, math.cos(side * (angle + 0.7))))
+        p.tube('polished', [c + d * (r - 0.004) + Vector((0, back + 0.05, 0)),
+                            c + d * (r + 0.012) + Vector((0, back + 0.05, 0))], 0.007, 6)
+    # The starter: an inertia starter's drum, its rear housing and the crank's shaft and jaw.
+    angle, dist, r, back = STARTER
+    body(STARTER, 'case', front_r=r + 0.004)
+    p.lathe('case', [(0.0005, back + 0.001), (0.050, back + 0.001), (0.045, back - 0.030), (0.0005, back - 0.030)],
+            24, 'Y', closed=True)
+    p.lathe('polished', [(0.0005, back - 0.029), (0.020, back - 0.029), (0.020, STARTER_JAW + 0.020),
+                         (0.026, STARTER_JAW + 0.018), (0.026, STARTER_JAW), (0.0005, STARTER_JAW)], 16, 'Y', closed=True)
+    # The generator, its cooling band and end bell.
+    c = body(GENERATOR, 'paint')
+    _, _, r, back = GENERATOR
+    p.lathe('polished', [(r + 0.002, -0.14), (r + 0.002, -0.12)], 24, 'Y', (c.x, 0.0, c.z), caps=True)
+    p.lathe('case', [(0.0005, back + 0.001), (r - 0.012, back + 0.001), (r - 0.018, back - 0.012),
+                     (0.0005, back - 0.012)], 16, 'Y', (c.x, 0.0, c.z), closed=True)
+    # The fuel pump and the oil pump, each with its fitting.
+    for spec in (FUEL_PUMP, OIL_PUMP):
+        c = body(spec, 'case')
+        angle, _, r, back = spec
+        d = Vector((math.sin(angle), 0, math.cos(angle)))
+        y = Vector((0, back + 0.035, 0))
+        p.tube('polished', [c + d * (r - 0.004) + y, c + d * (r + 0.006) + y], 0.008, 6)
+    # The carburettor: its body under the case, a flange onto the case, its air intake below with a
+    # screen across its mouth, and the throttle and mixture levers on its port side.
+    half, (z0, z1), (y0, y1) = CARB
+    p.rings('case', [([(-half, y0), (half, y0), (half, y1 - 0.008), (-half, y1 - 0.008)], z) for z in (z0 + 0.012, z1)])
+    p.rings('polished', [([(-half - 0.004, y1 - 0.010), (half + 0.004, y1 - 0.010), (half + 0.004, y1 + 0.004),
+                           (-half - 0.004, y1 + 0.004)], z) for z in (z1 - 0.004, z1 + 0.012)])
+    p.rings('head', [([(-half + 0.008, y0 + 0.010), (half - 0.008, y0 + 0.010), (half - 0.008, y1 - 0.018),
+                       (-half + 0.008, y1 - 0.018)], z) for z in (z0, z0 + 0.013)])
+    p.rings('paint', [([(-half + 0.012, y0 + 0.014), (half - 0.012, y0 + 0.014), (half - 0.012, y1 - 0.022),
+                        (-half + 0.012, y1 - 0.022)], z) for z in (z0 - 0.0005, z0 + 0.002)])  # the screen
+    for k, (_, _, pz) in enumerate(PORTS['controls']):  # the levers' bosses, by the rods' ends
+        y = (y0 + y1) / 2 + (0.02 if k else -0.02)
+        p.lathe('polished', [(0.012, -half - 0.003), (0.012, -half + 0.004)], 12, 'X', (0.0, y, pz + 0.01), caps=True)
+    return p.object(name, mats, coll, parent)
+
+
 # --- The stand-ins ------------------------------------------------------------------------------------
 
 
 def standin_meshes(mats):
     """The stand-ins' plain shapes, by kind: a cylinder (in a cylinder's frame), the crankcase,
-    the exhaust ring and the ring cowl (in an engine's)."""
+    the exhaust ring, the ring cowl and the accessory section, a plain drum (in an engine's)."""
     def made(name, build):
         p = Part(('drawn',))
         build(p)
@@ -494,6 +623,8 @@ def standin_meshes(mats):
             'drawn', [(r * math.sin(2 * math.pi * i / 24), y, r * math.cos(2 * math.pi * i / 24)) for i in range(24)],
             EXHAUST_R[2], 4, closed=True)),
         'ring': made('drawn ring cowl', lambda p: p.lathe('drawn', quad, 24, closed=True)),
+        'accessories': made('drawn accessories', lambda p: p.lathe(
+            'drawn', [(ACC_R, 0.0), (ACC_R, STARTER_JAW)], 16, caps=True)),
     }
 
 
@@ -526,7 +657,8 @@ def build(eng):
             cyls.append(o)
         made += cyls
         exhaust = collector(f'engine_{name}_exhaust_ring', outlets(name), mats, coll, e)
-        made.append(exhaust)
+        rear = accessories(f'engine_{name}_accessories', mats, coll, e)
+        made += [exhaust, rear]
         ring = ring_cowl(f'engine_{name}_ring_cowl', mats, coll, e) if cowled(name) else None
         if ring:
             made += [ring, ring_brackets(f'engine_{name}_ring_brackets', mats, coll, e)]
@@ -539,6 +671,7 @@ def build(eng):
             eng.standin(o, unit, plain['cylinder'])
         eng.standin(case, unit, plain['crankcase'])
         eng.standin(exhaust, unit, plain['exhaust'])
+        eng.standin(rear, unit, plain['accessories'])
         if ring:
             eng.standin(ring, unit, plain['ring'])
         out += [e] + made
@@ -558,13 +691,41 @@ def reach(o):
     return max(math.hypot(p.x, p.z) for p in (m @ v.co for v in o.data.vertices))
 
 
+def around_accessories(name):
+    """The names of what stands round the engine named's accessory section once it lands: its
+    mount, the firewall and what passes through it, and the nose's accessory cowling or the wing
+    nacelle's fairing, lip and frames."""
+    if cowled(name):
+        return [f'mount_{name}', f'nacelle_{name}', f'nacelle_{name}_lip', f'nacelle_{name}_firewall',
+                f'nacelle_{name}_frames', f'nacelle_{name}_lines', f'nacelle_{name}_controls',
+                f'nacelle_{name}_leads', f'exhaust_pipe_{name}']
+    return ['mount_nose', 'nose_firewall', 'nose_oil_tank', 'nose_lines', 'nose_controls', 'nose_leads',
+            'engine_nose_accessory_cowl']
+
+
+def accessory_clearances(name):
+    """How far the engine named's accessory section is from each of around_accessories() that is
+    built (a placeholder's are not meshes), at the current frame: {name: metres}."""
+    obj = bpy.data.objects
+    rear = obj.get(f'engine_{name}_accessories')
+    if rear is None:
+        return {}
+    return {n: check.distance(rear, obj[n]) for n in around_accessories(name)
+            if n in obj and obj[n].type == 'MESH'}
+
+
 def checks():
     """The radials' own checks, with the engines at rest: each engine's cylinders reach WASP_R over
     their heads; each ring cowl clears its cylinders; the nose's accessory cowling clears its
-    cylinders and exhaust; the nose's exhaust pipes clear the fuselage's drawing; and no exhaust
-    touches a nacelle, a gear leg or a wheel."""
+    cylinders and exhaust; the nose's exhaust pipes clear the fuselage's drawing; no exhaust
+    touches a nacelle, a gear leg or a wheel; and each accessory section clears its mount, its
+    firewall and what passes through it, and its cowling or nacelle by ACC_CLEAR."""
     bad = []
     obj = bpy.data.objects
+    for name in ENGINES:
+        for other, d in accessory_clearances(name).items():
+            if d < ACC_CLEAR:
+                bad.append(f'engine_{name}_accessories is {d * 100:.1f} cm from {other}')
     for name in ENGINES:
         parts = _parts(name)
         cyls = [o for o in parts.values() if o.get('wasp') == 'cylinder']
