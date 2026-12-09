@@ -1089,7 +1089,8 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
 - **Decided** (Robert, 2026-12-09):
   - **The era: the late 1920s.** A brick workshop with a sawtooth roof, steel-sash windows,
     benches and tools; a steel-arched hangar with sliding doors; a concrete runway with expansion
-    joints, as Ford Airport in Dearborn had from 1928.
+    joints. The places are of the period in flavour, not any one historic airfield (Robert,
+    2026-12-09).
   - **The painted address is the address alone,** HELLO@TINGEESE.DEV, as the safe box's row for the
     takeoff assumes. "Get in touch" is in the page's HTML beside it.
   - **Its type is Barlow Condensed,** the frame lettering's face, from `site/fonts/`, in white
@@ -1238,11 +1239,10 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     after B, where the blueprint gives way to the workshop: Standard rendered sunlit concrete flat
     and blue-white, clipping where a camera rolls off. A and B keep Standard, so the blueprint blue
     stays the page's `--paper` exactly. The exposures are set again under AgX from stills.
-  - **The concrete's age** (Claude's call, from the era above). Ford Airport's runways were paved
-    in 1928 for the Trimotor, and the 5-AT-B is of 1929, so the runway and the apron are a year or
-    two old: light tyre and oil marks along the tracks, little spalling, sealed joints. Paved
-    runways were rare then (most fields were grass); this one is Ford's. The workshop floor and the
-    hangar floor, under years of work, carry the heavier wear.
+  - **The concrete's age** (Claude's call). Paved runways were new and rare in the late 1920s,
+    so the runway and the apron read as recently laid and kept up: light tyre and oil marks along
+    the tracks, little spalling, sealed joints. The workshop floor and the hangar floor, under
+    years of work, carry the heavier wear.
   - **The materials.** `common.py`'s concrete, brick and mortar, timber, paint, steel, corrugated
     sheet, glass and grass are reworked with their call signatures kept, so the forty-odd
     materials the places build from them change without edits to the places' modules. Each gets
