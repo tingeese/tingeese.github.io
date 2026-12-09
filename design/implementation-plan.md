@@ -1415,6 +1415,26 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     F 11 to 15 s, the engine loops 13.5 to 14.2 s a frame at E and 11.2 to 11.4 s at F; the page's
     set (the seven stills at 960, both moves and both loops, 133 WebP files) took 54 min.
     (Claude, 2026-12-09)
+  - **The wing engines' place across, measured** (Claude, 2026-12-09, answering Robert's review
+    below: the nacelles were too far outboard). On NC9645's photograph from ahead, with the Wasp's
+    cylinder heads (1.31 m) as the scale at their own depth, the wing engines' centres are 6.17 m
+    apart (x ±3.09) and the wheels' 6.36 m (±3.18, allowing for their being further from the
+    camera); on N9637's, x ±2.80 with its propellers as 2.74 m across and about ±3.08 with its ring
+    cowls as the scale (its propellers measure about 3.0 m against its engines, so `PROP_R` may be
+    small: not changed here). `ENGINE_X` is now 3.10, give or take 0.15 (it was the blockout's
+    4.3); the thrust lines' y and z are unchanged, and the wheels follow at x ±3.22. Everything
+    fitted to the engines follows, by code: the nacelles, their struts to the spars' rib stations
+    either side (now 2.73 and 3.64), the brace to the fuselage, the gauges (the pilots still see
+    them), the exhaust pipes and the wing's staining behind them (now centred at x ±3.41), and the
+    gear, whose radius rods to the fuselage are now 2.6 to 2.7 m long, not about 3.8. The luggage
+    bays stay just outboard of the nacelles, now in the bay from 3.64 to 4.55, inside the centre
+    section; the rear outboard strut ends under the bay's inboard rib, clear of its door. The
+    propellers' tips clear the fuselage by 0.97 m and the nose propeller's disc by 0.36 m across
+    (they are 1.9 m apart along y). The radius rods are as N9637's and NC9645's photographs show
+    them: round tubes about 6 cm across (were 4.4 cm), three collars along each, tapering into rod
+    ends, the fuselage's in a forked fitting bolted across. At D the port nacelle now hides 66% of
+    the lettering's area (it hid 75%), still none of the nose art's. A's and B's extents are
+    unchanged; E's subject sits in the safe box at [216, 346, 1224, 691].
 - **Robert's review of the stills and loops** (Robert, 2026-12-09):
   - **The propellers are wood,** with the grain showing, not bare metal: a laminated wooden
     propeller in place of the metal Hamilton Standard type, so its shape and hub change with it.

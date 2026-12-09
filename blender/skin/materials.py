@@ -35,7 +35,7 @@ GLASS_COAT = 1.0  # the cabin panes' coat, as the flight deck's single-face pane
 # blender/engines/test_engines.py checks them against the built pipes. The staining starts behind
 # them.
 SOOT_AHEAD = (0.80, 3.60)
-SOOT_X = 4.61  # the wing engines' pipes' ends, across: the wing's staining is centred behind them
+SOOT_X = 3.41  # the wing engines' pipes' ends, across: the wing's staining is centred behind them
 BAND_ROUGH = 0.45  # the band's satin paint, the page's blueprint blue (aircraft.PAPER)
 LETTER_ROUGH = 0.50  # the registration's black satin paint
 BAND_MARGIN = (0.06, 0.06)  # the band below the cabin windows' foot and above their head

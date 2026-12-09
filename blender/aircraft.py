@@ -158,7 +158,10 @@ def ground_pitch():
 
 
 PITCH = ground_pitch()  # about 11.0 degrees, near the ground angle in the photographs
-ENGINE_X = 4.3  # the wing engines' distance from the centreline; the main wheels are beneath them
+# The wing engines' distance from the centreline; the main wheels are beneath them. Measured on the
+# photographs of N9637 and NC9645 from ahead (Claude, 2026-12-09, for Robert's review of #32): 3.1 m,
+# give or take 0.15, with the Wasp's 1.31 m as the scale. It was the blockout's 4.3.
+ENGINE_X = 3.10
 PROP_R = 1.37
 # The engines' and the main wheels' other places are in blender/engines/layout.py (#32).
 
@@ -2354,12 +2357,13 @@ def wing_structure(coll, mat, parent, fast):
     # The luggage compartments, one in each wing in the bay just outboard of the nacelle (Robert,
     # 2026-12-07), between the second and third spars, as in the photographs: the spars and ribs
     # round the bay are its walls, lined with sheet, and a framed door in the underside, shown
-    # closed, is hinged at its forward edge.
+    # closed, is hinged at its forward edge. Its inboard rib is the first outboard of the nacelle's
+    # widest (0.47 m off the thrust line).
     s0, s1 = SPARS[1], SPARS[2]
     liners, door, door_web = [], [], []
     leaves, knuckles, catches = [], [], []
     for sign in (-1, 1):
-        x0 = min(x for x in xs if x > ENGINE_X + 0.55)
+        x0 = min(x for x in xs if x > ENGINE_X + 0.5)
         x1 = min(x for x in xs if x > x0)
         x0, x1 = sorted((sign * x0, sign * x1))
         d = SPAR_CHORD / 2 + 0.006  # the lining sits just inside the spars and ribs

@@ -148,15 +148,21 @@ def test_pilots_see_gauges():
 def test_luggage_bay_clear():
     scene()
     # The bay's door, as wing_structure() builds it: in the bay just outboard of each nacelle,
-    # between the second and third spars.
+    # between the second and third spars, its frame inside the bay's spars and ribs by a spar's
+    # chord (its corners' low()). The rear outboard strut ends under the bay's inboard rib, at the
+    # second spar, so it may meet the bay's corner but not the door.
     half = aircraft.SPAN / 2
     end = half - aircraft.TIP_ROUND
     n = max(2, round(2 * end / aircraft.SPAR_BAY))
     xs = [-end + 2 * end * i / n for i in range(n + 1)]
-    x0 = min(x for x in xs if x > aircraft.ENGINE_X + 0.55)
+    x0 = min(x for x in xs if x > aircraft.ENGINE_X + 0.5)
     x1 = min(x for x in xs if x > x0)
     y_front = aircraft.wing_point(x0, aircraft.SPARS[1], 'lower').y
     y_back = aircraft.wing_point(x0, aircraft.SPARS[2], 'lower').y
+    m = aircraft.SPAR_CHORD
+    x0, x1 = x0 + m, x1 - m
+    y_front -= m
+    y_back += m
     for side, sign in zip(SIDES, (-1, 1)):
         lo, hi = sorted((sign * x0, sign * x1))
         for o in struts(side):

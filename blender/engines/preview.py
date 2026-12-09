@@ -43,17 +43,18 @@ AIRFRAME = ('nacelle', 'nose', 'gear')  # the parts built at D, with the skin
 STOPS = {'d': 'skin', 'e': 'engines'}
 
 # Each part's close-up: (eye, target, lens in mm), in the level airframe's frame. Set by hand
-# to show each part well.
+# to show each part well; those of the wing engines and the gear follow ENGINE_X.
+X = aircraft.ENGINE_X
 CLOSE = {
     'radial': ((-1.3, 7.2, 2.45), (0.0, 4.45, 1.95), 40.0),  # the bare nose engine, from ahead and to port
-    'ring': ((-3.3, 5.55, 2.55), (-4.3, 2.6, 2.1), 40.0),  # the port engine in its ring cowl, from ahead, inboard
-    'propeller': ((-2.6, 8.55, 2.7), (-4.3, 3.15, 2.1), 35.0),  # the port propeller and hub, from ahead and inboard
-    'hub': ((-3.85, 4.45, 2.4), (-4.3, 3.0, 2.1), 50.0),  # the port propeller's hub and blade roots, close, from ahead
-    'nacelle': ((-7.5, 5.45, 1.4), (-4.3, 1.45, 2.1), 30.0),  # the port nacelle, from ahead, outboard and below
-    'gauges': ((-2.93, 1.78, 2.66), (-3.77, 1.69, 2.70), 40.0),  # the port nacelle's gauges, from the flight deck's side
-    'seat': ((-0.39, 2.06, 2.55), (-3.77, 1.69, 2.70), 120.0),  # the same, from the port pilot's eye (nacelle.pilot_eye())
-    'gear': ((-6.6, 5.6, 1.1), (-4.0, 1.6, 0.95), 30.0),  # the port main gear, from ahead and outboard
-    'gear_side': ((-10.5, 1.3, 1.0), (-4.3, 1.3, 1.0), 30.0),  # the port main gear from the side, square on
+    'ring': ((1.0 - X, 5.55, 2.55), (-X, 2.6, 2.1), 40.0),  # the port engine in its ring cowl, from ahead, inboard
+    'propeller': ((1.7 - X, 8.55, 2.7), (-X, 3.15, 2.1), 35.0),  # the port propeller and hub, from ahead and inboard
+    'hub': ((0.45 - X, 4.45, 2.4), (-X, 3.0, 2.1), 50.0),  # the port propeller's hub and blade roots, close, from ahead
+    'nacelle': ((-3.2 - X, 5.45, 1.4), (-X, 1.45, 2.1), 30.0),  # the port nacelle, from ahead, outboard and below
+    'gauges': ((-1.85, 1.78, 2.66), (-2.69, 1.69, 2.70), 40.0),  # the port nacelle's gauges, from the flight deck's side
+    'seat': ((-0.39, 2.06, 2.55), (-2.69, 1.69, 2.70), 120.0),  # the same, from the port pilot's eye (nacelle.pilot_eye())
+    'gear': ((-2.3 - X, 5.6, 1.1), (0.3 - X, 1.6, 0.95), 30.0),  # the port main gear, from ahead and outboard
+    'gear_side': ((-6.2 - X, 1.3, 1.0), (-X, 1.3, 1.0), 30.0),  # the port main gear from the side, square on
     'nose': ((-1.5, 5.6, 2.75), (0.0, 3.85, 2.0), 32.0),  # the nose's bay, from ahead and to port, a little above
     'nose_side': ((-3.4, 3.85, 2.15), (0.0, 3.85, 2.0), 32.0),  # the nose's bay from port, square on
     'all': ((0.0, 14.0, 2.6), (0.0, 3.5, 2.0), 28.0),  # the three engines and the gear, from ahead

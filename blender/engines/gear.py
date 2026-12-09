@@ -18,7 +18,10 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
   'leg' joint, under its rear frame, taking the drag.
 - the radius rods ('gear_<side>_radius_rods'): a V of tubes from the knuckle inboard and up to the
   fuselage's lower longeron at the frames nearest RODS_SPREAD ahead of and behind the axle
-  (longeron_ends()), clear of the nacelle's brace, which takes the frame between them.
+  (longeron_ends()), clear of the nacelle's brace, which takes the frame between them. As N9637's
+  and NC9645's front views show them (Claude, 2026-12-09, for Robert's review): round tubes about
+  6 cm across, a third as wide again as the blockout's, each with three collars along it, tapering
+  at both ends into rod ends, the fuselage's in a forked fitting bolted across.
 - the wheel ('gear_<side>_wheel'): a pressed disc wheel on the axle, its rim under the tyre, its
   brake drum inboard; the brake's backing plate ('gear_<side>_brake') is fixed on the axle inside
   the drum's open side.
@@ -46,7 +49,10 @@ KNUCKLE_IN = 0.08  # the knuckle's centre inboard of the engine's centreline
 KNUCKLE = (0.05, 0.06, 0.06)  # its half sizes: across, along, up
 AXLE_R = 0.03
 LEG = (0.085, 0.036)  # the leg's streamlined section: chord, thickness
-ROD_R = 0.022  # the radius rods' tubes
+ROD_R = 0.031  # the radius rods' tubes: about 6 cm across in the photographs
+ROD_END = (0.015, 0.06, 0.13)  # their rod ends' radius and length, and where the taper reaches ROD_R
+COLLARS = ((0.3, 0.5, 0.7), 0.005, 0.03)  # the collars: where along each rod, how proud, how long
+ROD_FORK = (0.075, 0.042, 0.036)  # the fuselage's forked fitting: half sizes along the rod, across, up
 RODS_SPREAD = 0.95  # how far ahead of and behind the axle the radius rods meet the longeron, about
 
 # The shock strut, along its axis from the joint (metres): the eye's boss across the fitting, the
@@ -135,11 +141,29 @@ def leg(eng, name, s):
 
 
 def radius_rods(eng, name, s):
-    """The V of radius rods from the knuckle's inboard face to the lower longeron."""
+    """The V of radius rods from the knuckle's inboard face to the lower longeron: each a tube
+    turned along its axis, tapering at both ends into a rod end, with its collars, and the
+    fuselage's forked fitting round its end, bolted across."""
     start = knuckle_centre(s) + Vector((-s * (KNUCKLE[0] - 0.01), 0, 0))
     p = Part(['strut'])
+    r_end, l_end, l_taper = ROD_END
+    at, proud, wide = COLLARS
     for end in longeron_ends(name):
-        p.tube('strut', [start, end], ROD_R, 12)
+        axis = (end - start).normalized()
+        n = (end - start).length
+        rod = [(r_end, 0.0), (r_end, l_end), (ROD_R, l_taper), (ROD_R, n - l_taper - 0.03), (r_end, n - l_end - 0.03),
+               (r_end, n)]
+        along(p.lathe('strut', rod, 16, 'Z', caps=True), start, axis)
+        for t in at:
+            h = t * n
+            band = [(ROD_R + proud - 0.002, h - wide / 2), (ROD_R + proud, h - wide / 2 + 0.003),
+                    (ROD_R + proud, h + wide / 2 - 0.003), (ROD_R + proud - 0.002, h + wide / 2)]
+            along(p.lathe('strut', band, 16, 'Z', caps=True), start, axis)
+        across = axis.cross(Vector((0, 0, 1))).normalized()
+        up = across.cross(axis).normalized()
+        centre = end - axis * (ROD_FORK[0] - 0.01)
+        block(p, 'strut', centre, (axis, across, up), ROD_FORK)
+        eng.fast.bolt(centre - axis * 0.02 - across * ROD_FORK[1], across, 2 * ROD_FORK[1])
     return eng.add(p.object(f'gear_{name}_radius_rods', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
 
 
