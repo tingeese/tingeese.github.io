@@ -433,7 +433,13 @@ def accessory_cowl(name, mats, coll, parent):
     section = [(x, z - zc) for x, z in aircraft.fuselage_section(FIREWALL_Y)[0]]
     y0, r0 = ACCESSORY
     y1 = FIREWALL_Y - MOUNT_Y['nose']
-    around, steps = 72, 14
+    steps = 14
+    # Every 5 degrees round, and at each of the section's corners, so it meets the skin's end there
+    # and does not cut across the folds (the nose deck's at the sides' heads, #32).
+    raw = sorted([2 * math.pi * j / 72 for j in range(72)]
+                 + [math.atan2(x, z) % (2 * math.pi) for x, z in section if math.hypot(x, z) > 1e-6])
+    angles = [a for i, a in enumerate(raw) if i == 0 or a - raw[i - 1] > 1e-4]
+    around = len(angles)
     bm = bmesh.new()
     loops = []
     for i in range(steps + 1):
@@ -441,8 +447,7 @@ def accessory_cowl(name, mats, coll, parent):
         s = aircraft.smooth(t)
         y = aircraft.lerp(y0, y1, t)
         loop = []
-        for j in range(around):
-            a = 2 * math.pi * j / around
+        for a in angles:
             r = aircraft.lerp(r0, polar(section, a), s)
             loop.append(bm.verts.new((r * math.sin(a), y, r * math.cos(a))))
         loops.append(loop)

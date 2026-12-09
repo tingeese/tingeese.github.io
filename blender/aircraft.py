@@ -635,8 +635,11 @@ ROOF_PROFILE = [(0.0, 3.05), (0.10, 3.046), (0.23, 3.01), (0.43, 2.94), (0.59, 2
 ARCH_LINE = [(0.0, 2.651), (0.23, 2.617), (0.43, 2.580), (0.59, 2.538), (0.70, 2.49)]
 HATCH = (2.20, 0.40)  # the hatch, aft of the arch: its aft edge (y) and its sides, the members running aft (x)
 DECK_BLEND = 1.60  # the cabin's sections from here aft; the flight deck's blend into them from SIDE_WINDOW[0]
+# The fuselage starts at the firewall, on the foremost frame (FIRST_FRAME): ahead of it the nose is
+# an open engine bay until the nose engine lands at E (Robert, 2026-12-08; #32). The first station
+# is the section the nose had there when it ran on to 4.00 m.
 FUSELAGE = [
-    (4.00, 0.50, 0.42, 1.78, 2.40, 0.06),
+    (3.70, 0.597, 0.503, 1.596, 2.444, 0.06),
     (3.55, 0.64, 0.54, 1.52, 2.47, 0.06),
     # These two shape only the top, which is the nose deck's at the first and the walls' lean
     # behind it: None leaves the widths and the floor to the stations either side, as they were
@@ -826,13 +829,42 @@ def roof_z(x, y):
     return lerp(z_arch, top.z, min(1.0, (y - y_arch) / max(top.y - y_arch, 1e-6)))
 
 
+# The nose deck (#32): flat from the head of each side in to a rounded crown over its middle, the
+# crown NOSE_CROWN of the half width wide at the firewall and narrowing aft to NOSE_POST at the
+# windscreen's foot, where the deck meets the flat strips running back beside the panes at the
+# centre post.
+NOSE_CROWN, NOSE_POST = 0.6, 0.02
+
+
+def nose_deck(x_side, z_side, zt, crown):
+    """The nose deck's top at a section, its starboard half as (x, z) from beside the side's head
+    (x_side, z_side) to the centreline at zt, ARCH // 2 + 1 points: a flat run in from the head to
+    the crown, crown metres either side of the centreline, and the crown a circular arc, level
+    across the centreline and meeting the flat run along its line, in equal steps. #31's deck was a
+    point halfway across and a flat middle, which shaded as facets; this one turns by a few degrees
+    from face to face (#32)."""
+    n = ARCH // 2  # the crown's steps
+    h = zt - z_side
+
+    def rise(phi):  # the deck's rise from the head to the centreline with its flat run at phi
+        return (x_side - crown) * math.tan(phi) + crown * (1 - math.cos(phi)) / math.sin(phi)
+    lo, hi = 1e-6, math.pi / 2 - 1e-6
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if rise(mid) < h else (lo, mid)
+    phi = (lo + hi) / 2
+    r = crown / math.sin(phi)
+    return [(r * math.sin(t), zt - r * (1 - math.cos(t))) for t in (phi * (1 - i / n) for i in range(n + 1))]
+
+
 def cockpit_section(y):
     """The flight deck's section at y forward of DECK_BLEND, as (heights of the starboard side's
     bottom, sill and head points, the top's starboard half as (x, z) from its outer point to the
     centreline): the top's eleven points (ARCH) are the starboard half and its mirror.
 
-    - Ahead of the windscreen (the nose): the head at the top of the side, a point halfway across
-      the deck, the rest at the deck's middle.
+    - Ahead of the windscreen (the nose): the head at the top of the side, and the smooth deck
+      across (nose_deck()), its crown narrowing aft to the centre post at the windscreen's foot,
+      where the deck meets the flat strips beside the panes.
     - Beside the windscreen: the head at the top of the side, where the nose deck runs back along
       the wall; the panes' foot, their head, the header's top, two points of the roof's triangular
       panes and its middle.
@@ -841,15 +873,14 @@ def cockpit_section(y):
     - Between DECK_BLEND and the side windows' aft end, blended into the cabin's section."""
     hb, ht, zb, zt, crown = (f(y) for f in _fus)
     low = zb + CHAMFER
-    if y >= WINDSCREEN_SILL[0]:  # the nose deck, arched as before the reshape
+    if y >= WINDSCREEN_SILL[0]:  # the nose deck, as high at its sides and middle as before
         rise = max(crown, 0.0)
         shoulder = 0.10 * smooth(rise / 0.05)
         z_side = zt - rise - shoulder
         x_side = wall_x(y, z_side)
-        a = math.pi * 3 / ARCH  # a point of cabin_section()'s arch
-        mid = (x_side * math.cos(a) ** (2 / 3), z_side + (rise + shoulder) * math.sin(a) ** (2 / 3))
         sill = min(SIDE_WINDOW[1], lerp(low, z_side, 0.85))
-        return (low, sill, z_side), [mid] + [(0.0, zt)] * 5
+        t = smooth((y - WINDSCREEN_SILL[0]) / (FUSELAGE[0][0] - WINDSCREEN_SILL[0]))
+        return (low, sill, z_side), nose_deck(x_side, z_side, zt, lerp(NOSE_POST, NOSE_CROWN * x_side, t))
     if y >= CORNER_Y:  # beside the windscreen
         nose = cockpit_section(WINDSCREEN_SILL[0])[0][2]
         z_wall = lerp(CORNER_Z[0], nose, smooth((y - 3.10) / (WINDSCREEN_SILL[0] - 3.10)))
@@ -975,10 +1006,11 @@ def header_skin(j, ym, at):
 
 
 def fuselage_mesh(part='all'):
-    """The fuselage's skin, lofted through its sections nose to tail, open where skin_open() says.
-    part 'forward' is the skin ahead of the bulkhead behind the flight deck (BULKHEAD_Y) and 'aft'
-    the rest; the ring where they meet is a Freestyle edge mark on both, so the drawing, which
-    leaves edge marks out, draws no line at the split (#30)."""
+    """The fuselage's skin, lofted through its sections nose to tail, open where skin_open() says,
+    and open at the nose, where the firewall closes it (#32). part 'forward' is the skin ahead of
+    the bulkhead behind the flight deck (BULKHEAD_Y) and 'aft' the rest; the ring where they meet
+    is a Freestyle edge mark on both, so the drawing, which leaves edge marks out, draws no line at
+    the split (#30)."""
     from flight_deck.layout import BULKHEAD_Y
     ys, grid, ats = fuselage_grid()
     bm = bmesh.new()
@@ -992,8 +1024,7 @@ def fuselage_mesh(part='all'):
         for j in range(n):
             if not skin_open(j, ym, ats[i]):
                 bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
-    if part != 'aft':
-        bm.faces.new(rings[0])
+    # Open at the nose: the fuselage ends at the firewall, which closes it (#32's nose bay).
     if part != 'forward':
         bm.faces.new(list(reversed(rings[-1])))
     marks = set()
@@ -1278,7 +1309,8 @@ def _mirror(p, x):
 # one mesh with real depth (Robert, 2026-12-07). Sizes are fitted by eye to the factory photos.
 
 # Heavy box sections, spaced widely, as in published cutaways of the 5-AT (Robert, 2026-12-07).
-FIRST_FRAME = 3.70  # the foremost fuselage frame, behind the nose engine's mount
+FIRST_FRAME = 3.70  # the foremost fuselage frame, behind the nose engine's mount: the firewall
+assert FIRST_FRAME == FUSELAGE[0][0], 'the fuselage starts at the firewall'
 FRAME_STEP = 0.95  # fuselage frames, metres apart: one to each window bay
 FRAME_BOX = (0.045, 0.080)  # a frame's box section: width along the fuselage, depth inwards
 DECK_FRAME = (0.045, 0.030)  # forward of the flight deck's bulkhead, against the skin, as the photograph's walls (#30)

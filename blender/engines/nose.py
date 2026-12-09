@@ -1,16 +1,200 @@
-"""The nose as an open engine bay (#32): the firewall, the nose engine's mount on it and what the
-real bay carries, airframe, built at D, with the nose deck cut back to where the real one ends.
+"""The nose as an open engine bay (#32; Robert, 2026-12-08): airframe, built at D in the skin group
+and drawn by their own edges until then (engines.Engines.add(..., drawn=True)), waiting for the nose
+engine, which lands in it at E with its accessory cowling (radial.py).
 
-For now its placeholder (placeholders.nose()): the blockout has no bay, so nothing is built until
-its task. The nose engine's mount is built with the others, by the nacelle (nacelle.py).
+The fuselage's skin, its drawing and the flight deck's finished skin with its nose deck end at the
+firewall (aircraft.FUSELAGE starts there; skin/fuselage.py rivets the sheet's open end to the frame),
+and ahead of it the bay is open. In the level airframe's frame (metres; nose +y, span x, up z):
+
+- the firewall ('nose_firewall'): a steel sheet over the foremost frame's forward face
+  (layout.FIREWALL_Y), its outline the frame's own, the fuselage's section inset to the frame
+  (aircraft.frame_gap()), riveted to the frame round its edge. The nose engine's mount
+  ('mount_nose', the nacelle's) stands on it, its pads bolted through it.
+- what the real bay carries behind the engine, as on the 5-AT's nose and kept plain (Claude's
+  call): the engine's oil tank ('nose_oil_tank'), a drum across the top of the bay over the mount's
+  upper tubes, on two cradles from the firewall; its supply and return lines down between the upper
+  tubes into the mount ('nose_lines'), with the fuel line from a strainer on the firewall; the
+  throttle and mixture rods through the firewall ('nose_controls'); and the magnetos' ignition leads
+  through a grommet in it ('nose_leads'). Each ends inside the mount just short of its face
+  (layout.MOUNT_Y), at a fitting where the engine's own connects, so nothing stands where the engine
+  lands, and everything is inside its accessory cowling.
 """
 
-from . import placeholders
+import math
+
+import bpy
+from mathutils import Vector
+
+import aircraft
+from . import check
+from .layout import ENGINES, FIREWALL_Y, MOUNT_Y
+from .nacelle import MOUNT_FOOT, block
+from .radial import Part
+
+FIREWALL_T = 0.0015  # the firewall's sheet
+FIREWALL_FRONT = FIREWALL_Y + aircraft.DECK_FRAME[0] / 2 + FIREWALL_T  # its front face: the mount's pads stand on it
+EDGE_RIVETS = 0.035  # the ring of rivets inside the firewall's edge, over the frame
+TANK = (0.07, 0.22, 2.31)  # the oil tank's radius, half length across and the height of its axis
+LINE_R = 0.008  # the oil and fuel lines' radius
+ROD_R = 0.005  # the throttle and mixture rods'
+LEAD_R = 0.006  # the ignition leads'
+END_Y = MOUNT_Y['nose'] - 0.04  # where the lines, rods and leads end, at their fittings
+
+
+def outline():
+    """The firewall's outline, (x, z) round from the floor's port corner: the frame's outside."""
+    ring, _ = aircraft.inset_ring(FIREWALL_Y, aircraft.frame_gap(FIREWALL_Y))
+    out = []
+    for p in ring:
+        if not out or (Vector((p.x, p.z)) - Vector(out[-1])).length > 1e-6:
+            out.append((p.x, p.z))
+    if (Vector(out[0]) - Vector(out[-1])).length < 1e-6:
+        out.pop()
+    return out
+
+
+def _prism(p, key, poly, y0, y1):
+    """A flat sheet on the Part p: the outline poly, (x, z), from y0 to y1."""
+    start = p._start()
+    bm = p.bm
+    back = [bm.verts.new((x, y0, z)) for x, z in poly]
+    front = [bm.verts.new((x, y1, z)) for x, z in poly]
+    bm.faces.new(list(reversed(back)))
+    bm.faces.new(front)
+    n = len(poly)
+    for i in range(n):
+        k = (i + 1) % n
+        bm.faces.new((back[i], back[k], front[k], front[i]))
+    p._done(start, key)
+
+
+def feet():
+    """The mount's feet on the firewall, (x, z): as nacelle.mount() puts them."""
+    _, _, zc = ENGINES['nose']
+    return [(MOUNT_FOOT * math.sin(a), zc + MOUNT_FOOT * math.cos(a))
+            for a in (math.pi / 4 + math.pi * k / 2 for k in range(4))]
+
+
+def firewall(eng):
+    """The firewall, and its rivets round its edge into the frame, clear of the mount's pads."""
+    p = Part(['metal'])
+    poly = outline()
+    _prism(p, 'metal', poly, FIREWALL_FRONT - FIREWALL_T, FIREWALL_FRONT)
+    o = eng.add(p.object('nose_firewall', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
+    ring, _ = aircraft.inset_ring(FIREWALL_Y, aircraft.frame_gap(FIREWALL_Y) + EDGE_RIVETS)
+    line = [Vector((q.x, FIREWALL_FRONT, q.z)) for q in ring]
+    from skin.common import length, resample
+    pads = [Vector((x, FIREWALL_FRONT, z)) for x, z in feet()]
+    for q in resample(line, True, round(length(line, True) / aircraft.RIVET_PITCH)):
+        if min((q - f).length for f in pads) > 0.06:
+            eng.fast.rivet(q, (0, 1, 0))
+    return o
+
+
+def oil_tank(eng):
+    """The oil tank across the top of the bay, against the firewall, on two cradles from it."""
+    r, half, z = TANK
+    y = FIREWALL_FRONT + 0.012 + r
+    p = Part(['metal', 'mount'])
+    p.lathe('metal', [(0.001, -half), (r * 0.8, -half), (r, -half + 0.02), (r, half - 0.02), (r * 0.8, half),
+                      (0.001, half)], 32, 'X', (0, y, z), caps=True)
+    p.lathe('metal', [(0.018, 0.0), (0.018, 0.03)], 16, 'Z', (0.12, y, z + r - 0.005), caps=True)  # the filler neck
+    for x in (-0.13, 0.13):
+        # A cradle: a strap round the drum's underside, on an arm back to a foot on the firewall.
+        p.lathe('mount', [(r + 0.003, -0.012), (r + 0.003, 0.012)], 32, 'X', (x, y, z), caps=True)
+        block(p, 'mount', Vector((x, (FIREWALL_FRONT + y) / 2, z - r * 0.6)),
+              (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (0.012, (y - FIREWALL_FRONT) / 2, 0.004))
+        block(p, 'mount', Vector((x, FIREWALL_FRONT + 0.002, z - r * 0.6)),
+              (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (0.03, 0.002, 0.025))
+        for dx in (-0.018, 0.018):
+            eng.fast.bolt(Vector((x + dx, FIREWALL_FRONT + 0.004, z - r * 0.6)), (0, -1, 0), 0.006)
+    return eng.add(p.object('nose_oil_tank', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
+
+
+def _fitting(p, key, at, r):
+    """A fitting at a line's end, along y: a short hexagon-ish sleeve."""
+    p.lathe(key, [(r, -0.012), (r, 0.012)], 6, 'Y', at, caps=True)
+
+
+def lines(eng):
+    """The oil tank's supply and return lines, down from its underside between the mount's upper
+    tubes and forward to the engine; and the fuel line, from a strainer on the firewall low in the
+    bay, forward to the carburettor under the engine's back."""
+    r, _, zt = TANK
+    y = FIREWALL_FRONT + 0.012 + r
+    p = Part(['polished', 'case'])
+    for x in (-0.06, 0.06):
+        run = [(x, y, zt - r + 0.004), (x, y, 2.12), (x, END_Y, 2.06)]
+        p.tube('polished', run, LINE_R, 10, bend=0.04)
+        _fitting(p, 'case', (x, END_Y, 2.06), LINE_R + 0.005)
+    # The fuel strainer, a bowl on a bracket on the firewall, and the line from it.
+    sx, sz = 0.13, 1.76
+    block(p, 'case', Vector((sx, FIREWALL_FRONT + 0.015, sz + 0.03)),
+          (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (0.03, 0.015, 0.012))
+    p.lathe('case', [(0.001, -0.05), (0.022, -0.045), (0.025, -0.01), (0.025, 0.01)], 16, 'Z',
+            (sx, FIREWALL_FRONT + 0.03, sz + 0.008), caps=True)
+    run = [(sx, FIREWALL_FRONT + 0.03, sz + 0.042), (sx, FIREWALL_FRONT + 0.03, sz + 0.07),
+           (0.07, END_Y, 1.80)]
+    p.tube('polished', run, LINE_R, 10, bend=0.04)
+    _fitting(p, 'case', (0.07, END_Y, 1.80), LINE_R + 0.005)
+    return eng.add(p.object('nose_lines', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
+
+
+def controls(eng):
+    """The throttle and mixture rods, through bushes in the firewall, forward to the carburettor's
+    levers, each ending in a rod end."""
+    p = Part(['polished', 'case'])
+    for x, z in ((-0.12, 1.86), (-0.17, 1.90)):
+        p.lathe('case', [(0.014, 0.0), (0.014, 0.012)], 12, 'Y', (x, FIREWALL_FRONT, z), caps=True)  # the bush
+        end = (x * 0.5, END_Y, 1.82)
+        p.tube('polished', [(x, FIREWALL_FRONT, z), (x, FIREWALL_FRONT + 0.05, z), end], ROD_R, 8, bend=0.05)
+        block(p, 'case', Vector(end), (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
+              (0.006, 0.012, 0.012))
+    return eng.add(p.object('nose_controls', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
+
+
+def leads(eng):
+    """The magnetos' ignition leads, through a grommet high in the firewall, each to its magneto
+    either side of the top of the engine's accessory case."""
+    p = Part(['lead', 'case'])
+    gz = 2.12
+    p.lathe('case', [(0.026, 0.0), (0.026, 0.01)], 16, 'Y', (0.0, FIREWALL_FRONT, gz), caps=True)  # the grommet
+    for x in (-0.12, 0.12):
+        run = [(x * 0.1, FIREWALL_FRONT, gz), (x * 0.1, FIREWALL_FRONT + 0.06, gz), (x, END_Y - 0.06, gz - 0.02),
+               (x, END_Y, gz - 0.02)]
+        p.tube('lead', run, LEAD_R, 8, bend=0.05)
+        _fitting(p, 'case', (x, END_Y, gz - 0.02), LEAD_R + 0.004)
+    return eng.add(p.object('nose_leads', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
 
 
 def build(eng):
-    return placeholders.nose(eng)
+    """The firewall and what the bay carries. Returns the objects."""
+    return [firewall(eng), oil_tank(eng), lines(eng), controls(eng), leads(eng)]
+
+
+# --- Checks -----------------------------------------------------------------------------------------
 
 
 def checks():
-    return []
+    """The bay's own checks, at the current frame: the firewall is on the foremost frame and the
+    nose engine's mount on the firewall; the oil tank, lines, rods and leads are fixed to the
+    firewall (the oil lines to the tank) and clear of the mount's tubes; and they clear the nose
+    engine and its accessory cowling, if built and landed, so at E none shows through it."""
+    obj = bpy.data.objects
+    if 'nose_firewall' not in obj:
+        return []  # built as its placeholder
+    bad = []
+    wall, mount = obj['nose_firewall'], obj['mount_nose']
+    if not check.joined(wall, obj['fuselage_deck_frames']):
+        bad.append('nose_firewall is off the foremost frame')
+    mounts = [mount] if mount.type == 'MESH' else []  # the nacelle's placeholder is an empty
+    if mounts and not check.joined(mount, wall):
+        bad.append('mount_nose is off the firewall')
+    parts = [obj[n] for n in ('nose_oil_tank', 'nose_lines', 'nose_controls', 'nose_leads')]
+    for o in parts:
+        if not check.joined(o, wall) and not (o.name == 'nose_lines' and check.joined(o, obj['nose_oil_tank'])):
+            bad.append(f'{o.name} is fixed to nothing')
+    bad += [f'{a} touches {b}' for a, b in check.clear(parts, mounts, 0.003)]
+    engine = [o for o in obj if o.get('engine') == 'nose' and o.type == 'MESH' and not o.hide_render]  # landed
+    bad += [f'{a} touches {b}' for a, b in check.clear(parts + [wall], engine, 0.005)]
+    return bad
