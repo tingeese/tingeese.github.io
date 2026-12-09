@@ -223,6 +223,102 @@ class Nodes:
         self.link(height, b.inputs['Height'])
         return b.outputs['Normal']
 
+    def _val(self, sock, v):
+        """Sets or links one input socket from a plain value or an output socket."""
+        if isinstance(v, bpy.types.NodeSocket):
+            self.link(v, sock)
+        else:
+            sock.default_value = v
+
+    def _xyz(self, vec):
+        """vec split into its X, Y and Z output sockets."""
+        sep = self.new('ShaderNodeSeparateXYZ')
+        self.link(vec, sep.inputs[0])
+        return sep.outputs['X'], sep.outputs['Y'], sep.outputs['Z']
+
+    def _combine(self, x, y, z):
+        comb = self.new('ShaderNodeCombineXYZ')
+        for name, v in (('X', x), ('Y', y), ('Z', z)):
+            self._val(comb.inputs[name], v)
+        return comb.outputs[0]
+
+    def fbm(self, vec, scales, weights):
+        """Noise summed at several scales, each by its weight, divided by the weights' total, so
+        the result stays in 0..1."""
+        total = sum(weights)
+        acc = None
+        for scale, w in zip(scales, weights):
+            term = self.math('MULTIPLY', self.noise(vec, scale, 2.0, 0.5), w / total)
+            acc = term if acc is None else self.math('ADD', acc, term)
+        return acc
+
+    def box(self, make, scale, blend=0.2):
+        """Box (triplanar) mapping: make(vec) -> float socket is called for the object-space
+        position, scaled, projected on YZ, XZ and XY, and the three are blended by the geometry
+        normal's components, each raised to 1/blend (the smaller blend, the sharper the seams)."""
+        x, y, z = self._xyz(self.coords('Object', scale))
+        nx, ny, nz = self._xyz(self.new('ShaderNodeNewGeometry').outputs['Normal'])
+        weights = [self.math('POWER', self.math('ABSOLUTE', c), 1.0 / blend) for c in (nx, ny, nz)]
+        total = self.math('ADD', self.math('ADD', weights[0], weights[1]), weights[2])
+        total = self.math('MAXIMUM', total, 1e-6)
+        out = None
+        for proj, w in zip((self._combine(y, z, 0.0), self._combine(x, z, 0.0), self._combine(x, y, 0.0)), weights):
+            term = self.math('MULTIPLY', make(proj), self.math('DIVIDE', w, total))
+            out = term if out is None else self.math('ADD', out, term)
+        return out
+
+    def edges(self, radius):
+        """1 on convex edges, where a bevel of radius metres turns the normal away from the face's."""
+        bevel = self.new('ShaderNodeBevel')
+        bevel.samples = 8
+        bevel.inputs['Radius'].default_value = radius
+        dot = self.new('ShaderNodeVectorMath')
+        dot.operation = 'DOT_PRODUCT'
+        self.link(bevel.outputs['Normal'], dot.inputs[0])
+        self.link(self.new('ShaderNodeNewGeometry').outputs['Normal'], dot.inputs[1])
+        return self.ramp(self.math('SUBTRACT', 1.0, dot.outputs['Value']), 0.0, 0.2)
+
+    def cavity(self, distance):
+        """1 in crevices and corners, where ambient occlusion within distance metres is dark."""
+        ao = self.new('ShaderNodeAmbientOcclusion')
+        ao.samples = 8
+        ao.only_local = True
+        ao.inputs['Distance'].default_value = distance
+        return self.math('SUBTRACT', 1.0, ao.outputs['AO'])
+
+    def facing_up(self):
+        """1 on faces that look up, 0 on those that stand or hang, from the geometry normal's Z."""
+        _, _, z = self._xyz(self.new('ShaderNodeNewGeometry').outputs['Normal'])
+        return self.ramp(z, 0.0, 1.0)
+
+    def streaks(self, vec, top, length):
+        """Vertical runs of water or rust: noise stretched twenty times along Z, strongest just
+        below the height top and fading out over length metres. Z is read from vec, so vec must be
+        world height: the places' objects are built in world coordinates with identity transforms,
+        so Nodes.coords('Object') is."""
+        x, y, z = self._xyz(vec)
+        stretched = self._combine(x, y, self.math('MULTIPLY', z, 0.05))
+        runs = self.ramp(self.noise(stretched, 40.0, 3.0, 0.5), 0.4, 0.7)
+        below = self.math('SUBTRACT', top, z)
+        mask = self.math('MULTIPLY', self.ramp(below, 0.0, 0.05),
+                         self.math('SUBTRACT', 1.0, self.ramp(below, 0.0, length)))
+        return self.math('MULTIPLY', runs, mask)
+
+    def pools(self, vec, scale, level):
+        """Standing water: low-frequency noise above level, on up-facing faces only."""
+        shallow = self.ramp(self.noise(vec, scale, 3.0, 0.5), level, level + 0.05)
+        return self.math('MULTIPLY', shallow, self.facing_up())
+
+    def displace(self, height, scale, midlevel=0.5):
+        """Real relief: height pushes the surface by scale metres about midlevel, as bump and
+        displacement together (Cycles' 'BOTH')."""
+        d = self.new('ShaderNodeDisplacement')
+        d.inputs['Midlevel'].default_value = midlevel
+        d.inputs['Scale'].default_value = scale
+        self.link(height, d.inputs['Height'])
+        self.link(d.outputs['Displacement'], self.out.inputs['Displacement'])
+        self.m.displacement_method = 'BOTH'
+
     def principled(self, colour, rough, normal=None, metallic=0.0):
         b = self.new('ShaderNodeBsdfPrincipled')
         for sock, v in (('Base Color', colour), ('Roughness', rough)):
