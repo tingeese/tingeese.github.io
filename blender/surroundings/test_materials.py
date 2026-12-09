@@ -326,6 +326,79 @@ def test_grass_verge_matches_the_runway():
     assert common.GRASS_RUNWAY == (runway.WIDTH / 2, runway.START, runway.END), common.GRASS_RUNWAY
 
 
+def test_adaptive_only_where_close():
+    """Adaptive subdivision, which makes the materials' displacement real relief, is on exactly the
+    surfaces a resting camera is close to: the workshop's floor and starboard wall (D), the apron (E)
+    and the runway (F and the takeoff). Each keeps its shape, and its faces are small enough for the
+    level cap to reach the dicing rate."""
+    import aircraft
+    import surroundings
+    from surroundings import workshop
+    aircraft.reset(320, 1)
+    surroundings.build()
+    bays = round((workshop.Y1 - workshop.Y0) / workshop.BAY)
+    wall = 'workshop starboard wall'
+    want = {'workshop floor', 'apron asphalt', 'runway asphalt', f'{wall} base', f'{wall} head', f'{wall} pier'}
+    want |= {f'{wall} pier.{i:03}' for i in range(1, bays + 1)}  # a pier either side of each window
+    found = {o.name: m for o in bpy.data.objects for m in o.modifiers
+             if m.type == 'SUBSURF' and m.use_adaptive_subdivision}
+    assert set(found) == want, set(found) ^ want
+    cap = bpy.context.scene.cycles.max_subdivisions
+    for name, m in found.items():
+        o = bpy.data.objects[name]
+        assert m.subdivision_type == 'SIMPLE', name
+        assert m.adaptive_space == 'PIXEL' and m.adaptive_pixel_size >= 1.0, name
+        assert o.active_material.displacement_method == 'BOTH', name
+        longest = max((o.data.vertices[a].co - o.data.vertices[b].co).length for a, b in o.data.edge_keys)
+        assert longest / 2 ** cap <= 0.005, f'{name}: {longest:.2f} m edges at level {cap}'
+    floor = bpy.data.objects['workshop floor']
+    assert abs(floor.dimensions.x - (2 * workshop.HALF_W + 0.7)) < 1e-3 and abs(floor.dimensions.z - 0.2) < 1e-3
+    assert all(o.bound_box[0][0] > 0 for n, o in bpy.data.objects.items() if n.startswith(wall))
+
+
+def test_starboard_wall_has_no_buried_faces():
+    """Where the starboard wall's pieces meet, neither has a face against the other: displaced, the
+    two would draw apart and open a slit through the wall. Its sills and reveals stay."""
+    import aircraft
+    import surroundings
+    from surroundings import workshop
+    aircraft.reset(320, 1)
+    surroundings.build(['workshop'])
+    pieces = [o for o in bpy.data.objects if o.name.startswith('workshop starboard wall')]
+    x, sill, head = workshop.HALF_W + 0.175, workshop.SILL, workshop.HEAD
+    windows = workshop.windows_along(workshop.Y0, workshop.Y1, 2.8)
+    in_window = lambda y: any(a < y < b for a, b in windows)  # noqa: E731
+    level = {sill: 0.0, head: 0.0}
+    for o in pieces:
+        for f in o.data.polygons:
+            z = next((h for h in level if abs(f.center.z - h) < 1e-4 and abs(f.normal.z) > 0.9), None)
+            if z is not None:
+                assert in_window(f.center.y), f'{o.name}: a face against its neighbour at {tuple(f.center)}'
+                level[z] += f.area
+    for z, area in level.items():  # the sills and the heads, whole
+        assert abs(area - 0.35 * 2.8 * len(windows)) < 1e-2, (z, area)
+    for y in (workshop.window_y(3) + 1.6, workshop.window_y(3)):
+        hits = sum(o.ray_cast((x - 1, y, 0.5), (1, 0, 0))[0] for o in pieces)
+        assert hits == 1, (y, hits)
+
+
+def test_no_field_under_the_asphalt():
+    """The asphalt displaces down to ASPHALT_DEPTH, below the field's level, so the field stops just
+    inside the asphalt's edges: grass under it would show through its ruts and cracks."""
+    import aircraft
+    import surroundings
+    aircraft.reset(320, 1)
+    surroundings.build(['apron', 'runway'])
+    for field, paved in (('apron field', 'apron asphalt'), ('ground', 'runway asphalt')):
+        f, box = bpy.data.objects[field], bpy.data.objects[paved].bound_box
+        x0, y0, x1, y1 = box[0][0], box[0][1], box[6][0], box[6][1]
+        for x, y, inside in (((x0 + x1) / 2, (y0 + y1) / 2, True), (x0 + 0.5, y0 + 0.5, True), (x1 - 0.5, y1 - 0.5, True),
+                             (x0 - 0.5, y0 + 1, False), (x1 + 0.5, y1 - 1, False), (x0 + 0.02, y0 + 1, False),
+                             (x0 + 1, y0 - 0.5, False), (x1 - 1, y1 + 0.5, False)):
+            hit = f.ray_cast((x, y, 1.0), (0, 0, -1))[0]
+            assert hit != inside, f'{field} at {x:.2f}, {y:.2f}'
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'asphalt', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -349,4 +422,5 @@ if __name__ == '__main__':
          test_worn_paint_finds_edges_and_crevices, test_corrugated_builds_as_called, test_corrugation_is_displaced,
          test_glass_builds_as_called, test_glass_stays_transparent_and_glossy, test_sash_glass_knows_its_panes,
          test_grass_builds_as_called, test_grass_verge_matches_the_runway,
+         test_adaptive_only_where_close, test_starboard_wall_has_no_buried_faces, test_no_field_under_the_asphalt,
          test_every_material_has_a_swatch])

@@ -105,6 +105,82 @@ def quad(name, corners, coll, mat, uv=((0, 0), (1, 0), (1, 1), (0, 1))):
     return _object(name, bm, coll, mat)
 
 
+def field(name, x0, y0, x1, y1, coll, mat, half=3000.0, z=-0.02, lap=0.1):
+    """A flat field at z, half metres each way from the origin, open under the pavement laid on it
+    from (x0, y0) to (x1, y1) but for lap metres inside its edges: the pavement's relief goes down
+    past z (asphalt()), and the field would show through its ruts."""
+    xs = (-half, x0 + lap, x1 - lap, half)
+    ys = (-half, y0 + lap, y1 - lap, half)
+    bm = bmesh.new()
+    v = [[bm.verts.new((x, y, z)) for x in xs] for y in ys]
+    for j in range(3):
+        for i in range(3):
+            if (i, j) != (1, 1):
+                bm.faces.new((v[j][i], v[j][i + 1], v[j + 1][i + 1], v[j + 1][i]))
+    return _object(name, bm, coll, mat)
+
+
+def unbury(pieces):
+    """Takes out the faces of pieces (a wall()'s boxes) that lie against another piece, cutting each
+    piece at the others' edges first. Displaced (adaptive()), two such faces draw apart and open a
+    slit between the pieces; without them the pieces' outer faces meet and move as one."""
+    boxes = [[[f(v.co[a] for v in o.data.vertices) for a in range(3)] for f in (min, max)] for o in pieces]
+    for o in pieces:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        others = [b for p, b in zip(pieces, boxes) if p is not o]
+        for a in range(3):
+            across = Vector([float(i == a) for i in range(3)])
+            lo, hi = min(v.co[a] for v in bm.verts), max(v.co[a] for v in bm.verts)
+            for at in sorted({round(b[a], 5) for box in others for b in box}):
+                if lo + 1e-4 < at < hi - 1e-4:
+                    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                                           plane_co=across * at, plane_no=across)
+        bm.normal_update()
+        buried = []
+        for f in bm.faces:
+            p = f.calc_center_median() + f.normal * 1e-3  # just off the face: in another piece?
+            if any(all(box[0][i] < p[i] < box[1][i] for i in range(3)) for box in others):
+                buried.append(f)
+        bmesh.ops.delete(bm, geom=buried, context='FACES')
+        bm.to_mesh(o.data)
+        bm.free()
+
+
+ADAPTIVE_TILE = 1.0  # metres: the faces adaptive() cuts a surface into, which each subdivide to the level cap
+
+
+def adaptive(obj, dicing=1.0, max_level=8):
+    """Gives obj's material real relief (Nodes.displace()) where the camera is close: a simple
+    subdivision, which keeps its shape, done by Cycles at render time to faces dicing pixels
+    across. Only for surfaces a resting camera is close to.
+
+    max_level caps how often a face may be halved, which caps the memory. It is the scene's setting
+    (Blender has none by object), counted from the mesh's own faces: a whole runway as one face
+    would stop at pieces 5 m long. So obj is first cut into faces of ADAPTIVE_TILE, without changing
+    its shape; level 8 of those is 4 mm. Returns the modifier."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    spans = [(min(v.co[a] for v in bm.verts), max(v.co[a] for v in bm.verts)) for a in range(3)]
+    for a in sorted(range(3), key=lambda a: spans[a][0] - spans[a][1]):  # the longest first: fewer faces to cut
+        lo, hi = spans[a]
+        n = math.ceil((hi - lo) / ADAPTIVE_TILE - 1e-6)
+        across = Vector([float(i == a) for i in range(3)])
+        for k in range(1, n):
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                                   plane_co=across * (lo + (hi - lo) * k / n), plane_no=across)
+    bm.to_mesh(obj.data)
+    bm.free()
+    m = obj.modifiers.new('relief', 'SUBSURF')
+    m.subdivision_type = 'SIMPLE'
+    m.levels = 0  # the viewport's; Cycles dices for itself
+    m.use_adaptive_subdivision = True
+    m.adaptive_space = 'PIXEL'
+    m.adaptive_pixel_size = dicing
+    bpy.context.scene.cycles.max_subdivisions = max_level
+    return m
+
+
 def join(name, objs):
     """Joins objs into one object called name, to keep the outliner and the scene light."""
     if len(objs) == 1:

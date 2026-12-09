@@ -98,11 +98,10 @@ def trees(coll, rng, name='tree line'):
 def build(place):
     rng = random.Random(33)
     c = place.coll
-    common.quad('ground', [(-3000, -3000, -0.02), (3000, -3000, -0.02), (3000, 3000, -0.02), (-3000, 3000, -0.02)],
-                c, common.grass('airfield grass'))
+    common.field('ground', -WIDTH / 2, START, WIDTH / 2, END, c, common.grass('airfield grass'))
     length = END - START
-    aircraft.box('runway asphalt', (WIDTH, length, 0.25), (0, (START + END) / 2, -0.125), c,
-                 common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=TRACKS))
+    common.adaptive(aircraft.box('runway asphalt', (WIDTH, length, 0.25), (0, (START + END) / 2, -0.125), c,
+                                 common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=TRACKS)))
     plate = address_plate()
     w, h = plate['w'], plate['h'] * STRETCH
     y = aircraft.MESSAGE_Y

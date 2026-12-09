@@ -42,10 +42,9 @@ def INSIDE(p):
 
 def build(place):
     c = place.coll
-    common.quad('apron field', [(-3000, -3000, -0.02), (3000, -3000, -0.02), (3000, 3000, -0.02),
-                                (-3000, 3000, -0.02)], c, common.grass('apron grass'))
     y0 = hangar.Y1 + 0.5  # from the hangar's floor, which runs out under the doors
-    aircraft.box('apron asphalt', (2 * HALF_W, Y_FAR - y0, 0.2), (0, (y0 + Y_FAR) / 2, -0.105), c,
-                 common.asphalt('apron asphalt', (0.18, 0.175, 0.165)))
+    common.field('apron field', -HALF_W, y0, HALF_W, Y_FAR, c, common.grass('apron grass'))
+    common.adaptive(aircraft.box('apron asphalt', (2 * HALF_W, Y_FAR - y0, 0.2), (0, (y0 + Y_FAR) / 2, -0.105), c,
+                                 common.asphalt('apron asphalt', (0.18, 0.175, 0.165))))
     hangar.build(place)
     runway.trees(c, random.Random(33), 'apron tree line')

@@ -57,7 +57,13 @@ def walls(c, m):
     objs = []
     side = windows_along(Y0, Y1, 2.8)
     for x, out, mat in ((-HALF_W, -1, m['brick yz']), (HALF_W, 1, m['brick yz'])):
-        objs += common.wall('workshop side wall', 'x', x, out, Y0 - 0.35, Y1 + 0.35, EAVE, c, mat, side, SILL, HEAD)
+        name = 'workshop starboard wall' if out > 0 else 'workshop port wall'
+        pieces = common.wall(name, 'x', x, out, Y0 - 0.35, Y1 + 0.35, EAVE, c, mat, side, SILL, HEAD)
+        if out > 0:  # D faces it
+            common.unbury(pieces)
+            for o in pieces:
+                common.adaptive(o)
+        objs += pieces
         for a, b in side:
             objs += common.sash('workshop side window', a, SILL, b - a, HEAD - SILL, 4, 6, 'x', x + out * 0.12, c,
                                 m['sash'], m['glass'])
@@ -326,7 +332,8 @@ def build(place):
     rng = random.Random(1928)
     c = place.coll
     m = materials()
-    aircraft.box('workshop floor', (2 * HALF_W + 0.7, Y1 - Y0 + 0.7, 0.2), (0, (Y0 + Y1) / 2, -0.1), c, m['floor'])
+    common.adaptive(aircraft.box('workshop floor', (2 * HALF_W + 0.7, Y1 - Y0 + 0.7, 0.2), (0, (Y0 + Y1) / 2, -0.1), c,
+                                 m['floor']))
     walls(c, m)
     roof(c, m, place)
     lamps(c, m, place)
