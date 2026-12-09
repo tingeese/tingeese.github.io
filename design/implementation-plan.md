@@ -1325,6 +1325,80 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   `--check-split` still passes.
 - **Render time.** The test loop's frames took about 13 s each at 960 px with the blockout engines;
   the real engines and the blur are measured and given in the PR.
+- **What the build settled** (Claude, 2026-12-09, for Robert's review of the stills):
+  - **The wing engines' places** (R10, Claude's call from the photographs, 2026-12-08): 1.05 m
+    aft of the blockout's and 0.20 m lower, so the front struts stand nearly upright as in N9645's
+    side view and the City of Reno's three-quarter view: the mount faces at y 2.15, 5 cm ahead of
+    the wing's leading edge, so each engine slides down past it with that margin (3.75 cm from the
+    drawing's stand-in, 14 mm outside the skin); the thrust lines at z 2.10 and x ±4.3, the
+    cylinder heads about 0.3 m under the wing.
+  - **The main gear**: 36 × 8 in tyres (`WHEEL_R` 0.46), as N9637's and NC9645's are; the axle at
+    y 1.95, about under the mount faces; the wheels at x ±4.42, a little outboard of the shock
+    struts. The axle is split, as the 5-AT's is: on each side a knuckle carries the axle, swung
+    from the fuselage's lower longeron on a V of radius rods, with the oleo shock strut up to the
+    nacelle's firewall frame and a leg up and aft to its rear frame. The attitude on the tailwheel (`PITCH`) is
+    now computed, not guessed: the angle about the axle at which the blockout's tailwheel, kept
+    where it was, touches the ground too, 11.02° (it was 10°, with the tailwheel 0.55 m off the
+    ground). Every camera and the takeoff follow it. A's extent is unchanged; B's is 12 px
+    shallower at the top and the bottom ([240, 392, 1200, 608], was [240, 380, 1200, 620]), and
+    the dimension lines at B in `site/index.html` rise 12 px with its bottom.
+  - **The nacelle gauges** (R11): oil pressure and oil temperature, the panel's kinds and faces,
+    side by side on a bracket on each nacelle's front inboard strut, 0.40 m up, each engine's
+    aimed at the nearer seated pilot's eye, taken as 0.10 m ahead of the seat's back and 0.72 m
+    above its cushion (`nacelle.pilot_eye()`); the check proves the line of sight for that eye.
+  - **The nose's open bay**: the firewall, a steel sheet over the foremost frame; the nose
+    engine's mount bolted through it; the oil tank across the top of the bay on two cradles, its
+    lines and the fuel line from a strainer, the throttle and mixture rods and the ignition leads,
+    each ending at a fitting just short of the mount face; all of it inside the accessory cowling
+    once the engine lands. The frame and the firewall stand about 2.4 cm proud of the skin's open
+    end; at E the cowling covers them.
+  - **The nose deck** is rebuilt as a flat run from the head of each side into a rounded crown
+    over its middle, narrowing aft to the windscreen's centre post (`NOSE_CROWN`, `NOSE_POST`),
+    in `aircraft.nose_deck()` and `cockpit_section()`, so the drawn fuselage, the structure and
+    the finished skin all follow it. It ends at the firewall.
+  - **The engines**: each Wasp carries a slotted front cover over its nose case, as N9637's three
+    do (Claude's call, for Robert to judge in the close-ups). Each wing engine's ring cowl is an
+    airfoil 36% of its chord thick, clear of the rocker boxes by 3 cm. The exhaust collector's
+    outlet on each wing engine is a stub that ends in the mount face, and the pipe aft along the
+    nacelle is airframe, built at D: nothing of an engine may reach aft of its mount face, since it
+    slides straight down onto it. The nose engine's two side outlets reach aft past the firewall
+    to y 3.60, outside the fuselage's sides.
+  - **The slide and the spin-up.** Each engine comes down 5 m along the airframe's up, easing,
+    over the first 60% of the move from D to E (`aircraft.SLIDE`), with an offset in frames of its
+    own (`SLIDE_OFFSETS`, zero for now). The spin-up now starts where the engines land, 60% of the
+    way (`spin.SPIN_UP`; the blockout's 55% started the blades turning two frames before they
+    landed), and reaches idle at the move's last frame, so E's still and the loops are at idle.
+    The build fails if an engine's slide offset would land it after its propeller starts to turn.
+    Only the turn blurs: the aircraft and the engines are held still through each shutter, so
+    the takeoff, the slide and the loops' shake happen between shutters.
+  - **The slide's clearances** (`test_engines.py`): every engine clears the wing and its
+    fairing, the nacelles' struts and braces and the nose deck by 2 cm all the way down, and the
+    nose engine its firewall and its mount; its side outlets pass the nose deck by 5 cm, the
+    firewall by 10 cm and the mount's tubes by 15 cm. The one exception is the nose engine's
+    accessory cowling: a closed sheet from behind the cylinders to the fuselage's outline at the
+    firewall, so in the last frames of the slide its lower half passes through the firewall, the
+    mount's tubes, the oil tank and lines and the nose deck's front edge, which it covers once
+    landed. For Robert to judge in the frames of the move from D to E.
+  - **E's subject** for the safe box is the three engines and the discs their blades sweep, no
+    longer the nacelles, which are the skin's.
+  - **#31's exhaust staining** moves to where the exhausts now end: on the wing's underside behind
+    the wing engines' pipes (from y 0.80, centred at x ±4.61), and on the nose's lower sides behind
+    the nose engine's outlets (from y 3.60). `test_engines.py` checks the numbers against the
+    built pipes.
+  - **R6:** from camera D the port nacelle hides 75% of the lettering's area and none of the nose
+    art's.
+  - **`--check-split`** renders at 64 samples (R13, 2026-12-08) and now compares the lines
+    alone (Claude, 2026-12-09). Its test of the whole rendered images was flaky: the same build
+    renders alike within a run (B twice, no pixel apart by more than 8/255; the whole and split
+    builds 3), but one run in several had 0.7% of B's pixels differ over the structure's shading,
+    over its 0.1%, and passed when run again. The split belongs to the drawing, and Freestyle
+    draws the lines alike from run to run, so the check now saves each render's lines (the lines
+    layer's pass) and fails where a line pixel of one drawing has none of the other's within a
+    pixel: 10 or more such stray pixels at either stop. A plain count of differing line pixels
+    would not do, since splitting the mesh moves where the hidden lines' dashes start (about 330
+    pixels at A, all along the fuselage's sides); the ring at the split, left drawn on purpose,
+    gives 29 stray pixels at A and 23 at B, against 1 and 0 for the real split. The rendered
+    images' count is still printed, as a guide.
 
 ## Milestones and issues
 

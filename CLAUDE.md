@@ -153,8 +153,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   through the fasteners; `single`, for the final
   render (#35, #38), draws them in the same render, as the design intends, and is slow from A to
   the push in (the plan, Lines for development and final renders). In both, the corrugated skin
-  (#31) and its rivets are in no line computation (the flight deck's corrugated sheet stays in:
-  it lies inside its stand-in): from the move into D, where the corrugated skin is first seen,
+  (#31) and its rivets, and the engines (#32), are in no line computation (the flight deck's
+  corrugated sheet stays in: it lies inside its stand-in): from the move into D, where the corrugated skin is first seen,
   until the engines land, `single` renders two layers, as `composite` does, drawing the lines on
   the lines layer, with the fasteners, and laying them over the render.
   `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames, the
@@ -163,10 +163,12 @@ before opening a PR and before each later push with new work, and say in the PR 
   the blockout in the page with `npm run serve -- --frames renders/blockout/frames --bare`. The script's
   docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
-  model and camera path). Beyond the skin's tests (below), there is no automated check for it: read
-  its safe-box report and look at the stills. `-- --check-split` is the one test it runs on
-  itself: it renders A and B with the drawn fuselage whole and split at the flight deck, and fails
-  if they differ (#30).
+  model and camera path). Beyond the skin's and the engines' tests (below), there is no automated
+  check for it: read its safe-box report and look at the stills. `-- --check-split` is the one
+  test it runs on itself: it renders A and B at 64 samples with the drawn fuselage whole and split
+  at the flight deck, and fails if their lines differ, line pixels in one drawing with none of the
+  other's beside them (#30; it compares the lines alone, since the rendered images vary a little
+  from run to run, #32).
 - **The flight deck** (#30, the plan, The flight deck) is built by the modules in
   `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
   `controls`, `pedals`, `pedestal`, `seats`, `overhead`, `cables`), each with a `build(deck)`, and
@@ -222,6 +224,29 @@ before opening a PR and before each later push with new work, and say in the PR 
   `$BLENDER -b --factory-startup --python-exit-code 1 --python
   blender/surroundings/test_surroundings.py`; they are not part of `npm run check`: run them with
   the skin's before a PR that touches `blender/`.
+
+- **The engines** (#32, the plan, The engines, propellers and landing gear) are built by the
+  modules in `blender/engines/`, which `aircraft.py` imports: one per part (`nacelle`, the wing
+  engines' nacelles, struts, exhaust pipes and gauges and all three engine mounts; `nose`, the
+  nose's open bay; `gear`, the main gear; `radial`, the three Wasp radials; `propeller`), each with
+  a `build(eng)`, and the shared `layout.py` (where everything goes), `materials.py`, `check.py`,
+  `spin.py` (the propellers' turn and motion blur) and `placeholders.py` (the blockout's shapes,
+  built for a part that is left out). The nacelles, gear, bay and mounts are airframe, in the skin
+  group, drawn by their own edges; each engine with its propeller is the engines group: in no line
+  computation, drawn until it lands by clear stand-ins (`engine stand-ins` under `lines`), it
+  slides down onto its mount on the move into E (`aircraft.slide_height()`, with a per-engine
+  offset in `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up), and its propeller spins up
+  once it has landed. Only the blades and hubs have motion blur (`spin.flags()`, run again before
+  each render), and the aircraft and the engines are held still through each shutter
+  (`spin.hold()`), so only the turn blurs. `blender/engines/preview.py` builds the scene with one
+  part (or `--part all`) and renders it at E (D for the airframe's parts, or `--stop`) and in the
+  part's close-up (`--close NAME`); `--check` runs the parts' own checks, and `--sharp` renders
+  without the blur. Its docstring lists the options. Its tests run headless, one file per module:
+  `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject), `test_spin.py`,
+  `test_radial.py`, `test_propeller.py`, `test_nacelle.py`, `test_gear.py` and `test_nose.py`, each
+  with `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/engines/test_NAME.py`;
+  each prints `ok <name>` per test and exits 1 on a failure. They are not part of `npm run check`:
+  run them all, with the skin's, before a PR that touches `blender/`.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills
