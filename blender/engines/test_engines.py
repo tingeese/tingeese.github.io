@@ -157,24 +157,21 @@ def test_one_part_with_the_others_as_placeholders():
 
 
 # What each engine passes on its way down, which it must clear by SLIDE_GAP at every frame of its
-# slide: the wing and its fairing (their drawing's stand-ins, 14 mm outside the corrugated skin), the
-# nacelles' struts and braces, and the nose deck (the flight deck's finished skin and its drawing);
-# and for the nose engine, whose side outlets reach aft past the firewall, the firewall and its
-# mount's tubes too.
+# slide before it lands (where it meets its mount, and the nose's accessory cowling the skin's
+# end: test_lands_on_mount): the wing and its fairing (their drawing's stand-ins, 14 mm outside the
+# corrugated skin), the nacelles' struts and braces, and the nose deck (the flight deck's finished
+# skin and its drawing); and for the nose engine, whose accessory cowling closes round the bay and
+# whose side outlets reach aft past the firewall, everything in the bay: the firewall, its mount,
+# the oil tank, the lines, the leads and the controls. The nose engine comes down ahead of the
+# bay and moves aft into it (R14, aircraft.slide()), so nothing passes through anything. Moving aft,
+# the cowling sleeves over the firewall's edge and the oil tank, which it clears by 1.4 to 1.5 cm
+# once landed (nacelle.checks() asks 5 mm), so in that last part of the slide, and only against
+# them, it is asked SLEEVE_GAP, its real clearance there.
 SLIDE_GAP = 0.02
+SLEEVE_GAP = 0.01
 SLIDE_PAST = ['wing', 'wing fairing', 'flight deck skin', 'fuselage forward']
-NOSE_PAST = ['nose_firewall', 'mount_nose']
-# What touches by design on the way down, so the gap is not asked of it (the real clearance is
-# then nothing):
-# - the nose engine's crankcase slides down its mount's face, in the face's plane, and seats on it
-#   (test_lands_on_mount);
-# - its accessory cowling closes round the bay from behind the cylinders to the fuselage's outline
-#   at the firewall, a closed ring, so as it comes down its lower half passes through the firewall,
-#   the mount's tubes and the nose deck's front edge (and the bay's tank and lines), all of which
-#   it covers once landed, where it meets the skin's end (radial.accessory_cowl()) and clears the
-#   mount by 5 mm (nacelle.checks()).
-PASSES = {('engine_nose_crankcase', 'mount_nose')} | {
-    ('engine_nose_accessory_cowl', name) for name in ('flight deck skin', 'fuselage forward', *NOSE_PAST)}
+NOSE_PAST = ['nose_firewall', 'mount_nose', 'nose_oil_tank', 'nose_lines', 'nose_leads', 'nose_controls']
+SLEEVED = {('engine_nose_accessory_cowl', 'nose_firewall'), ('engine_nose_accessory_cowl', 'nose_oil_tank')}
 
 
 def test_slide_clear():
@@ -184,14 +181,26 @@ def test_slide_clear():
     struts = [o for o in obj if o.name.startswith(('nacelle_left_strut_', 'nacelle_right_strut_'))
               or o.name in ('nacelle_left_brace', 'nacelle_right_brace')]
     assert len(struts) == 10, [o.name for o in struts]
+    de = next(m for m in s.moves if m['name'] == 'skin-engines')
     hits = []
     for name, unit in s.engines.items():
         parts = [o for o in unit.parts if o.type == 'MESH']
         past = [obj[n] for n in SLIDE_PAST + (NOSE_PAST if name == 'nose' else [])] + struts
-        for f in slide_frames(s, name):
+        for f in slide_frames(s, name)[:-1]:
             s.sc.frame_set(f)
-            hits += [(f, a, b) for a, b in check.clear(parts, past, SLIDE_GAP) if (a, b) not in PASSES]
+            ahead, above = aircraft.slide(f, de['first'], de['last'], aircraft.SLIDE_OFFSETS[name],
+                                          aircraft.SLIDE_AHEAD[name])
+            sleeving = ahead > 0 and above == 0.0
+            close = check.clear(parts, past, SLIDE_GAP)
+            if sleeving:
+                close = [p for p in close if p not in SLEEVED] + [
+                    p for p in check.clear([obj[a] for a, _ in SLEEVED], [obj[b] for _, b in SLEEVED], SLEEVE_GAP)
+                    if p in SLEEVED]
+            hits += [(f, a, b) for a, b in close]
     assert not hits, hits
+    # The nose engine came down ahead of its bay and then aft into it.
+    path = [aircraft.slide(f, de['first'], de['last'], 0, aircraft.SLIDE_AHEAD['nose']) for f in slide_frames(s, 'nose')]
+    assert any(a > 0 and h == 0.0 for a, h in path[:-1])
     # The nose's side outlets, which reach farthest aft, are among what was tested.
     assert 'engine_nose_exhaust_ring' in [o.name for o in s.engines['nose'].parts]
 
@@ -223,10 +232,16 @@ def test_slide_offset():
     land = aircraft.landing(first, last)
     assert aircraft.landing(first, last, 3) == land + 3
     assert land <= spin.spin_up_start(first, last)
-    for f in range(first - 1, last + 2):
-        assert aircraft.slide_height(f, first, last, 3) == aircraft.slide_height(f - 3, first, last), f
-    assert aircraft.slide_height(first - 1, first, last) == aircraft.SLIDE_DROP
-    assert aircraft.slide_height(math.ceil(land), first, last) == 0.0
+    for ahead in (0.0, 0.6):
+        for f in range(first - 1, last + 2):
+            assert aircraft.slide(f, first, last, 3, ahead) == aircraft.slide(f - 3, first, last, 0, ahead), (ahead, f)
+        assert aircraft.slide(first - 1, first, last, 0, ahead) == (ahead, aircraft.SLIDE_DROP)
+        assert aircraft.slide(math.ceil(land), first, last, 0, ahead) == (0.0, 0.0)
+    # The wing engines straight down; the nose engine down ahead of its mount, then straight aft.
+    path = [aircraft.slide(f, first, last, 0, 0.6) for f in range(first - 1, math.ceil(land) + 1)]
+    assert all(a == 0.0 for a, _ in (aircraft.slide(f, first, last) for f in range(first - 1, last + 2)))
+    assert all(a == 0.6 or h == 0.0 for a, h in path), path
+    assert any(0.0 < a < 0.6 for a, _ in path)
     # In the scene: the port engine 3 frames behind, its spin-up with it.
     saved = dict(aircraft.SLIDE_OFFSETS), dict(spin.OFFSETS)
     try:

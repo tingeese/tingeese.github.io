@@ -59,9 +59,9 @@ The engines, propellers and landing gear (issue #32): built by the modules in bl
 (one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
 mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
 its propeller is the engines group, in no line computation, drawn until it lands by plain stand-ins
-with clear faces. On the move from D to E each engine slides SLIDE_DROP down onto its mount
-(slide_height(), each with its offset in SLIDE_OFFSETS) and its propeller spins up once it has
-landed, reaching idle at E (engines/spin.py). The propellers' painted discs are retired: the blades
+with clear faces. On the move from D to E each engine comes down SLIDE_DROP onto its mount, the
+nose engine down ahead of its bay and then aft onto it (slide(), each with its offset in
+SLIDE_OFFSETS), and its propeller spins up once it has landed, reaching idle at E (engines/spin.py). The propellers' painted discs are retired: the blades
 turn, and they alone are motion blurred, the aircraft and the engines held still through each
 shutter. The design is in the plan's "The engines, propellers and landing gear (#32)".
 
@@ -193,9 +193,16 @@ SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
 # The engines' slide onto their mounts (#32): each comes down SLIDE_DROP metres along the airframe's
 # up, easing in, over the first SLIDE of the move from D to E, still to still, and lands as its
 # propeller's spin-up starts (engines/spin.py's SPIN_UP), so the blades turn only once it is on its
-# mount, as its stand-ins' lines fade out.
+# mount, as its stand-ins' lines fade out. The wing engines drop straight onto their mounts. The
+# nose engine would pass its accessory cowling, a closed ring round the bay, through the bay's
+# firewall, mount and nose deck on the way down, so it is hung as a real engine is (R14,
+# 2026-12-09): it comes down SLIDE_AHEAD[name] ahead of its mount, on its thrust line, where the
+# cowling's back clears them all, and then moves straight aft onto the mount, easing, over the last
+# SLIDE_AFT of its slide.
 SLIDE_DROP = 5.0
 SLIDE = 0.6
+SLIDE_AHEAD = {'nose': 0.6, 'left': 0.0, 'right': 0.0}
+SLIDE_AFT = 0.35
 # Frames each engine's slide starts and lands after the others', zero for now, so a later detail
 # pass can bring them down one after another by setting numbers (Robert, 2026-12-08). Each must
 # still land by its spin-up's start, so its offset is at most its spin-up's (spin.OFFSETS).
@@ -283,12 +290,18 @@ def landing(first, last, offset=0):
     return first - 1 + SLIDE * (last - first + 2) + offset
 
 
-def slide_height(f, first, last, offset=0):
-    """How far above its mount an engine is at route frame f: SLIDE_DROP until its slide starts,
-    offset frames after the move from D to E's still, easing down to nothing where it lands
-    (landing()), and nothing from then on."""
-    start = first - 1 + offset
-    return SLIDE_DROP * (1 - smooth((f - start) / (landing(first, last, offset) - start)))
+def slide(f, first, last, offset=0, ahead=0.0):
+    """Where an engine is at route frame f, from its place on its mount, as (ahead, above) in the
+    airframe's frame, metres along y and z. Its slide starts offset frames after the move from D
+    to E's still, whose first and last frames are first and last, and ends where it lands
+    (landing()); before, it is SLIDE_DROP above, and after, on its mount. With ahead nothing, it
+    eases straight down over the whole slide. With ahead, it eases down to ahead of its mount over
+    the slide's first 1 - SLIDE_AFT, then straight aft onto the mount over the rest."""
+    start, land = first - 1 + offset, landing(first, last, offset)
+    if not ahead:
+        return 0.0, SLIDE_DROP * (1 - smooth((f - start) / (land - start)))
+    turn = land - SLIDE_AFT * (land - start)
+    return ahead * (1 - smooth((f - turn) / (land - turn))), SLIDE_DROP * (1 - smooth((f - start) / (turn - start)))
 
 
 def look(pos, target, up=Vector((0, 0, 1))):
@@ -3950,7 +3963,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
             root.keyframe_insert('location', frame=lp['first'] + i)
     root.location = (0, 0, 0)
 
-    # Engines: hidden until D to E, then they slide down onto their mounts (slide_height()) and the
+    # Engines: hidden until D to E, then they come down onto their mounts (slide()) and the
     # propellers spin up once they land (engines/spin.py). The blades keep turning at idle from then
     # on, through E, the move to F, F, the takeoff and the return, motion blurred. Each engine is
     # shown from half a frame before the move, so its blades are there for the whole shutter.
@@ -3968,7 +3981,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         spin.show(unit.parts, 1, False)
         spin.show(unit.parts, de['first'], True)
         for f in range(de['first'], math.ceil(land) + 1):
-            eng.location = rest + Vector((0, 0, slide_height(f, de['first'], de['last'], offset)))
+            eng.location = rest + Vector((0, *slide(f, de['first'], de['last'], offset, SLIDE_AHEAD[name])))
             eng.keyframe_insert('location', frame=f)
         if prop:
             turned = spin.angles(range(de['first'], route_end + 1), spin.STARTS[name], de['first'], de['last'],
@@ -3979,7 +3992,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 loop = spin.loop_angles(turned[stop_frame[lp['stop']]], lp['last'] - lp['first'] + 1)
                 turned.update({lp['first'] + i: a for i, a in loop.items()})
             spin.key(unit, turned)
-        eng.location = rest + Vector((0, 0, SLIDE_DROP))
+        eng.location = rest + Vector((0, SLIDE_AHEAD[name], SLIDE_DROP))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
     # Only the turn blurs: the aircraft's motion (the takeoff, its jump back for the return, the

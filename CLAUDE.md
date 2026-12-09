@@ -234,9 +234,10 @@ before opening a PR and before each later push with new work, and say in the PR 
   built for a part that is left out). The nacelles, gear, bay and mounts are airframe, in the skin
   group, drawn by their own edges; each engine with its propeller is the engines group: in no line
   computation, drawn until it lands by clear stand-ins (`engine stand-ins` under `lines`), it
-  slides down onto its mount on the move into E (`aircraft.slide_height()`, with a per-engine
-  offset in `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up), and its propeller spins up
-  once it has landed. Only the blades and hubs have motion blur (`spin.flags()`, run again before
+  comes down onto its mount on the move into E (`aircraft.slide()`, with a per-engine offset in
+  `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up): the wing engines straight down, the
+  nose engine down ahead of its bay and then aft onto its mount (`SLIDE_AHEAD`, R14), clear of
+  everything by 2 cm (`test_engines.py`); its propeller spins up once it has landed. Only the blades and hubs have motion blur (`spin.flags()`, run again before
   each render), and the aircraft and the engines are held still through each shutter
   (`spin.hold()`), so only the turn blurs. `blender/engines/preview.py` builds the scene with one
   part (or `--part all`) and renders it at E (D for the airframe's parts, or `--stop`) and in the

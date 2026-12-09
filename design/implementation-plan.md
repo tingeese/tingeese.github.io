@@ -1365,20 +1365,22 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     to y 3.60, outside the fuselage's sides.
   - **The slide and the spin-up.** Each engine comes down 5 m along the airframe's up, easing,
     over the first 60% of the move from D to E (`aircraft.SLIDE`), with an offset in frames of its
-    own (`SLIDE_OFFSETS`, zero for now). The spin-up now starts where the engines land, 60% of the
+    own (`SLIDE_OFFSETS`, zero for now). The wing engines drop straight onto their mounts. The nose
+    engine is hung as a real engine is (R14, coordinator's ruling, 2026-12-09): it comes down on
+    its thrust line 0.6 m ahead of its mount (`SLIDE_AHEAD`), where its accessory cowling's back
+    clears the nose deck, the firewall and the mount, and then moves straight aft onto the mount,
+    easing, over the last 35% of its slide (`SLIDE_AFT`), landing on the same frame. The spin-up now starts where the engines land, 60% of the
     way (`spin.SPIN_UP`; the blockout's 55% started the blades turning two frames before they
     landed), and reaches idle at the move's last frame, so E's still and the loops are at idle.
     The build fails if an engine's slide offset would land it after its propeller starts to turn.
     Only the turn blurs: the aircraft and the engines are held still through each shutter, so
     the takeoff, the slide and the loops' shake happen between shutters.
-  - **The slide's clearances** (`test_engines.py`): every engine clears the wing and its
-    fairing, the nacelles' struts and braces and the nose deck by 2 cm all the way down, and the
-    nose engine its firewall and its mount; its side outlets pass the nose deck by 5 cm, the
-    firewall by 10 cm and the mount's tubes by 15 cm. The one exception is the nose engine's
-    accessory cowling: a closed sheet from behind the cylinders to the fuselage's outline at the
-    firewall, so in the last frames of the slide its lower half passes through the firewall, the
-    mount's tubes, the oil tank and lines and the nose deck's front edge, which it covers once
-    landed. For Robert to judge in the frames of the move from D to E.
+  - **The slide's clearances** (`test_engines.py`), at every frame before an engine lands: every
+    engine clears the wing and its fairing, the nacelles' struts and braces and the nose deck by
+    2 cm, and the nose engine everything in its bay (the firewall, the mount, the oil tank, the
+    lines, leads and controls). Moving aft, the nose's accessory cowling sleeves over the
+    firewall's edge and the oil tank, which it clears by 1.4 to 1.5 cm once landed, so there it is
+    held to 1 cm, its real clearance. Nothing passes through anything.
   - **E's subject** for the safe box is the three engines and the discs their blades sweep, no
     longer the nacelles, which are the skin's.
   - **#31's exhaust staining** moves to where the exhausts now end: on the wing's underside behind
