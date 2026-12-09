@@ -294,8 +294,10 @@ class Nodes:
             out = term if out is None else self.math('ADD', out, term)
         return out
 
-    def edges(self, radius):
-        """1 on convex edges, where a bevel of radius metres turns the normal away from the face's."""
+    def edges(self, radius, width=0.2):
+        """1 on convex edges, where a bevel of radius metres turns the normal away from the face's
+        (by width, as 1 - cos, or more: the larger width, the more gradually it fades in from the
+        face, up to 0.29 at a right-angled edge)."""
         bevel = self.new('ShaderNodeBevel')
         bevel.samples = 8
         bevel.inputs['Radius'].default_value = radius
@@ -303,7 +305,7 @@ class Nodes:
         dot.operation = 'DOT_PRODUCT'
         self.link(bevel.outputs['Normal'], dot.inputs[0])
         self.link(self.new('ShaderNodeNewGeometry').outputs['Normal'], dot.inputs[1])
-        return self.ramp(self.math('SUBTRACT', 1.0, dot.outputs['Value']), 0.0, 0.2)
+        return self.ramp(self.math('SUBTRACT', 1.0, dot.outputs['Value']), 0.0, width)
 
     def cavity(self, distance):
         """1 in crevices and corners, where ambient occlusion within distance metres is dark."""
@@ -1466,23 +1468,191 @@ def timber(name, rgb=(0.42, 0.29, 0.17), grain='X', painted=None):
     return n.finish(n.principled(colour, clamp01(r), normal))
 
 
+PAINT_EDGE = 0.02  # m: the Bevel radius that finds the arrises chipped; the chips reach a third of it in, so a 0.035 m sash bar keeps its middle
+PAINT_DUST = (0.42, 0.39, 0.35)  # sRGB: the shop's dust on the paint
+
+
 def paint(name, rgb, rough=0.5, metallic=0.0, wear=0.0, under=(0.35, 0.33, 0.30)):
-    """A painted surface, its tone varying a little, chipped through to under where wear is above 0."""
+    """A painted surface of the late 1920s, lead and oil paint or stoved enamel, years in a working
+    shop (#81), built up in layers.
+
+    The coat: its film thicker and thinner in patches, so its tone and gloss vary; each piece (an
+    object, or an island of a joined one) its own mix and age; orange peel in the film, and on the
+    brushed coats (rough above 0.3) brush marks, which show in the sheen. Grime in drifts over all.
+
+    wear above 0 wears it: chips at the arrises (the Bevel node, through edges()) and knocks on the
+    faces, through under (the primer: red oxide on steel, grey on the toolboxes) to the metal, the
+    more the higher wear; at hand height (about the benches) the arrises are rubbed to bright metal
+    and the coat smudged and polished by hands. Elsewhere the bare metal has rusted, the rust
+    blooming under the paint round each chip, raising it, and running down the standing faces
+    below (streaks()). Dust lies on the faces that look up, and grime in the crevices (the AO node,
+    through cavity()).
+
+    metallic is the coat's own (aluminium paint, galvanising, bare iron). Unpainted bare metal
+    (metallic 0.5 or more, wear 0: the iron and the sheet aluminium) keeps its tone mottling and
+    smudges, with no orange peel. A matte surface with no wear (rough 0.85 or more: the trees'
+    leaves) is not a paint, and keeps a plain tone variation. The relief is bumped."""
     n = Nodes(name)
+    M, ramp, clamp01, vadd, vscale = n.math, n.ramp, n.clamp01, n.vadd, n.vscale
+
+    def add(a, b):
+        return M('ADD', a, b)
+
+    def sub(a, b):
+        return M('SUBTRACT', a, b)
+
+    def mul(a, b):
+        return M('MULTIPLY', a, b)
+
     base = lin(rgb)
-    var = n.noise(n.coords('Object', 1.5), 1.0, 4, 0.5)
-    colour = n.mix(n.math('MULTIPLY', var, 0.3), base, tuple(c * 0.8 for c in base))
-    r = n.math('ADD', rough, n.math('MULTIPLY', n.math('SUBTRACT', var, 0.5), 0.15))
+    if rough >= 0.85 and not metallic and not wear:
+        var = n.noise(n.coords('Object', 1.5), 1.0, 4, 0.5)
+        colour = n.mix(mul(var, 0.3), base, tuple(c * 0.8 for c in base))
+        r = add(rough, mul(sub(var, 0.5), 0.15))
+        return n.finish(n.principled(colour, r))
+
+    p = n.coords('Object')  # metres; world metres for the places' unrotated objects
+    _, _, z = n._xyz(p)
+    _, _, nz = n._xyz(n.new('ShaderNodeNewGeometry').outputs['Normal'])
+    standing = sub(1.0, M('ABSOLUTE', nz))
+
+    # Each piece its own: a seed for every texture, its tone, its hue (some yellowed with age).
+    island = n.new('ShaderNodeNewGeometry').outputs['Random Per Island']
+    obj = n.new('ShaderNodeObjectInfo').outputs['Random']
+    r_tone, r_hue, r_seed, _ = n.white(n._combine(mul(island, 97.0), mul(obj, 61.0), 0.0))
+    pp = vadd(p, vscale(n._combine(r_tone, r_hue, r_seed), 41.0))
+
+    bare_metal = metallic >= 0.5 and not wear
+    film = n.fbm(pp, (0.6, 2.5, 10.0), (1.0, 0.55, 0.3))  # the film's thickness, in patches
+    drift = ramp(n.fbm(vadd(pp, (4.4, 1.7, 8.2)), (0.5, 2.0, 7.0), (1.0, 0.5, 0.3)), 0.42, 0.72)
+    lum = add(1.0, mul(sub(r_tone, 0.5), 0.2))
+    lum = add(lum, mul(sub(film, 0.5), 0.3 if bare_metal else 0.22))
+    coat = n.mix(mul(r_hue, 0.6), base, tuple(c * f for c, f in zip(base, (1.05, 1.01, 0.90))))
+    coat = vscale(coat, lum)
+    coat = vscale(coat, sub(1.0, mul(drift, 0.22)))
+    r = add(rough, mul(sub(film, 0.5), 0.18))
+    r = add(r, mul(drift, 0.1))
+
+    # The film's surface: orange peel; brush marks on the brushed coats, along the face's x (box
+    # mapped), which on the members runs mostly along them.
+    peel = n.noise(pp, 420.0, 2.0, 0.5)
+    brushed = min(max((rough - 0.3) / 0.25, 0.0), 1.0)
+    if brushed and not bare_metal:
+        brush = n.box(lambda v: n.noise(n._combine(mul(n._xyz(v)[0], 0.04), n._xyz(v)[1], r_seed), 1.0, 3.0, 0.6),
+                      140.0, 0.15)
+        r = add(r, mul(sub(brush, 0.5), 0.16 * brushed))
+        coat = vscale(coat, add(1.0, mul(sub(brush, 0.5), 0.05 * brushed)))
+        h = add(mul(peel, 0.25), mul(brush, 0.5 * brushed))
+    else:
+        h = mul(peel, 0.0 if bare_metal else 0.35)
+
+    if bare_metal:
+        # Bare iron and aluminium: smudged by hands and oily rags, in patches glossier and darker.
+        smudge = ramp(n.fbm(vadd(pp, (2.0, 5.0, 1.0)), (3.0, 12.0), (1.0, 0.5)), 0.5, 0.7)
+        coat = vscale(coat, sub(1.0, mul(smudge, 0.15)))
+        r = sub(r, mul(smudge, 0.12))
+        b = n.principled(coat, clamp01(r), n.bump(h, 1.0, 0.0005), metallic)
+        return n.finish(b)
+
+    metal_k = metallic
     if wear:
-        chip = n.ramp(n.noise(n.coords('Object', 6.0), 1.0, 8, 0.7), 0.72 - 0.1 * wear, 0.74 - 0.1 * wear)
-        colour = n.mix(chip, colour, lin(under))
-        r = n.math('ADD', r, n.math('MULTIPLY', chip, 0.2))
-    return n.finish(n.principled(colour, r, metallic=metallic))
+        up = n.facing_up()
+        crevice = ramp(n.cavity(0.06), 0.1, 0.6)
+        edge = n.edges(PAINT_EDGE, 0.3)
+        hands = mul(ramp(z, 0.75, 0.95), ramp(z, 1.6, 1.3))
+
+        def faces(q, detail):
+            """Where the coat fails on the faces at q: knocks (about 10 cm apart) and patches
+            where the wear clusters (about 40 cm), the more the higher wear."""
+            knock = n.noise(vadd(q, (3.0, 1.0, 7.0)), 9.0, detail, 0.7)
+            cluster = n.noise(q, 2.5, min(detail, 4.0), 0.6)
+            return add(mul(ramp(knock, 0.62 - 0.06 * wear, 0.66 - 0.06 * wear), 0.6),
+                       mul(ramp(cluster, 0.5 - 0.1 * wear, 0.66 - 0.1 * wear), 0.42))
+
+        # Where the coat fails, a: along the arrises in ragged lengths (gate), and on the faces;
+        # ragged at every edge (jag). a above 0.45 shows the primer, above 0.7 the metal.
+        gate = ramp(n.noise(vadd(pp, (7.0, 2.0, 5.0)), 7.0, 4.0, 0.6), 0.52 - 0.15 * wear, 0.6 - 0.15 * wear)
+        rag = n.noise(pp, 22.0, 8.0, 0.72)
+        jag = ramp(rag, 0.32, 0.68)
+        a = mul(mul(edge, mul(add(0.2, mul(gate, 0.8)), jag)), 1.6 + 0.8 * wear)
+        a = add(a, mul(faces(pp, 8.0), add(0.6, mul(jag, 0.8))))
+        a = mul(a, sub(1.0, mul(crevice, 0.6)))  # paint pooled in the corners holds
+        to_primer = ramp(a, 0.45, 0.48)
+        to_metal = ramp(a, 0.7, 0.73)
+
+        # Hands: the arrises at hand height rubbed back to bright metal, the coat round them
+        # smudged dark and polished.
+        rub = mul(mul(mul(hands, to_metal), clamp01(mul(edge, 3.0))), min(1.0, wear * 1.6))
+        smudge = mul(hands, ramp(n.noise(vadd(pp, (5.0, 1.0, 3.0)), 5.0, 4.0, 0.6), 0.4, 0.65))
+        # Rust on the metal left bare, but where hands keep it bright; blooming under the coat
+        # round the chips (a brown halo, the paint lifted); running down the standing faces from
+        # the chips above (the same failures, sampled higher up, in streaks()' runs).
+        rust = mul(to_metal, sub(1.0, rub))
+        bloom = mul(sub(ramp(a, 0.33, 0.47), to_primer), min(1.0, 0.4 + wear))
+        above = None
+        for dz, w in ((0.03, 0.6), (0.09, 0.35), (0.2, 0.2)):
+            term = mul(ramp(faces(vadd(pp, (0.0, 0.0, dz)), 3.0), 0.4, 0.6), w)
+            above = term if above is None else add(above, term)
+        runs = n.streaks(p, add(z, 0.1), 1000.0)  # its top always 0.1 m above: its runs alone
+        drip = mul(mul(clamp01(above), runs), mul(standing, min(1.0, 0.3 + wear)))
+        drip = mul(drip, sub(1.0, to_metal))
+
+        # The colours: the primer (under), the steel, polished where rubbed, the rust.
+        primer = vscale(lin(under), add(0.9, mul(film, 0.2)))
+        rn = n.noise(pp, 60.0, 4.0, 0.6)
+        rust_col = n.mix(ramp(rn, 0.35, 0.65), lin((0.40, 0.18, 0.07)), lin((0.18, 0.08, 0.04)))
+        rust_col = n.mix(mul(ramp(rn, 0.62, 0.75), 0.8), rust_col, lin((0.56, 0.29, 0.10)))
+        stain_col = lin((0.42, 0.21, 0.08))  # rust carried in water: thin, orange
+        steel_col = vscale(lin((0.40, 0.40, 0.41)), add(0.85, mul(rag, 0.3)))
+        bright = lin((0.62, 0.62, 0.63))
+        colour = n.mix(to_primer, coat, primer)
+        colour = n.mix(to_metal, colour, steel_col)
+        colour = n.mix(mul(rust, min(1.0, 0.55 + wear)), colour, rust_col)
+        colour = n.mix(rub, colour, bright)
+        colour = n.mix(mul(bloom, 0.6), colour, stain_col)
+        colour = n.mix(mul(drip, 0.65), colour, stain_col)
+        colour = n.mix(mul(smudge, 0.4), colour, vscale(coat, 0.45))
+        dust = mul(mul(up, ramp(n.noise(vadd(pp, (2.1, 9.3, 0.4)), 1.8, 4.0, 0.6), 0.25, 0.55)),
+                   sub(1.0, mul(hands, 0.3)))
+        colour = n.mix(mul(dust, 0.7), colour, lin(PAINT_DUST))
+        colour = n.mix(mul(crevice, 0.55), colour, vscale(coat, 0.3))
+        low = mul(ramp(z, 0.35, 0.0), standing)  # floor splash and boots at the foot
+        colour = n.mix(mul(low, 0.4), colour, lin((0.24, 0.22, 0.20)))
+
+        bare = clamp01(add(to_metal, rub))
+        r = add(r, mul(to_primer, 0.18))
+        r = add(r, mul(rust, 0.4))
+        r = sub(r, mul(rub, 0.35))
+        r = sub(r, mul(smudge, 0.15))
+        r = add(r, mul(add(dust, mul(crevice, 0.5)), 0.35))
+        r = add(r, mul(bloom, 0.2))
+        r = add(r, mul(low, 0.15))
+        metal_k = add(mul(metallic, sub(1.0, to_primer)), mul(to_metal, sub(1.0, rust)))
+        metal_k = mul(metal_k, sub(1.0, mul(dust, 0.8)))
+
+        # The height: the coat on the primer a step above the metal; rust pitted, its bloom raised.
+        h = add(mul(h, sub(1.0, to_primer)), add(mul(sub(1.0, to_primer), 0.4), mul(sub(1.0, to_metal), 0.3)))
+        h = add(h, mul(bloom, 0.35))
+        h = sub(h, mul(mul(rust, ramp(rn, 0.5, 0.2)), 0.3))
+        h = sub(h, mul(bare, 0.1))
+    else:
+        # Untouched: dust on the tops alone.
+        dust = mul(n.facing_up(), ramp(n.noise(vadd(pp, (2.1, 9.3, 0.4)), 1.8, 4.0, 0.6), 0.35, 0.65))
+        coat = n.mix(mul(dust, 0.45), coat, lin(PAINT_DUST))
+        r = add(r, mul(dust, 0.2))
+        colour = coat
+
+    b = n.principled(colour, clamp01(r), n.bump(h, 1.0, 0.0005))
+    n._val(b.inputs['Metallic'], metal_k)
+    n._val(b.inputs['Specular IOR Level'], sub(0.5, mul(dust, 0.3)))  # dust is matte
+    return n.finish(b)
 
 
 def steel(name, rgb=(0.20, 0.21, 0.22), rough=0.55, rust=0.15):
-    """Painted structural steel, dusty on top and spotted with rust where the paint has gone."""
-    return paint(name, rgb, rough, wear=rust, under=(0.30, 0.16, 0.08))
+    """Painted structural steel: the paint on red-oxide primer, chipped at the arrises through to
+    the steel, rusting there and running down, dusty on top (paint(), its wear 0.25 more than
+    rust: decades up in the roof)."""
+    return paint(name, rgb, rough, wear=min(1.0, 0.25 + rust), under=(0.30, 0.16, 0.08))
 
 
 def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=None):

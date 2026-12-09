@@ -173,6 +173,65 @@ def test_painted_timber_wears_at_its_edges():
             assert any(nd.type == 'BEVEL' for nd in m.node_tree.nodes), f'{m.name}: no Bevel node'
 
 
+def _paint_calls():
+    """Every call the places make to common.paint(), copied from their modules."""
+    return [
+        common.paint('workshop iron', (0.10, 0.10, 0.10), rough=0.4, metallic=0.7),
+        common.paint('workshop lamp enamel', (0.18, 0.30, 0.22), rough=0.25),
+        common.paint('workshop vice', (0.22, 0.28, 0.33), rough=0.45, wear=0.5, under=(0.4, 0.4, 0.4)),
+        common.paint('workshop toolbox', (0.48, 0.10, 0.07), rough=0.45, wear=0.6, under=(0.3, 0.3, 0.3)),
+        common.paint('workshop sheet aluminium', (0.78, 0.79, 0.80), rough=0.3, metallic=1.0),
+        common.paint('workshop red', (0.55, 0.10, 0.07), rough=0.5, wear=0.4),
+        common.paint('workshop machine', (0.20, 0.24, 0.22), rough=0.5, wear=0.35),
+        common.paint('workshop drum', (0.23, 0.27, 0.30), rough=0.5, wear=0.5, under=(0.3, 0.16, 0.08)),
+        common.paint('hangar flashing', (0.30, 0.33, 0.31), rough=0.5, metallic=0.4, wear=0.3,
+                     under=(0.32, 0.18, 0.10)),
+        common.paint('hangar tool board', (0.70, 0.68, 0.60), rough=0.8),
+        common.paint('hangar vice', (0.22, 0.28, 0.33), rough=0.45, wear=0.5, under=(0.4, 0.4, 0.4)),
+        common.paint('hangar toolbox', (0.48, 0.10, 0.07), rough=0.45, wear=0.6, under=(0.3, 0.3, 0.3)),
+        common.paint('hangar iron', (0.10, 0.10, 0.10), rough=0.4, metallic=0.7),
+        common.paint('hangar red', (0.58, 0.09, 0.06), rough=0.45, wear=0.3),
+        common.paint('hangar scaffold', (0.40, 0.42, 0.42), rough=0.4, metallic=0.6, wear=0.3),
+        common.paint('hangar drum', (0.23, 0.27, 0.30), rough=0.5, wear=0.5, under=(0.3, 0.16, 0.08)),
+        common.paint('hangar lamp enamel', (0.20, 0.22, 0.22), rough=0.3),
+        common.paint('tree line', (0.13, 0.18, 0.09), rough=0.9),  # runway.trees() (and apron's)
+    ]
+
+
+def _steel_calls():
+    """Every call the places make to common.steel(), copied from their modules."""
+    return [
+        common.steel('workshop sash', (0.17, 0.19, 0.18), rough=0.5, rust=0.25),
+        common.steel('workshop steel', (0.24, 0.26, 0.25)),
+        common.steel('hangar steel', (0.30, 0.32, 0.31)),
+        common.steel('hangar sash', (0.17, 0.19, 0.18), rough=0.5, rust=0.3),
+    ]
+
+
+def test_paint_builds_as_called():
+    for m in _paint_calls():
+        assert isinstance(m, bpy.types.Material), m
+        assert m.node_tree.nodes['Material Output'].inputs['Surface'].is_linked, m.name
+
+
+def test_steel_builds_as_called():
+    for m in _steel_calls():
+        assert isinstance(m, bpy.types.Material), m
+        assert m.node_tree.nodes['Material Output'].inputs['Surface'].is_linked, m.name
+
+
+def test_worn_paint_finds_edges_and_crevices():
+    """Paint with wear above 0 (and all painted steel) chips at its edges, found with a Bevel node,
+    and holds grime in its crevices, found with an AO node."""
+    worn = [m for m in _paint_calls() if any(k in m.name for k in ('vice', 'toolbox', 'red', 'machine', 'drum',
+                                                                    'flashing', 'scaffold'))]
+    assert len(worn) == 11, [m.name for m in worn]
+    for m in worn + _steel_calls():
+        kinds = {nd.type for nd in m.node_tree.nodes}
+        assert 'BEVEL' in kinds, f'{m.name}: no Bevel node'
+        assert 'AMBIENT_OCCLUSION' in kinds, f'{m.name}: no AO node'
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'asphalt', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -192,4 +251,5 @@ if __name__ == '__main__':
          test_concrete_relief_and_chipped_joints, test_asphalt_builds_as_called,
          test_asphalt_stays_below_the_surface, test_pavement_is_asphalt, test_brick_builds_as_called,
          test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_timber_builds_as_called,
-         test_painted_timber_wears_at_its_edges, test_every_material_has_a_swatch])
+         test_painted_timber_wears_at_its_edges, test_paint_builds_as_called, test_steel_builds_as_called,
+         test_worn_paint_finds_edges_and_crevices, test_every_material_has_a_swatch])
