@@ -135,6 +135,29 @@ def test_fairing():
         a = math.radians(i)
         assert inside(Vector((r * math.cos(a), r * math.sin(a))), rsec), i
     assert 2.5 <= gear.ROD_FAIRING[0] / (2 * gear.ROD_R) <= 3.0
+    # and stop short of the rod ends' tapers and of the fork: no point of a rod's object as wide as
+    # the fairing within ROD_FAIRING_SHORT of either taper, measured along the rod.
+    s = scene()
+    obj = bpy.data.objects
+    r_end, l_end, l_taper = gear.ROD_END
+    for side in SIDES:
+        for which, (top, start) in (('fore', ends(side)['radius_rod_fore']), ('aft', ends(side)['radius_rod_aft'])):
+            o = obj[f'gear_{side}_radius_rod_{which}']
+            to_level = s.att.matrix_world.inverted()
+            u = (top - start).normalized()
+            n = (top - start).length
+            wide = gear.ROD_R + gear.COLLARS[1] + 0.002
+            spans = []
+            for p in check._evaluated(o)[0]:
+                q = to_level @ p - start
+                h = q.dot(u)
+                if (q - u * h).length > wide and 0.0 < h < n - gear.ROD_FORK[0] * 2:
+                    spans.append(h)
+            assert spans, o.name
+            assert min(spans) >= l_taper + gear.ROD_FAIRING_SHORT - 1e-3, (o.name, min(spans))
+            assert max(spans) <= n - l_taper - 0.03 - gear.ROD_FAIRING_SHORT + 1e-3, (o.name, max(spans))
+            # The fork, at the longeron's end, is clear of the fairing's end.
+            assert n - 2 * gear.ROD_FORK[0] > max(spans) + 0.02, (o.name, max(spans))
     foot = FAIRING_STATIONS[-1][0]
     length = (gear.knuckle_centre(-1) + Vector((0, 0, gear.KNUCKLE[2] - 0.01)) - nacelle.joints()['left']['shock']).length
     assert length - 0.09 - foot > 0.15, 'too little of the piston shows'  # above the fork
@@ -263,7 +286,7 @@ def test_loops_joined():
     sc.frame_set(s.stop_frame['skin'])
 
 
-STRETCH = 0.01  # metres the leg and the radius rods may stretch, at most, to stay on the knuckle
+STRETCH = 0.015  # metres the leg and the radius rods may stretch, at most, to stay on the knuckle
 
 
 def test_loops_checks():
@@ -286,7 +309,7 @@ def gear_state():
     pivot's turn and scale and each tyre's give."""
     obj = bpy.data.objects
     out = list(obj['gear anchor'].location)
-    for o in sorted((o for o in bpy.context.scene.objects if 'aim' in o), key=lambda o: o.name):
+    for o in sorted((o for o in bpy.context.scene.objects if o.get('gear_pivot')), key=lambda o: o.name):
         out += list(o.rotation_quaternion) + list(o.scale)
     for side in SIDES:
         out.append(obj[f'gear_{side}_tyre'].data.shape_keys.key_blocks['squash'].value)
@@ -353,6 +376,28 @@ def test_rest_outside_loops():
     s.sc.frame_set(s.stop_frame['skin'])
 
 
+def test_loops_start_at_their_stills():
+    """At E's and F's stills the aircraft is exactly at the origin, and each loop's first frame is
+    its stop's still: the root, the camera, the gear and the propellers."""
+    s = scene()
+    root = bpy.data.objects['aircraft']
+    for lp in s.loops:
+        still = s.stop_frame[lp['stop']]
+        s.sc.frame_set(still)
+        assert tuple(root.matrix_world.translation) == (0.0, 0.0, 0.0), (lp['stop'], tuple(root.matrix_world.translation))
+        want = (s.cam.matrix_world.copy(), gear_state(), [u.prop.rotation_euler[1] for u in s.engines.values()])
+        s.sc.frame_set(lp['first'])
+        assert root.matrix_world.translation.length < 1e-7, (lp['stop'], tuple(root.matrix_world.translation))
+        got = (s.cam.matrix_world.copy(), gear_state(), [u.prop.rotation_euler[1] for u in s.engines.values()])
+        cam = max(abs(x - y) for ra, rb in zip(got[0], want[0]) for x, y in zip(ra, rb))
+        assert cam < 1e-6, (lp['stop'], 'camera', cam)
+        assert max(abs(x - y) for x, y in zip(got[1], want[1])) < 1e-6, (lp['stop'], 'gear')
+        for a, b in zip(got[2], want[2]):
+            d = (a - b) % math.pi  # a two-blade propeller looks the same every half turn
+            assert min(d, math.pi - d) < 1e-4, (lp['stop'], 'propeller', a, b)
+    s.sc.frame_set(s.stop_frame['skin'])
+
+
 run([test_joined, test_grounded, test_tailwheel_on_ground, test_wheels_under_engines, test_checks, test_fairing,
      test_loops_planted, test_loops_joined, test_loops_checks, test_loops_seamless, test_loops_hold_through_shutter,
-     test_rest_outside_loops])
+     test_rest_outside_loops, test_loops_start_at_their_stills])

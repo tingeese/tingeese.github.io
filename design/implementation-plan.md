@@ -1440,27 +1440,38 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     keys the gear against it at every loop frame: the knuckles, axles, wheels, brakes, tyres, the
     knuckles' bolts and the shock struts' pistons hang from an empty, `gear anchor`, under the
     attitude empty, keyed to move back by the shake, so they stay where they rest; the tyres give
-    up to `SQUASH`, 3 mm, as the airframe comes down below its rest (a shape key flattens the tread
+    up to `SQUASH`, 3 mm, where the airframe is lowest in the loop and in proportion while it is below its rest (a shape key flattens the tread
     at the ground and bulges the sidewalls a little; nothing when it is up), and the anchor comes
     down by as much, so each tyre's lowest point stays on the ground and its centre moves only
     that much, straight down. The shock strut is now two objects: the cylinder, which turns about
     the nacelle's joint, and the piston, which turns about the knuckle, on the line between them,
     so the piston slides in and out by up to 20 mm. The leg and the two radius rods (now one object
     each) turn about their joints on the airframe and stretch along their length to stay on the
-    knuckle, by at most 7.8 mm: as modelled, the V of rods and the leg make the knuckle a rigid
+    knuckle, by at most 12.9 mm: as modelled, the V of rods and the leg make the knuckle a rigid
     tripod on the airframe, so no true linkage lets the oleo travel (on the real 5-AT something
     here must swing, perhaps the leg on the oleo's cylinder, which the photographs do not show).
     Each moving part hangs from a pivot empty, so its mesh and its noise are unchanged, and is held
     through each shutter (`spin.hold()`), so only the propellers blur. Outside the loops every gear
     part is exactly where it was. The tailwheel, a blockout shape, still moves with the airframe.
+  - **Each loop starts from its still** (Claude, 2026-12-09, found while building the above; the
+    ruling to fix it here is the coordinator's). The design has E's still as the loop's first
+    frame, but it was not: the root crept forwards from frame 1 towards the takeoff's first key,
+    22 mm by E, and the loops' shakes (the aircraft's and the camera's) were not zero on their
+    first frames. The root now has a key at the origin at F, so the route up to F sits exactly
+    there, and each shake is `loop_wobble()`, `wobble()` less its value at the loop's first frame,
+    so each loop's first frame is its stop's still: the aircraft, the camera, the gear and the
+    propellers (`test_gear.py`). The shakes' sizes are unchanged, but now measured from the still,
+    so the airframe goes down further from it (19 mm at most) and the leg and radius rods stretch
+    up to 12.9 mm; the stills at A to F move by up to the 22 mm they had crept.
   - **The shock struts' fairings** (Claude, 2026-12-09, from N9637's and NC9645's photographs): a
     streamlined fairing round each oleo's cylinder, 30 cm by 16 cm, nose forward, rounded in under
     the joint's eye and narrowing below the gland nut in a cone onto the piston, so about 23 cm of
     the polished piston shows below it, sliding.
-  - **The gear's struts to the fuselage are faired, as on some Trimotors** (Robert, 2026-12-09):
-    each radius rod has a streamlined sheath, 17 cm by 8.2 cm (2.7 times the tube's diameter), nose
-    forward, stopping 4 cm short of each rod end's taper so the rod ends and the forked fittings
-    show; it is part of its rod, and turns and stretches with it in the loops.
+  - **The gear's struts to the fuselage are faired, as on some Trimotors** (Robert, 2026-12-09).
+    The fairings' shape is Claude's (Claude, 2026-12-09): a streamlined sheath round each radius
+    rod, 17 cm by 8.2 cm (2.7 times the tube's diameter), nose forward, stopping 4 cm short of each
+    rod end's taper so the rod ends and the forked fittings show; it is part of its rod, and turns
+    and stretches with it in the loops.
 - **Robert's review of the stills and loops** (Robert, 2026-12-09):
   - **The propellers are wood,** with the grain showing, not bare metal: a laminated wooden
     propeller in place of the metal Hamilton Standard type, so its shape and hub change with it.

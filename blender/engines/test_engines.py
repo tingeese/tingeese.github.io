@@ -194,10 +194,15 @@ def test_slide_clear():
         # here, loudly.
         for f in slide_frames(s, name)[:-1]:
             s.sc.frame_set(f)
+            # Only what is there at the frame: the nose deck's drawing ('fuselage forward') is
+            # hidden once the finished skin is built at C, and a hidden object's world matrix is
+            # not updated, so it would be measured where it was when hidden. (It passed by luck
+            # while the aircraft crept forwards on its way to F; Claude, 2026-12-09.)
+            here = [p for p in past if not p.hide_render]
             ahead, above = aircraft.slide(f, de['first'], de['last'], aircraft.SLIDE_OFFSETS[name],
                                           aircraft.SLIDE_AHEAD[name])
             sleeving = ahead > 0 and above == 0.0
-            close = check.clear(parts, past, SLIDE_GAP)
+            close = check.clear(parts, here, SLIDE_GAP)
             if sleeving:
                 close = [p for p in close if p not in SLEEVED] + [
                     p for p in check.clear([obj[a] for a, _ in SLEEVED], [obj[b] for _, b in SLEEVED], SLEEVE_GAP)

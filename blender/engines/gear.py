@@ -134,7 +134,7 @@ def pivot(o, at, aim, parent, stretch=False):
     e.parent = parent
     e.rotation_mode = 'QUATERNION'
     e.location, e.rotation_quaternion = at, turn
-    e['aim'], e['rest'], e['stretch'] = aim, turn, stretch
+    e['gear_pivot'], e['aim'], e['rest'], e['stretch'] = True, aim, turn, stretch
     o.parent = e
     o.matrix_parent_inverse = (Matrix.Translation(at) @ turn.to_matrix().to_4x4()).inverted()
     return e
@@ -359,10 +359,11 @@ def checks():
     return bad
 
 
-def squash(z):
+def squash(z, lowest):
     """How far the tyres give when the airframe has come down z metres below its rest in a loop
-    (z negative): up to SQUASH at the loops' greatest shake, aircraft.SHAKE; nothing when it is up."""
-    return SQUASH * max(0.0, -z) / aircraft.SHAKE
+    (z negative): SQUASH where it is lowest, lowest metres down, in proportion above that; nothing
+    when it is up."""
+    return SQUASH * min(1.0, max(0.0, -z) / lowest) if lowest > 0 else 0.0
 
 
 def squash_key(o, level):
@@ -404,9 +405,10 @@ def absorb(att, shakes):
     to_level = level.to_3x3().inverted()
     tyres_ = [objs[f'gear_{n}_tyre'] for n, _ in SIDES]
     blocks = [squash_key(t, level) for t in tyres_]
-    pivots = [o for o in objs if 'aim' in o]
+    pivots = [o for o in objs if o.get('gear_pivot')]
+    lowest = max(0.0, -min(v.z for v in shakes.values()))
     for f, shake in sorted(shakes.items()):
-        give = squash(shake.z)
+        give = squash(shake.z, lowest)
         a = to_level @ (-Vector(shake) - Vector((0, 0, give)))
         anchor.location = a
         anchor.keyframe_insert('location', frame=f)

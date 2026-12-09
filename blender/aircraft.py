@@ -287,6 +287,12 @@ def wobble(f, n, seed):
     return total
 
 
+def loop_wobble(f, n, seed):
+    """wobble() less its value at the loop's first frame, so a loop's first frame is its stop's
+    still, unshaken, and the loop still closes."""
+    return wobble(f, n, seed) - wobble(0, n, seed)
+
+
 def landing(first, last, offset=0):
     """Where an engine lands on its mount, as a route frame (not always whole): SLIDE of the way
     through the move from D to E, whose first and last frames are first and last, still to still,
@@ -3958,19 +3964,23 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
 
     root.location = (0, 0, 0)
     root.keyframe_insert('location', frame=1)
+    # and at F, so the route up to F sits exactly at the origin, not creeping towards the takeoff's
+    # first key.
+    root.keyframe_insert('location', frame=fr['takeoff']['first'] - 1)
     for f in range(fr['takeoff']['first'], fr['takeoff']['last'] + 2):
         root.location = aircraft_at(progress('takeoff', f))
         root.keyframe_insert('location', frame=f)
     root.location = (0, 0, 0)
     root.keyframe_insert('location', frame=fr['return']['first'])
-    # In the loops the aircraft shakes on its wheels. The key at the route's end holds it still
-    # until then.
+    # In the loops the aircraft shakes on its wheels, from where the stop's still has it (so the
+    # loop's first frame is the still). The key at the route's end holds it still until then.
     root.keyframe_insert('location', frame=route_end)
     shakes = {route_end: Vector()}
     for lp in loop_ranges:
         n = lp['last'] - lp['first'] + 1
         for i in range(n):
-            root.location = Vector((SHAKE * 0.5 * wobble(i, n, 1), SHAKE * 0.3 * wobble(i, n, 2), SHAKE * wobble(i, n, 3)))
+            root.location = Vector((SHAKE * 0.5 * loop_wobble(i, n, 1), SHAKE * 0.3 * loop_wobble(i, n, 2),
+                                    SHAKE * loop_wobble(i, n, 3)))
             root.keyframe_insert('location', frame=lp['first'] + i)
             shakes[lp['first'] + i] = root.location.copy()
     root.location = (0, 0, 0)
@@ -4158,12 +4168,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         m = fr[name]
         for f in range(m['first'], m['last'] + 1):
             by_frame[f] = move_shot(kind, shots[src], shots[dst], progress(name, f), ctx)
-    # In the loops the camera holds the stop's view and shakes a little about it.
+    # In the loops the camera holds the stop's view and shakes a little about it, from the view itself
+    # at the loop's first frame.
     for lp in loop_ranges:
         s0 = shots[lp['stop']]
         n = lp['last'] - lp['first'] + 1
         for i in range(n):
-            turn = Matrix.Rotation(SHAKE_TURN * wobble(i, n, 4), 3, 'X') @ Matrix.Rotation(SHAKE_TURN * wobble(i, n, 5), 3, 'Y')
+            turn = (Matrix.Rotation(SHAKE_TURN * loop_wobble(i, n, 4), 3, 'X')
+                    @ Matrix.Rotation(SHAKE_TURN * loop_wobble(i, n, 5), 3, 'Y'))
             by_frame[lp['first'] + i] = Shot(s0.pos, (s0.rot.to_matrix() @ turn).to_quaternion(), ortho=s0.ortho,
                                              lens=s0.lens, target=s0.target)
 
