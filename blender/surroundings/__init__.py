@@ -31,7 +31,10 @@ SUN_AZIMUTH = math.radians(210)  # clockwise from north (+Y), as a compass gives
 TO_SUN = Vector((math.sin(SUN_AZIMUTH) * math.cos(SUN_ELEVATION), math.cos(SUN_AZIMUTH) * math.cos(SUN_ELEVATION),
                  math.sin(SUN_ELEVATION)))
 SUN_WATTS = 4.0  # the sun lamp's strength, in W/m², under the Standard view transform
-SKY_STRENGTH = 0.22  # the Nishita sky's, which is in physical units and far brighter than the grey
+# The multiple-scattering sky's strength. It is in physical units, and lights the shadows more than the
+# single-scattering sky did, so 0.22 put the open concrete 5 to 7 percent above the single-scattering
+# stills of #80 at D and F; 0.18 puts the lower part of each frame within 3 percent of them (Robert, 2026-12-09).
+SKY_STRENGTH = 0.18
 
 # The film's exposure in each place, in stops: the inside of a building is darker than the open
 # apron and runway. A and B keep 0.
@@ -85,17 +88,17 @@ def build(parts=None):
 
 
 def sky(world):
-    """Puts Blender's Nishita sky in the world beside the blockout's even grey, which A and B keep:
+    """Puts Blender's multiple-scattering sky in the world beside the blockout's even grey, which A and B keep:
     a value node 'sky', 0 the grey and 1 the sky, which animate() turns up as the workshop fades in.
     The sky's own sun disc is off: the sun lamp (sun()) gives the sunlight, with sharp shadows.
     Returns the 'sky' value's socket."""
     nt = world.node_tree
     grey = nt.nodes['Background']
     tex = nt.nodes.new('ShaderNodeTexSky')
-    tex.sky_type = 'SINGLE_SCATTERING'  # Nishita's model, renamed in Blender 5
+    tex.sky_type = 'MULTIPLE_SCATTERING'  # the sky lights the shadows too, which the single-scattering one leaves dark
     tex.sun_disc = False
     tex.sun_elevation = SUN_ELEVATION
-    # Nishita's rotation is the sun's angle round Z from -Y, anticlockwise seen from above.
+    # The sky's rotation is the sun's angle round Z from -Y, anticlockwise seen from above.
     tex.sun_rotation = math.atan2(TO_SUN.x, -TO_SUN.y) * -1 % (2 * math.pi)
     tex.altitude = 200.0
     tex.air_density, tex.aerosol_density, tex.ozone_density = 1.0, 1.6, 1.0

@@ -143,8 +143,20 @@ def test_the_sun():
     assert (shine + s).length < 1e-5
 
 
+def test_the_sky():
+    """The sky is Blender's multiple-scattering one, without its own sun disc, at the sun lamp's elevation."""
+    aircraft.reset(320, 1)
+    surroundings.sky(bpy.context.scene.world)
+    texes = [n for n in bpy.context.scene.world.node_tree.nodes if n.bl_idname == 'ShaderNodeTexSky']
+    assert len(texes) == 1
+    tex = texes[0]
+    assert tex.sky_type == 'MULTIPLE_SCATTERING', tex.sky_type
+    assert tex.sun_disc is False
+    assert math.isclose(tex.sun_elevation, surroundings.SUN_ELEVATION, abs_tol=1e-6)  # single precision
+
+
 if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
          test_the_address, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_fades,
-         test_the_sun])
+         test_the_sun, test_the_sky])

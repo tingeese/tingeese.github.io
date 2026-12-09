@@ -52,7 +52,7 @@ the plan's "The skin (#31)".
 The surroundings (issue #33): the workshop at C and D, the apron in front of the hangar at E
 (#80) and the runway at F and the takeoff, with the address painted on it, built by the modules in
 blender/surroundings/ (one per place) and faded from one to the next on the moves between them;
-one sun and the Nishita sky light them after B. The design is in the plan's "The surroundings
+one sun and the multiple-scattering sky light them after B. The design is in the plan's "The surroundings
 (#33)".
 
 The engines, propellers and landing gear (issue #32): built by the modules in blender/engines/
@@ -3765,7 +3765,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
 
 def build_surroundings(sc):
     """The surroundings (#33): the workshop, the apron with the hangar (#80) and the runway with its
-    painted address, built by the surroundings package (blender/surroundings/), and the Nishita sky
+    painted address, built by the surroundings package (blender/surroundings/), and the multiple-scattering sky
     in the world beside A and B's grey. They are in no drawing, so the lines layer leaves them out. Returns
     {name: surroundings.Place}."""
     import surroundings  # here, not at the top: its modules import from this one
