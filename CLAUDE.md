@@ -205,29 +205,6 @@ before opening a PR and before each later push with new work, and say in the PR 
   with `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/skin/test_NAME.py`;
   each prints `ok <name>` per test and exits 1 on a failure. They are not part of
   `npm run check`: run them all before a PR that touches `blender/`.
-- **The surroundings** (#33, the plan, The surroundings) are built by the modules in
-  `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D;
-  `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`; `runway`, at F and
-  the takeoff, with the painted address), each with a `build(place)` and an `INSIDE` (the space
-  the camera may be in while the place is shown), and
-  the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
-  them, puts the Nishita sky and one sun in after B, and fades each place in and out through a
-  value node `shown` in its materials. On every build `aircraft.py` fits the cross-fades to the
-  camera path (a fade moves earlier if the camera would leave the place going before it ends) and
-  stops with an error if the camera is outside a place that is shown or inside one of its objects,
-  or if anything in a place reaches into the aircraft. The address is drawn by
-  `scripts/instrument-faces.mjs` (`address` in `instruments.json`) in Barlow Condensed, so a full
-  build needs `npm run faces` first, as for the registration. Its tests run headless with
-  `$BLENDER -b --factory-startup --python-exit-code 1 --python
-  blender/surroundings/test_surroundings.py`; they are not part of `npm run check`: run them with
-  the skin's before a PR that touches `blender/`.
-
-- **The engines** (#32, the plan, The engines, propellers and landing gear) are built by the
-  modules in `blender/engines/`, which `aircraft.py` imports: one per part (`nacelle`, the wing
-  engines' nacelles, struts, exhaust pipes and gauges and all three engine mounts; `nose`, the
-  nose's open bay; `gear`, the main gear; `radial`, the three Wasp radials; `propeller`), each with
-  a `build(eng)`, and the shared `layout.py` (where everything goes), `materials.py`, `check.py`,
-
 - **The engines** (#32, the plan, The engines, propellers and landing gear) are built by the modules
   in `blender/engines/`, which `aircraft.py` imports: one per part (`nacelle`, the wing engines'
   nacelles, struts, exhaust pipes and gauges and all three engine mounts; `nose`, the nose's open
@@ -257,6 +234,22 @@ before opening a PR and before each later push with new work, and say in the PR 
   `test_nose.py`, each with `$BLENDER -b --factory-startup --python-exit-code 1 --python
   blender/engines/test_NAME.py`; each prints `ok <name>` per test and exits 1 on a failure. They are
   not part of `npm run check`: run them all, with the skin's, before a PR that touches `blender/`.
+- **The surroundings** (#33, the plan, The surroundings) are built by the modules in
+  `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D;
+  `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`; `runway`, at F and
+  the takeoff, with the painted address), each with a `build(place)` and an `INSIDE` (the space
+  the camera may be in while the place is shown), and
+  the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
+  them, puts the Nishita sky and one sun in after B, and fades each place in and out through a
+  value node `shown` in its materials. On every build `aircraft.py` fits the cross-fades to the
+  camera path (a fade moves earlier if the camera would leave the place going before it ends) and
+  stops with an error if the camera is outside a place that is shown or inside one of its objects,
+  or if anything in a place reaches into the aircraft. The address is drawn by
+  `scripts/instrument-faces.mjs` (`address` in `instruments.json`) in Barlow Condensed, so a full
+  build needs `npm run faces` first, as for the registration. Its tests run headless with
+  `$BLENDER -b --factory-startup --python-exit-code 1 --python
+  blender/surroundings/test_surroundings.py`; they are not part of `npm run check`: run them with
+  the skin's before a PR that touches `blender/`.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills
