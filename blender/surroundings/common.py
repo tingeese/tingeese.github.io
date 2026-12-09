@@ -2013,20 +2013,230 @@ def glass(name, dirt=0.25, tint=(0.88, 0.92, 0.90)):
     return n.finish(dirty)
 
 
+GRASS_RUNWAY = (15.0, -200.0, 1200.0)  # runway.py's asphalt: half its width, and its ends along Y (the tests check they agree)
+GRASS_SWATHE = 5.5  # m: the width of one pass of the gang mowers, which leave the stripes along Y
+# The tracks worn across the field to the runway's edges, where aircraft turn on and off: the
+# point on the edge where each joins (x, y) and its bearing out into the field (degrees from +X).
+GRASS_TRACKS = (((-15.0, 26.0), 160.0), ((15.0, -9.0), -25.0))
+GRASS_LANE_X = 41.0  # a cart track round the field, along Y, on the east side
+GRASS_BLADE = 130.0  # the blades' Voronoi scale: tufts of blades about 8 mm across, seen end on
+
+
 def grass(name, scale=1.0):
-    """A mown airfield: grass in patches of greener and drier, with a fine speckle, mown in broad
-    stripes along the runway."""
+    """A mown airfield of the late 1920s, kept by gang mowers and grazed by nothing but aircraft
+    (#81; Robert, 2026-12-09: as photo-real as the cameras allow, and wear is detail). Seen at F
+    from 45 to 50 m, so the variation from 1 to 20 m is what counts; it is built up in layers:
+
+    colour at four sizes, from drifts of greener and yellower across the field (hundreds of
+    metres), through patches (metres) and clumps (a hand's width to a metre) to the blades'
+    speckle; the low ground lusher, where the water stands; drought-dry patches; clover in darker
+    clumps, and a few thistles and molehills; the mowers' stripes along Y, a swathe light and the
+    next dark, faint and wandering; along the runway's edges a scruffy unmown margin, gone to seed,
+    and a verge worn thin and down to the earth in places, worst where aircraft turn on and off at
+    the ends of the tracks worn across the field to it; and a cart track round the field. Relief is
+    bump only (the field is one quad, never subdivided): the blades, the clumps and a gentle
+    undulation of the ground.
+
+    The runway's edges and the tracks are in the world's frame (GRASS_RUNWAY, GRASS_TRACKS), so the
+    apron's field, the same plane under another name, has the same verges where the two places
+    cross-fade. scale scales the textures' sizes."""
     n = Nodes(name)
-    p = n.coords('Object')
-    patch = n.noise(n.coords('Object', 0.02 * scale), 1.0, 6, 0.6)
-    fine = n.noise(p, 30.0 * scale, 3, 0.6)
-    colour = n.mix(n.ramp(patch, 0.3, 0.75), lin((0.24, 0.32, 0.13)), lin((0.42, 0.44, 0.20)))
-    colour = n.mix(n.math('MULTIPLY', n.ramp(fine, 0.3, 0.8), 0.5), colour, lin((0.16, 0.22, 0.09)))
-    sep = n.new('ShaderNodeSeparateXYZ')
-    n.link(p, sep.inputs[0])
-    stripe = n.math('SINE', n.math('MULTIPLY', sep.outputs['X'], 2 * math.pi / 12.0))
-    colour = n.mix(n.math('MULTIPLY', n.ramp(stripe, -0.2, 0.2), 0.10), colour, lin((0.50, 0.52, 0.30)))
-    return n.finish(n.principled(colour, 0.9, n.bump(fine, 0.4, 0.02)))
+    n.m['kind'] = 'grass'
+    M, vadd, vscale, clamp01, ramp = n.math, n.vadd, n.vscale, n.clamp01, n.ramp
+    pw = n.coords('Object')  # world metres: the runway's edges and the tracks are placed in it
+    x, y, _ = n._xyz(pw)
+    p = n.coords('Object', scale) if scale != 1.0 else pw
+
+    def add(a, b):
+        return M('ADD', a, b)
+
+    def sub(a, b):
+        return M('SUBTRACT', a, b)
+
+    def mul(a, b):
+        return M('MULTIPLY', a, b)
+
+    def lerp(t, a, b):
+        return add(a, mul(t, sub(b, a)))
+
+    def noise_at(vec, s, off, detail=3.0, rough=0.55):
+        return n.noise(vadd(vec, off), s * scale, detail, rough)
+
+    def centred(sock, k):
+        """sock (0..1, centred on 0.5) as ±k/2."""
+        return mul(sub(sock, 0.5), k)
+
+    def warp(vec, s, amount, off=(0.0, 0.0, 0.0)):
+        """vec moved by up to ±amount/2 metres in each axis, by noise of scale s."""
+        nz = n.new('ShaderNodeTexNoise')
+        n.link(vadd(vec, off), nz.inputs['Vector'])
+        nz.inputs['Scale'].default_value = s * scale
+        nz.inputs['Detail'].default_value = 2.0
+        return vadd(vec, vscale(vadd(nz.outputs['Color'], (-0.5, -0.5, -0.5)), amount))
+
+    def spots(vec, s, share, r_lo, r_hi, ragged, off, soft=0.05):
+        """Round spots in a share of the cells of a Voronoi grid of scale s (cells 1/s metres
+        across), each of radius r_lo..r_hi metres, their edges broken by ragged metres of noise
+        and fading over soft metres: 1 inside, 0 outside. Returns that and the spot's own random
+        number."""
+        v = n.new('ShaderNodeTexVoronoi')
+        v.voronoi_dimensions = '2D'
+        n.link(vadd(vec, off), v.inputs['Vector'])
+        v.inputs['Scale'].default_value = s * scale
+        pick, size, own = n._xyz(v.outputs['Color'])
+        dist = M('DIVIDE', v.outputs['Distance'], s * scale)  # in metres
+        dist = add(dist, centred(noise_at(vec, 2.0 / ragged if ragged else 1.0, off, 3.0, 0.6), ragged))
+        r = add(r_lo, mul(size, r_hi - r_lo))
+        inside = ramp(sub(dist, r), soft, -soft)
+        return mul(inside, ramp(pick, share + 0.01, share)), own
+
+    # The ground's undulation: a few centimetres over metres, and tens over tens of metres.
+    swell = n.fbm(vadd(p, (3.1, 7.7, 0.0)), (0.03, 0.09, 0.35), (1.0, 0.5, 0.25))
+    low = ramp(swell, 0.5, 0.36)  # the hollows, where water stands after rain: lusher
+
+    # Colour, from greener (0) to yellower (1), at the field's and the patches' sizes.
+    field = n.fbm(vadd(p, (11.0, 2.0, 0.0)), (0.0025, 0.007, 0.018), (1.0, 0.6, 0.4))
+    patch = n.fbm(warp(p, 0.04, 8.0, (5.0, 1.0, 0.0)), (0.06, 0.15, 0.4), (1.0, 0.7, 0.45))
+    yellow = add(0.5, add(centred(field, 1.6), centred(patch, 1.1)))
+    yellow = clamp01(sub(yellow, mul(low, 0.3)))
+    colour = n.mix(ramp(yellow, 0.15, 0.55), lin((0.22, 0.31, 0.11)), lin((0.31, 0.37, 0.14)))
+    colour = n.mix(ramp(yellow, 0.5, 0.95), colour, lin((0.43, 0.43, 0.20)))
+    # Drought patches, where the soil is thin: the grass browned and straw-coloured.
+    dry = mul(ramp(n.fbm(warp(p, 0.08, 4.0, (9.0, 3.0, 0.0)), (0.05, 0.13, 0.5), (1.0, 0.6, 0.35)), 0.6, 0.72),
+              sub(1.0, low))
+    colour = n.mix(mul(dry, 0.7), colour, lin((0.52, 0.48, 0.29)))
+
+    # Clumps and blades: the light and shade of tufts a hand to a metre across, and the speckle
+    # of single blades, light tips and dark gaps.
+    clump = n.fbm(vadd(p, (1.3, 4.4, 0.0)), (0.9, 2.6, 7.0), (1.0, 0.7, 0.5))
+    blade = noise_at(p, 60.0, (0.0, 2.0, 0.0), 2.0, 0.6)
+    tip = noise_at(p, 140.0, (4.0, 0.0, 0.0), 1.0, 0.5)
+    lum = add(0.84, mul(ramp(clump, 0.3, 0.7), 0.3))
+    lum = mul(lum, add(0.88, mul(ramp(blade, 0.3, 0.7), 0.24)))
+    lum = mul(lum, add(0.86, mul(ramp(n.fbm(vadd(p, (6.0, 6.0, 0.0)), (0.12, 0.3), (1.0, 0.6)), 0.3, 0.7), 0.28)))
+    # Single blades seen end on: each a few millimetres across, its own tone, dark gaps between.
+    bl = n.new('ShaderNodeTexVoronoi')
+    bl.voronoi_dimensions = '2D'
+    n.link(warp(p, 25.0, 0.012, (3.0, 3.0, 0.0)), bl.inputs['Vector'])
+    bl.inputs['Scale'].default_value = GRASS_BLADE * scale
+    bl_tone, _, _ = n._xyz(bl.outputs['Color'])
+    gap = ramp(mul(bl.outputs['Distance'], GRASS_BLADE * scale), 0.25, 0.75)
+    lum = mul(lum, mul(add(0.8, add(mul(bl_tone, 0.3), mul(blade, 0.2))), sub(1.08, mul(M('POWER', gap, 2.0), 0.6))))
+    seed_head = ramp(tip, 0.66, 0.74)  # pale tips of blades the mower missed
+    colour = n.mix(mul(seed_head, 0.35), colour, lin((0.58, 0.55, 0.38)))
+
+    # The mowers' stripes along Y: one swathe brushed away from the camera (lighter, a little
+    # yellower), the next towards it (darker), each its own strength, the lines wandering.
+    sx = add(x, centred(noise_at(pw, 0.02, (1.0, 9.0, 0.0), 2.0, 0.5), 3.0))
+    sx = add(sx, centred(noise_at(pw, 0.4, (7.0, 3.0, 0.0), 2.0, 0.5), 0.5))
+    u = M('DIVIDE', sx, GRASS_SWATHE)
+    _, _, _, s_own = n.white(n._combine(M('FLOOR', u), 0.0, 41.0))
+    way = ramp(M('SINE', mul(u, math.pi)), -0.25, 0.25)  # 1 on the light swathes, 0 on the dark
+    stripe = mul(sub(way, 0.5), add(0.03, mul(s_own, 0.035)))
+
+    # The runway's edges: metres out from the asphalt, ragged, alongside it and fading past its ends.
+    half, y0, y1 = GRASS_RUNWAY
+    out = sub(M('ABSOLUTE', x), half)
+    along = mul(ramp(y, y0 - 40.0, y0), ramp(y, y1 + 40.0, y1))
+    along = mul(along, ramp(out, -2.0, -0.5))  # none under the asphalt, where no one sees it (but a swatch would)
+    rag = add(out, add(centred(noise_at(pw, 0.35, (2.0, 5.0, 0.0), 3.0, 0.6), 1.4),
+                       centred(noise_at(pw, 3.0, (8.0, 1.0, 0.0), 3.0, 0.6), 0.5)))
+    # Left long where the mowers stay clear of the edge: from a hand's width to over 2 m, as the
+    # driver kept his line, and patchy in its thickness.
+    reach = add(0.5, mul(ramp(n.noise(n._combine(mul(y, 0.04 * scale), mul(x, 0.002 * scale), 5.0), 1.0, 3.0, 0.6),
+                              0.3, 0.7), 2.0))
+    margin = mul(ramp(rag, reach, 0.3), along)
+    margin = mul(margin, add(0.55, mul(ramp(noise_at(pw, 0.25, (6.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.6), 0.45)))
+    clusters = ramp(n.noise(n._combine(mul(y, 0.025 * scale), mul(x, 0.005 * scale), 3.0), 1.0, 3.0, 0.55), 0.4, 0.7)
+    verge = mul(mul(ramp(rag, 6.0, 0.5), along), add(0.15, mul(clusters, 0.55)))
+
+    # The tracks worn out across the field, each joining the edge where aircraft turn on and off:
+    # two wheel tracks 5.6 m apart and the tail skid's scrape between, wandering, and a fan of
+    # wear where they turn on to the asphalt.
+    worn = verge
+    trodden = 0.0  # the grass flattened and yellowed along the tracks, even where it is not worn through
+    for (jx, jy), bearing in GRASS_TRACKS:
+        a = math.radians(bearing)
+        dx, dy = sub(x, jx), sub(y, jy)
+        ahead = add(mul(dx, math.cos(a)), mul(dy, math.sin(a)))  # metres along the track from the join
+        side = sub(mul(dy, math.cos(a)), mul(dx, math.sin(a)))
+        side = add(side, centred(noise_at(pw, 0.012, (jx, jy, 1.0), 2.0, 0.5), 30.0))
+        side = add(side, centred(noise_at(pw, 0.15, (jy, jx, 2.0), 2.0, 0.5), 1.0))
+        wheels = ramp(M('ABSOLUTE', sub(M('ABSOLUTE', side), 2.8)), 1.7, 0.3)
+        skid = mul(ramp(M('ABSOLUTE', side), 0.8, 0.1), 0.35)
+        patchy = add(0.55, mul(ramp(n.noise(n._combine(mul(ahead, 0.08 * scale), mul(side, 0.3 * scale), jy), 1.0, 3.0,
+                                            0.6), 0.3, 0.7), 0.45))
+        track = mul(mul(M('MAXIMUM', wheels, skid), patchy), ramp(ahead, -1.0, 2.0))
+        # The fan, spread along the edge, where aircraft swing round on to the asphalt.
+        fy = mul(dy, 0.4)
+        fan = mul(ramp(M('SQRT', add(mul(dx, dx), mul(fy, fy))), 14.0, 2.0), 0.85)
+        worn = M('MAXIMUM', worn, M('MAXIMUM', mul(track, 0.5), fan))
+        trodden = M('MAXIMUM', trodden, track)
+    lane = ramp(M('ABSOLUTE', sub(M('ABSOLUTE', sub(add(x, centred(noise_at(pw, 0.01, (4.0, 4.0, 4.0)), 24.0)),
+                                                   GRASS_LANE_X)), 0.75)), 0.45, 0.1)
+    worn = M('MAXIMUM', worn, mul(lane, 0.5))
+    trodden = M('MAXIMUM', trodden, lane)
+    # Worn thin, then down to the earth where it is worst, broken up by the clumps.
+    breakup = add(worn, centred(add(mul(clump, 0.5), mul(noise_at(p, 0.6, (6.0, 6.0, 0.0), 4.0, 0.6), 0.5)), 1.1))
+    breakup = add(breakup, centred(blade, 0.3))  # crisp at the blades' size, not smoky
+    thin = ramp(breakup, 0.4, 0.62)
+    bare = ramp(breakup, 0.7, 0.85)
+
+    # Clover in darker, bluer clumps, most in the lusher ground; thistles; molehills.
+    # Clover spreads in colonies: its clumps gathered where a broad noise allows, most in the lusher ground.
+    clover, _ = spots(warp(p, 0.6, 1.2, (2.0, 2.0, 0.0)), 0.5, 0.4, 0.2, 0.9, 0.5, (1.0, 7.0, 0.0), 0.25)
+    colony = ramp(noise_at(p, 0.06, (7.0, 2.0, 0.0), 3.0, 0.55), 0.4, 0.58)
+    clover = mul(clover, mul(colony, add(0.3, mul(sub(1.0, yellow), 0.7))))
+    thistle, _ = spots(p, 0.2, 0.1, 0.15, 0.35, 0.15, (5.0, 3.0, 0.0), 0.06)
+    mole, mole_own = spots(p, 0.05, 0.08, 0.22, 0.38, 0.08, (9.0, 1.0, 0.0), 0.1)
+    spill, _ = spots(p, 0.05, 0.08, 0.5, 0.75, 0.25, (9.0, 1.0, 0.0), 0.2)  # the soil kicked out round it
+    mole = mul(mole, sub(1.0, margin))
+    spill = mul(spill, sub(1.0, margin))
+
+    colour = n.mix(mul(clover, 0.6), colour, lin((0.19, 0.28, 0.12)))
+    colour = n.mix(mul(thistle, 0.9), colour, lin((0.29, 0.33, 0.24)))
+    colour = vscale(colour, mul(lum, add(1.0, mul(stripe, sub(1.0, add(margin, thin))))))
+    colour = n.mix(mul(clamp01(stripe), 1.2), colour, lin((0.42, 0.44, 0.22)))  # the light swathes catch it paler
+
+    colour = n.mix(mul(trodden, 0.4), colour, lin((0.38, 0.40, 0.20)))
+    # Worn: thinned and yellowed, then the earth, dry and pale on top, darker where it is damp.
+    colour = n.mix(mul(thin, 0.65), colour, lin((0.46, 0.44, 0.26)))
+    earth = n.mix(ramp(noise_at(p, 1.5, (4.0, 9.0, 0.0), 4.0, 0.6), 0.35, 0.7), lin((0.31, 0.27, 0.20)),
+                  lin((0.45, 0.41, 0.31)))
+    earth = vscale(earth, add(0.85, mul(ramp(noise_at(p, 30.0, (2.0, 2.0, 0.0), 2.0, 0.6), 0.3, 0.7), 0.3)))  # grit
+    earth = vscale(earth, sub(1.0, mul(low, 0.25)))
+    colour = n.mix(bare, colour, earth)
+    # The unmown margin: long grass in tussocks, dark between, pale with seed heads on top.
+    tuss = add(noise_at(p, 3.5, (3.0, 8.0, 0.0), 4.0, 0.65), add(centred(bl_tone, 0.25), centred(blade, 0.2)))
+    tuss = ramp(tuss, 0.35, 0.65)  # grainy at the blades' size
+    long_col = n.mix(tuss, lin((0.17, 0.23, 0.09)), lin((0.50, 0.47, 0.29)))
+    long_col = n.mix(mul(seed_head, 0.6), long_col, lin((0.64, 0.60, 0.44)))
+    colour = n.mix(mul(margin, add(0.55, mul(tuss, 0.4))), colour, long_col)  # bare earth shows between the tussocks
+    colour = n.mix(mul(spill, 0.3), colour, earth)
+    colour = n.mix(mole, colour, vscale(lin((0.30, 0.25, 0.18)), add(0.8, mul(mole_own, 0.3))))
+
+    rough = add(0.82, mul(margin, 0.1))
+    rough = lerp(bare, rough, 0.95)
+    rough = sub(rough, mul(clover, 0.12))  # the clover's leaves are smoother, a little glossy
+
+    # Relief: the undulation, then the clumps, tussocks, molehills and blades.
+    ground = n.bump(swell, 1.0, 0.35)
+    h = add(mul(clump, 0.5), mul(blade, 0.35))
+    h = add(h, mul(tip, 0.15))
+    h = sub(h, mul(gap, 0.4))
+    h = mul(h, sub(1.0, mul(bare, 0.7)))
+    h = add(h, mul(margin, mul(tuss, 1.0)))
+    h = add(h, mul(thistle, 0.6))
+    h = add(h, mul(mole, 2.0))
+    fine = n.new('ShaderNodeBump')
+    fine.inputs['Strength'].default_value = 0.45
+    fine.inputs['Distance'].default_value = 0.03
+    n.link(h, fine.inputs['Height'])
+    n.link(ground, fine.inputs['Normal'])
+
+    bsdf = n.principled(colour, clamp01(rough), fine.outputs['Normal'])
+    bsdf.inputs['Specular IOR Level'].default_value = 0.35  # leaves scatter more than they reflect
+    return n.finish(bsdf)
 
 
 def lamp_glow(name, watts=40.0, rgb=(1.0, 0.82, 0.58)):

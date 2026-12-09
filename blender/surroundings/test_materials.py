@@ -301,6 +301,31 @@ def test_sash_glass_knows_its_panes():
         assert 'panes' in maps, f'{m.name}: does not read the panes'
 
 
+def _grass_calls():
+    return [
+        common.grass('airfield grass'),  # runway.build()
+        common.grass('apron grass'),  # apron.build(), and swatches.build_hangar()
+    ]
+
+
+def test_grass_builds_as_called():
+    """Every call the places make returns a material, its surface linked, with no displacement (the
+    field is one quad thousands of metres across, never subdivided) and its relief as bump."""
+    for m in _grass_calls():
+        assert isinstance(m, bpy.types.Material), m
+        nodes = m.node_tree.nodes
+        assert nodes['Material Output'].inputs['Surface'].is_linked, m.name
+        assert not nodes['Material Output'].inputs['Displacement'].is_linked, m.name
+        assert any(nd.type == 'BUMP' for nd in nodes), f'{m.name}: no bump'
+
+
+def test_grass_verge_matches_the_runway():
+    """The grass is worn and left unmown along the runway's edges, so its idea of them must be
+    runway.py's: the asphalt's half width, and its ends along Y."""
+    from surroundings import runway
+    assert common.GRASS_RUNWAY == (runway.WIDTH / 2, runway.START, runway.END), common.GRASS_RUNWAY
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'asphalt', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -323,4 +348,5 @@ if __name__ == '__main__':
          test_painted_timber_wears_at_its_edges, test_paint_builds_as_called, test_steel_builds_as_called,
          test_worn_paint_finds_edges_and_crevices, test_corrugated_builds_as_called, test_corrugation_is_displaced,
          test_glass_builds_as_called, test_glass_stays_transparent_and_glossy, test_sash_glass_knows_its_panes,
+         test_grass_builds_as_called, test_grass_verge_matches_the_runway,
          test_every_material_has_a_swatch])
