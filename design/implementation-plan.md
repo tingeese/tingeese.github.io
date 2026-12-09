@@ -1117,6 +1117,88 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   The object keeps the name `message`, which the safe-box report frames.
 - **The lines.** The surroundings are in no drawing and are left out of the lines layer.
 
+## Finishing the surroundings (#78)
+
+Written by Claude for issue #78 (2026-12-09); the choices are Robert's where marked and Claude's
+calls otherwise. Status: **approved** (Robert, 2026-12-09).
+
+- **The aim.** #33's workshop, hangar and runway are a first pass: every surface is even and
+  clean, with little wear, variation or clutter, and they read as computer graphics. The goal is
+  to come as close to photo-real as the cameras allow (Robert, 2026-12-09). The aircraft is out of
+  scope; only the surroundings change.
+- **Why procedural first** (Robert, 2026-12-09). The site is an example of what Robert can make,
+  and a photo-real procedural material shows more skill than a scanned one applied. So every
+  surface is a procedural node tree first. A scanned texture (a CC0 photograph of a real material,
+  from a library such as Poly Haven or ambientCG) comes in only for a surface where procedural
+  falls short, and only by Robert's call from a close-up still that shows what is missing. Where
+  one is used it is a base only: the procedural wear and variation still go on top, and it breaks
+  up the texture's repeat. Robert finds and supplies the scanned textures. Generated means built
+  by script from noise, shapes and simulation, never by an image model (brief, rule on AI art).
+- **The aircraft stands outside at E** (Robert, 2026-12-09). Engines are not run in a hangar, and
+  they start at E. At E the aircraft stands on a concrete apron in front of the hangar, and the
+  hangar's open doors are behind it, in the view. This replaces "E: the hangar" (Robert,
+  2026-12-06). The aircraft does not move: the hangar moves south, so its open north end faces the
+  aircraft's tail across the apron, and camera E, in front of the aircraft looking aft, sees the
+  aircraft against the open doors and the hangar's dark inside.
+- **Split into five issues** (Robert, 2026-12-09), in this order, each its own PR that leaves the
+  script rendering every stop and its checks passing. #78 is the umbrella and closes when the last
+  merges.
+  1. **E on the apron** (#80). The hangar moves behind the aircraft and gains its outside: the north
+     façade with the door girder, the door leaves run back, the side walls' and roof's outsides as
+     far as the views show. The scene's text alternative for E in `site/index.html` (placeholder
+     copy) changes from the hangar to the apron. A concrete apron joins the doors to the open field. A new place,
+     `apron` (the apron, the open field round it and the hangar's outside), is shown at E; the
+     hangar's inside stays part of it, seen through the doors. The workshop gives way to the apron
+     on the move from D to E, and the apron to the runway on the move from E to F, which now climbs
+     through open air, so its fade returns to the middle of the move. The brief's Surroundings and
+     this plan's #33 section change to say so. Stills of D, E and F, and the moves either side of
+     E, for Robert before the PR.
+  2. **Photo-real procedural materials** (#81). `common.py`'s concrete, brick, mortar, timber, paint,
+     painted and rusted steel, corrugated sheet, glass and grass made close to photo-real: layered
+     variation at several scales, wear driven by the shape (edges, corners, where hands and feet
+     go, where water runs and stands), dirt and stains, and real relief (bump where the camera is
+     far, displacement where it is close). A material test scene renders each at the distance and
+     light the cameras see it in, beside a close-up, for Robert to judge; any he finds short is
+     where a scanned texture is considered. The places keep their geometry in this issue.
+  3. **Workshop detail (C, D)** (#82). What makes the shop look used: tools and work on the benches,
+     shavings and offcuts, cables and hoses, lamps and their wires, notices and chalk marks, jigs,
+     parts racks, the floor's wear and stains, and variation from brick to brick and pane to pane.
+  4. **Hangar and apron detail (E)** (#83). The apron's slabs, joints, stains and patches; the hangar's
+     outside weathered, rust running from fixings, a grass verge, chocks, a fuel bowser or drums
+     and other ground equipment of the era; inside, through the doors, enough to read as a working
+     hangar.
+  5. **Runway detail (F, the takeoff)** (#84). Grass as geometry along the runway's edges and in the
+     camera's near view, fading to the procedural grass further out; slab edges chipped, joints
+     sealed and weeded, tyre rubber and oil, patched slabs, field markers of the era, and a better
+     tree line and horizon for the move from E to F.
+- **Lettering on the background items is invented** (Robert, 2026-12-09). Drums, tools, notices,
+  ground equipment and field markings get period-looking brands and wording of Claude's
+  invention, no real brand on any of them (Ford was already ruled out), each approved by Robert
+  before it is rendered, as all legible words are his. They are set in existing typefaces from
+  `site/fonts/` (or `blender/fonts/`, with their licences) by `scripts/instrument-faces.mjs`, as the
+  address is, and Claude draws no logos or letterforms of its own: a brand is its name set in type.
+  The legible ones matter at D and E, where the camera rests; elsewhere they are seen moving or
+  far off.
+- **The five are GitHub sub-issues of #78** (Robert, 2026-12-09), each with its own branch from
+  `develop` and its own PR, which closes it.
+- **Scanned textures, if any, stay out of git** (Claude's call). Each one Robert picks gets an
+  entry in a small manifest in git (`blender/textures.json`: its name, source URL, licence and
+  checksum), and a script fetches them into the git-ignored `blender/textures/`, as the faces are
+  made into `renders/faces/`. A full build of `aircraft.py` stops with an error when one is missing,
+  as it does for the registration, so no render quietly falls back to a different material. This
+  is set up only if issue 2 ends with a scan chosen.
+- **Each issue's details** are written into this section when its work starts, as for the earlier
+  issues, and Robert reviews stills of every stop it changes before its PR (CLAUDE.md, Show stills
+  before a full render).
+- **Left to the builder** (Claude's calls unless Robert says otherwise): how far the hangar moves
+  south and the apron's size, which follow from the views at E and on the moves either side;
+  the props and their placing; the node trees; render-time budgets, kept to a few minutes a still
+  at the final settings on the M1 Max; and whether a place's detail is instanced or joined.
+- **Open, settled from stills in issue 1:** the sun. It comes from the south-west (#33), which at
+  E puts the aircraft's front and the hangar's north façade in shade. Whether that reads well, or
+  the one sun moves, is decided from E's still; the sun's shadow on the runway at the takeoff is
+  kept either way.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
@@ -1184,6 +1266,12 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |
 | #65 | The structure's metal: finish, wear and edges, so it reads as real duralumin at B, the push in and C | Claude, Robert reviews | #29 |
 | #66 | The structure's rivets, gusset and fitting plates, wing fittings and bolted brackets | Claude, Robert reviews | #29 |
+| #78 | Finish the surroundings, close to photo-real, with the aircraft on the apron at E; the umbrella for #80 to #84 | Claude, Robert reviews | #33 |
+| #80 | The aircraft on the apron outside the hangar at E | Claude, Robert reviews | #33 |
+| #81 | Photo-real procedural materials for the surroundings | Claude, Robert reviews | #80 |
+| #82 | Detail in the workshop at C and D | Claude, Robert reviews | #81 |
+| #83 | Detail on the apron and in the hangar at E | Claude, Robert reviews | #81 |
+| #84 | Detail on the runway at F and the takeoff | Claude, Robert reviews | #81 |
 
 ### M5. Render and release
 
