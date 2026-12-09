@@ -41,6 +41,7 @@ def gear(eng):
     for side, name in ((-1, 'left'), (1, 'right')):
         wheel = aircraft.cylinder(f'wheel_{name}', WHEEL_R, TYRE_W, eng.airframe, eng.mats['tyre'], axis='X')
         wheel.location = (side * x, y, WHEEL_R)
+        wheel['tyre'] = True  # as the gear's tyres are (gear.tyres())
         leg = aircraft.box(f'gear_{name}', (0.12, 0.12, 1.9), (side * x, y + 0.3, WHEEL_R + 0.95), eng.airframe,
                            eng.mats['dark'])
         out += [eng.add(o, 'airframe', drawn=True) for o in (wheel, leg)]

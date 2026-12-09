@@ -95,22 +95,23 @@ def test_nose_full_size():
 
 
 def test_checks():
-    from engines import check
+    from engines import check, gear
     s = scene()
     aircraft.go_to(s.sc, s.stop_frame['engines'])
     obj = bpy.data.objects
-    wheel, leg = obj['wheel_left'], obj['gear_left']
-    assert check.grounded([wheel, obj['wheel_right']]) == []
-    assert check.joined(wheel, leg)
-    assert not check.joined(wheel, obj['wheel_right'])
-    assert check.clear([wheel], [leg], 0.01) == [('wheel_left', 'gear_left')]
-    assert check.clear([wheel], [obj['wheel_right']], 0.01) == []
-    wheel.location.z += 0.05  # off the ground
+    tyre, other, rim = obj['gear_left_tyre'], obj['gear_right_tyre'], obj['gear_left_wheel']
+    assert sorted(gear.tyres(), key=lambda o: o.name) == [tyre, other]
+    assert check.grounded([tyre, other]) == []
+    assert check.joined(tyre, rim)
+    assert not check.joined(tyre, other)
+    assert check.clear([tyre], [rim], 0.01) == [('gear_left_tyre', 'gear_left_wheel')]
+    assert check.clear([tyre], [other], 0.01) == []
+    tyre.location.z += 0.05  # off the ground
     bpy.context.view_layer.update()
     try:
-        assert check.grounded([wheel]) == ['wheel_left']
+        assert check.grounded([tyre]) == ['gear_left_tyre']
     finally:
-        wheel.location.z -= 0.05
+        tyre.location.z -= 0.05
         bpy.context.view_layer.update()
 
 
@@ -122,7 +123,7 @@ def test_one_part_with_the_others_as_placeholders():
     s = aircraft.build_scene(320, 1, need_faces=False, engine_parts=('gear',))
     obj = bpy.data.objects
     marked = {o.name: o['placeholder'] for o in obj if 'placeholder' in o}
-    for name in ('wheel_left', 'wheel_right', 'gear_left', 'gear_right'):  # the gear, built by its module
+    for name in ('gear_left_tyre', 'gear_right_tyre', 'gear_left_shock', 'gear_right_shock'):  # the gear, built by its module
         assert name in obj and name not in marked, name
     assert set(marked.values()) == set(PARTS) - {'gear', 'nose'}  # the nose's placeholder makes nothing
     for name in ('mount_nose', 'nacelle_left', 'engine_nose_cylinders', 'prop_left_blades'):

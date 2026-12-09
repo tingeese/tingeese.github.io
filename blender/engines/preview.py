@@ -52,7 +52,8 @@ CLOSE = {
     'nacelle': ((-7.5, 5.45, 1.4), (-4.3, 1.45, 2.1), 30.0),  # the port nacelle, from ahead, outboard and below
     'gauges': ((-2.93, 1.78, 2.66), (-3.77, 1.69, 2.70), 40.0),  # the port nacelle's gauges, from the flight deck's side
     'seat': ((-0.39, 2.06, 2.55), (-3.77, 1.69, 2.70), 120.0),  # the same, from the port pilot's eye (nacelle.pilot_eye())
-    'gear': ((-7.0, 4.5, 1.0), (-4.3, 0.2, 1.0), 30.0),  # the port main gear, from ahead and outboard
+    'gear': ((-6.6, 5.6, 1.1), (-4.0, 1.6, 0.95), 30.0),  # the port main gear, from ahead and outboard
+    'gear_side': ((-10.5, 1.3, 1.0), (-4.3, 1.3, 1.0), 30.0),  # the port main gear from the side, square on
     'nose': ((-1.8, 7.5, 3.3), (0.0, 4.0, 2.0), 30.0),  # the nose's bay, from ahead and above
     'all': ((0.0, 14.0, 2.6), (0.0, 3.5, 2.0), 28.0),  # the three engines and the gear, from ahead
 }

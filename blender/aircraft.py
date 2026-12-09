@@ -130,8 +130,28 @@ SAFE = (1.2 / ASPECT, 0.8)  # the 3:2 safe box, as fractions of the frame's widt
 
 LENGTH = 15.32  # 50 ft 3 in
 SPAN = 23.72  # 77 ft 10 in
-PITCH = math.radians(10)  # nose-up attitude on the tailwheel: a blockout guess
-WHEEL_R = 0.55
+# The main wheels (#32): 36 x 8 in tyres, as the period's photographs of 5-ATs show them (N9637,
+# NC9645), and their axle's place along y, about under the wing engines' mount faces (NC9645's side
+# view). The rest of the gear's layout is in blender/engines/layout.py.
+WHEEL_R = 0.46
+WHEEL_Y = 1.95
+# The tailwheel, which stays a blockout shape (plan, #32): its centre (y, z) in the level airframe,
+# under the tail post, where the blockout put it, and its radius.
+TAILWHEEL = (-9.5, 2.425, 0.2)
+
+
+def ground_pitch():
+    """The nose-up attitude on the tailwheel: the angle the level airframe turns through about the
+    main wheels' axle (WHEEL_Y, WHEEL_R) for the tailwheel to touch the ground too. A point (y, z)
+    comes to z' = WHEEL_R + (y - WHEEL_Y) sin p + (z - WHEEL_R) cos p; the tailwheel's centre must
+    come to its radius, so a sin p - b cos p = WHEEL_R - r, with a and b its centre's distances
+    behind and above the axle."""
+    y, z, r = TAILWHEEL
+    a, b = WHEEL_Y - y, z - WHEEL_R
+    return math.atan2(b, a) + math.asin((WHEEL_R - r) / math.hypot(a, b))
+
+
+PITCH = ground_pitch()  # about 11.0 degrees, near the ground angle in the photographs
 ENGINE_X = 4.3  # the wing engines' distance from the centreline; the main wheels are beneath them
 PROP_R = 1.37
 # The engines' and the main wheels' other places are in blender/engines/layout.py (#32).
@@ -3472,8 +3492,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     att = bpy.data.objects.new('attitude', None)  # sits the level airframe nose-up on its wheels
     coll.objects.link(att)
     att.parent = root
-    att.matrix_basis = (Matrix.Translation((0, 0, WHEEL_R)) @ Matrix.Rotation(PITCH, 4, 'X')
-                        @ Matrix.Translation((0, 0, -WHEEL_R)))
+    att.matrix_basis = (Matrix.Translation((0, WHEEL_Y, WHEEL_R)) @ Matrix.Rotation(PITCH, 4, 'X')
+                        @ Matrix.Translation((0, -WHEEL_Y, -WHEEL_R)))
 
     skin = groups['skin']
     # The drawing's stand-ins for the skin (#31): the smooth skins, made in a collection of their
@@ -3542,10 +3562,9 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     fastener_objects(eng.fast, collection('engine fasteners', skin), finishes, att, 'engines')
 
     # The tailwheel, a blockout shape, built with the skin at D (Robert, 2026-12-07). It touches the
-    # ground once the airframe is pitched up.
-    tail_y = -9.5
-    tail_z = WHEEL_R + (-tail_y * math.sin(PITCH) + 0) / math.cos(PITCH)
-    part(cylinder('tailwheel', 0.2, 0.12, skin, tyre, att, axis='X'), 'skin').location = (0, tail_y, tail_z + 0.2)
+    # ground once the airframe is pitched up (PITCH).
+    tail_y, tail_z, tail_r = TAILWHEEL
+    part(cylinder('tailwheel', tail_r, 0.12, skin, tyre, att, axis='X'), 'skin').location = (0, tail_y, tail_z)
 
     # The flight deck (#30): its components, from blender/flight_deck/, built at C. Its screws and
     # bolts are fasteners of its own, built at C with it, not with the structure at B.
