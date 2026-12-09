@@ -10,9 +10,9 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
   centreline, at the axle's height (WHEEL_R) and place along y (WHEEL_Y), which every member meets;
   the axle runs outboard from it through the wheel, held by its nut. The 5-AT's axle is split: the
   knuckle swings on the radius rods, and the shock strut carries it.
-- the shock strut ('gear_<side>_shock'): an oleo, nearly upright from ahead and leaning a little
-  aft from the side, from the nacelle's 'shock' joint (nacelle.joints()) under its firewall frame
-  down to the knuckle: an eye on the joint's fitting, the painted barrel, its gland nut, and the
+- the shock strut ('gear_<side>_shock'): an oleo, nearly upright from ahead, and from the side
+  running down and forward from the nacelle's 'shock' joint (nacelle.joints()) under its firewall
+  frame to the knuckle, its foot 0.25 m ahead of its top: an eye on the joint's fitting, the painted barrel, its gland nut, and the
   polished piston below it, which slides in the barrel, to a fork on the knuckle.
 - the leg ('gear_<side>_leg'): a streamlined tube from the knuckle up and aft to the nacelle's
   'leg' joint, under its rear frame, taking the drag.
@@ -202,8 +202,9 @@ def build(eng):
 
 
 def tyres():
-    """The main wheels' tyres, marked 'tyre' (the placeholder's wheels too)."""
-    return [o for o in bpy.data.objects if o.get('tyre')]
+    """The main wheels' tyres in the current scene, marked 'tyre' (the placeholder's wheels too):
+    not those of an earlier build left in Blender's data."""
+    return [o for o in bpy.context.scene.objects if o.get('tyre')]
 
 
 def checks():

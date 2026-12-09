@@ -136,7 +136,10 @@ SPAN = 23.72  # 77 ft 10 in
 WHEEL_R = 0.46
 WHEEL_Y = 1.95
 # The tailwheel, which stays a blockout shape (plan, #32): its centre (y, z) in the level airframe,
-# under the tail post, where the blockout put it, and its radius.
+# under the tail post, and its radius. The z is where the blockout's formula put it (from its 10
+# degree guess and 0.55 m wheels), its top just inside the fuselage's underside. PITCH is computed
+# from it (ground_pitch()), so moving the tailwheel moves the whole aircraft's attitude, and with
+# it every camera.
 TAILWHEEL = (-9.5, 2.425, 0.2)
 
 
@@ -4185,11 +4188,13 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
 
 
-def check_split(out, width=640, samples=16):
+def check_split(out, width=640, samples=64):
     """The test of the drawn fuselage's split (#30): A and B rendered with the fuselage whole and
     with it split at the flight deck's bulkhead must match, fewer than 0.1% of their pixels
     differing by more than 8/255 in any channel, so the split draws no line. Writes the renders
-    to out and returns whether both pass."""
+    to out and returns whether both pass. It renders at 64 samples, not the previews' 16: at 16,
+    once the geometry differs at all between the two builds, the render noise alone can pass 0.1%
+    (#32, ruling R13)."""
     from engines import spin
     renders = {}
     for split in (False, True):
