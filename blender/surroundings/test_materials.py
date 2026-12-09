@@ -44,15 +44,11 @@ def test_displace_sets_both():
 
 def _concrete_calls():
     """Every call the places make to common.concrete(), copied from their modules."""
-    from surroundings import runway
     return [
         common.concrete('workshop floor', (0.55, 0.54, 0.51), stains=0.55, joints=(4.4, 4.4, 0.012)),
         common.concrete('workshop plinth', (0.6, 0.59, 0.56), stains=0.1),
         common.concrete('hangar plinth', (0.6, 0.59, 0.56), stains=0.2),
         common.concrete('hangar floor', (0.58, 0.57, 0.54), stains=0.6, joints=(6.0, 6.0, 0.015)),
-        common.concrete('apron concrete', (0.64, 0.63, 0.59), stains=0.45, joints=(7.5, 7.5, 0.02)),
-        common.concrete('runway concrete', (0.66, 0.65, 0.61), scale=1.0, stains=0.25,
-                        joints=runway.SLAB, tracks=runway.TRACKS),
     ]
 
 
@@ -68,8 +64,53 @@ def test_concrete_relief_and_chipped_joints():
         assert m.node_tree.nodes['Material Output'].inputs['Displacement'].is_linked, m.name
         disp = [nd for nd in m.node_tree.nodes if nd.type == 'DISPLACEMENT']
         assert disp and abs(disp[0].inputs['Scale'].default_value - 0.004) < 1e-6, m.name
-        if 'floor' in m.name or 'apron' in m.name or 'runway' in m.name:  # the calls with joints
+        if 'floor' in m.name:  # the calls with joints
             assert any(nd.type == 'BEVEL' for nd in m.node_tree.nodes), f'{m.name}: no Bevel node'
+
+
+def _asphalt_calls():
+    """Every call the places make to common.asphalt(), copied from their modules."""
+    from surroundings import runway
+    return [
+        common.asphalt('apron asphalt', (0.18, 0.175, 0.165)),
+        common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=runway.TRACKS),
+    ]
+
+
+def test_asphalt_builds_as_called():
+    """Each asphalt the places make is shaded, displaced (cracks, ruts and patches) and bumped, and
+    finds its cracks' and crumbled edges with a Bevel or an AO node."""
+    for m in _asphalt_calls():
+        assert isinstance(m, bpy.types.Material), m
+        out = m.node_tree.nodes['Material Output']
+        assert out.inputs['Surface'].is_linked, m.name
+        assert m.displacement_method == 'BOTH', m.name
+        assert out.inputs['Displacement'].is_linked, m.name
+        assert any(nd.type in ('BEVEL', 'AMBIENT_OCCLUSION') for nd in m.node_tree.nodes), \
+            f'{m.name}: no Bevel or AO node'
+
+
+def test_asphalt_stays_below_the_surface():
+    """The asphalt displaces only downwards (its height tops out at the Displacement node's
+    midlevel), so the runway's top stays at or below z = 0, under the address painted 3 mm above."""
+    for m in _asphalt_calls():
+        disp = [nd for nd in m.node_tree.nodes if nd.type == 'DISPLACEMENT']
+        assert disp and disp[0].inputs['Midlevel'].default_value >= 1.0, m.name
+        clamp = disp[0].inputs['Height'].links[0].from_node
+        assert clamp.type == 'MAP_RANGE' and clamp.clamp and clamp.inputs['To Max'].default_value <= 1.0, m.name
+
+
+def test_pavement_is_asphalt():
+    """The apron and the runway are paved with asphalt (Robert, 2026-12-09), not concrete."""
+    import aircraft
+    import surroundings
+    aircraft.reset(320, 1)
+    surroundings.build(['apron', 'runway'])
+    for obj in ('apron asphalt', 'runway asphalt'):
+        m = bpy.data.objects[obj].active_material
+        assert 'asphalt' in m.name and m.get('kind') == 'asphalt', f'{obj}: {m.name}'
+    left = [m.name for m in bpy.data.materials if m.name.split('.')[0] in ('apron concrete', 'runway concrete')]
+    assert not left, left
 
 
 def _brick_calls():
@@ -106,7 +147,7 @@ def test_brick_openings_match_the_workshop():
 
 def test_every_material_has_a_swatch():
     from surroundings import swatches
-    kinds = ('concrete', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
+    kinds = ('concrete', 'asphalt', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
     # Each make() is matched by the names its code calls: common.steel(...) names 'steel'.
     seen = set()
     for entry in swatches.SWATCHES:
@@ -120,5 +161,6 @@ def test_every_material_has_a_swatch():
 
 if __name__ == '__main__':
     run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
-         test_concrete_relief_and_chipped_joints, test_brick_builds_as_called, test_brick_mortar_recessed,
-         test_brick_openings_match_the_workshop, test_every_material_has_a_swatch])
+         test_concrete_relief_and_chipped_joints, test_asphalt_builds_as_called,
+         test_asphalt_stays_below_the_surface, test_pavement_is_asphalt, test_brick_builds_as_called,
+         test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_every_material_has_a_swatch])

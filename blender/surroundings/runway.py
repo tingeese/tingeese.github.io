@@ -1,9 +1,8 @@
-"""The runway (#33), at F and the takeoff: a concrete runway of the late 1920s, cast in slabs with
-tarred joints, worn dark along the wheel tracks, in a mown grass field, with a low tree line at
-the edge of the field for the move from E to F, the only time the horizon is in view. The address
-is painted across it 150 m down (aircraft.MESSAGE_Y), where the takeoff comes to rest.
-
-Ford Airport in Dearborn had concrete runways from 1928 (Robert chose the era, 2026-12-09).
+"""The runway (#33), at F and the takeoff: an asphalt runway of the late 1920s, cracked, patched and
+rutted along the wheel tracks (common.asphalt(); Robert, 2026-12-09, #81), in a mown grass field,
+with a low tree line at the edge of the field for the move from E to F, the only time the horizon
+is in view. The address is painted across it 150 m down (aircraft.MESSAGE_Y), where the takeoff
+comes to rest.
 """
 
 import math
@@ -18,7 +17,6 @@ from . import common
 
 WIDTH = 30.0  # the runway's width
 START, END = -200.0, 1200.0  # its ends along Y: behind camera F, and past the climb-out
-SLAB = (7.5, 6.0, 0.025)  # the slabs, across and along, and the joints' width
 TRACKS = (2.8, 1.1)  # the main wheels' tracks: half their spacing, and half the worn width
 
 # The address, painted across the runway (Robert, 2026-12-09): its image (scripts/instrument-faces.mjs,
@@ -52,7 +50,7 @@ def address_image():
 
 def paint_material():
     """White runway paint from the address's image: opaque where its alpha is, clear elsewhere,
-    worn thin along the wheel tracks and flaked here and there, so the concrete shows through."""
+    worn thin along the wheel tracks and flaked here and there, so the asphalt shows through."""
     n = common.Nodes('runway paint')
     img = n.new('ShaderNodeTexImage')
     img.image = address_image()
@@ -103,9 +101,8 @@ def build(place):
     common.quad('ground', [(-3000, -3000, -0.02), (3000, -3000, -0.02), (3000, 3000, -0.02), (-3000, 3000, -0.02)],
                 c, common.grass('airfield grass'))
     length = END - START
-    aircraft.box('runway concrete', (WIDTH, length, 0.25), (0, (START + END) / 2, -0.125), c,
-                 common.concrete('runway concrete', (0.66, 0.65, 0.61), scale=1.0, stains=0.25,
-                                 joints=SLAB, tracks=TRACKS))
+    aircraft.box('runway asphalt', (WIDTH, length, 0.25), (0, (START + END) / 2, -0.125), c,
+                 common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=TRACKS))
     plate = address_plate()
     w, h = plate['w'], plate['h'] * STRETCH
     y = aircraft.MESSAGE_Y

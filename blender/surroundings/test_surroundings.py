@@ -69,8 +69,8 @@ def test_the_address():
     assert math.isclose(hi.x - lo.x, plate['w'], abs_tol=1e-4)
     assert math.isclose((hi.y - lo.y) * math.sin(runway.REST_ANGLE), plate['h'], abs_tol=1e-4)
     assert math.isclose((lo.y + hi.y) / 2, aircraft.MESSAGE_Y, abs_tol=1e-4)
-    assert hi.x - lo.x < runway.WIDTH - 2.0, 'a margin of concrete either side'
-    assert 0 < lo.z < 0.01, 'just above the concrete'
+    assert hi.x - lo.x < runway.WIDTH - 2.0, 'a margin of asphalt either side'
+    assert 0 < lo.z < 0.01, 'just above the asphalt'
     images = [n.image for n in msg.active_material.node_tree.nodes if n.type == 'TEX_IMAGE']
     assert images and images[0].size[0] == 4096
 

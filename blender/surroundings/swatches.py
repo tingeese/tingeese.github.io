@@ -112,15 +112,14 @@ SWATCHES = [
      'place': 'apron', 'at': (22.26, -52.28, 0.0), 'normal': (0, 0, 1),
      'far': 74.3,  # 61.1 to 91.2 m, 2° to the floor, through the doors
      'make': lambda: common.concrete('hangar floor', (0.58, 0.57, 0.54), stains=0.6, joints=(6.0, 6.0, 0.015))},
-    {'name': 'apron concrete', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'E',
+    {'name': 'apron asphalt', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'E',
      'place': 'apron', 'at': (6.0, 4.0, 0.0), 'normal': (0, 0, 1),
      'far': 15.8,  # 10.8 to 35.0 m, 11° to the apron
-     'make': lambda: common.concrete('apron concrete', (0.64, 0.63, 0.59), stains=0.45, joints=(7.5, 7.5, 0.02))},
-    {'name': 'runway concrete', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'F',
+     'make': lambda: common.asphalt('apron asphalt', (0.18, 0.175, 0.165))},
+    {'name': 'runway asphalt', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'F',
      'place': 'runway', 'at': (-7.6, -4.09, 0.0), 'normal': (0, 0, 1),
      'far': 42.8,  # 39.0 to 53.4 m, 57° to the runway
-     'make': lambda: common.concrete('runway concrete', (0.66, 0.65, 0.61), scale=1.0, stains=0.25,
-                                     joints=runway.SLAB, tracks=runway.TRACKS)},
+     'make': lambda: common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=runway.TRACKS)},
     {'name': 'airfield grass', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'F',
      'place': 'runway', 'at': (-17.09, 4.5, 0.0), 'normal': (0, 0, 1),
      'far': 50.2,  # 43.2 to 57.5 m, 46° to the ground
@@ -169,8 +168,8 @@ def build_hangar(place, m):
     common.quad('apron field', [(-3000, -3000, -0.02), (3000, -3000, -0.02), (3000, 3000, -0.02),
                                 (-3000, 3000, -0.02)], c, common.grass('apron grass'))
     y0 = hangar.Y1 + 0.5
-    aircraft.box('apron concrete', (2 * apron.HALF_W, apron.Y_FAR - y0, 0.2), (0, (y0 + apron.Y_FAR) / 2, -0.105), c,
-                 common.concrete('apron concrete', (0.64, 0.63, 0.59), stains=0.45, joints=(7.5, 7.5, 0.02)))
+    aircraft.box('apron asphalt', (2 * apron.HALF_W, apron.Y_FAR - y0, 0.2), (0, (y0 + apron.Y_FAR) / 2, -0.105), c,
+                 common.asphalt('apron asphalt', (0.18, 0.175, 0.165)))
     aircraft.box('hangar floor', (2 * hangar.HALF_W + 1.0, hangar.Y1 - hangar.Y0 + 1.0, 0.2),
                  (0, (hangar.Y0 + hangar.Y1) / 2, -0.1), c, m['floor'])
     hangar.roof(c, m, place)

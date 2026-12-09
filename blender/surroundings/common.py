@@ -1,5 +1,5 @@
 """What the places share (#33): shapes built from points and edge vectors, and the materials of
-real building stuff (concrete, brick, timber, painted steel, glass, corrugated sheet, grass), each
+real building stuff (concrete, asphalt, brick, timber, painted steel, glass, corrugated sheet, grass), each
 a simulation of the material, made from procedural textures. Nothing is drawn by hand.
 
 Units are metres, in the world's frame: the aircraft stands at the origin, nose to +Y (north), the
@@ -601,6 +601,342 @@ def concrete(name, rgb=(0.62, 0.61, 0.58), scale=1.0, stains=0.35, joints=None, 
 
 
 DISPLACE = 0.004  # concrete's relief, metres per unit of its height
+
+
+ASPHALT_DEPTH = 0.03  # metres from the asphalt's top to the floor of its deepest ruts: the Displacement node's Scale
+ASPHALT_LANE = 3.3  # the width of the strips the asphalt was laid in, along Y, metres
+
+
+def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
+    """Tar and asphalt pavement of the late 1920s, heavily worn (#81; Robert, 2026-12-09: the apron
+    and the runway are cracked and patched asphalt, and wear is detail), built up in layers: the
+    binder (rgb, the oxidised mastic between the stones, as sRGB) weathered grey-brown and dusty,
+    laid in strips along Y, each its own tone; the aggregate showing through where traffic and
+    weather have worn the binder off; patches, cut square and filled, or poured in blobs, some fresh
+    (near black and a little glossy), some old; block cracking across the whole, alligator cracking
+    where it is weakest (in the wheel tracks and in fatigued drifts), cracks along the strips' seams
+    and across the runway, many sealed with tar in ragged bands, the wide open ones near the edges
+    grown with weeds; oil, soaked in and in drips; tyre marks, faded; standing water in the low
+    spots and the ruts; and the edges crumbled into the grass. The object's own size (its
+    'dimensions', read by an Attribute node) finds the edges in metres.
+
+    tracks (half spacing, half width) wears two tracks along Y either side of x = 0, where wheels
+    run: rutted, the stones polished, streaked with tyre rubber, alligator-cracked, with oil
+    dripped along the middle. Without them (the apron) the tyres have left arcs where aircraft
+    turned. scale scales the textures' sizes.
+
+    Relief is one height, at most 1 at the top surface and displaced downwards only from there
+    (midlevel 1, ASPHALT_DEPTH metres per unit), so nothing rises above z = 0, where the runway's
+    address is painted 3 mm above."""
+    n = Nodes(name)
+    n.m['kind'] = 'asphalt'
+    M, vadd, vscale, clamp01, ramp = n.math, n.vadd, n.vscale, n.clamp01, n.ramp
+    pw = n.coords('Object')  # world metres: tracks, edges and widths are measured in it
+    x, y, _ = n._xyz(pw)
+    p = n.coords('Object', scale) if scale != 1.0 else pw
+    binder = lin(rgb)
+
+    def add(a, b):
+        return M('ADD', a, b)
+
+    def sub(a, b):
+        return M('SUBTRACT', a, b)
+
+    def mul(a, b):
+        return M('MULTIPLY', a, b)
+
+    def lerp(t, a, b):
+        """a to b by t, as floats (sockets or numbers)."""
+        return add(a, mul(t, sub(b, a)))
+
+    def noise_at(vec, s, off, detail=3.0, rough=0.55):
+        return n.noise(vadd(vec, off), s * scale, detail, rough)
+
+    def warp(vec, s, amount, off=(0.0, 0.0, 0.0)):
+        """vec moved by up to ±amount/2 metres in each axis, by noise of scale s."""
+        nz = n.new('ShaderNodeTexNoise')
+        n.link(vadd(vec, off), nz.inputs['Vector'])
+        nz.inputs['Scale'].default_value = s * scale
+        nz.inputs['Detail'].default_value = 2.0
+        return vadd(vec, vscale(vadd(nz.outputs['Color'], (-0.5, -0.5, -0.5)), amount))
+
+    def voronoi(vec, s, feature='F1'):
+        v = n.new('ShaderNodeTexVoronoi')
+        v.voronoi_dimensions = '2D'  # the pavement is flat: in 3D its cells' walls would blur
+        v.feature = feature
+        n.link(vec, v.inputs['Vector'])
+        v.inputs['Scale'].default_value = s * scale
+        return v
+
+    def band(dist, width, soft):
+        """1 within width (socket or number) of a line dist metres off, falling to 0 over soft."""
+        return clamp01(M('DIVIDE', sub(width, dist), soft))
+
+    # The edges, in metres from the object's sides, made ragged where they crumble.
+    gx, gy, _ = n._xyz(n.new('ShaderNodeTexCoord').outputs['Generated'])
+    dims = n.new('ShaderNodeAttribute')
+    dims.attribute_type = 'OBJECT'
+    dims.attribute_name = 'dimensions'
+    dx, dy, _ = n._xyz(dims.outputs['Vector'])
+    edge_m = M('MINIMUM', mul(M('MINIMUM', gx, sub(1.0, gx)), dx), mul(M('MINIMUM', gy, sub(1.0, gy)), dy))
+    ragged = add(edge_m, add(mul(sub(noise_at(p, 0.7, (4.1, 0.3, 0.0), 4.0, 0.6), 0.5), 2.2),
+                             mul(sub(noise_at(p, 6.0, (2.0, 7.0, 0.0), 3.0, 0.6), 0.5), 0.4)))
+    near_edge = ramp(edge_m, 4.0, 0.6)  # the outer few metres, cracked and weedy
+
+    # The strips it was laid in, along Y, each its own tone and wear; their seams, and the day's
+    # joints across each strip where the laying stopped.
+    strip_u = M('DIVIDE', add(x, 0.4), ASPHALT_LANE)
+    s_tone, s_wear, s_seed, _ = n.white(n._combine(M('FLOOR', strip_u), 0.0, 17.0))
+    seam_d = mul(sub(0.5, M('ABSOLUTE', sub(M('FRACT', strip_u), 0.5))), ASPHALT_LANE)
+    day_u = M('DIVIDE', add(y, mul(s_seed, 40.0)), 37.0)
+    day_d = mul(sub(0.5, M('ABSOLUTE', sub(M('FRACT', day_u), 0.5))), 37.0)
+
+    # Wear: where the binder has gone from the stones, in drifts at three sizes, by strip, and
+    # more along the wheel tracks.
+    wear = ramp(n.fbm(vadd(p, (8.3, 1.7, 0.0)), (0.06 * scale, 0.3 * scale, 1.4 * scale), (1.0, 0.6, 0.35)), 0.4, 0.62)
+    wear = clamp01(add(wear, mul(sub(s_wear, 0.5), 0.35)))
+    lane = None
+    if tracks:
+        off, half = tracks
+        td = M('ABSOLUTE', sub(M('ABSOLUTE', x), off))
+        lane = ramp(td, half * 1.2, half * 0.25)
+        wear = clamp01(add(wear, mul(lane, 0.45)))
+    exposure = add(0.06, mul(wear, 0.5))
+
+    # The binder: oxidised grey-brown on top, paler and dustier in drifts, darker by strip.
+    ox = ramp(n.fbm(vadd(p, (3.3, 9.1, 0.0)), (0.04 * scale, 0.22 * scale, 1.1 * scale), (1.0, 0.55, 0.3)), 0.38, 0.62)
+    lum = add(1.0, mul(ox, 1.3))
+    lum = mul(lum, add(0.88, mul(s_tone, 0.24)))
+    mottle = n.fbm(vadd(p, (5.5, 2.2, 0.0)), (0.5 * scale, 2.0 * scale, 8.0 * scale), (1.0, 0.6, 0.4))
+    lum = mul(lum, add(0.75, mul(ramp(mottle, 0.3, 0.7), 0.5)))
+    warm = tuple(c * k for c, k in zip(binder, (1.18, 1.0, 0.78)))
+    binder_col = vscale(warm, lum)
+    rough = add(0.86, mul(ox, 0.06))
+
+    # Patches, cut square and filled: in cells of two grids, a few cells each with one rectangle,
+    # its sides a little ragged (cut by hand); each fresh or old by its own number.
+    def square_patches(cw, ch, shift, density, seed):
+        u = M('DIVIDE', add(x, shift[0]), cw)
+        v = M('DIVIDE', add(y, shift[1]), ch)
+        r_w, r_h, r_c, r_pick = n.white(n._combine(M('FLOOR', u), M('FLOOR', v), seed))
+        w = add(0.3, mul(r_w, 0.55))
+        h = add(0.3, mul(r_h, 0.55))
+        cu = add(0.5, mul(sub(r_c, 0.5), sub(1.0, w)))
+        cv = add(0.5, mul(sub(M('FRACT', mul(r_c, 7.13)), 0.5), sub(1.0, h)))
+        in_u = sub(mul(w, cw * 0.5), mul(M('ABSOLUTE', sub(M('FRACT', u), cu)), cw))
+        in_v = sub(mul(h, ch * 0.5), mul(M('ABSOLUTE', sub(M('FRACT', v), cv)), ch))
+        d = add(M('MINIMUM', in_u, in_v), mul(sub(noise_at(p, 7.0, (seed, 0.0, 0.0), 4.0, 0.65), 0.5), 0.09))
+        pick = ramp(r_pick, density + 0.001, density)
+        return mul(clamp01(M('DIVIDE', d, 0.004)), pick), d, pick, M('FRACT', mul(r_pick, 13.7))
+
+    sq1, sq1_d, sq1_pick, sq1_age = square_patches(5.3, 3.7, (0.0, 0.0), 0.05, 3.0)
+    sq2, sq2_d, sq2_pick, sq2_age = square_patches(2.3, 1.7, (0.7, 1.1), 0.025, 5.0)
+    square = M('MAXIMUM', sq1, sq2)
+    sq_age = lerp(sq2, sq1_age, sq2_age)
+    fresh_sq = mul(square, ramp(sq_age, 0.55, 0.6))
+    # The cut seam round each patch, where the old and the new part.
+    seam_sq = M('MAXIMUM', mul(band(M('ABSOLUTE', sq1_d), 0.004, 0.003), sq1_pick),
+                mul(band(M('ABSOLUTE', sq2_d), 0.003, 0.003), sq2_pick))
+    # Patches poured in blobs from a bucket: tar, near black, dusted with grit in places, with a
+    # thin stained halo where it ran.
+    blob_n = M('MAXIMUM', n.noise(warp(p, 0.8, 0.6, (1.0, 2.0, 0.0)), 0.22 * scale, 3.0, 0.55),
+               sub(n.noise(warp(p, 3.0, 0.15, (5.0, 1.0, 0.0)), 1.1 * scale, 3.0, 0.55), 0.03))
+    blob = ramp(blob_n, 0.695, 0.705)
+    halo = sub(ramp(blob_n, 0.66, 0.695), blob)
+    patch = M('MAXIMUM', square, blob)
+    fresh = M('MAXIMUM', fresh_sq, blob)
+
+    # In the patches, the binder is the patch's: fresh, near black; old, a different grey.
+    old_col = vscale(binder, add(1.3, mul(sq_age, 0.8)))
+    binder_col = n.mix(mul(square, 0.9), binder_col, old_col)
+    binder_col = n.mix(fresh, binder_col, vscale(binder, add(0.5, mul(ramp(noise_at(p, 1.2, (2.0, 6.0, 0.0)), 0.3, 0.7), 0.35))))
+    binder_col = n.mix(mul(halo, 0.5), binder_col, tuple(c * 0.8 for c in binder))
+    exposure = lerp(square, exposure, add(0.15, mul(sq_age, 0.25)))
+    exposure = lerp(fresh, exposure, add(0.03, mul(ramp(noise_at(p, 2.0, (4.0, 0.0, 0.0)), 0.4, 0.7), 0.12)))
+    rough = lerp(fresh, rough, add(0.58, mul(noise_at(p, 3.0, (2.0, 2.0, 0.0)), 0.2)))
+
+    # The aggregate: stones of about 17 mm and 6 mm, each its own shade, grey and buff, where the
+    # binder is worn off them; and the sand's speckle.
+    stones = voronoi(warp(warp(p, 20.0, 0.01), 150.0, 0.006, (1.0, 0.0, 0.0)), 55.0)  # irregular, as crushed
+    st_tone, st_size, st_buff = n._xyz(stones.outputs['Color'])
+    stone = clamp01(M('DIVIDE', sub(add(0.12, mul(st_size, 0.3)), stones.outputs['Distance']), 0.1))
+    grit = voronoi(warp(p, 400.0, 0.003, (3.0, 1.0, 0.0)), 140.0)
+    _, gr_size, _ = n._xyz(grit.outputs['Color'])
+    small = clamp01(M('DIVIDE', sub(add(0.1, mul(gr_size, 0.3)), grit.outputs['Distance']), 0.12))
+    # Each stone more or less bared of its coat, by its own number and the wear.
+    bared = clamp01(mul(add(mul(exposure, 1.2), sub(st_tone, 0.8)), 1.5))
+    agg = M('MAXIMUM', mul(stone, bared), mul(small, mul(exposure, 0.9)))
+    grey = vscale(lin((0.34, 0.33, 0.31)), add(0.5, mul(st_tone, 0.7)))
+    buff = vscale(lin((0.40, 0.36, 0.30)), add(0.55, mul(st_tone, 0.5)))
+    stone_col = n.mix(ramp(st_buff, 0.65, 0.7), grey, buff)
+    if lane is not None:  # polished by the wheels: smoother and a shade paler
+        stone_col = vscale(stone_col, add(1.0, mul(lane, 0.12)))
+    # The coat left in patches on the bared stones.
+    stone_col = n.mix(mul(ramp(noise_at(p, 250.0, (2.0, 8.0, 0.0), 2.0, 0.5), 0.42, 0.62), 0.7), stone_col, binder_col)
+    colour = n.mix(agg, binder_col, stone_col)
+    tint = n.new('ShaderNodeVectorMath')  # oxidised asphalt's brown, against the sky's blue
+    tint.operation = 'MULTIPLY'
+    n.link(colour, tint.inputs[0])
+    tint.inputs[1].default_value = (1.08, 1.0, 0.88)
+    colour = tint.outputs[0]
+    sand = noise_at(p, 350.0, (0.0, 0.0, 0.0), 2.0, 0.5)
+    colour = vscale(colour, add(1.0, mul(sub(sand, 0.5), 0.5)))
+    dust = mul(fresh, ramp(noise_at(p, 40.0, (6.0, 3.0, 0.0), 3.0, 0.6), 0.6, 0.75))  # grit thrown on fresh tar
+    colour = n.mix(mul(dust, 0.7), colour, lin((0.45, 0.43, 0.40)))
+    rough = sub(rough, mul(agg, 0.04))
+
+    # Cracks. Block cracking across the whole (cells about 3 m), cracks along the strips' seams,
+    # at the day's joints and across the pavement every 9 to 14 m, all wandering, each length
+    # there or not by noise; wide here and narrow there (2 to 13 mm). Alligator cracking (cells
+    # about 22 cm) where the pavement is fatigued: the wheel tracks, drifts, the outer metres.
+    # The patches are newer than all of them, so none crosses a patch but its own seam.
+    width = add(0.002, mul(ramp(noise_at(p, 0.6, (1.0, 5.0, 0.0), 3.0, 0.6), 0.35, 0.8), 0.011))
+    block = voronoi(warp(warp(p, 0.45, 0.6, (2.0, 0.0, 0.0)), 6.0, 0.025, (0.0, 4.0, 0.0)), 0.32, 'DISTANCE_TO_EDGE')
+    block_d = add(M('DIVIDE', block.outputs['Distance'], 0.32 * scale),
+                  mul(ramp(noise_at(p, 0.45, (9.0, 2.0, 0.0)), 0.47, 0.37), 1.0))
+    seam_w = mul(sub(noise_at(p, 3.0, (7.0, 7.0, 0.0), 2.0, 0.5), 0.5), 0.05)  # the seams wander
+    seam_c = add(add(seam_d, M('ABSOLUTE', seam_w)), mul(ramp(noise_at(p, 0.3, (1.0, 8.0, 0.0)), 0.5, 0.38), 1.0))
+    day_c = add(day_d, mul(ramp(noise_at(p, 0.5, (6.0, 2.0, 0.0)), 0.45, 0.35), 1.0))
+    t_u = M('DIVIDE', add(y, mul(sub(noise_at(p, 0.12, (2.0, 2.0, 5.0)), 0.5), 6.0)), 11.5)
+    t_pick = n.white(n._combine(M('FLOOR', add(t_u, 0.5)), 3.0, 9.0))[3]
+    trans_d = mul(M('ABSOLUTE', sub(t_u, M('ROUND', t_u))), 11.5)
+    trans_c = add(trans_d, add(mul(ramp(t_pick, 0.5, 0.45), 1.0),
+                               mul(ramp(noise_at(p, 0.4, (3.0, 6.0, 0.0)), 0.42, 0.32), 1.0)))
+    edge_crack = add(M('ABSOLUTE', sub(ragged, 0.9)), mul(ramp(noise_at(p, 0.5, (5.0, 5.0, 1.0)), 0.45, 0.35), 1.0))
+    big_d = M('MINIMUM', M('MINIMUM', block_d, seam_c), M('MINIMUM', M('MINIMUM', day_c, trans_c), edge_crack))
+    allig = voronoi(warp(warp(p, 2.5, 0.08, (4.0, 4.0, 0.0)), 25.0, 0.006), 4.5, 'DISTANCE_TO_EDGE')
+    allig_d = M('DIVIDE', allig.outputs['Distance'], 4.5 * scale)
+    allig_cells = voronoi(warp(warp(p, 2.5, 0.08, (4.0, 4.0, 0.0)), 25.0, 0.006), 4.5)
+    a_tone, a_tilt, _ = n._xyz(allig_cells.outputs['Color'])
+    zone = M('MAXIMUM', ramp(noise_at(p, 0.1, (7.0, 3.0, 0.0), 3.0, 0.6), 0.54, 0.6), mul(near_edge, 0.8))
+    if lane is not None:
+        zone = M('MAXIMUM', zone, mul(lane, ramp(noise_at(p, 0.25, (1.0, 1.0, 2.0)), 0.38, 0.5)))
+    zone = mul(zone, sub(1.0, patch))
+    open_big = mul(band(big_d, width, 0.002), sub(1.0, patch))
+    open_a = mul(mul(band(allig_d, mul(width, 0.35), 0.0015), zone), ramp(noise_at(p, 5.0, (8.0, 8.0, 0.0)), 0.3, 0.42))
+
+    # Sealed with tar in many places, in ragged bands 3 to 8 cm wide that fill the crack; worn
+    # thin and grey where the wheels run.
+    seal_zone = mul(ramp(noise_at(p, 0.15, (2.0, 9.0, 0.0), 2.0, 0.5), 0.42, 0.52), sub(1.0, patch))
+    seal_w = add(0.02, mul(ramp(noise_at(p, 2.5, (8.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.75), 0.045))
+    seal = mul(band(M('MINIMUM', big_d, add(M('ABSOLUTE', sq1_d), sub(1.0, sq1_pick))), seal_w, 0.006), seal_zone)
+    seal = mul(seal, ramp(noise_at(p, 12.0, (1.0, 3.0, 0.0), 3.0, 0.6), 0.25, 0.35))  # broken where it flaked
+    seal_col = n.mix(ramp(noise_at(p, 2.0, (3.0, 3.0, 0.0)), 0.45, 0.8), tuple(c * 0.35 for c in binder),
+                     tuple(c * 0.7 for c in binder))
+    if lane is not None:
+        seal_col = n.mix(mul(lane, 0.5), seal_col, tuple(c * 1.5 for c in binder))
+    seal_c = M('MAXIMUM', mul(seam_sq, sub(1.0, seal_zone)), mul(open_big, sub(1.0, seal_zone)))
+    opened = M('MAXIMUM', seal_c, open_a)
+
+    # The alligator's cells, each a shade of its own and tilted a little.
+    colour = vscale(colour, add(1.0, mul(mul(sub(a_tone, 0.5), 0.12), zone)))
+
+    # Tyres: on the runway, rubber in streaks along the tracks, faded and broken; on the apron,
+    # arcs where aircraft turned on a wheel, and scuffs.
+    if tracks:
+        runs = n._combine(mul(x, 3.0), mul(y, 0.05), 0.0)
+        rubber = mul(lane, ramp(n.noise(runs, 3.0, 4.0, 0.6), 0.42, 0.7))
+        rubber = mul(rubber, ramp(noise_at(p, 0.03, (9.0, 9.0, 0.0), 2.0, 0.5), 0.3, 0.6))
+    else:
+        turns = voronoi(warp(p, 0.05, 6.0, (1.0, 2.0, 3.0)), 0.04)
+        dist_t = M('DIVIDE', turns.outputs['Distance'], 0.04 * scale)
+        r0 = add(6.0, mul(n._xyz(turns.outputs['Color'])[0], 6.0))
+        arc = M('MAXIMUM', band(M('ABSOLUTE', sub(dist_t, r0)), 0.09, 0.05),
+                band(M('ABSOLUTE', sub(dist_t, add(r0, 2.6))), 0.09, 0.05))
+        rubber = mul(arc, ramp(noise_at(p, 0.15, (4.0, 1.0, 0.0), 3.0, 0.6), 0.45, 0.65))
+        rubber = M('MAXIMUM', rubber, mul(ramp(n.noise(n._combine(mul(x, 0.6), mul(y, 0.6), 0.0), 4.0, 4.0, 0.6), 0.72, 0.8), 0.6))
+    colour = n.mix(mul(rubber, 0.5), colour, tuple(c * 0.35 for c in binder))
+    rough = sub(rough, mul(rubber, 0.08))
+
+    # Oil: soaked in over years, in broad patches where aircraft stood, and in drips with their
+    # halos; on the runway along the middle only, where the engine runs.
+    soak = ramp(noise_at(n.coords('Object', 0.1 * scale), 1.0, (5.1, 2.3, 0.0), 6.0, 0.65), 0.6, 0.8)
+    drops = voronoi(warp(p, 3.0, 0.4), 0.9)
+    drop_pick, drop_size, _ = n._xyz(drops.outputs['Color'])
+    reach = add(0.05, mul(drop_size, 0.25))
+    drip = mul(clamp01(M('DIVIDE', sub(reach, M('DIVIDE', drops.outputs['Distance'], 0.9 * scale)), reach)),
+               ramp(drop_pick, 0.16, 0.12))
+    drip = M('POWER', drip, 0.6)
+    if tracks:
+        drip = mul(drip, ramp(M('ABSOLUTE', x), 3.5, 1.0))
+        soak = mul(soak, ramp(M('ABSOLUTE', x), 6.0, 1.5))
+    oil = M('MAXIMUM', mul(soak, 0.45), mul(drip, 0.85))
+    colour = n.mix(oil, colour, tuple(c * 0.3 for c in binder))
+    rough = sub(rough, mul(oil, 0.35))
+
+    # Seals and open cracks over all: tar, and the cracks' dark depths, with dirt in them.
+    colour = n.mix(seal, colour, seal_col)
+    rough = lerp(seal, rough, 0.68)
+    colour = n.mix(mul(opened, 0.85), colour, tuple(c * 0.35 for c in warm))
+    rough = lerp(opened, rough, 0.95)
+
+    # Weeds and grass in the wide open cracks, most in the outer metres, in tufts.
+    weedy = mul(mul(band(big_d, mul(width, 3.0), 0.01), ramp(width, 0.006, 0.011)), sub(1.0, seal_zone))
+    weedy = mul(weedy, add(0.15, near_edge))
+    tuft = ramp(noise_at(p, 7.0, (2.0, 4.0, 0.0), 4.0, 0.65), 0.45, 0.58)
+    weed = clamp01(mul(weedy, mul(tuft, 1.5)))
+    weed_col = n.mix(ramp(noise_at(p, 25.0, (1.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.75), lin((0.20, 0.28, 0.09)),
+                     lin((0.43, 0.42, 0.20)))
+    colour = n.mix(weed, colour, weed_col)
+    rough = lerp(weed, rough, 0.8)
+
+    # The edges crumbled away into the grass: broken asphalt, the stony base under it, and the
+    # grass growing in over it at the very edge.
+    broken = ramp(ragged, 0.32, 0.22)
+    base_col = vscale(lin((0.33, 0.29, 0.23)), add(0.6, mul(add(stone, small), 0.5)))
+    colour = n.mix(broken, colour, base_col)
+    grass_in = mul(ramp(ragged, 0.12, 0.0), ramp(noise_at(p, 9.0, (6.0, 6.0, 0.0), 4.0, 0.6), 0.35, 0.45))
+    colour = n.mix(grass_in, colour, n.mix(ramp(noise_at(p, 3.0, (4.0, 4.0, 0.0)), 0.3, 0.7),
+                                           lin((0.24, 0.32, 0.13)), lin((0.42, 0.44, 0.20))))
+    rough = lerp(M('MAXIMUM', broken, grass_in), rough, 0.92)
+    chip = mul(n.edges(0.02), ramp(noise_at(p, 9.0, (0.0, 3.0, 0.0), 3.0, 0.6), 0.4, 0.6))  # the slab's own arris
+    colour = n.mix(mul(chip, 0.6), colour, base_col)
+
+    # Ruts in the wheel tracks, deepest at their middles and varying along them.
+    rut = 0.0
+    if lane is not None:
+        along = add(0.4, mul(ramp(n.noise(n._combine(mul(x, 0.3), mul(y, 0.04), 0.0), 2.0, 3.0, 0.55), 0.3, 0.7), 0.6))
+        rut = mul(M('POWER', ramp(td, half * 1.3, 0.0), 1.6), along)
+
+    # Water, standing in the low spots and the deepest ruts, with damp round it.
+    level = 0.64
+    low = n.noise(pw, 0.08 / scale, 3.0, 0.5)
+    damp = mul(ramp(low, level - 0.08, level), n.facing_up())
+    wet = n.pools(pw, 0.08 / scale, level)
+    if lane is not None:
+        rut_wet = mul(ramp(rut, 0.78, 0.86), ramp(noise_at(p, 0.12, (3.0, 7.0, 0.0), 2.0, 0.5), 0.56, 0.6))
+        wet = M('MAXIMUM', wet, rut_wet)
+        damp = M('MAXIMUM', damp, ramp(rut, 0.55, 0.7))
+    wet = mul(wet, sub(1.0, broken))
+    colour = vscale(colour, sub(1.0, mul(damp, 0.3)))
+    rough = sub(rough, mul(damp, 0.25))
+    colour = vscale(colour, sub(1.0, mul(wet, 0.3)))
+
+    # The height: at most 1 (the top) and lower from there, in units of ASPHALT_DEPTH metres.
+    h = add(0.82, add(mul(stone, mul(sub(1.0, fresh), 0.1)), mul(small, 0.05)))  # stones stand proud, coated or not
+    h = add(h, mul(sub(sand, 0.5), 0.02))
+    h = add(h, mul(mul(sub(a_tilt, 0.5), 0.08), zone))
+    h = add(h, mul(sub(low, 0.5), 0.6))  # the settlement that holds the water
+    h = add(h, mul(square, sub(mul(sq_age, 0.12), 0.04)))  # fresh patches proud, old ones sunk
+    h = add(h, mul(blob, 0.08))
+    h = sub(h, mul(rut, 0.6))
+    h = lerp(seal, h, add(h, 0.03))
+    h = sub(h, mul(opened, 0.35))
+    h = sub(h, mul(broken, 0.5))
+    h = sub(h, mul(chip, 0.4))
+    h = lerp(mul(weed, 0.8), h, add(h, 0.25))
+    # Standing water is flat: the settlement and the ruts without their texture, filled to level.
+    still = add(0.84, mul(sub(0.5, M('MAXIMUM', low, level)), 0.6))
+    if lane is not None:
+        still = sub(still, mul(M('MINIMUM', rut, 0.7), 0.6))
+    h = lerp(wet, h, still)
+    n.displace(clamp01(h), ASPHALT_DEPTH, midlevel=1.0)
+
+    bsdf = n.principled(colour, clamp01(rough))
+    n.link(wet, bsdf.inputs['Coat Weight'])
+    bsdf.inputs['Coat Roughness'].default_value = 0.03
+    bsdf.inputs['Coat IOR'].default_value = 1.33
+    return n.finish(bsdf)
 
 
 # Where the brick stains, from the workshop's walls (workshop.py; the tests check they agree): water
