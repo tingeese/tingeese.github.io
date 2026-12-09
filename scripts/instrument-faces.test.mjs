@@ -1,6 +1,6 @@
 // Checks the instrument faces script (scripts/instrument-faces.mjs): every instrument and placard in
 // blender/flight_deck/instruments.json has a drawing, a face renders at full size with alpha, the
-// plate and the registration read NC2021 and no drawing carries a maker's name. Run with `npm run check:faces`
+// plate and the registration read NC2021, the runway's address is whole, and no drawing carries a maker's name. Run with `npm run check:faces`
 // (`node --test "scripts/*.test.mjs"`).
 
 import { test } from 'node:test';
@@ -97,6 +97,31 @@ test('the registration reads NC2021 in Barlow on a clear ground', async () => {
     // Somewhere along the middle line there is paint: a letter's stroke.
     const line = await row(join(out, entry.paint), Math.round(entry.maskHeight / 2));
     assert.ok(line.some((v) => v > 200), 'the letters are in the mask');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+// The address painted on the runway (#33): set in Barlow Condensed (Robert, 2026-12-09), white on a
+// clear ground, whole inside its image, so none of it is cut off at the ends.
+test('the runway address reads HELLO@TINGEESE.DEV in Barlow Condensed, whole', async () => {
+  const svg = drawings.address();
+  assert.match(svg, />HELLO@TINGEESE\.DEV</);
+  assert.match(svg, /font-family="Barlow Condensed"/);
+  assert.doesNotMatch(svg, /<rect/, 'no ground');
+  const out = mkdtempSync(join(tmpdir(), 'faces-'));
+  try {
+    const manifest = await render(['address'], out);
+    const entry = manifest.placards.address;
+    assert.deepEqual(ihdr(join(out, entry.file)), { width: 4096, height: 378, colourType: 6 });
+    // Along the letters' middle, the paint starts and ends inside the image, with a margin at each
+    // end, and spans most of it.
+    const alpha = await decode(join(out, entry.file),
+      `const d = g.getImageData(0, Math.round(c.height / 2), c.width, 1).data; return [...d].filter((_, i) => i % 4 === 3);`);
+    const first = alpha.findIndex((v) => v > 128);
+    const last = alpha.findLastIndex((v) => v > 128);
+    assert.ok(first > 40 && last < alpha.length - 40, `the address is whole (paint from ${first} to ${last})`);
+    assert.ok(last - first > 0.7 * alpha.length, 'the address fills most of its width');
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

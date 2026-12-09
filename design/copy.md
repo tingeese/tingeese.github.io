@@ -288,10 +288,13 @@ the camera at every stop.
 **Brief:** contact. The camera comes to rest on the address painted on the runway. The address is
 also an HTML link.
 
+**Decided** (Robert, 2026-12-09):
+
+- The runway paints the address alone, HELLO@TINGEESE.DEV, in Barlow Condensed (#33). It is
+  rendered into the takeoff frames, so a change to it means rendering them again.
+
 **To confirm:**
 
-- The address. It is rendered into the takeoff frames, so it should be settled before #33 and
-  #35 render them.
 - What the visitor is asked to send.
 
 **Placeholder:**

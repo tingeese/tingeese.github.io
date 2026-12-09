@@ -1,8 +1,8 @@
 // Draws the flight deck's printed artwork (#30): the instrument faces, their needles, the attitude
 // indicator's ball, the placards and the registration plate; and the registration painted on the
-// skin (#31). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
+// skin (#31), and the address painted on the runway (#33). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
 // by Playwright's Chromium into the git-ignored renders/faces/, with masks for the Blender materials
-// and faces.json, which lists every file. The registration has a colour image and a paint mask only.
+// and faces.json, which lists every file. The registration and the address have a colour image and a paint mask only.
 //
 // Usage: npm run faces                      renders everything into renders/faces/
 //        npm run faces -- --sheet FILE      also writes a contact sheet of the faces at rest
@@ -627,9 +627,15 @@ const PLACARD_STYLE = {
   // shows round the letters; black paint, in Barlow SemiBold (not the condensed face), its capitals
   // the full height less 8%, a little spaced.
   registration: { ground: null, ink: '#111', capHeight: 0.92, weight: 600, spacing: 0.06, family: 'Barlow' },
+  // The address painted on the runway (#33): white runway paint in Barlow Condensed SemiBold, the
+  // frame lettering's face (Robert, 2026-12-09). blender/surroundings/runway.py stretches it along
+  // the runway; here it is drawn in its own proportions, its capitals 72% of the height so the @'s
+  // tail clears the foot.
+  address: { ground: null, ink: '#f1f0ea', capHeight: 0.72, weight: 600, spacing: 0.05, family: 'Barlow Condensed' },
 };
 
-// Barlow's capitals, as a share of the font size (its capHeight, 700 of 1000 units).
+// Barlow's capitals, as a share of the font size (its capHeight, 700 of 1000 units); Barlow
+// Condensed's are the same.
 const BARLOW_CAPS = 0.7;
 
 // Paint on the skin (the registration): the letters alone on a clear ground, in the colour; white on

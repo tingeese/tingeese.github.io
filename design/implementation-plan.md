@@ -1061,6 +1061,62 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     outside it, and the known 1 mm; the skin and its rivets inside the stand-ins),
     `--check-split`, `npm run check`, and the safe-box report, inside at every stop.
 
+## The surroundings (#33)
+
+Written by Claude for issue #33 (2026-12-09); the choices are Robert's where marked and Claude's
+calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The code is in
+`blender/surroundings/`, which `aircraft.py` imports.
+
+- **The aim.** The blockout's placeholder boxes become the places the aircraft is built and flown
+  from: the workshop at C and D, the hangar at E, the runway at F and the takeoff, with the
+  address painted on the runway (brief, How the scene changes). Realism at the cameras comes
+  first, as for the aircraft. They are script-built models of real kinds of buildings and
+  materials, within the rule on AI art.
+- **Decided** (Robert, 2026-12-09):
+  - **The era: the late 1920s.** A brick workshop with a sawtooth roof, steel-sash windows,
+    benches and tools; a steel-arched hangar with sliding doors; a concrete runway with expansion
+    joints, as Ford Airport in Dearborn had from 1928.
+  - **The painted address is the address alone,** HELLO@TINGEESE.DEV, as the safe box's row for the
+    takeoff assumes. "Get in touch" is in the page's HTML beside it.
+  - **Its type is Barlow Condensed,** the frame lettering's face, from `site/fonts/`, in white
+    runway paint.
+- **What each camera sees, which sets the detail** (Claude, from the cameras):
+  - C, through the windscreen and the roof's glazing: the workshop's forward wall (its closed
+    timber doors and windows) and the sawtooth roof's trusses and north lights.
+  - D, looking to starboard past the forward fuselage: the starboard wall (brick, steel-sash
+    windows), the benches, racks and tools along it, the floor, and the trusses overhead.
+  - E, from in front looking aft: the hangar's end wall, its arched roof and floor, and what
+    stands against the wall.
+  - F and the takeoff look down at about 54°: the runway, the grass either side, and the address.
+    No horizon is in view at rest; it is seen only on the move from E to F, so the distance is a
+    low tree line and no more.
+- **One sun for every place** (Claude's call), from the south-west at 38°, so the aircraft's
+  shadow falls ahead and to the right of it on the runway and separates from it at the lift-off.
+  The workshop's north lights face away from it, as a sawtooth roof's do; the sun comes in
+  through the port wall's windows at D. The hangar's open doors are at its north end, behind
+  camera E, so the engines are lit by the open sky. A and B keep their grey world and the
+  blockout's sun unchanged: the sun moves and the world becomes the sky (Blender's Nishita sky)
+  only as the workshop fades in.
+- **The fades** (Claude's call): each place's materials get a value node `shown`, 0 clear and 1 as
+  it is, as the build groups' `built`; its lamps fade with it. The blueprint blue fades to the
+  workshop over 8 frames centred where the blockout cut; the workshop to the hangar and the
+  hangar to the runway each over 12 frames, centred halfway through their moves, unless the
+  camera would leave the place going before the fade ends: then the fade moves earlier until it
+  ends inside (`check.fit_windows()`). The move from E to F climbs out through the hangar's roof
+  before its halfway, so the hangar gives way to the runway 11 frames earlier, about a fifth of
+  the way through the move. A place is rendered only while it is shown. The film's exposure follows the places, since the inside of a
+  building is darker than the open runway; it stays at 0 at A and B.
+- **The camera stays inside a place while it is shown.** `surroundings.check` reads the baked
+  camera path and fails the build if the camera is outside the inside of any place shown at that
+  frame, so no move passes through a wall or a roof as it fades.
+- **The address** is drawn by `scripts/instrument-faces.mjs` with the registration, as paint on a
+  clear ground with a mask (its entry `address` in `instruments.json`), and laid on the runway as a
+  decal 150 m down it (MESSAGE_Y). It is stretched along the runway by 1/sin of the resting
+  camera's angle down onto it, so the letters read in their own proportions from there, as real
+  runway markings are stretched for the pilot's eye. The paint is worn along the wheel tracks.
+  The object keeps the name `message`, which the safe-box report frames.
+- **The lines.** The surroundings are in no drawing and are left out of the lines layer.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's

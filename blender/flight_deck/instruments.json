@@ -37,6 +37,7 @@
     {"id": "throttles", "w": 0.06, "h": 0.03, "text": "OPEN|CLOSED", "where": "pedestal"},
     {"id": "hatch_left", "w": 0.25, "h": 0.025, "text": "EMERGENCY HATCH", "where": "aircraft"},
     {"id": "hatch_right", "w": 0.25, "h": 0.025, "text": "PULL RING TO OPEN HATCH", "where": "aircraft"},
-    {"id": "registration", "w": 2.4, "h": 0.4, "text": "NC2021", "where": "skin"}
+    {"id": "registration", "w": 2.4, "h": 0.4, "text": "NC2021", "where": "skin"},
+    {"id": "address", "w": 26.0, "h": 2.4, "text": "HELLO@TINGEESE.DEV", "where": "runway"}
   ]
 }
