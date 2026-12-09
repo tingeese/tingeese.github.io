@@ -134,6 +134,12 @@ def sash(name, x0, z0, w, h, cols, rows, plane, at, coll, frame_mat, glass_mat, 
                         frame_mat))
     bars = join(f'{name} frame', out)
     glass = quad(f'{name} glass', [p(x0, z0), p(x0 + w, z0), p(x0 + w, z0 + h), p(x0, z0 + h)], coll, glass_mat)
+    # A second UV map counting the panes, 0..cols across and 0..rows up, for glass() to tell one
+    # pane from the next and where in its pane a point is.
+    panes = glass.data.uv_layers.new(name='panes')
+    for d, t in zip(panes.data, ((0, 0), (cols, 0), (cols, rows), (0, rows))):
+        d.uv = t
+    glass.data.uv_layers.active = glass.data.uv_layers['UVMap']
     return [bars, glass]
 
 
@@ -1846,27 +1852,164 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
     return n.finish(b)
 
 
+GLASS_DUST = (0.55, 0.52, 0.46)  # sRGB: the dust that settles on the glass
+GLASS_GRIME = (0.30, 0.27, 0.23)  # sRGB: the grime that collects in a pane's corners and along its foot
+GLASS_LIMEWASH = (0.86, 0.86, 0.83)  # sRGB: the wash brushed on a pane to keep the sun off a bench
+
+
 def glass(name, dirt=0.25, tint=(0.88, 0.92, 0.90)):
-    """Thin window glass, as one sheet: it lets the light through, sun and shadow included, with
-    the reflection a pane gives at a grazing angle, and dust and grime by the edges."""
+    """Thin window glass of the 1920s, years in a sash (#81). One sheet per window: it lets the
+    light through, sun and shadow included, as a Transparent BSDF mixed with a Glossy one by
+    Fresnel (the plan, Glass keeps its transparent and glossy mix), and the dirt is a Diffuse and
+    Translucent mix over that, so it stays thin enough for the sun to come through.
+
+    The panes are told apart by the 'panes' UV map sash() gives the glass (0..cols, 0..rows) and
+    the window by its object's random number. Each pane is its own sheet of drawn glass: its own
+    faint green, and its own waviness, a gentle ripple along the draw that wobbles its reflections.
+    A few were replaced since, clearer, flatter and cleaner; a few are cracked from a point, their
+    shards each tilted a little so the reflection breaks at the cracks, and the cracks dark with
+    dirt; one in a great many is limewashed. On every pane: a film of dust, thicker in drifts;
+    grime collected along its foot and in its corners against the bars, with a tide line where
+    the rain stands; runs of dried rain down from the bar above; and the spots of dried drops. The
+    higher dirt, the dirtier. Glass with no 'panes' map (the hangar's skylights) is one pane,
+    with the dust, the runs and the spots but no corners."""
     n = Nodes(name)
+    M, ramp, clamp01, vadd, vscale = n.math, n.ramp, n.clamp01, n.vadd, n.vscale
+    D = dirt / 0.3  # the workshop's glass is the measure
+
+    def add(a, b):
+        return M('ADD', a, b)
+
+    def sub(a, b):
+        return M('SUBTRACT', a, b)
+
+    def mul(a, b):
+        return M('MULTIPLY', a, b)
+
+    def voronoi(vec, scale, feature='F1'):
+        v = n.new('ShaderNodeTexVoronoi')
+        v.feature = feature
+        n.link(vec, v.inputs['Vector'])
+        v.inputs['Scale'].default_value = scale
+        return v
+
+    p = n.coords('Object')  # world metres: the places' objects are unrotated
+    x, y, z = n._xyz(p)
+    uvp = n.new('ShaderNodeUVMap')
+    uvp.uv_map = 'panes'
+    pu, pv, _ = n._xyz(uvp.outputs['UV'])
+    has = ramp(add(pu, pv), 0.0, 0.01)  # 0 where there is no 'panes' map
+    i, j = M('FLOOR', pu), M('FLOOR', pv)
+    a, b = sub(pu, i), sub(pv, j)  # across and up the pane, 0..1
+    win = mul(n.new('ShaderNodeObjectInfo').outputs['Random'], 977.0)
+    r_tone, r_green, r_wave, r_new = n.white(n._combine(i, j, win))
+    r_crack, r_cx, r_cy, r_wash = n.white(n._combine(i, j, add(win, 17.3)))
+    r_dirt, r_runs, _, _ = n.white(n._combine(i, j, add(win, 41.9)))
+    replaced = ramp(r_new, 0.92, 0.921)
+    kept = sub(1.0, replaced)
+    cracked = mul(mul(ramp(r_crack, 0.95, 0.951), kept), has)
+    washed = mul(mul(ramp(r_wash, 0.988, 0.989), kept), has)
+    pane = n._combine(mul(r_tone, 31.0), mul(r_green, 17.0), mul(r_wave, 23.0))  # an offset of its own
+    pp = vadd(p, pane)
+
+    # Waviness: drawn glass ripples along the draw (across the pane), each pane its own, and a
+    # replaced pane flatter. The ripple is a height in metres for the Bump node.
+    h = n._combine(mul(x, 0.22), mul(y, 0.22), z)
+    wave = n.noise(vadd(h, pane), 5.0, 3.0, 0.45)
+    wave = mul(sub(wave, 0.5), add(0.35, mul(r_wave, 0.65)))
+    wave = mul(wave, sub(1.0, mul(replaced, 0.75)))
+    # Cracks: from a point in the pane, a few cracks radiating to its edges with a few across, in
+    # polar coordinates about the point (cells long along the radius), each shard tilted a little.
+    hx, hy = add(0.2, mul(r_cx, 0.6)), add(0.2, mul(r_cy, 0.6))
+    dx, dy = sub(a, hx), sub(b, hy)
+    r = M('MAXIMUM', M('SQRT', add(mul(dx, dx), mul(dy, dy))), 0.03)
+    polar = n._combine(mul(M('ARCTAN2', dy, dx), 0.3), mul(r, 0.6), mul(r_cx, 40.0))
+    warp = vadd(polar, vscale(n._combine(sub(n.noise(polar, 4.0, 2.0, 0.5), 0.5),
+                                         sub(n.noise(vadd(polar, (5.2, 1.3, 0.0)), 4.0, 2.0, 0.5), 0.5), 0.0),
+                              0.12))
+    shards = voronoi(warp, 3.5)
+    lines = mul(voronoi(warp, 3.5, 'DISTANCE_TO_EDGE').outputs['Distance'], M('DIVIDE', r, 0.3))  # in the pane
+    reach = ramp(r, 1.0, 0.25)
+    crack = mul(mul(ramp(lines, 0.005, 0.0012), reach), cracked)
+    # Each shard a plane of its own slope, through its middle, fading to none at its cracks.
+    sx, sy, _ = n._xyz(shards.outputs['Color'])
+    ox, oy, _ = n._xyz(n.vadd(n._combine(a, b, 0.0), vscale(n._combine(hx, hy, 0.0), -1.0)))
+    tilt = add(mul(sub(sx, 0.5), ox), mul(sub(sy, 0.5), oy))
+    tilt = mul(mul(tilt, ramp(lines, 0.001, 0.006)), mul(reach, cracked))
+    height = add(mul(wave, 0.0006), mul(tilt, 0.006))
+    bump = n.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = 1.0
+    bump.inputs['Distance'].default_value = 1.0
+    n.link(height, bump.inputs['Height'])
+    normal = bump.outputs['Normal']
+
+    # The dirt, as factors of the Diffuse mix (0 clean, 1 opaque).
+    dust = ramp(n.fbm(pp, (0.7, 2.6, 11.0), (1.0, 0.6, 0.35)), 0.36, 0.64)
+    fine = n.noise(pp, 60.0, 2.0, 0.6)
+    wob = mul(sub(n.noise(pp, 4.0, 3.0, 0.55), 0.5), 0.22)  # the grime's edge, wandering
+    foot = M('POWER', ramp(add(b, wob), 0.3, 0.0), 1.6)
+    tide = mul(ramp(M('ABSOLUTE', sub(add(b, mul(wob, 0.4)), 0.07)), 0.03, 0.008),
+               ramp(n.noise(pp, 9.0, 3.0, 0.5), 0.42, 0.6))
+    ea = M('MINIMUM', a, sub(1.0, a))
+    eb = M('MINIMUM', b, sub(1.0, b))
+    corner = mul(ramp(add(ea, mul(wob, 0.3)), 0.22, 0.0), ramp(add(eb, mul(wob, 0.3)), 0.22, 0.0))
+    corner = M('POWER', corner, 0.7)
+    corner = mul(corner, add(1.0, mul(ramp(b, 0.5, 0.0), 0.6)))  # the lower corners the worse
+    rim = ramp(M('MINIMUM', ea, eb), 0.03, 0.0)  # against the bars and the putty
+    grime = mul(clamp01(add(add(mul(foot, 0.75), mul(corner, 1.1)), add(mul(rim, 0.4), mul(tide, 0.35)))), has)
+    # Rain runs down from the bar above, each its own length, dried to a pale mineral trace.
+    stretched = n._combine(x, y, mul(z, 0.05))
+    runs = ramp(n.noise(vadd(stretched, pane), 40.0, 3.0, 0.5), 0.52, 0.72)
+    runs = mul(runs, ramp(n.noise(n._combine(mul(x, 3.0), mul(y, 3.0), mul(r_runs, 9.0)), 2.0, 2.0, 0.5),
+                          0.48, 0.62))
+    reach_down = add(0.25, mul(n.noise(n._combine(mul(x, 9.0), mul(y, 9.0), mul(r_tone, 7.0)), 1.0, 2.0, 0.5), 1.1))
+    fall = sub(1.0, b)  # how far down from the pane's top
+    runs = mul(runs, ramp(sub(fall, reach_down), 0.0, -0.25))
+    spots = voronoi(pp, 140.0)
+    spots = mul(ramp(spots.outputs['Distance'], 0.32, 0.12), ramp(n.noise(pp, 3.0, 2.0, 0.5), 0.45, 0.65))
+    film = add(add(mul(dust, 0.16), mul(fine, 0.08)), add(mul(runs, 0.22), mul(spots, 0.14)))
+    fac = mul(add(film, mul(grime, 0.55)), mul(D, sub(1.0, mul(replaced, 0.7))))
+    fac = mul(fac, add(0.6, mul(r_dirt, 0.8)))  # some panes cleaned more lately than others
+    fac = M('MINIMUM', fac, 0.72)  # dirt, never so thick the sun is lost
+    fac = M('MAXIMUM', fac, mul(crack, 0.85))
+    wash = mul(washed, add(0.62, mul(ramp(n.noise(n._combine(x, y, mul(z, 0.3)), 18.0, 3.0, 0.6), 0.3, 0.7), 0.25)))
+    fac = M('MAXIMUM', fac, wash)
+
+    colour = n.mix(clamp01(mul(grime, 1.4)), lin(GLASS_DUST), lin(GLASS_GRIME))
+    colour = n.mix(crack, colour, lin((0.12, 0.11, 0.10)))
+    colour = n.mix(ramp(wash, 0.3, 0.6), colour, lin(GLASS_LIMEWASH))
+    colour = vscale(colour, add(0.9, mul(dust, 0.2)))
+
+    # The glass: each pane's own faint green, a replaced pane clearer.
+    t = lin(tint)
+    green = n.mix(r_green, t, (t[0] * 0.95, t[1] * 1.0, t[2] * 0.96))
+    green = vscale(green, sub(1.0, mul(r_tone, 0.05)))
+    clearer = n.mix(replaced, green, tuple(0.5 * c + 0.5 * 0.96 for c in t))
     lw = n.new('ShaderNodeLayerWeight')
     lw.inputs['Blend'].default_value = 0.12
+    n.link(normal, lw.inputs['Normal'])
     clear = n.new('ShaderNodeBsdfTransparent')
-    clear.inputs['Color'].default_value = (*lin(tint), 1)
+    n.link(clearer, clear.inputs['Color'])
     gloss = n.new('ShaderNodeBsdfGlossy')
-    gloss.inputs['Roughness'].default_value = 0.04
+    n._val(gloss.inputs['Roughness'], add(0.03, mul(clamp01(mul(fac, 1.5)), 0.12)))
+    n.link(normal, gloss.inputs['Normal'])
     mix = n.new('ShaderNodeMixShader')
     n.link(lw.outputs['Fresnel'], mix.inputs['Fac'])
     n.link(clear.outputs[0], mix.inputs[1])
     n.link(gloss.outputs[0], mix.inputs[2])
-    grime = n.ramp(n.noise(n.coords('UV', 1.0), 3.0, 6, 0.6), 0.5, 0.9)
-    dust = n.new('ShaderNodeBsdfDiffuse')
-    dust.inputs['Color'].default_value = (*lin((0.55, 0.52, 0.46)), 1)
+    # The dirt: lit from the side it is seen from, and glowing a little with the light behind it.
+    diffuse = n.new('ShaderNodeBsdfDiffuse')
+    n.link(colour, diffuse.inputs['Color'])
+    translucent = n.new('ShaderNodeBsdfTranslucent')
+    n.link(colour, translucent.inputs['Color'])
+    film_bsdf = n.new('ShaderNodeMixShader')
+    film_bsdf.inputs['Fac'].default_value = 0.4
+    n.link(diffuse.outputs[0], film_bsdf.inputs[1])
+    n.link(translucent.outputs[0], film_bsdf.inputs[2])
     dirty = n.new('ShaderNodeMixShader')
-    n.link(n.math('MULTIPLY', grime, dirt), dirty.inputs['Fac'])
+    n.link(fac, dirty.inputs['Fac'])
     n.link(mix.outputs[0], dirty.inputs[1])
-    n.link(dust.outputs[0], dirty.inputs[2])
+    n.link(film_bsdf.outputs[0], dirty.inputs[2])
     return n.finish(dirty)
 
 

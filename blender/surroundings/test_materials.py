@@ -260,6 +260,47 @@ def test_corrugation_is_displaced():
         assert 0.012 <= disp.inputs['Scale'].default_value <= 0.025, m.name
 
 
+def _glass_calls():
+    return [
+        common.glass('workshop glass', dirt=0.3),  # workshop.materials()
+        common.glass('hangar glass', dirt=0.35),  # hangar.materials()
+    ]
+
+
+def test_glass_builds_as_called():
+    for m in _glass_calls():
+        assert isinstance(m, bpy.types.Material), m
+        assert m.node_tree.nodes['Material Output'].inputs['Surface'].is_linked, m.name
+
+
+def test_glass_stays_transparent_and_glossy():
+    """Glass keeps its transparent and glossy mix (the plan, Glass): a Transparent BSDF lets the sun
+    through without shadow caustics, and no Principled BSDF transmits."""
+    for m in _glass_calls():
+        nodes = m.node_tree.nodes
+        assert any(nd.type == 'BSDF_TRANSPARENT' for nd in nodes), f'{m.name}: no Transparent BSDF'
+        assert any(nd.type == 'BSDF_GLOSSY' for nd in nodes), f'{m.name}: no Glossy BSDF'
+        for nd in nodes:
+            if nd.type == 'BSDF_PRINCIPLED':
+                t = nd.inputs['Transmission Weight']
+                assert t.is_linked is False and t.default_value == 0.0, f'{m.name}: a Principled BSDF transmits'
+
+
+def test_sash_glass_knows_its_panes():
+    """sash() gives its glass a 'panes' UV map counting the panes (0..cols, 0..rows), which the
+    glass reads to vary pane by pane; the window's own UVs stay 0..1."""
+    coll = bpy.data.collections.new('test sash')
+    bpy.context.scene.collection.children.link(coll)
+    _, pane = common.sash('test window', 0.0, 1.0, 2.8, 3.0, 4, 6, 'x', 0.0, coll, None, None)
+    uvs = pane.data.uv_layers
+    assert 'panes' in uvs and 'UVMap' in uvs, list(uvs.keys())
+    assert {tuple(round(c, 6) for c in d.uv) for d in uvs['UVMap'].data} == {(0, 0), (1, 0), (1, 1), (0, 1)}
+    assert {tuple(round(c, 6) for c in d.uv) for d in uvs['panes'].data} == {(0, 0), (4, 0), (4, 6), (0, 6)}
+    for m in _glass_calls():
+        maps = [nd.uv_map for nd in m.node_tree.nodes if nd.type == 'UVMAP']
+        assert 'panes' in maps, f'{m.name}: does not read the panes'
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'asphalt', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -281,4 +322,5 @@ if __name__ == '__main__':
          test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_timber_builds_as_called,
          test_painted_timber_wears_at_its_edges, test_paint_builds_as_called, test_steel_builds_as_called,
          test_worn_paint_finds_edges_and_crevices, test_corrugated_builds_as_called, test_corrugation_is_displaced,
+         test_glass_builds_as_called, test_glass_stays_transparent_and_glossy, test_sash_glass_knows_its_panes,
          test_every_material_has_a_swatch])
