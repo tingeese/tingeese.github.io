@@ -242,6 +242,33 @@ class Nodes:
             self._val(comb.inputs[name], v)
         return comb.outputs[0]
 
+    def vadd(self, a, b):
+        """The sum of two vectors (sockets or tuples)."""
+        vm = self.new('ShaderNodeVectorMath')
+        vm.operation = 'ADD'
+        self._val(vm.inputs[0], a)
+        self._val(vm.inputs[1], b)
+        return vm.outputs[0]
+
+    def vscale(self, v, k):
+        """A vector (socket or tuple) times k (socket or number)."""
+        vm = self.new('ShaderNodeVectorMath')
+        vm.operation = 'SCALE'
+        self._val(vm.inputs[0], v)
+        self._val(vm.inputs['Scale'], k)
+        return vm.outputs[0]
+
+    def clamp01(self, v):
+        return self.ramp(v, 0.0, 1.0)
+
+    def white(self, vec):
+        """Three random numbers in 0..1, the same for every point that gives the same vec (such as a
+        cell's index), as the X, Y and Z sockets of White Noise's colour, and its value."""
+        w = self.new('ShaderNodeTexWhiteNoise')
+        w.noise_dimensions = '3D'
+        self.link(vec, w.inputs['Vector'])
+        return (*self._xyz(w.outputs['Color']), w.outputs['Value'])
+
     def fbm(self, vec, scales, weights):
         """Noise summed at several scales, each by its weight, divided by the weights' total, so
         the result stays in 0..1."""
@@ -364,22 +391,7 @@ def concrete(name, rgb=(0.62, 0.61, 0.58), scale=1.0, stains=0.35, joints=None, 
     outside = bool(tracks) or bool(joints and joints[0] >= 7.0)
     up = n.facing_up()
 
-    def vadd(a, b):
-        vm = n.new('ShaderNodeVectorMath')
-        vm.operation = 'ADD'
-        n._val(vm.inputs[0], a)
-        n._val(vm.inputs[1], b)
-        return vm.outputs[0]
-
-    def vscale(v, k):
-        vm = n.new('ShaderNodeVectorMath')
-        vm.operation = 'SCALE'
-        n._val(vm.inputs[0], v)
-        n._val(vm.inputs['Scale'], k)
-        return vm.outputs[0]
-
-    def clamp01(v):
-        return n.ramp(v, 0.0, 1.0)
+    vadd, vscale, clamp01 = n.vadd, n.vscale, n.clamp01
 
     # Per slab (per object without joints): three random numbers, for tone, hue and a seed that
     # moves every texture, so each slab's pattern is its own and breaks at the joints, as poured.
@@ -591,29 +603,197 @@ def concrete(name, rgb=(0.62, 0.61, 0.58), scale=1.0, stains=0.35, joints=None, 
 DISPLACE = 0.004  # concrete's relief, metres per unit of its height
 
 
+# Where the brick stains, from the workshop's walls (workshop.py; the tests check they agree): water
+# runs down from the windows' sills, centred every bay along the wall (BRICK_WINDOW, a window's
+# centre along the wall's own axis, for each swizzle), and from the valley gutters at the eaves.
+BRICK_SILL = 1.1
+BRICK_TOP = 6.0
+BRICK_BAY = 4.4
+BRICK_WINDOW = {'yz': 1.8, 'xz': 0.0}
+BRICK = (0.225, 0.075)  # the brick's module, along and up: 215 × 65 mm and a 10 mm joint
+MORTAR_DEPTH = 0.006  # metres from the brick's face to the mortar's: the Displacement node's Scale
+
+
 def brick(name, swizzle, rgb=(0.50, 0.24, 0.17)):
-    """Common brick in stretcher bond, 215 × 65 mm with 10 mm of lime mortar, each brick its own
-    tone; swizzle names the wall's plane ('xz' or 'yz', Nodes.coords())."""
+    """Common brick of the 1920s in stretcher bond, 215 × 65 mm with 10 mm of lime mortar, inside a
+    working shop (#81), built up in layers. The bond is computed, not the Brick Texture node's, so
+    each brick has its index: from it, its own tone, hue, size and a fire-flash across it, and a few
+    over-burnt (clinker, dark and glossier) and a few with their faces spalled; within the brick a
+    mottle, sand and dark iron specks. Its arrises are rounded and here and there chipped, as are
+    the wall's own (the window reveals, through edges()). The courses are laid by hand, a little
+    off true. The mortar is recessed MORTAR_DEPTH, sandy, and weathered: eroded deeper and darker in
+    the lowest courses. Over it all: soot and grime darkening upward, water stains running down
+    from the windows' sills and from the eaves (streaks()), efflorescence low on the wall, and
+    damp and dirt at its foot. Relief is one height (1 the brick's face, 0 the mortar's), pushed in
+    MORTAR_DEPTH metres, displaced and bumped (displace()).
+
+    swizzle names the wall's plane ('xz' or 'yz', Nodes.coords()). The bricks run along the wall's
+    axis plus its depth, so on the reveals, which face along the wall, they run across them."""
     n = Nodes(name)
-    p = n.coords('Object', 1.0, swizzle)
-    b = n.new('ShaderNodeTexBrick')
-    n.link(p, b.inputs['Vector'])
-    b.offset, b.squash = 0.5, 1.0
-    b.inputs['Scale'].default_value = 1.0
-    b.inputs['Brick Width'].default_value = 0.225
-    b.inputs['Row Height'].default_value = 0.075
-    b.inputs['Mortar Size'].default_value = 0.010
-    b.inputs['Mortar Smooth'].default_value = 0.3
-    b.inputs['Bias'].default_value = 0.0
+    vadd, vscale, clamp01 = n.vadd, n.vscale, n.clamp01
+    pw = n.coords('Object')  # world metres, for heights and streaks
+    s, z, d = n._xyz(n.coords('Object', 1.0, swizzle))  # along the wall, up, and through it
     base = lin(rgb)
-    b.inputs['Color1'].default_value = (*base, 1)
-    b.inputs['Color2'].default_value = (*(c * 0.72 for c in base), 1)
-    b.inputs['Mortar'].default_value = (*lin((0.62, 0.60, 0.55)), 1)
-    grime = n.noise(n.coords('Object', 0.6), 1.0, 5, 0.6)
-    colour = n.mix(n.math('MULTIPLY', n.ramp(grime, 0.4, 0.8), 0.45), b.outputs['Color'], (0.06, 0.05, 0.04))
-    speck = n.noise(p, 60.0, 2)
-    height = n.math('ADD', n.math('SUBTRACT', 1.0, b.outputs['Fac']), n.math('MULTIPLY', speck, 0.15))
-    return n.finish(n.principled(colour, 0.85, n.bump(height, 0.5, 0.006)))
+    bw, bh = BRICK
+
+    # The bond. Courses a little off level and perpends a little off plumb, as laid by hand.
+    u = n.math('ADD', n.math('ADD', s, d), n.math('MULTIPLY', n.math('SUBTRACT', n.noise(pw, 0.7, 2.0, 0.5), 0.5), 0.012))
+    v = n.math('ADD', z, n.math('MULTIPLY', n.math('SUBTRACT', n.noise(pw, 0.35, 2.0, 0.5), 0.5), 0.008))
+    row = n.math('FLOOR', n.math('DIVIDE', v, bh))
+    shift = n.math('MULTIPLY', n.math('FLOORED_MODULO', row, 2.0), 0.5)  # stretcher bond: half a brick
+    cu = n.math('ADD', n.math('DIVIDE', u, bw), shift)
+    col = n.math('FLOOR', cu)
+    fu = n.math('FRACT', cu)
+    fv = n.math('FRACT', n.math('DIVIDE', v, bh))
+    cell = n._combine(col, row, 0.0)
+    r_tone, r_hue, r_size, r_pick = n.white(cell)
+    r_flash, r_spall, r_len, _ = n.white(vadd(cell, (0.0, 0.0, 7.0)))
+    sp = vadd(pw, vscale(n._combine(r_tone, r_hue, r_size), 37.0))  # a position seeded per brick
+
+    # Distance from the point to the brick's edge in metres, positive on the brick: each brick's
+    # length and height its own (±2 and ±1.5 mm), so the joints vary from 6 to 14 mm.
+    du = n.math('MULTIPLY', n.math('MINIMUM', fu, n.math('SUBTRACT', 1.0, fu)), bw)
+    dv = n.math('MULTIPLY', n.math('MINIMUM', fv, n.math('SUBTRACT', 1.0, fv)), bh)
+    du = n.math('SUBTRACT', du, n.math('ADD', 0.005, n.math('MULTIPLY', n.math('SUBTRACT', r_len, 0.5), 0.004)))
+    dv = n.math('SUBTRACT', dv, n.math('ADD', 0.005, n.math('MULTIPLY', n.math('SUBTRACT', r_size, 0.5), 0.003)))
+    e = n.math('MINIMUM', du, dv)
+    e = n.math('ADD', e, n.math('MULTIPLY', n.math('SUBTRACT', n.noise(sp, 60.0, 3.0, 0.6), 0.5), 0.003))  # not ruler-straight
+    # Chipped arrises: the edge eaten back up to 8 mm in ragged bites, more on some bricks.
+    bites = n.ramp(n.noise(sp, 45.0, 3.0, 0.6), 0.55, 0.75)
+    chip = n.math('MULTIPLY', n.math('MULTIPLY', bites, n.ramp(r_pick, 0.35, 0.95)), 0.008)
+    body = n.ramp(e, -0.0004, 0.0006)  # on the brick, its broken edge included
+    face = n.ramp(n.math('SUBTRACT', e, chip), 0.0, 0.0025)  # on its face, rounded at the arris
+    broken = clamp01(n.math('SUBTRACT', n.ramp(e, 0.0, 0.0025), face))  # where it was chipped
+
+    # The brick's tone: each its own (±12 %) and a fire-flash across its length where it stood in
+    # the kiln; mottled within, with sand and dark iron specks.
+    lum = n.math('ADD', 1.0, n.math('MULTIPLY', n.math('SUBTRACT', r_tone, 0.5), 0.36))
+    lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('MULTIPLY', n.math('SUBTRACT', fu, 0.5),
+                                                       n.math('SUBTRACT', r_flash, 0.5)), 0.3))
+    mottle = n.fbm(sp, (12.0, 40.0, 110.0), (1.0, 0.6, 0.4))
+    lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('SUBTRACT', n.ramp(mottle, 0.32, 0.68), 0.5), 0.3))
+    # Dark fire marks, in blotches across some bricks, where they touched others in the kiln.
+    marks = n.math('MULTIPLY', n.ramp(n.noise(sp, 18.0, 3.0, 0.6), 0.55, 0.7), n.ramp(r_flash, 0.4, 0.9))
+    lum = n.math('SUBTRACT', lum, n.math('MULTIPLY', marks, 0.25))
+    sand = n.noise(pw, 400.0, 2.0, 0.5)
+    lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('SUBTRACT', sand, 0.5), 0.16))
+    specks = n.new('ShaderNodeTexVoronoi')
+    n.link(pw, specks.inputs['Vector'])
+    specks.inputs['Scale'].default_value = 120.0
+    iron = n.math('MULTIPLY', n.ramp(specks.outputs['Distance'], 0.18, 0.08),
+                  n.ramp(n._xyz(specks.outputs['Color'])[0], 0.25, 0.15))
+    lum = n.math('SUBTRACT', lum, n.math('MULTIPLY', iron, 0.45))
+    # Wire-cut: the faces dragged in fine ridges along the brick, more on some than others.
+    drag = n.noise(n._combine(n.math('MULTIPLY', u, 0.08), n.math('MULTIPLY', v, 1.0), d), 220.0, 3.0, 0.6)
+    drag = n.math('MULTIPLY', n.math('SUBTRACT', drag, 0.5), n.ramp(r_size, 0.2, 0.8))
+    lum = n.math('ADD', lum, n.math('MULTIPLY', drag, 0.18))
+    holes = n.new('ShaderNodeTexVoronoi')
+    n.link(vadd(pw, (3.3, 1.1, 5.7)), holes.inputs['Vector'])
+    holes.inputs['Scale'].default_value = 60.0
+    pit = n.math('MULTIPLY', n.ramp(holes.outputs['Distance'], 0.14, 0.06),
+                 n.ramp(n._xyz(holes.outputs['Color'])[1], 0.3, 0.2))  # air pockets, 1 to 3 mm
+    lum = n.math('SUBTRACT', lum, n.math('MULTIPLY', pit, 0.35))
+
+    # Hue: from orange through the base red to a purplish brown, brick by brick.
+    orange = tuple(c * k for c, k in zip(base, (1.12, 1.0, 0.82)))
+    purple = tuple(c * k for c, k in zip(base, (0.82, 0.7, 0.8)))
+    tint = n.mix(n.ramp(r_hue, 0.5, 1.0), n.mix(n.ramp(r_hue, 0.0, 0.5), orange, base), purple)
+    colour = vscale(tint, lum)
+    # Over-burnt bricks, about one in forty: brown-purple to near black, darkest at one end, which
+    # stood nearest the fire, with a sheen of glaze.
+    clinker = n.ramp(r_pick, 0.03, 0.024)
+    towards = n.math('ADD', 0.35, n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', fu, r_flash)), 0.9))
+    burnt = n.mix(clamp01(n.math('ADD', n.math('SUBTRACT', 1.0, towards), n.math('MULTIPLY', mottle, 0.5))),
+                  tuple(c * k for c, k in zip(base, (0.55, 0.42, 0.5))), lin((0.13, 0.08, 0.085)))
+    burnt = vscale(burnt, n.math('ADD', 0.7, n.math('MULTIPLY', mottle, 0.6)))
+    colour = n.mix(n.math('MULTIPLY', clinker, n.math('ADD', 0.45, n.math('MULTIPLY', r_tone, 0.5))), colour, burnt)
+    # Spalled faces, about one in thirty: a part of the face flaked off, rougher and fresher.
+    flake = n.math('MULTIPLY', n.ramp(r_spall, 0.035, 0.025), n.ramp(n.noise(sp, 9.0, 4.0, 0.6), 0.45, 0.55))
+    fresh = tuple(c * k for c, k in zip(base, (1.25, 1.12, 0.95)))
+    colour = n.mix(n.math('MULTIPLY', n.math('MAXIMUM', flake, broken), 0.7), colour, vscale(fresh, lum))
+    rough = n.math('SUBTRACT', n.math('ADD', 0.84, n.math('MULTIPLY', n.math('SUBTRACT', mottle, 0.5), 0.1)),
+                   n.math('MULTIPLY', clinker, 0.3))
+
+    # The mortar: lime and sand, pale, gritty; eroded deeper and darker with damp and dirt in the
+    # lowest courses, and in places where it was poorly struck.
+    m_grit = n.noise(pw, 300.0, 2.0, 0.5)
+    low = n.ramp(z, 0.9, 0.0)
+    eroded = n.math('MAXIMUM', n.math('MULTIPLY', low, n.ramp(n.noise(pw, 6.0, 3.0, 0.6), 0.3, 0.6)),
+                    n.ramp(n.noise(pw, 2.5, 3.0, 0.6), 0.62, 0.75))
+    m_lum = n.math('ADD', 1.0, n.math('MULTIPLY', n.math('SUBTRACT', m_grit, 0.5), 0.45))
+    m_lum = n.math('ADD', m_lum, n.math('MULTIPLY', n.math('SUBTRACT', n.noise(pw, 25.0, 3.0, 0.6), 0.5), 0.3))
+    m_lum = n.math('SUBTRACT', m_lum, n.math('MULTIPLY', n.math('ADD', low, eroded), 0.22))
+    lumps = n.new('ShaderNodeTexVoronoi')  # unslaked lime, white, and dark grit, a few millimetres
+    n.link(vadd(pw, (8.8, 0.4, 2.2)), lumps.inputs['Vector'])
+    lumps.inputs['Scale'].default_value = 140.0
+    lump_pick = n._xyz(lumps.outputs['Color'])[2]
+    lump = n.ramp(lumps.outputs['Distance'], 0.22, 0.12)
+    m_lum = n.math('ADD', m_lum, n.math('MULTIPLY', lump, n.math('SUBTRACT', n.ramp(lump_pick, 0.3, 0.7), 0.6)))
+    # Shade in the joint, which displacement alone casts only where it really displaces: the
+    # mortar darker next to the bricks, most under the brick above, which hangs over it.
+    near = n.ramp(e, -0.004, 0.0)
+    overhang = n.ramp(fv, 0.07, 0.0)  # the bed joint's upper half, at the foot of the course above
+    shade = n.math('ADD', n.math('MULTIPLY', near, 0.25), n.math('MULTIPLY', overhang, 0.2))
+    m_lum = n.math('MULTIPLY', m_lum, n.math('SUBTRACT', 1.0, shade))
+    mortar = vscale(lin((0.62, 0.58, 0.51)), m_lum)
+    colour = n.mix(body, mortar, colour)
+    rough = n.math('ADD', rough, n.math('MULTIPLY', n.math('SUBTRACT', 1.0, body), 0.08))
+
+    # The wall's own arrises (the window reveals, the pilasters' corners) knocked about.
+    knock = n.math('MULTIPLY', n.edges(0.02), n.ramp(n.noise(pw, 7.0, 3.0, 0.6), 0.45, 0.6))
+    colour = n.mix(n.math('MULTIPLY', knock, 0.5), colour, vscale(fresh, 0.8))
+
+    # Soot and grime: thicker upward, where the stoves' and forge's smoke hangs, in drifts; and a
+    # film of grime everywhere, darker on the mortar, which holds it.
+    drift = n.fbm(vadd(pw, (4.1, 7.3, 0.0)), (0.4, 1.5, 5.0), (1.0, 0.5, 0.3))
+    high = n.math('POWER', n.ramp(z, 0.8, BRICK_TOP + 2.6), 1.5)  # up to the gables' peaks
+    soot = n.math('MULTIPLY', high, n.ramp(drift, 0.3, 0.65))
+    soot = n.math('ADD', n.math('MULTIPLY', soot, 0.5), n.math('MULTIPLY', high, 0.25))
+    soot = n.math('ADD', soot, n.math('MULTIPLY', n.math('SUBTRACT', 1.0, body), n.math('ADD', 0.15, n.math('MULTIPLY', high, 0.2))))
+    # Water: runs below each window's sill (the condensation off the steel sash), and from the
+    # valley gutters at the eaves, carrying the grime down in dark runs.
+    off = n.math('SUBTRACT', s, BRICK_WINDOW[swizzle])
+    to_centre = n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', n.math('DIVIDE', off, BRICK_BAY)), 0.5)),
+                       BRICK_BAY)  # from the bay's middle to the point, 0 to BAY / 2: windows sit at BAY / 2
+    beneath = n.ramp(to_centre, BRICK_BAY / 2 - 1.5, BRICK_BAY / 2 - 1.2)
+    px, py, pz = n._xyz(pw)
+    wide = n._combine(n.math('MULTIPLY', px, 0.4), n.math('MULTIPLY', py, 0.4), pz)  # runs 5 to 10 cm wide
+    runs = n.math('ADD', n.math('MULTIPLY', n.streaks(wide, BRICK_SILL, 0.9), beneath),
+                  n.math('MULTIPLY', n.streaks(wide, BRICK_TOP, 2.2), 0.6))
+    runs = n.math('MULTIPLY', n.ramp(runs, 0.15, 0.55), n.ramp(n.noise(pw, 1.2, 2.0, 0.5), 0.35, 0.55))  # here and there
+    soot = n.math('ADD', soot, n.math('MULTIPLY', runs, 0.4))
+    grime = tuple(c * k for c, k in zip(base, (0.18, 0.17, 0.17)))
+    colour = n.mix(clamp01(soot), colour, grime)
+    # Efflorescence: salts left by rising damp, white bloom low on the wall, heaviest on the mortar
+    # and the bricks' edges; and splashed dirt and damp at the foot.
+    # Up to a ragged tide line, crusty: in patches, broken by the crystals' grain.
+    bloom = n.ramp(n.fbm(vadd(pw, (9.2, 2.6, 0.0)), (1.2, 4.0, 15.0), (1.0, 0.6, 0.4)), 0.5, 0.62)
+    bloom = n.math('MULTIPLY', bloom, n.ramp(n.noise(pw, 45.0, 4.0, 0.55), 0.3, 0.62))
+    tide = n.math('ADD', z, n.math('MULTIPLY', n.math('SUBTRACT', n.noise(pw, 2.0, 3.0, 0.6), 0.5), 0.5))
+    salt = n.math('MULTIPLY', n.math('MULTIPLY', n.ramp(tide, 0.85, 0.6), bloom),
+                  n.math('ADD', 0.4, n.math('MULTIPLY', n.math('SUBTRACT', 1.0, face), 0.6)))
+    colour = n.mix(n.math('MULTIPLY', salt, 0.6), colour, lin((0.84, 0.83, 0.79)))
+    foot = n.math('MULTIPLY', n.ramp(z, 0.3, 0.0), n.ramp(n.noise(pw, 3.0, 3.0, 0.6), 0.3, 0.6))
+    colour = vscale(colour, n.math('SUBTRACT', 1.0, n.math('MULTIPLY', foot, 0.35)))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', salt, 0.06))
+
+    # The height: 1 the brick's face, its texture and spalls below it; the broken arrises at 0.45;
+    # the mortar about 0.15, gritty, eroded to 0 low down.
+    hb = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', n.math('SUBTRACT', 1.0, mottle), 0.08))
+    hb = n.math('SUBTRACT', hb, n.math('MULTIPLY', sand, 0.05))
+    hb = n.math('SUBTRACT', hb, n.math('MULTIPLY', flake, 0.4))
+    hb = n.math('SUBTRACT', hb, n.math('MULTIPLY', iron, 0.1))
+    hb = n.math('SUBTRACT', hb, n.math('MULTIPLY', pit, 0.3))
+    hb = n.math('ADD', hb, n.math('MULTIPLY', drag, 0.1))
+    h_brick = n.math('ADD', 0.45, n.math('MULTIPLY', face, n.math('SUBTRACT', hb, 0.45)))
+    h_mortar = n.math('ADD', 0.1, n.math('MULTIPLY', m_grit, 0.08))
+    h_mortar = n.math('ADD', h_mortar, n.math('MULTIPLY', lump, 0.08))
+    h_mortar = n.math('SUBTRACT', h_mortar, n.math('MULTIPLY', eroded, 0.1))
+    h = n.math('ADD', h_mortar, n.math('MULTIPLY', body, n.math('SUBTRACT', h_brick, h_mortar)))
+    h = n.math('SUBTRACT', h, n.math('MULTIPLY', knock, 0.6))
+    n.displace(clamp01(h), MORTAR_DEPTH, midlevel=1.0)  # pushed in only: the face stays on the wall's plane
+
+    return n.finish(n.principled(colour, clamp01(rough)))
 
 
 def timber(name, rgb=(0.42, 0.29, 0.17), grain='X', painted=None):

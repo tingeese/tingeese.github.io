@@ -72,6 +72,38 @@ def test_concrete_relief_and_chipped_joints():
             assert any(nd.type == 'BEVEL' for nd in m.node_tree.nodes), f'{m.name}: no Bevel node'
 
 
+def _brick_calls():
+    """Every call the places make to common.brick(), copied from their modules."""
+    return [
+        common.brick('workshop brick', 'yz'),
+        common.brick('workshop brick across', 'xz'),
+    ]
+
+
+def test_brick_builds_as_called():
+    for m in _brick_calls():
+        assert isinstance(m, bpy.types.Material), m
+        assert m.node_tree.nodes['Material Output'].inputs['Surface'].is_linked, m.name
+
+
+def test_brick_mortar_recessed():
+    for m in _brick_calls():
+        assert m.displacement_method == 'BOTH', m.name
+        assert m.node_tree.nodes['Material Output'].inputs['Displacement'].is_linked, m.name
+        disp = [nd for nd in m.node_tree.nodes if nd.type == 'DISPLACEMENT']
+        assert disp and disp[0].inputs['Scale'].default_value >= 0.004, m.name
+
+
+def test_brick_openings_match_the_workshop():
+    """The brick stains under the workshop's windows and from its eaves, so it keeps their places."""
+    from surroundings import workshop
+    assert common.BRICK_SILL == workshop.SILL
+    assert common.BRICK_TOP == workshop.EAVE
+    assert common.BRICK_BAY == workshop.BAY
+    assert abs((workshop.window_y(0) - common.BRICK_WINDOW['yz']) % workshop.BAY) < 1e-9
+    assert abs((-17.6 - common.BRICK_WINDOW['xz']) % workshop.BAY) < 1e-9  # the south wall's first window
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -88,4 +120,5 @@ def test_every_material_has_a_swatch():
 
 if __name__ == '__main__':
     run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
-         test_concrete_relief_and_chipped_joints, test_every_material_has_a_swatch])
+         test_concrete_relief_and_chipped_joints, test_brick_builds_as_called, test_brick_mortar_recessed,
+         test_brick_openings_match_the_workshop, test_every_material_has_a_swatch])
