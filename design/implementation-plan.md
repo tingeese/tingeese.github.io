@@ -1472,6 +1472,20 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     rod, 17 cm by 8.2 cm (2.7 times the tube's diameter), nose forward, stopping 4 cm short of each
     rod end's taper so the rod ends and the forked fittings show; it is part of its rod, and turns
     and stretches with it in the loops.
+  - **The wing nacelles' fronts and the exhaust pipes' ends, as they wait at D** (Claude,
+    2026-12-09, answering Robert's review below). The fairing's front edge is now rolled inwards
+    round a 5 mm wire, flush with the sheet's outside and the mount face, and riveted through the
+    sheet to a front frame, an aluminium angle inside it (`nacelle_<side>_lip`). The firewall 0.45 m
+    behind the mount face, where the mount's tubes stand, closes the fairing's front until the
+    engine is hung (it was already there; it is now riveted round its edge), and through it pass,
+    as in the nose's bay: the oil lines through bulkhead fittings over the tank, the fuel line from
+    a strainer on the firewall, the throttle and mixture rods through bushes and the ignition leads
+    through a grommet (`nacelle_<side>_lines`, `_controls`, `_leads`), each ending at a fitting
+    4 cm behind the mount face inside the mount's ring, clear of its tubes, where the engine's back
+    and the ring cowl's hide them at E. Each exhaust pipe is now a steel tube with a 2 mm wall,
+    sooted inside (a material of its own, `exhaust soot`), its open end rolled over a bead, and a
+    flange 14.4 cm across round its mouth, its face in the mount face, which the outlet stub lands
+    on. Nothing of it stands ahead of the mount face, so the engine's way down stays clear.
 - **Robert's review of the stills and loops** (Robert, 2026-12-09):
   - **The propellers are wood,** with the grain showing, not bare metal: a laminated wooden
     propeller in place of the metal Hamilton Standard type, so its shape and hub change with it.

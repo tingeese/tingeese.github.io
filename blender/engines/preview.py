@@ -54,6 +54,9 @@ CLOSE = {
     'propeller': ((1.7 - X, 8.55, 2.7), (-X, 3.15, 2.1), 35.0),  # the port propeller and hub, from ahead and inboard
     'hub': ((0.45 - X, 4.45, 2.4), (-X, 3.0, 2.1), 50.0),  # the port propeller's hub and blade roots, close, from ahead
     'nacelle': ((-3.2 - X, 5.45, 1.4), (-X, 1.45, 2.1), 30.0),  # the port nacelle, from ahead, outboard and below
+    'nacelle_front': ((-1.5 - X, 2.95, 2.4), (-X, 2.0, 2.02), 40.0),  # the port nacelle's open front, from D's side
+    'exhaust_mouth': ((-0.75 - X, 2.65, 1.62), (-X, 2.1, 1.5), 50.0),  # the port exhaust pipe's flanged mouth, from D's side
+    'exhaust_end': ((-1.0 - X, 0.15, 1.55), (-0.31 - X, 0.8, 1.70), 50.0),  # its open end, from aft and outboard
     'gauges': ((-1.85, 1.78, 2.66), (-2.69, 1.69, 2.70), 40.0),  # the port nacelle's gauges, from the flight deck's side
     'seat': ((-0.39, 2.06, 2.55), (-2.69, 1.69, 2.70), 120.0),  # the same, from the port pilot's eye (nacelle.pilot_eye())
     'gear': ((-2.3 - X, 5.6, 1.1), (0.3 - X, 1.6, 0.95), 30.0),  # the port main gear, from ahead and outboard

@@ -50,6 +50,8 @@ FINISHES = {
     'mount': ('engine mount', (0.025, 0.025, 0.026), 0.42, 0.0, 0.15, 0.25),
     # aluminium paint on steel
     'strut': ('nacelle strut', (0.50, 0.51, 0.52), 0.40, 0.55, 0.06, 0.12),
+    # the exhaust pipes' insides: steel burnt dark and sooted by the exhaust
+    'soot': ('exhaust soot', (0.022, 0.019, 0.017), 0.80, 0.25, 0.10, 0.40),
 }
 
 
@@ -219,6 +221,11 @@ def mount():
     return _finish('mount')
 
 
+def soot():
+    """The exhaust pipes' insides: burnt dark by the heat and sooted."""
+    return _finish('soot')
+
+
 def strut():
     """The nacelles' struts and brace: streamlined steel tube painted aluminium, as on N9637."""
     return _finish('strut')
@@ -239,7 +246,7 @@ def gauge_glass():
 MAKERS = {'metal': metal, 'dark': dark, 'tyre': tyre, 'blade': blade, 'paint': paint,
           'head': head, 'case': case, 'polished': polished, 'lead': lead, 'exhaust': exhaust, 'cowl': cowl,
           'propeller': propeller, 'steel': steel, 'nacelle': nacelle, 'mount': mount, 'strut': strut,
-          'gauge_black': gauge_black, 'gauge_glass': gauge_glass}
+          'soot': soot, 'gauge_black': gauge_black, 'gauge_glass': gauge_glass}
 NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'blade': 'blade',
          **{key: f[0] for key, f in FINISHES.items()}, 'exhaust': 'engine exhaust', 'cowl': 'engine cowl', 'propeller': 'propeller blade',
          'steel': 'propeller steel', 'nacelle': 'nacelle sheet', 'gauge_black': 'black paint', 'gauge_glass': 'glass'}

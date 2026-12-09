@@ -13,13 +13,21 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
   (layout.FIREWALL_Y), where the nose's firewall (#32's nose bay) will be.
 - the fairing ('nacelle_<name>'): smooth beaten sheet, as the photographs show it, round behind the
   engine, open at the front round the mount, and tapering aft to a point behind the wing's second
-  spar; a firewall across it FIREWALL_BACK behind the mount face; two ring frames inside it, at the
-  firewall and at REAR_FRAME, which the struts and the gear's fittings meet; and the oil tank behind
-  the firewall.
+  spar; its front edge rolled inwards round a wire and riveted to a front frame, an aluminium
+  angle inside the sheet ('nacelle_<name>_lip'); the firewall across it FIREWALL_BACK behind the
+  mount face, riveted round its edge, which closes the fairing's front until the engine is hung
+  and which the mount's tubes stand on; two ring frames inside it, at the firewall and at
+  REAR_FRAME, which the struts and the gear's fittings meet; and the oil tank behind the firewall.
+- what passes through the firewall, as in the nose's bay (nose.py): the oil lines, the fuel line
+  from a strainer on the firewall, the throttle and mixture rods and the ignition leads
+  ('nacelle_<name>_lines', '_controls', '_leads'), each ending at a fitting inside the mount's
+  ring END_BACK behind the mount face, so the engine's back and the ring cowl's hide them once it
+  lands.
 - the exhaust pipe ('exhaust_pipe_<name>', outside the 'nacelle_' names, which radial.checks()
   keeps the engines' exhausts clear of): from where the engine's outlet stub ends in the mount
   face (radial.outlet_end()), of the stub's radius, aft along the nacelle's lower outboard side,
-  hung from it on two straps.
+  hung from it on two straps; a steel tube EXHAUST_WALL thick, sooted inside, its open end rolled
+  over a bead, with a flange round its mouth in the mount face, which the stub lands on.
 - the struts: streamlined steel tubes, two from each frame up to fittings under the wing's spars,
   the firewall's to the front spar and the rear frame's to the second, on the rib stations either
   side of the nacelle (an A from ahead, nearly upright from the side, as on N9637), and a brace
@@ -65,6 +73,25 @@ TAIL_BACK = 1.75  # the fairing's tail behind the mount face
 REAR_FRAME = 1.25  # the rear frame behind the mount face
 SHEET = 0.0015  # the fairing's sheet
 FRAME_R = 0.015  # the frames' tube radius, inside the sheet by SKIN_GAP / 2
+# The fairing's front: its edge rolled inwards round a wire of BEAD_R, flush with the sheet's
+# outside and the mount face; behind it a front frame, an aluminium angle LIP_FRAME = (from, to)
+# behind the mount face along the sheet's inside, its web LIP_WEB deep inwards, LIP_T thick; the
+# lip's rivets through the sheet into it at LIP_RIVETS behind the face.
+BEAD_R = 0.005
+LIP_FRAME = (0.010, 0.055)
+LIP_WEB, LIP_T = 0.035, 0.002
+LIP_RIVETS = 0.032
+# What passes through the firewall, as in the nose's bay (nose.py): the oil lines, the fuel line,
+# the throttle and mixture rods and the ignition leads, each ending at a fitting END_BACK behind
+# the mount face, inside the mount's ring, where the engine's own connect once it is hung.
+LINE_R, ROD_R, LEAD_R = 0.008, 0.005, 0.006
+END_BACK = 0.04
+# The exhaust pipe: a steel tube EXHAUST_WALL thick, sooted inside, its open end rolled over a bead
+# of RIM_R, and a flange FLANGE = (radius, thickness) round its mouth in the mount face, which the
+# engine's outlet stub lands on.
+EXHAUST_WALL = 0.002
+RIM_R = 0.0035
+FLANGE = (0.072, 0.006)
 
 # The mount: the ring's radius on its tube's centre, the tube's radius, the lugs' inner radius and
 # thickness, and where its tubes meet the firewall, at radius MOUNT_FOOT on the diagonals.
@@ -223,8 +250,8 @@ def fairing(eng, name):
     mod = o.modifiers.new('sheet', 'SOLIDIFY')
     mod.thickness = SHEET
     mod.offset = -1.0  # inwards
-    # Rivets round its seams: behind the lip and over each frame.
-    for back in (0.02, FIREWALL_BACK, REAR_FRAME):
+    # Rivets round its seams: through the lip into the front frame, and over each frame.
+    for back in (LIP_RIVETS, FIREWALL_BACK, REAR_FRAME):
         r = radius(back)
         n = max(12, round(2 * math.pi * r / 0.05))
         for k in range(n):
@@ -232,6 +259,95 @@ def fairing(eng, name):
             out = Vector((math.sin(a), 0, math.cos(a)))
             eng.fast.rivet(Vector((x, y0 - back, z)) + out * r, out, aircraft.SMALL_RIVET)
     return eng.add(o, 'airframe', drawn=True)
+
+
+def lip(eng, name):
+    """The fairing's front: its edge rolled inwards round a wire, and the front frame behind it,
+    an angle riveted through the sheet (fairing()'s rivets at LIP_RIVETS)."""
+    x, _, z = ENGINES[name]
+    y0 = MOUNT_Y[name]
+    p = Part(['nacelle', 'metal'])
+    r = FRONT_R - BEAD_R
+    ring = [Vector((x + r * math.sin(a), y0 - BEAD_R, z + r * math.cos(a)))
+            for a in (2 * math.pi * k / 96 for k in range(96))]
+    p.tube('nacelle', ring, BEAD_R, 12, closed=True)
+
+    def inside(back):  # the sheet's inside, a hair clear of it
+        return radius(back) - SHEET - 0.0003
+    b0, b1 = LIP_FRAME
+    angle = [(inside(b0), y0 - b0), (inside(b1), y0 - b1), (inside(b1) - LIP_WEB, y0 - b1),
+             (inside(b1) - LIP_WEB, y0 - b1 + LIP_T), (inside(b1 - LIP_T) - LIP_T, y0 - b1 + LIP_T),
+             (inside(b0) - LIP_T, y0 - b0)]
+    p.lathe('metal', angle, 96, 'Y', centre=(x, 0, z), closed=True)
+    return eng.add(p.object(f'nacelle_{name}_lip', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
+
+
+def _local(name):
+    """A function placing points in name's nacelle: (u, y, v) to the level airframe's frame, u
+    metres inboard of the thrust line, v above it, at y."""
+    x, _, z = ENGINES[name]
+    inboard = 1 if x < 0 else -1
+    return lambda u, y, v: Vector((x + inboard * u, y, z + v))
+
+
+def _sleeve(p, key, at, r, length=0.024, sides=6):
+    """A fitting at a line's end or through the firewall, along y: a short hexagonal sleeve
+    centred at at."""
+    p.lathe(key, [(r, -length / 2), (r, length / 2)], sides, 'Y', at, caps=True)
+
+
+def through_firewall(eng, name):
+    """What passes through the firewall, forward to the engine: the oil tank's supply and return
+    lines, through bulkhead fittings over the tank; the fuel line, from a strainer on the firewall
+    low on the inboard side, to the carburettor under the engine's back; the throttle and mixture
+    rods, through bushes on the inboard side; and the magnetos' ignition leads, through a grommet
+    high in it. Each ends inside the mount's ring END_BACK behind the mount face, at a fitting, so
+    nothing stands where the engine lands, and once it lands its back and the ring cowl's hide
+    them. Modest and plain, as the nose's (nose.py; Claude's call). Returns the objects."""
+    at = _local(name)
+    y0 = MOUNT_Y[name]
+    back = y0 - FIREWALL_BACK - 0.0015  # the firewall's back face
+    front = y0 - FIREWALL_BACK + 0.0015  # and its front, which the mount's pads stand on
+    end = y0 - END_BACK
+    out = []
+
+    p = Part(['polished', 'case'])
+    for u in (-0.07, 0.07):  # the oil lines, through the firewall over the tank
+        p.tube('polished', [at(u, back, 0.10), at(u, front + 0.06, 0.10), at(u, end, 0.06)], LINE_R, 10, bend=0.04)
+        _sleeve(p, 'case', at(u, front + 0.006, 0.10), LINE_R + 0.007, 0.012)
+        _sleeve(p, 'case', at(u, end, 0.06), LINE_R + 0.005)
+    # The fuel strainer: a bowl on a bracket on the firewall; its line in through the firewall
+    # above it, and out of its head forward to the carburettor.
+    s = at(0.12, front + 0.03, -0.17)
+    block(p, 'case', at(0.12, front + 0.0075, -0.14), (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
+          (0.03, 0.0075, 0.012))
+    p.lathe('case', [(0.001, -0.05), (0.022, -0.045), (0.025, -0.01), (0.025, 0.012)], 16, 'Z', s, caps=True)
+    p.tube('polished', [at(0.15, back, -0.09), at(0.15, front + 0.03, -0.09), at(0.13, front + 0.03, -0.148)],
+           LINE_R * 0.8, 10, bend=0.02)
+    p.tube('polished', [at(0.11, front + 0.03, -0.148), at(0.11, front + 0.09, -0.15), at(0.0, end, -0.17)],
+           LINE_R, 10, bend=0.04)
+    _sleeve(p, 'case', at(0.0, end, -0.17), LINE_R + 0.005)
+    out.append(eng.add(p.object(f'nacelle_{name}_lines', eng.mats, eng.airframe, eng.parent), 'airframe',
+                       drawn=True))
+
+    p = Part(['polished', 'case'])
+    for (u, v), (eu, ev) in (((0.17, -0.02), (0.07, -0.15)), ((0.20, 0.03), (0.10, -0.12))):
+        _sleeve(p, 'case', at(u, front + 0.006, v), 0.014, 0.012, 12)  # the bush
+        p.tube('polished', [at(u, back, v), at(u, front + 0.05, v), at(eu, end, ev)], ROD_R, 8, bend=0.05)
+        block(p, 'case', at(eu, end, ev), (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))),
+              (0.006, 0.012, 0.012))  # the rod end
+    out.append(eng.add(p.object(f'nacelle_{name}_controls', eng.mats, eng.airframe, eng.parent), 'airframe',
+                       drawn=True))
+
+    p = Part(['lead', 'case'])
+    _sleeve(p, 'case', at(0.0, front + 0.005, 0.20), 0.026, 0.010, 16)  # the grommet
+    for u in (-0.12, 0.12):
+        p.tube('lead', [at(u * 0.1, back, 0.20), at(u * 0.1, front + 0.06, 0.20), at(u, end - 0.06, 0.17),
+                        at(u, end, 0.17)], LEAD_R, 8, bend=0.05)
+        _sleeve(p, 'case', at(u, end, 0.17), LEAD_R + 0.004)
+    out.append(eng.add(p.object(f'nacelle_{name}_leads', eng.mats, eng.airframe, eng.parent), 'airframe',
+                       drawn=True))
+    return out
 
 
 def insides(eng, name):
@@ -246,6 +362,16 @@ def insides(eng, name):
             centre=(x, 0, z), caps=True)
     out.append(eng.add(p.object(f'nacelle_{name}_firewall', eng.mats, eng.airframe, eng.parent), 'airframe',
                        drawn=True))
+    # Its rivets round its edge, just inside the frame's tube, clear of the mount's pads.
+    rr = frame_r(FIREWALL_BACK) - FRAME_R - 0.012
+    pads = [Vector((MOUNT_FOOT * math.sin(a), MOUNT_FOOT * math.cos(a))) for a in (math.pi / 4 + math.pi * k / 2
+                                                                                    for k in range(4))]
+    n = round(2 * math.pi * rr / aircraft.RIVET_PITCH)
+    for k in range(n):
+        a = 2 * math.pi * (k + 0.5) / n
+        q = Vector((rr * math.sin(a), rr * math.cos(a)))
+        if min((q - f).length for f in pads) > 0.06:
+            eng.fast.rivet(Vector((x + q.x, yf + 0.0015, z + q.y)), (0, 1, 0))
     p = Part(['mount'])
     for back in (FIREWALL_BACK, REAR_FRAME):
         rf = frame_r(back)
@@ -334,16 +460,60 @@ def struts(eng, name):
     return out, gauge_strut
 
 
+def exhaust_path(name):
+    """The exhaust pipe's centreline, from the engine's outlet stub's end in the mount face
+    (radial.outlet_end()) aft to its open end, before its corners are rounded."""
+    s = -1 if ENGINES[name][0] < 0 else 1
+    e = outlet_end(name)
+    rel = [(0, 0, 0), (0, -0.10, 0), (s * 0.20, -0.45, 0.035), (s * 0.30, -0.95, 0.13), (s * 0.31, -1.35, 0.20)]
+    return [e + Vector(d) for d in rel]
+
+
+def pipe_wall(p, pts, r, wall, sides, bend):
+    """A pipe on the Part p ('exhaust' outside, 'soot' inside) along the points, its corners
+    rounded to bend metres: a wall wall thick, open at both ends, its first end (in the mount face)
+    set back 1 mm into a flange (FLANGE) whose face is there, and its last rolled over a bead."""
+    pts = [Vector(q) for q in pts]
+    d0 = (pts[1] - pts[0]).normalized()
+    flange_face = pts[0]
+    pts[0] = pts[0] + d0 * 0.001
+    run, hints = aircraft.rounded_run(pts, [None] * (len(pts) - 1), False, bend)
+    walls = []
+    for key, rr in (('exhaust', r), ('soot', r - wall)):
+        start = p._start()
+        aircraft.sweep(p.bm, p.layers, run, hints, False, aircraft.oval(2 * rr, 2 * rr, sides), 0.0)
+        walls.append(p._done(start, key))
+    bm = p.bm
+    made = set(walls[0]) | set(walls[1])
+    caps = [f for f in bm.faces if len(f.verts) == sides and all(v in made for v in f.verts)]
+    bmesh.ops.delete(bm, geom=caps, context='FACES_ONLY')
+    outside = p.keys.index('exhaust')
+    for o, i in ((walls[0][:sides], walls[1][:sides]), (walls[0][-sides:], walls[1][-sides:])):
+        for j in range(sides):
+            k = (j + 1) % sides
+            bm.faces.new((o[j], o[k], i[k], i[j])).material_index = outside
+    # The bead at the open end, round the wall's middle, its back flush with the end.
+    d = (run[-1] - run[-2]).normalized()
+    u = d.cross(Vector((0, 0, 1))).normalized()
+    v = u.cross(d)
+    rm = r - wall / 2
+    c = run[-1] - d * RIM_R
+    p.tube('exhaust', [c + (u * math.cos(a) + v * math.sin(a)) * rm for a in (2 * math.pi * k / 48 for k in range(48))],
+           RIM_R, 10, closed=True)
+    # The flange round the mouth, its face in the mount face, a little inside the bore.
+    fr, ft = FLANGE
+    ri = r - wall - 0.0005
+    p.lathe('exhaust', [(ri, 0.0), (fr - 0.002, 0.0), (fr, -0.002), (fr, -ft), (ri, -ft)], 48, 'Y',
+            (flange_face.x, flange_face.y, flange_face.z), closed=True)
+
+
 def exhaust(eng, name):
     """The exhaust pipe from the engine's outlet stub aft along the nacelle's lower outboard side,
     and its two straps up to the fairing."""
     x, _, z = ENGINES[name]
-    s = -1 if x < 0 else 1
-    e = outlet_end(name)
-    rel = [(0, 0, 0), (0, -0.10, 0), (s * 0.20, -0.45, 0.035), (s * 0.30, -0.95, 0.13), (s * 0.31, -1.35, 0.20)]
-    pts = [e + Vector(d) for d in rel]
-    p = Part(['exhaust'])
-    p.tube('exhaust', pts, OUTLET_R, 16, bend=0.25)
+    pts = exhaust_path(name)
+    p = Part(['exhaust', 'soot'])
+    pipe_wall(p, pts, OUTLET_R, EXHAUST_WALL, 16, 0.25)
     pipe = eng.add(p.object(f'exhaust_pipe_{name}', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
     straps = []
     for back in (0.62, 1.15):
@@ -521,7 +691,9 @@ def build(eng):
         x, _, z = ENGINES[name]
         out.append(mount(eng, name, MOUNT_Y[name] - FIREWALL_BACK + 0.0015, (x, z)))
         out.append(fairing(eng, name))
+        out.append(lip(eng, name))
         out += insides(eng, name)
+        out += through_firewall(eng, name)
         made, (foot, head) = struts(eng, name)
         out += made
         out += exhaust(eng, name)
@@ -539,7 +711,9 @@ def _airframe(o):
 
 def checks():
     """The nacelles' own checks, at the current frame: each strut meets its nacelle's frames and the
-    wing's spar or the fuselage's longeron; each mount's face is in its mount face; nothing of the
+    wing's spar or the fuselage's longeron; what passes through each firewall is fixed to it and
+    clear of the mount's tubes, and the rolled lip is on its fairing; each mount's face is in its
+    mount face; nothing of the
     airframe stands where an engine slides down onto its mount; each exhaust pipe and the gauges
     and their bracket clear their fairing; the nearer seated pilot sees each gauge's dial; and the
     nose's mount clears its engine's accessory cowling and exhaust, if built."""
@@ -557,6 +731,14 @@ def checks():
                     bad.append(f'{o.name} does not meet its frames')
                 if not check.joined(o, target):
                     bad.append(f'{o.name} does not meet {target.name}')
+        # What passes through the firewall is fixed to it and clear of the mount's tubes, and the
+        # fairing's lip meets the fairing.
+        wall, mount_o = obj[f'nacelle_{name}_firewall'], obj[f'mount_{name}']
+        through = [obj[f'nacelle_{name}_{k}'] for k in ('lines', 'controls', 'leads')]
+        bad += [f'{o.name} is off the firewall' for o in through if not check.joined(o, wall)]
+        bad += [f'{a} touches {b}' for a, b in check.clear(through, [mount_o], 0.003)]
+        if not check.joined(obj[f'nacelle_{name}_lip'], obj[f'nacelle_{name}']):
+            bad.append(f'nacelle_{name}_lip is off its fairing')
         ids = [i['id'] for i in gauge_list() if i['id'].startswith(f'nacelle_{name}_')]
         clear = [obj[f'exhaust_pipe_{name}'], obj[f'nacelle_{name}_gauge_bracket']] + [obj[i] for i in ids]
         bad += [f'{a} touches {b}' for a, b in check.clear(clear, [obj[f'nacelle_{name}']], 0.02)]

@@ -184,12 +184,121 @@ def test_exhaust_pipes_take_on_outlets():
         mouth = [p for p in pts if p.y > MOUNT_Y[side] - 0.002]
         assert mouth, side
         assert max(p.y for p in pts) <= MOUNT_Y[side] + 0.002, side
-        r = max((Vector((p.x, p.z)) - Vector((end.x, end.z))).length for p in mouth)
-        assert abs(r - OUTLET_R) <= 0.003, (side, r)
+        # Its flange's face in the mount face, round the bore, which is the stub's less the wall,
+        # and wider than the stub, which lands on it.
+        rs = [(Vector((p.x, p.z)) - Vector((end.x, end.z))).length for p in mouth]
+        assert abs(min(rs) - (OUTLET_R - nacelle.EXHAUST_WALL)) <= 0.002, (side, min(rs))
+        assert max(rs) >= OUTLET_R + 0.01, (side, max(rs))
         # It runs aft, clear of its nacelle's fairing.
         assert min(p.y for p in pts) < MOUNT_Y[side] - 1.0, side
         assert check.clear([pipe], [bpy.data.objects[f'nacelle_{side}']], 0.02) == [], side
         # #31's staining under the wing starts behind the pipe's end (test_engines.py checks it).
+
+
+def first_hit(start, direction, distance=5.0):
+    """The first thing the scene shows along a ray from start (level airframe coordinates): its
+    object's name and the point hit, in the level airframe's frame; or None. What does not render,
+    glass and the drawing's clear stand-ins are seen through, as nacelle.sight() sees through them."""
+    sc = bpy.context.scene
+    deps = bpy.context.evaluated_depsgraph_get()
+    m = bpy.data.objects['attitude'].matrix_world
+    a, d = m @ Vector(start), (m.to_3x3() @ Vector(direction)).normalized()
+    left = distance
+    while left > 1e-4:
+        hit, loc, _, idx, ob, _ = sc.ray_cast(deps, a, d, distance=left)
+        if not hit:
+            return None
+        mat = None
+        if 0 <= idx < len(ob.data.polygons) and ob.material_slots:
+            slot = ob.material_slots[min(ob.data.polygons[idx].material_index, len(ob.material_slots) - 1)]
+            mat = slot.material.name.split(' (')[0] if slot.material else None
+        if not (ob.original.hide_render or mat in ('glass', 'skin glass', 'drawn')):
+            return ob.original.name, m.inverted() @ loc
+        step = (loc - a).length + 1e-4
+        left -= step
+        a = a + d * step
+    return None
+
+
+def test_firewall_closes_front():
+    """Seen from ahead through the fairing's open front (the engine not yet hung), every ray meets
+    the nacelle's own parts no deeper than its firewall, never the cabin or the wing beyond; and
+    between the mount's tubes it is the firewall it meets."""
+    scene()
+    for side in SIDES:
+        x, _, z = ENGINES[side]
+        y0 = MOUNT_Y[side]
+        wall = y0 - nacelle.FIREWALL_BACK - 0.01
+        on_wall = 0
+        for r in (0.10, 0.30, 0.40):
+            for k in range(24):
+                a = 2 * math.pi * (k + 0.5) / 24
+                start = Vector((x + r * math.sin(a), y0 + 0.5, z + r * math.cos(a)))
+                hit = first_hit(start, (0, -1, 0))
+                assert hit is not None, (side, r, k)
+                name, p = hit
+                assert p.y >= wall, (side, r, k, name, round(p.y, 3))
+                assert not name.startswith(('wing', 'fuselage', 'cabin')), (side, r, k, name)
+                on_wall += name == f'nacelle_{side}_firewall'
+        assert on_wall >= 24, (side, on_wall)
+
+
+def test_fairing_lip_rolled():
+    """The fairing's front edge is rolled over a wire onto a front frame, not a bare sheet's edge:
+    rays from ahead up to 9 mm inside the fairing's outer radius at the front meet the rolled lip
+    within 15 mm of the mount face."""
+    scene()
+    for side in SIDES:
+        x, _, z = ENGINES[side]
+        y0 = MOUNT_Y[side]
+        for d in (0.002, 0.005, 0.008):
+            r = nacelle.FRONT_R - d
+            for k in range(24):
+                a = 2 * math.pi * (k + 0.25) / 24
+                hit = first_hit(Vector((x + r * math.sin(a), y0 + 0.3, z + r * math.cos(a))), (0, -1, 0))
+                assert hit is not None, (side, d, k)
+                name, p = hit
+                assert name.startswith(f'nacelle_{side}') and p.y >= y0 - 0.015, (side, d, k, name, round(p.y, 3))
+
+
+def pipe_ray(o, start, direction):
+    """The first face of o (evaluated, in the level airframe's frame) along a ray: the distance to
+    it, its material's name and whether it faces the ray; or None."""
+    tree = BVHTree.FromPolygons(airframe_points(o), check._evaluated(o)[1])
+    loc, normal, idx, dist = tree.ray_cast(Vector(start), Vector(direction).normalized())
+    if loc is None:
+        return None
+    mat = o.material_slots[o.data.polygons[idx].material_index].material.name.split(' (')[0]
+    return dist, mat, normal.dot(Vector(direction)) < 0
+
+
+def test_exhaust_pipe_has_bore():
+    """Each exhaust pipe is a tube with a wall, not a solid rod: looking down its bore from either
+    open end a ray meets its sooted inside, deep in, not a cap at the mouth; and its wall is at
+    least 1.5 mm thick."""
+    from engines.radial import OUTLET_R
+    scene()
+    for side in SIDES:
+        pipe = bpy.data.objects[f'exhaust_pipe_{side}']
+        pts = nacelle.exhaust_path(side)
+        for end, inward in ((pts[-1], (pts[-2] - pts[-1]).normalized()), (pts[0], (pts[1] - pts[0]).normalized())):
+            # From 5 cm outside the mouth, 0.3 of the radius off the axis, down the bore.
+            off = inward.cross(Vector((1, 0, 0))).normalized() * (0.3 * OUTLET_R)
+            hit = pipe_ray(pipe, end - inward * 0.05 + off, inward)
+            assert hit is not None, side
+            dist, mat, facing = hit
+            assert dist > 0.12, (side, round(dist, 3), mat)
+            assert mat == 'exhaust soot' and facing, (side, mat, facing)
+        # The wall's thickness 0.15 m in from the open end: out from the axis to the inside, and on
+        # to the outside.
+        a = pts[-1] + (pts[-2] - pts[-1]).normalized() * 0.15
+        out = (pts[-2] - pts[-1]).normalized().cross(Vector((0, 0, 1))).normalized()
+        inner = pipe_ray(pipe, a, out)
+        assert inner is not None, side
+        outer = pipe_ray(pipe, a + out * (inner[0] + 1e-4), out)
+        assert outer is not None, side
+        assert outer[0] >= 0.0015 - 1e-4, (side, outer[0])
+        assert abs(inner[0] + outer[0] - OUTLET_R) < 0.003, (side, inner[0], outer[0])
 
 
 def test_engine_path_clear():
@@ -260,5 +369,6 @@ def test_checks():
 
 
 run([test_struts_joined, test_mounts_wait, test_gauges_face_windscreen, test_pilots_see_gauges,
-     test_luggage_bay_clear, test_exhaust_pipes_take_on_outlets, test_engine_path_clear, test_slide_clears_wing,
+     test_luggage_bay_clear, test_exhaust_pipes_take_on_outlets, test_firewall_closes_front, test_fairing_lip_rolled,
+     test_exhaust_pipe_has_bore, test_engine_path_clear, test_slide_clears_wing,
      test_gear_joints, test_checks])
