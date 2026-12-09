@@ -1,4 +1,4 @@
-"""Tests of the surroundings (#33), built on their own without the aircraft, and of their fades.
+"""Tests of the surroundings (#33, #80), built on their own without the aircraft, and of their fades.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/surroundings/test_surroundings.py
 
@@ -19,7 +19,7 @@ from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
 import surroundings  # noqa: E402
-from surroundings import check, hangar, runway, workshop  # noqa: E402
+from surroundings import apron, check, hangar, runway, workshop  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 PLACES = {}
@@ -82,7 +82,7 @@ def test_columns_clear_of_the_wing():
 
 def test_the_aircraft_fits():
     """The span (23.72 m) and the length (15.32 m) fit inside the workshop and the hangar, and the
-    hangar's doorway, with room to walk round."""
+    hangar's doorway, with room to walk round, though at E the aircraft stands outside it."""
     for mod in (workshop, hangar):
         assert 2 * mod.HALF_W > 23.72 + 10, mod.__name__
         assert mod.Y1 - mod.Y0 > 15.32 + 10, mod.__name__
@@ -92,10 +92,31 @@ def test_the_aircraft_fits():
 def test_inside():
     assert check.inside(workshop.INSIDE, Vector((-9.0, 3.4, 2.6)))  # camera D
     assert not check.inside(workshop.INSIDE, Vector((-9.0, 3.4, 8.0)))  # above the girders
-    assert check.inside(hangar.INSIDE, Vector((0.0, 18.9, 2.55)))  # camera E
-    assert not check.inside(hangar.INSIDE, Vector((0.0, 0.0, 17.5)))  # in the roof
-    assert not check.inside(hangar.INSIDE, Vector((33.9, 0.0, 9.0)))  # by the springing
+    assert check.inside(apron.INSIDE, Vector((0.0, 18.9, 2.55)))  # camera E
+    assert check.inside(apron.INSIDE, Vector((-20.0, -2.0, 18.0)))  # climbing from E to F, beside the aircraft
+    assert not check.inside(apron.INSIDE, Vector((0.0, 18.9, 0.1)))  # in the apron
+    y = (hangar.Y0 + hangar.Y1) / 2
+    assert check.inside(apron.INSIDE, Vector((0.0, y, 5.0)))  # in the hangar
+    assert not check.inside(apron.INSIDE, Vector((0.0, y, 17.5)))  # in its roof
+    assert not check.inside(apron.INSIDE, Vector((33.9, y, 9.0)))  # by the springing
+    assert not check.inside(apron.INSIDE, Vector((hangar.HALF_W, y, 4.0)))  # in a side wall
+    assert check.inside(apron.INSIDE, Vector((0.0, y, hangar.CROWN + 2.0)))  # over the roof
+    assert not check.inside(apron.INSIDE, Vector((0.0, hangar.Y1, hangar.DOOR_TOP + 1.0)))  # in the door girder
     assert check.inside(runway.INSIDE, Vector((0.0, -26.0, 36.0)))  # camera F
+
+
+def test_the_hangar_is_behind_the_aircraft():
+    """At E the aircraft stands on the apron, clear of the hangar (#80): the hangar's open north end
+    faces the tail across the apron, which runs from the doors out past camera E, and the hangar's
+    shadow ends short of the tail."""
+    tail = -11.0  # the tail's aft end, measured from a full build of aircraft.py (-10.96)
+    assert hangar.Y1 < tail - 15.0, 'room behind the tail'
+    assert apron.Y_FAR > 18.9 + 20.0, 'apron under camera E and well beyond'
+    assert apron.HALF_W > hangar.HALF_W
+    # The shadow of the gable's crown, cast north by the sun.
+    s = surroundings.TO_SUN
+    reach = hangar.CROWN * -s.y / s.z
+    assert hangar.Y1 + reach < tail, f"the hangar's shadow reaches {hangar.Y1 + reach:.1f}"
 
 
 def test_fades():
@@ -124,5 +145,6 @@ def test_the_sun():
 
 if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
-         test_the_address, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside, test_fades,
+         test_the_address, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
+         test_the_hangar_is_behind_the_aircraft, test_fades,
          test_the_sun])

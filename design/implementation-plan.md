@@ -1069,7 +1069,9 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
 
 - **The aim.** The blockout's placeholder boxes become the places the aircraft is built and flown
   from: the workshop at C and D, the hangar at E, the runway at F and the takeoff, with the
-  address painted on the runway (brief, How the scene changes). Realism at the cameras comes
+  address painted on the runway (brief, How the scene changes). Since #80 the aircraft stands on
+  the apron in front of the hangar at E, not inside it (below, and "Finishing the surroundings
+  (#78)"). Realism at the cameras comes
   first, as for the aircraft. They are script-built models of real kinds of buildings and
   materials, within the rule on AI art.
 - **Decided** (Robert, 2026-12-09):
@@ -1086,15 +1088,19 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   - D, looking to starboard past the forward fuselage: the starboard wall (brick, steel-sash
     windows), the benches, racks and tools along it, the floor, and the trusses overhead.
   - E, from in front looking aft: the hangar's end wall, its arched roof and floor, and what
-    stands against the wall.
+    stands against the wall. Since #80: the apron, and behind the aircraft the hangar's north
+    façade, its clad door girder over the open doors, the gable and arched roof, and through the
+    doors its dark inside, out to the south end wall.
   - F and the takeoff look down at about 54°: the runway, the grass either side, and the address.
     No horizon is in view at rest; it is seen only on the move from E to F, so the distance is a
     low tree line and no more.
 - **One sun for every place** (Claude's call), from the south-west at 38°, so the aircraft's
   shadow falls ahead and to the right of it on the runway and separates from it at the lift-off.
   The workshop's north lights face away from it, as a sawtooth roof's do; the sun comes in
-  through the port wall's windows at D. The hangar's open doors are at its north end, behind
-  camera E, so the engines are lit by the open sky. A and B keep their grey world and the
+  through the port wall's windows at D. The hangar's open doors are at its north end; since #80
+  the hangar stands 25 m behind the tail, the doors facing it across the apron, so at E the sun
+  is behind the aircraft and its front is in shade, lit by the sky. The hangar's shadow ends about
+  5 m short of the tail. A and B keep their grey world and the
   blockout's sun unchanged: the sun moves and the world becomes the sky (Blender's Nishita sky)
   only as the workshop fades in.
 - **The fades** (Claude's call): each place's materials get a value node `shown`, 0 clear and 1 as
@@ -1102,13 +1108,17 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   workshop over 8 frames centred where the blockout cut; the workshop to the hangar and the
   hangar to the runway each over 12 frames, centred halfway through their moves, unless the
   camera would leave the place going before the fade ends: then the fade moves earlier until it
-  ends inside (`check.fit_windows()`). The move from E to F climbs out through the hangar's roof
-  before its halfway, so the hangar gives way to the runway 11 frames earlier, about a fifth of
-  the way through the move. A place is rendered only while it is shown. The film's exposure follows the places, since the inside of a
+  ends inside (`check.fit_windows()`). The move from E to F climbed out through the hangar's roof
+  before its halfway, so the hangar gave way to the runway 11 frames earlier. Since #80 the place
+  at E is the apron (`apron.py`: the apron, the field, the runway's tree line and the hangar,
+  inside and out), the workshop gives way to it and it to the runway, and the move from E to F
+  climbs through open air, so that fade is back at the middle of the move. The E loop shows the
+  apron. A place is rendered only while it is shown. The film's exposure follows the places, since the inside of a
   building is darker than the open runway; it stays at 0 at A and B.
 - **The camera stays inside a place while it is shown.** `surroundings.check` reads the baked
   camera path and fails the build if the camera is outside the inside of any place shown at that
-  frame, so no move passes through a wall or a roof as it fades.
+  frame, so no move passes through a wall or a roof as it fades. The apron's inside is the open
+  air above the field, but for the hangar's shell, where the camera must be inside the hangar.
 - **The address** is drawn by `scripts/instrument-faces.mjs` with the registration, as paint on a
   clear ground with a mask (its entry `address` in `instruments.json`), and laid on the runway as a
   decal 150 m down it (MESSAGE_Y). It is stretched along the runway by 1/sin of the resting
@@ -1194,10 +1204,19 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   south and the apron's size, which follow from the views at E and on the moves either side;
   the props and their placing; the node trees; render-time budgets, kept to a few minutes a still
   at the final settings on the M1 Max; and whether a place's detail is instanced or joined.
-- **Open, settled from stills in issue 1:** the sun. It comes from the south-west (#33), which at
-  E puts the aircraft's front and the hangar's north façade in shade. Whether that reads well, or
-  the one sun moves, is decided from E's still; the sun's shadow on the runway at the takeoff is
-  kept either way.
+- **The sun stays in the south-west** (Robert, 2026-12-09, from E's still in #80). At E it puts
+  the aircraft's front and the hangar's north façade in shade, lit by the sky, against the
+  hangar's dark inside; the sun's shadow on the runway at the takeoff is unchanged.
+- **Issue 1's details (#80)** (Claude's calls, 2026-12-09). The hangar keeps its size and moves
+  76 m south: its open north end is at y = −36, 25 m behind the tail (−10.96), so at E the door
+  girder and the gable are in view above the aircraft and the hangar's shadow ends about 5 m short
+  of the tail. Its outside gains the door girder's cladding and capping, the leaves' floor tracks,
+  the gable's verge, corner posts, and gutters and downpipes along the eaves. The apron
+  (`blender/surroundings/apron.py`) is 90 m wide, in 7.5 m slabs, from the doors to 64 m north of
+  the aircraft, in the mown field, with the runway's tree line (the same trees, so the horizon
+  holds through the fade on the move from E to F). The apron's exposure is 0, as the runway's: 0.6
+  and 0.3 overexposed the open concrete in stills. The camera's inside at E is the open air but
+  for the hangar's shell.
 
 ## Milestones and issues
 

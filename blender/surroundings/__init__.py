@@ -1,11 +1,12 @@
-"""The surroundings (#33): the workshop at C and D, the hangar at E, and the runway at F and the
-takeoff, with the address painted on it, built round the aircraft, which stands at the origin in
-every one of them.
+"""The surroundings (#33): the workshop at C and D, the apron in front of the hangar at E (#80), and
+the runway at F and the takeoff, with the address painted on it, built round the aircraft, which
+stands at the origin in every one of them.
 
 Each place is a module of its own here, with a build(place) that adds its objects and lamps
 through the Place, and an INSIDE box: the space the camera may be in while the place is shown,
-which check.py holds the camera path to. They share the shapes and materials in common.py. The
-design is in design/implementation-plan.md, "The surroundings (#33)".
+which check.py holds the camera path to. The hangar (hangar.py) is part of the apron, which builds
+it. They share the shapes and materials in common.py. The design is in
+design/implementation-plan.md, "The surroundings (#33)" and "Finishing the surroundings (#78)".
 
 aircraft.py builds them (build()), lights them (sky(), SUN) and fades them in and out
 (animate()): every material of a place has a value node 'shown', 0 clear and 1 as it is, and its
@@ -21,7 +22,7 @@ from mathutils import Vector
 import aircraft
 
 # The places, in the order the camera meets them, and the stops each is seen at.
-PARTS = ('workshop', 'hangar', 'runway')
+PARTS = ('workshop', 'apron', 'runway')
 
 # One sun for every place after B (Claude's call): from 30 degrees west of south, 38 degrees up, so
 # the aircraft's shadow falls ahead of it and to its right on the runway. TO_SUN points at it.
@@ -33,8 +34,8 @@ SUN_WATTS = 4.0  # the sun lamp's strength, in W/m², under the Standard view tr
 SKY_STRENGTH = 0.22  # the Nishita sky's, which is in physical units and far brighter than the grey
 
 # The film's exposure in each place, in stops: the inside of a building is darker than the open
-# runway. A and B keep 0.
-EXPOSURE = {'workshop': 1.3, 'hangar': 1.0, 'runway': 0.0}
+# apron and runway. A and B keep 0.
+EXPOSURE = {'workshop': 1.3, 'apron': 0.0, 'runway': 0.0}
 
 
 class Place:

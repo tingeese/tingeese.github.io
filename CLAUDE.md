@@ -208,8 +208,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   `npm run check`: run them all before a PR that touches `blender/`.
 - **The surroundings** (#33, the plan, The surroundings) are built by the modules in
   `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D;
-  `hangar`, at E; `runway`, at F and the takeoff, with the painted address), each with a
-  `build(place)` and an `INSIDE` (the space the camera may be in while the place is shown), and
+  `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`; `runway`, at F and
+  the takeoff, with the painted address), each with a `build(place)` and an `INSIDE` (the space
+  the camera may be in while the place is shown), and
   the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
   them, puts the Nishita sky and one sun in after B, and fades each place in and out through a
   value node `shown` in its materials. On every build `aircraft.py` fits the cross-fades to the
