@@ -246,6 +246,18 @@ Written by Claude for issue #26 (2026-12-06); the camera approach is Robert's ch
 options below (Robert, 2026-12-06). The script is `blender/aircraft.py`. It is the one model
 script: later issues replace its blockout parts and keep its cameras.
 
+- **Blender 5.3.** The scripts target Blender 5.3 (Robert, 2026-12-09); they were written for
+  4.5, and the tests below were made in 4.5.2. What the port changed: Freestyle edge marks are the
+  mesh's boolean edge attribute `freestyle_edge` (`aircraft.mark_freestyle()`); an action's
+  F-curves are in its slot's channel bag (`aircraft.fcurves()`); the compositor is an effect in
+  the scene's `compositor_effects`, a node group ending in a Group Output (`aircraft.compositor()`),
+  and its Alpha Over node's inputs are linked by name, since they are now Background, Foreground
+  and Factor (by index the render went in as the foreground and the lines as the factor, and A
+  to D rendered white);
+  the File Output node of `--check-split` takes `directory`, `file_name` and an item per input;
+  the Nishita sky is `SINGLE_SCATTERING`, its dust density `aerosol_density`; and materials and
+  worlds always use nodes, so `use_nodes` is gone.
+
 - **Orthographic to perspective.** Tested in Blender 4.5.2 on the M1 Max:
   - The camera type can be keyframed, but only as a step from one frame to the next.
   - Rendered at 2560 px, a side view with the wing pointing at the camera was compared in true

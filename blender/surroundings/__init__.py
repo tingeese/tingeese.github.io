@@ -92,13 +92,13 @@ def sky(world):
     nt = world.node_tree
     grey = nt.nodes['Background']
     tex = nt.nodes.new('ShaderNodeTexSky')
-    tex.sky_type = 'NISHITA'
+    tex.sky_type = 'SINGLE_SCATTERING'  # Nishita's model, renamed in Blender 5
     tex.sun_disc = False
     tex.sun_elevation = SUN_ELEVATION
     # Nishita's rotation is the sun's angle round Z from -Y, anticlockwise seen from above.
     tex.sun_rotation = math.atan2(TO_SUN.x, -TO_SUN.y) * -1 % (2 * math.pi)
     tex.altitude = 200.0
-    tex.air_density, tex.dust_density, tex.ozone_density = 1.0, 1.6, 1.0
+    tex.air_density, tex.aerosol_density, tex.ozone_density = 1.0, 1.6, 1.0
     bg = nt.nodes.new('ShaderNodeBackground')
     bg.inputs['Strength'].default_value = SKY_STRENGTH
     nt.links.new(tex.outputs['Color'], bg.inputs['Color'])
@@ -187,7 +187,7 @@ def animate(sc, places, windows, route_end, loops, blueprint):
         sun.rotation_euler, sun.data.energy = rot, watts
         sun.keyframe_insert('rotation_euler', frame=f)
         sun.data.keyframe_insert('energy', frame=f)
-    for fc in list(sun.animation_data.action.fcurves) + list(sun.data.animation_data.action.fcurves):
+    for fc in list(aircraft.fcurves(sun)) + list(aircraft.fcurves(sun.data)):
         for kp in fc.keyframe_points:
             kp.interpolation = 'CONSTANT'
     # The exposure follows what is shown: each place's in proportion, from 0 at A and B.
@@ -217,10 +217,7 @@ def animate(sc, places, windows, route_end, loops, blueprint):
     owners = [sc, sc.world.node_tree] + [s.node.id_data for p in places.values() for s in p.sockets] + \
         [o.data for p in places.values() for o, _ in p.lamps]
     for owner in set(owners):
-        ad = owner.animation_data
-        if not ad or not ad.action:
-            continue
-        for fc in ad.action.fcurves:
+        for fc in aircraft.fcurves(owner):
             for kp in fc.keyframe_points:
                 if kp.co.x >= route_end:
                     kp.interpolation = 'CONSTANT'

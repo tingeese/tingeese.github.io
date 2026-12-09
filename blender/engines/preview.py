@@ -135,10 +135,9 @@ def main():
 
     for name in a.hide:  # hidden for good: any keys that show it at the frame go first
         o = bpy.data.objects[name]
-        ad = o.animation_data
-        if ad and ad.action:
-            for fc in [fc for fc in ad.action.fcurves if fc.data_path == 'hide_render']:
-                ad.action.fcurves.remove(fc)
+        curves = aircraft.fcurves(o)
+        for fc in [fc for fc in curves if fc.data_path == 'hide_render']:
+            curves.remove(fc)
         o.hide_render = True
 
     if a.sharp:

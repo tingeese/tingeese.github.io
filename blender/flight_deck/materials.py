@@ -34,7 +34,6 @@ def _vary(n):
 def finish(name, rgb, rough, metallic, spread):
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*rgb, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     vary = n.math('SUBTRACT', _vary(n), 0.5)  # -0.5 to 0.5
@@ -52,7 +51,6 @@ def glass(name):
     deck is lit through its glazing."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (0.9, 0.95, 1.0, 0.1)
-    m.use_nodes = True
     nt = m.node_tree
     n = Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']

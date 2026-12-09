@@ -39,7 +39,7 @@ def move():
 
 def angle(unit, f):
     """The propeller's turn about Y at frame f, from its keys."""
-    fc = unit.prop.animation_data.action.fcurves.find('rotation_euler', index=1)
+    fc = aircraft.fcurves(unit.prop).find('rotation_euler', index=1)
     return fc.evaluate(f)
 
 
@@ -103,7 +103,7 @@ def test_visible_before_shutter():
     s = scene()
     for name, unit in s.engines.items():
         for o in (unit.blades, unit.hub):
-            fc = o.animation_data.action.fcurves.find('hide_render')
+            fc = aircraft.fcurves(o).find('hide_render')
             shown = [k.co.x for k in fc.keyframe_points if k.co.y == 0]
             assert shown, (name, o.name)
             for x in shown:

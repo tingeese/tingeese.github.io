@@ -11,6 +11,8 @@ bounding box, so nothing stands in the aircraft or hangs into it.
 
 from mathutils import Vector
 
+import aircraft
+
 from . import shown_at
 
 MARGIN = 0.25  # metres the camera keeps from any object's bounding box
@@ -42,7 +44,7 @@ def small_bounds(place):
 
 def camera_path(cam, frames):
     """The camera's location at each frame, read from its baked keys."""
-    fcs = {fc.array_index: fc for fc in cam.animation_data.action.fcurves if fc.data_path == 'location'}
+    fcs = {fc.array_index: fc for fc in aircraft.fcurves(cam) if fc.data_path == 'location'}
     return {f: Vector([fcs[i].evaluate(f) for i in range(3)]) for f in frames}
 
 

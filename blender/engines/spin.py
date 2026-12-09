@@ -84,7 +84,7 @@ def key(unit, angles):
     for f, a in sorted(angles.items()):
         prop.rotation_euler[1] = a
         prop.keyframe_insert('rotation_euler', index=1, frame=f)
-    fc = prop.animation_data.action.fcurves.find('rotation_euler', index=1)
+    fc = aircraft.fcurves(prop).find('rotation_euler', index=1)
     for k in fc.keyframe_points:
         k.interpolation = 'LINEAR'
     for o in (unit.blades, unit.hub):
@@ -98,7 +98,7 @@ def hold(obj, data_path, frames):
     motion from frame to frame happens between the shutters. Run once every key of data_path is
     in."""
     h = SHUTTER / 2
-    for fc in obj.animation_data.action.fcurves:
+    for fc in aircraft.fcurves(obj):
         if fc.data_path != data_path:
             continue
         values = {f: fc.evaluate(f) for f in frames}  # all of them before the curve changes

@@ -363,7 +363,6 @@ def look(pos, target, up=Vector((0, 0, 1))):
 def material(name, rgb):
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*rgb, 1)
-    m.use_nodes = True
     bsdf = m.node_tree.nodes['Principled BSDF']
     bsdf.inputs['Base Color'].default_value = (*rgb, 1)
     bsdf.inputs['Roughness'].default_value = 0.6
@@ -399,6 +398,34 @@ def collection(name, parent=None):
     c = bpy.data.collections.new(name)
     (parent or bpy.context.scene.collection).children.link(c)
     return c
+
+
+def mark_freestyle(mesh, edges):
+    """Marks the mesh's edges (indices) for Freestyle. Since Blender 5.0 the mark is the boolean edge
+    attribute 'freestyle_edge', not MeshEdge.use_freestyle_mark."""
+    edges = list(edges)
+    if not edges:
+        return
+    attr = mesh.attributes.get('freestyle_edge') or mesh.attributes.new('freestyle_edge', 'BOOLEAN', 'EDGE')
+    for i in edges:
+        attr.data[i].value = True
+
+
+def compositor(sc):
+    """The node group of sc's compositor effect that lays the lines over the render (line_layers())."""
+    return sc.compositor_effects['lines'].node_group
+
+
+def fcurves(owner):
+    """owner's keyed F-curves, which find() and remove() work on, or () if nothing of it is keyed.
+    Since Blender 5.0 an action's curves are in the channel bag of the slot the owner uses, not in
+    Action.fcurves."""
+    from bpy_extras import anim_utils
+    ad = owner.animation_data
+    if not ad or not ad.action:
+        return ()
+    bag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+    return bag.fcurves if bag else ()
 
 
 def mesh_object(name, mesh, coll, mat, parent=None):
@@ -529,18 +556,20 @@ def line_layers(sc, mode):
     if mode == 'composite':  # the stand-ins only draw lines: in the render they are clear layers
         for name in ('skin stand-ins', 'engine stand-ins'):
             find(main.layer_collection, name).exclude = True
-    sc.use_nodes = True
-    nt = sc.node_tree
-    nt.nodes.clear()
+    # Blender 5: the compositor is a stack of effects, each a node group ending in a Group
+    # Output (not a Composite node); this is the one effect, 'lines' (compositor()).
+    nt = bpy.data.node_groups.new('lines', 'CompositorNodeTree')
+    nt.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+    sc.compositor_effects.new('lines').node_group = nt
     under = nt.nodes.new('CompositorNodeRLayers')
     under.layer = main.name
     strokes = nt.nodes.new('CompositorNodeRLayers')
     strokes.layer = lines.name
     over = nt.nodes.new('CompositorNodeAlphaOver')
     over.name = over.label = 'lines over'  # go_to() mutes it once nothing is drawn
-    nt.links.new(under.outputs['Image'], over.inputs[1])
-    nt.links.new(strokes.outputs['Freestyle'], over.inputs[2])
-    nt.links.new(over.outputs['Image'], nt.nodes.new('CompositorNodeComposite').inputs['Image'])
+    nt.links.new(under.outputs['Image'], over.inputs['Background'])
+    nt.links.new(strokes.outputs['Freestyle'], over.inputs['Foreground'])
+    nt.links.new(over.outputs['Image'], nt.nodes.new('NodeGroupOutput').inputs['Image'])
     return [main, lines] if mode == 'single' else [lines]
 
 
@@ -653,10 +682,10 @@ def reset(width, samples):
     sc.render.resolution_percentage = 100
     sc.render.fps = 24
     sc.render.use_motion_blur = False  # engines/spin.py's flags() turns it on, for the propellers alone
+    sc.render.image_settings.media_type = 'IMAGE'  # Blender 5: before file_format
     sc.render.image_settings.file_format = 'PNG'
     sc.view_settings.view_transform = 'Standard'
     world = bpy.data.worlds.new('world')
-    world.use_nodes = True
     nt = world.node_tree
     light = nt.nodes['Background']
     light.inputs['Color'].default_value = (0.32, 0.34, 0.38, 1)
@@ -1136,8 +1165,7 @@ def fuselage_mesh(part='all'):
     me = bpy.data.meshes.new('fuselage' if part == 'all' else f'fuselage {part}')
     bm.to_mesh(me)
     bm.free()
-    for k in marked:
-        me.edges[k].use_freestyle_mark = True
+    mark_freestyle(me, marked)
     for p in me.polygons:
         p.use_smooth = True
     if part != 'all':
@@ -2919,7 +2947,6 @@ def structure_material():
     paint_rgb = deck_paint()
     m = bpy.data.materials.new('structure')
     m.diffuse_color = (*METAL, 1)
-    m.use_nodes = True
     nt = m.node_tree
     n = Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']
@@ -3002,7 +3029,6 @@ def fastener_material(name, rgb, rough, metallic=1.0):
     each instance a little different in tone and roughness."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*rgb, 1)
-    m.use_nodes = True
     n = Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
     rnd = n.new('ShaderNodeObjectInfo').outputs['Random']
@@ -3556,7 +3582,6 @@ def placard_material(pid, path, mats):
     if not os.path.exists(path):
         return mats['black_paint']
     m = bpy.data.materials.new(f'placard {pid}')
-    m.use_nodes = True
     nt = m.node_tree
     tex = nt.nodes.new('ShaderNodeTexImage')
     tex.image = bpy.data.images.load(path, check_existing=True)
@@ -3601,7 +3626,6 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
     # The faces of the engines' and the skin's stand-ins (#31, #32): never seen, only their lines.
     clear = bpy.data.materials.new('drawn')
-    clear.use_nodes = True
     clear.node_tree.nodes.remove(clear.node_tree.nodes['Principled BSDF'])
     clear.node_tree.links.new(clear.node_tree.nodes.new('ShaderNodeBsdfTransparent').outputs[0],
                               clear.node_tree.nodes['Material Output'].inputs['Surface'])
@@ -3889,7 +3913,7 @@ def go_to(sc, frame):
         sc.view_layers[0].use_freestyle = drawn and not layered
     sc.render.use_freestyle = drawn
     sc.view_layers['lines'].use = layered
-    sc.node_tree.nodes['lines over'].mute = not layered
+    compositor(sc).nodes['lines over'].mute = not layered
 
 
 def key_visible(objs, frame, visible):
@@ -4392,23 +4416,25 @@ def check_split(out, width=640, samples=64):
     renders = {}
     for split in (False, True):
         scene = build_scene(width, samples, split=split)
-        nt = scene.sc.node_tree
+        nt = compositor(scene.sc)
         strokes = next(n for n in nt.nodes if n.type == 'R_LAYERS' and n.layer == 'lines')
         save = nt.nodes.new('CompositorNodeOutputFile')
-        save.base_path = out
+        save.directory = out
+        save.format.media_type = 'IMAGE'
         save.format.file_format = 'PNG'
         save.format.color_mode = 'RGBA'
-        nt.links.new(strokes.outputs['Freestyle'], save.inputs[0])
+        save.file_output_items.new('RGBA', 'lines')
+        nt.links.new(strokes.outputs['Freestyle'], save.inputs['lines'])
         for stop in ('drawing', 'structure'):
             go_to(scene.sc, scene.stop_frame[stop])
             spin.flags(scene.sc)  # the propellers' blur, on them alone
             name = f'{stop}-{"split" if split else "whole"}'
-            save.file_slots[0].path = f'lines-{name}-'
+            save.file_name = f'lines-{name}-'
             path = os.path.join(out, f'{name}.png')
             scene.sc.render.filepath = path
             bpy.ops.render.render(write_still=True)
             lines = os.path.join(out, f'lines-{name}.png')
-            os.replace(os.path.join(out, f'lines-{name}-{scene.stop_frame[stop]:04}.png'), lines)
+            os.replace(os.path.join(out, f'lines-{name}-lines.png'), lines)
             renders[stop, split] = path, lines
 
     def drawn(path):
@@ -4447,6 +4473,7 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
     from engines import spin
     out = os.path.join(a.out, 'frames')
     settings = sc.render.image_settings
+    settings.media_type = 'IMAGE'  # Blender 5: before file_format
     settings.file_format = 'WEBP'
     settings.color_mode = 'RGB'
     settings.quality = 90

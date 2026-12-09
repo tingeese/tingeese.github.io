@@ -290,7 +290,6 @@ def printed(pid, folder):
     if not os.path.exists(path):
         return None
     m = bpy.data.materials.new(f'placard {pid}')
-    m.use_nodes = True
     nt = m.node_tree
     n = Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']
@@ -624,7 +623,6 @@ def placards(deck):
     if plain is None:
         plain = bpy.data.materials.new('placard plain')
         plain.diffuse_color = (0.03, 0.03, 0.03, 1)
-        plain.use_nodes = True
         bsdf = plain.node_tree.nodes['Principled BSDF']
         bsdf.inputs['Base Color'].default_value = (0.03, 0.03, 0.03, 1)
         bsdf.inputs['Roughness'].default_value = 0.45

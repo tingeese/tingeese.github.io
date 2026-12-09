@@ -198,7 +198,6 @@ def _metal(name, inside_rgb=None, need_faces=True):
     need_faces makes a missing registration image an error (_image())."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*ALCLAD, 1)
-    m.use_nodes = True
     nt = m.node_tree
     n = aircraft.Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']
@@ -344,7 +343,6 @@ def glass():
     from .glazing import THICK
     m = bpy.data.materials.new('skin glass')
     m.diffuse_color = (0.9, 0.95, 0.92, 0.1)
-    m.use_nodes = True
     nt = m.node_tree
     n = aircraft.Nodes(nt)
     bsdf = nt.nodes['Principled BSDF']

@@ -167,11 +167,15 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
     cd = next(m for m in s.moves if m['name'] == 'systems-skin')
     aircraft.go_to(sc, cd['last'] - 2)
     assert sc.render.use_freestyle and main.use and not main.use_freestyle and lines.use
-    assert not sc.node_tree.nodes['lines over'].mute
+    over = aircraft.compositor(sc).nodes['lines over']
+    assert not over.mute
+    # The lines go over the render, not into its factor (Blender 5 reordered the node's inputs).
+    fed = {link.to_socket.name: link.from_node.layer for link in over.id_data.links if link.to_node == over}
+    assert fed == {'Background': main.name, 'Foreground': 'lines'}, fed
     # Once nothing is drawn (the engines landed), no Freestyle and no lines layer.
     aircraft.go_to(sc, sc['lines_until'])
     assert not sc.render.use_freestyle and not main.use_freestyle and not lines.use
-    assert sc.node_tree.nodes['lines over'].mute
+    assert aircraft.compositor(sc).nodes['lines over'].mute
     # The scene's layer keeps the stand-ins: it draws the lines itself until the move into D.
     assert not find(main.layer_collection, 'skin stand-ins').exclude
 
