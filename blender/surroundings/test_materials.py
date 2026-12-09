@@ -145,6 +145,34 @@ def test_brick_openings_match_the_workshop():
     assert abs((-17.6 - common.BRICK_WINDOW['xz']) % workshop.BAY) < 1e-9  # the south wall's first window
 
 
+def _timber_calls():
+    """Every call the places make to common.timber(), copied from their modules."""
+    return [
+        common.timber('workshop roof boards', grain='X', painted=(0.80, 0.79, 0.74)),
+        common.timber('workshop doors', grain='Z', painted=(0.36, 0.42, 0.38)),
+        common.timber('workshop bench', (0.45, 0.32, 0.19), grain='Y'),
+        common.timber('workshop tool handles', (0.55, 0.38, 0.22), grain='Z'),
+        common.timber('workshop crate', (0.62, 0.50, 0.33), grain='X'),
+        common.timber('hangar door', grain='Z', painted=(0.36, 0.42, 0.38)),
+        common.timber('hangar bench', (0.45, 0.32, 0.19), grain='X'),
+        common.timber('hangar tool handles', (0.55, 0.38, 0.22), grain='Z'),
+        common.timber('hangar crate', (0.62, 0.50, 0.33), grain='X'),
+    ]
+
+
+def test_timber_builds_as_called():
+    for m in _timber_calls():
+        assert isinstance(m, bpy.types.Material), m
+        assert m.node_tree.nodes['Material Output'].inputs['Surface'].is_linked, m.name
+
+
+def test_painted_timber_wears_at_its_edges():
+    """Painted timber finds its arrises with a Bevel node, where the paint is worn through."""
+    for m in _timber_calls():
+        if 'door' in m.name or 'boards' in m.name:  # the painted calls
+            assert any(nd.type == 'BEVEL' for nd in m.node_tree.nodes), f'{m.name}: no Bevel node'
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'asphalt', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -163,4 +191,5 @@ if __name__ == '__main__':
     run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
          test_concrete_relief_and_chipped_joints, test_asphalt_builds_as_called,
          test_asphalt_stays_below_the_surface, test_pavement_is_asphalt, test_brick_builds_as_called,
-         test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_every_material_has_a_swatch])
+         test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_timber_builds_as_called,
+         test_painted_timber_wears_at_its_edges, test_every_material_has_a_swatch])

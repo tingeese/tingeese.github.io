@@ -208,11 +208,11 @@ class Nodes:
         return n.outputs['Fac']
 
     def ramp(self, fac, lo, hi):
-        """fac mapped from lo..hi to 0..1, clamped."""
+        """fac mapped from lo..hi (numbers or sockets) to 0..1, clamped."""
         node = self.nt.nodes.new('ShaderNodeMapRange')
         self.link(fac, node.inputs['Value'])
-        node.inputs['From Min'].default_value = lo
-        node.inputs['From Max'].default_value = hi
+        self._val(node.inputs['From Min'], lo)
+        self._val(node.inputs['From Max'], hi)
         node.clamp = True
         return node.outputs['Result']
 
@@ -1132,27 +1132,338 @@ def brick(name, swizzle, rgb=(0.50, 0.24, 0.17)):
     return n.finish(n.principled(colour, clamp01(rough)))
 
 
+TIMBER_BOARD = 0.16  # the width of the boards drawn on a single piece of boarding (a roof slope, a bench top), metres
+
+
 def timber(name, rgb=(0.42, 0.29, 0.17), grain='X', painted=None):
-    """Sawn timber, its grain along the axis named, darkened by handling; painted gives it a coat
-    of that colour, worn through to the wood here and there."""
+    """Sawn and planed softwood of the late 1920s, years in a working shop (#81), built up in layers.
+    The wood is a solid texture, so a piece shows the right figure on every face and no stretched
+    grain: growth rings round an axis along the grain, each board's own ring width and angle to
+    them (straight-grained to flat-sawn arches), warped by noise, latewood darker and standing
+    proud (raised grain), fibres, knots with the rings swirling round them, checks along the
+    grain, and end grain darker. Each board has its own tone and hue: boards built as separate
+    pieces (the doors) by Random Per Island; a single piece of boarding (a roof slope, a bench
+    top, a crate's side) is cut into boards TIMBER_BOARD wide along the grain, with V-joints.
+    Over it, dirt in the crevices, handling grime and polish on the arrises at hand height, dust
+    and oil on the tops.
+
+    painted (sRGB) gives it a coat of oil paint: brushed along the grain, the grain telegraphing
+    through, a board here and there repainted; worn through to an undercoat and the wood at the
+    arrises (the Bevel node, through edges()) and where the doors are pushed, near their sides at
+    hand height; cracked and flaking along the grain, most low down; pooled in the joints; the
+    knots' resin bleeding through; grime in drifts, dust on the ledges and, under the roof, water
+    stains.
+
+    grain names the axis the grain runs along ('X', 'Y' or 'Z'). A piece much shorter along it
+    than along another axis (a bench's leg, a tool's handle) takes its own longest axis instead,
+    from its size (its 'dimensions', read by an Attribute node). The relief is bumped."""
     n = Nodes(name)
-    p = n.coords('Object')
-    wave = n.new('ShaderNodeTexWave')
-    n.link(p, wave.inputs['Vector'])
-    wave.wave_type, wave.bands_direction = 'BANDS', grain
-    wave.inputs['Scale'].default_value = 3.0
-    wave.inputs['Distortion'].default_value = 6.0
-    wave.inputs['Detail'].default_value = 3.0
+    M, vadd, vscale, clamp01, ramp = n.math, n.vadd, n.vscale, n.clamp01, n.ramp
+    p = n.coords('Object')  # metres; world metres for the places' unrotated objects
+    _, _, z = n._xyz(p)
     base = lin(rgb)
-    colour = n.mix(n.ramp(wave.outputs['Fac'], 0.2, 0.9), tuple(c * 0.75 for c in base), base)
-    grime = n.noise(n.coords('Object', 0.8), 1.0, 5, 0.6)
-    colour = n.mix(n.math('MULTIPLY', n.ramp(grime, 0.45, 0.8), 0.4), colour, tuple(c * 0.4 for c in base))
-    rough = 0.7
-    if painted:
-        worn = n.ramp(n.noise(n.coords('Object', 3.0), 1.0, 6, 0.7), 0.66, 0.72)
-        colour = n.mix(worn, lin(painted), colour)
-        rough = n.math('ADD', 0.55, n.math('MULTIPLY', worn, 0.2))
-    return n.finish(n.principled(colour, rough, n.bump(wave.outputs['Fac'], 0.15, 0.002)))
+
+    def add(a, b):
+        return M('ADD', a, b)
+
+    def sub(a, b):
+        return M('SUBTRACT', a, b)
+
+    def mul(a, b):
+        return M('MULTIPLY', a, b)
+
+    def vec(op, a, b=None):
+        """Vector Math: returns its vector and its value outputs."""
+        vm = n.new('ShaderNodeVectorMath')
+        vm.operation = op
+        n._val(vm.inputs[0], a)
+        if b is not None:
+            n._val(vm.inputs[1], b)
+        return vm.outputs[0], vm.outputs[1]
+
+    def dot(a, b):
+        return vec('DOT_PRODUCT', a, b)[1]
+
+    def voronoi(v, scale, feature='F1', dims='3D'):
+        vo = n.new('ShaderNodeTexVoronoi')
+        vo.voronoi_dimensions = dims
+        vo.feature = feature
+        n.link(v, vo.inputs['Vector'])
+        vo.inputs['Scale'].default_value = scale
+        return vo
+
+    # The face's normal in the object's frame, and the piece's size.
+    tn = n.new('ShaderNodeVectorTransform')
+    tn.vector_type, tn.convert_from, tn.convert_to = 'NORMAL', 'WORLD', 'OBJECT'
+    n.link(n.new('ShaderNodeNewGeometry').outputs['True Normal'], tn.inputs['Vector'])
+    nrm = vec('NORMALIZE', tn.outputs['Vector'])[0]
+    attr = n.new('ShaderNodeAttribute')
+    attr.attribute_type, attr.attribute_name = 'OBJECT', 'dimensions'
+    size = attr.outputs['Vector']
+    dx, dy, dz = n._xyz(size)
+
+    # The grain's axis: grain, or the piece's longest axis where it is less than half as long along grain.
+    g0 = {'X': (1.0, 0.0, 0.0), 'Y': (0.0, 1.0, 0.0), 'Z': (0.0, 0.0, 1.0)}[grain]
+    longest = M('MAXIMUM', dx, M('MAXIMUM', dy, dz))
+    flip = M('LESS_THAN', dot(size, g0), mul(longest, 0.5))
+    ex = mul(M('GREATER_THAN', dx, sub(dy, 1e-5)), M('GREATER_THAN', dx, sub(dz, 1e-5)))
+    ey = mul(sub(1.0, ex), M('GREATER_THAN', dy, sub(dz, 1e-5)))
+    axis = n._combine(ex, ey, sub(1.0, add(ex, ey)))
+    g = vadd(g0, vscale(vadd(axis, tuple(-c for c in g0)), flip))
+    gz = n._xyz(g)[2]
+    along = dot(p, g)
+    upright = M('GREATER_THAN', M('ABSOLUTE', gz), 0.5)
+
+    def stretched(k):
+        """The position with its component along the grain shrunk to k: noise of it runs along the grain."""
+        return vadd(p, vscale(g, mul(along, k - 1.0)))
+
+    # Across the grain in the face: the boards' width runs this way (on an end face, up, or along
+    # X for upright grain).
+    cross, _ = vec('CROSS_PRODUCT', g, nrm)
+    on_face = M('GREATER_THAN', vec('LENGTH', cross)[1], 0.5)
+    fallback = vadd((0.0, 0.0, 1.0), vscale((1.0, 0.0, -1.0), gz))
+    across = vadd(vscale(vec('NORMALIZE', cross)[0], on_face), vscale(fallback, sub(1.0, on_face)))
+    s = dot(p, across)
+    end_grain = sub(1.0, on_face)
+
+    # Boards drawn on a single piece of boarding: horizontal grain, wide across it.
+    wide = dot(size, vec('ABSOLUTE', across)[0])
+    boards = mul(sub(1.0, upright), M('GREATER_THAN', wide, 0.45))
+    u = M('DIVIDE', s, TIMBER_BOARD)
+    fu = M('FRACT', u)
+    seam_d = mul(M('MINIMUM', fu, sub(1.0, fu)), TIMBER_BOARD)
+    seam = mul(boards, ramp(seam_d, 0.003, 0.0006))  # a V-joint about 5 mm wide
+    k = mul(M('FLOOR', u), boards)
+
+    # Per board: tone, hue, the rings' angle, ring width, a pick for repainting, knots' seed.
+    island = n.new('ShaderNodeNewGeometry').outputs['Random Per Island']
+    obj = n.new('ShaderNodeObjectInfo').outputs['Random']
+    cell = n._combine(k, mul(island, 97.0), mul(obj, 61.0))
+    r_tone, r_hue, r_ang, r_pick = n.white(cell)
+    r_ring, r_late, r_seed, _ = n.white(vadd(cell, (0.5, 3.0, 7.0)))
+    seed = vscale(n._combine(r_tone, r_ring, r_seed), 53.0)
+
+    # The growth rings, as the face cuts them: x across the board from where its pith lies (off
+    # its middle, 8 to 33 cm behind the face), each board sawn at its own angle to the rings, most
+    # flat-sawn (arches, the rings' distance growing as x squared), some rift- or quarter-sawn
+    # (straight stripes, growing as x); 2.5 to 7 mm apart, warped along the grain at three sizes,
+    # so the arches peak and wander.
+    x = add(mul(sub(fu, 0.5), TIMBER_BOARD), mul(sub(r_seed, 0.5), 0.1))
+    pith = add(0.08, mul(r_late, 0.25))
+    phi = mul(ramp(r_ang, 0.55, 1.0), math.pi / 2)  # 0 flat-sawn to 90° quarter-sawn
+    radial = add(mul(M('COSINE', phi), M('DIVIDE', mul(x, x), mul(pith, 2.0))), mul(M('SINE', phi), x))
+    ring_w = add(0.0025, mul(r_ring, 0.0045))
+    warp = n.fbm(vadd(stretched(0.25), seed), (3.0, 9.0, 25.0), (1.0, 0.45, 0.2))
+    radial = add(radial, mul(sub(warp, 0.5), 0.025))
+
+    # Knots: branches through the board, a few per square metre, 12 to 44 mm across, each with
+    # the rings swirling round it.
+    kv = voronoi(vadd(n._combine(mul(along, 0.6), s, 0.0), seed), 2.2, dims='2D')
+    k_pick, k_size, _ = n._xyz(kv.outputs['Color'])
+    k_rad = mul(add(0.006, mul(k_size, 0.016)), 2.2)  # in the Voronoi's units
+    is_knot = ramp(k_pick, 0.42, 0.38)
+    k_dist = kv.outputs['Distance']
+    knot = mul(ramp(k_dist, k_rad, mul(k_rad, 0.8)), is_knot)
+    k_bark = mul(ramp(M('ABSOLUTE', sub(k_dist, mul(k_rad, 0.9))), mul(k_rad, 0.18), 0.0), is_knot)
+    halo = mul(ramp(k_dist, mul(k_rad, 3.5), k_rad), is_knot)
+    radial = add(radial, mul(mul(halo, halo), 0.012))
+
+    rings = M('DIVIDE', radial, ring_w)
+    ring = M('FRACT', rings)
+    rr_w, rr_d, _, _ = n.white(n._combine(M('FLOOR', rings), mul(r_seed, 31.0), 5.0))  # each year its own
+    late = ramp(ring, add(0.42, mul(rr_w, 0.4)), 0.94)  # the latewood: dark and hard, ending sharply
+    late = mul(late, add(0.5, mul(rr_d, 0.5)))
+    fibre = n.noise(vadd(stretched(0.03), seed), 260.0, 2.0, 0.5)
+    pores = n.noise(vadd(stretched(0.08), seed), 900.0, 1.0, 0.5)
+
+    # Checks: splits along the grain, a fraction of a millimetre wide, in some lengths.
+    cv = voronoi(vadd(n._combine(mul(along, 0.03), s, 0.0), seed), 18.0, 'DISTANCE_TO_EDGE', '2D')
+    check = mul(ramp(cv.outputs['Distance'], 0.012, 0.003),
+                ramp(n.noise(vadd(stretched(0.2), seed), 3.0, 2.0, 0.5), 0.58, 0.66))
+
+    # The wood's colour: earlywood pale, latewood darker and redder; fibres and pores; each board
+    # its own tone (±18 %) and between heartwood (redder, darker) and sapwood (paler, yellower).
+    early = tuple(c * f for c, f in zip(base, (1.12, 1.10, 1.05)))
+    latew = tuple(c * f for c, f in zip(base, (0.68, 0.58, 0.48)))
+    wood = n.mix(mul(late, 0.85), early, latew)
+    lum = add(1.0, mul(sub(r_tone, 0.5), 0.36))
+    lum = add(lum, mul(sub(fibre, 0.5), 0.22))
+    lum = sub(lum, mul(ramp(pores, 0.6, 0.75), 0.08))
+    wood = vscale(wood, lum)
+    heart = vscale(wood, n._combine(1.0, 0.86, 0.74))
+    sap = vscale(wood, n._combine(1.06, 1.06, 0.98))
+    wood = n.mix(r_hue, heart, sap)
+    knot_col = vscale(lin((0.32, 0.18, 0.08)), add(0.75, mul(ring, 0.4)))
+    wood = n.mix(knot, wood, knot_col)
+    wood = n.mix(mul(k_bark, 0.8), wood, lin((0.06, 0.04, 0.03)))
+    wood = vscale(wood, sub(1.0, add(mul(check, 0.6), mul(end_grain, 0.4))))
+    wood = vscale(wood, sub(1.0, mul(seam, 0.55)))
+
+    # Years in the shop: a film of grime in drifts, dirt in the crevices.
+    drift = ramp(n.fbm(vadd(p, (4.4, 1.7, 8.2)), (0.6, 2.2, 8.0), (1.0, 0.5, 0.3)), 0.42, 0.7)
+    crevice = n.cavity(0.04)
+    up = n.facing_up()
+    hands_z = mul(ramp(z, 0.5, 0.85), ramp(z, 1.9, 1.4))  # hand height, about the benches' tops and the doors' middles
+    edge = n.edges(0.008)
+
+    if not painted:
+        rough = add(0.84, mul(sub(fibre, 0.5), 0.1))
+        rough = sub(rough, mul(late, 0.06))
+        rough = add(rough, mul(end_grain, 0.1))
+        # Handled: the arrises darkened and polished by hands, most at hand height; grime on the
+        # tops in drifts; oil spots and rings on them; dust where nothing moves.
+        handled = mul(edge, add(0.35, mul(hands_z, 0.65)))
+        handled = mul(handled, ramp(n.noise(vadd(p, seed), 6.0, 3.0, 0.6), 0.3, 0.55))
+        colour = vscale(wood, sub(1.0, mul(drift, 0.3)))
+        colour = n.mix(mul(handled, 0.65), colour, vscale(vscale(base, 0.38), n._combine(1.0, 0.92, 0.85)))
+        oil_v = voronoi(vadd(p, seed), 3.0)
+        o_pick, o_size, _ = n._xyz(oil_v.outputs['Color'])
+        oil = mul(mul(ramp(oil_v.outputs['Distance'], add(0.1, mul(o_size, 0.25)), 0.05), ramp(o_pick, 0.3, 0.22)), up)
+        oil = M('MAXIMUM', oil, mul(mul(ramp(M('ABSOLUTE', sub(oil_v.outputs['Distance'], mul(o_size, 0.3))), 0.015, 0.004),
+                                        ramp(o_pick, 0.5, 0.44)), up))  # a ring where a can stood
+        colour = n.mix(mul(oil, 0.6), colour, vscale(base, 0.3))
+        # A working top: darkened with oil and handling in broad patches; scratched every way (the
+        # contours of noise stretched along two directions), the scratches pale where fresh and
+        # dark where dirt has filled them; dented by hammers.
+        top = mul(up, hands_z)
+        soaked = mul(top, ramp(n.fbm(vadd(p, seed), (1.5, 5.0), (1.0, 0.5)), 0.4, 0.7))
+        colour = vscale(colour, sub(1.0, mul(soaked, 0.4)))
+        px, py, pz = n._xyz(p)
+        scratch = None
+        for (cx, cy), sd in (((0.94, 0.34), 1.0), ((-0.5, 0.87), 2.0)):
+            along_s = add(mul(px, cx), mul(py, cy))
+            across_s = sub(mul(py, cx), mul(px, cy))
+            line = n.noise(n._combine(mul(along_s, 0.04), across_s, add(pz, sd)), 30.0, 2.0, 0.5)
+            line = ramp(M('ABSOLUTE', sub(line, 0.5)), 0.006, 0.0)
+            scratch = line if scratch is None else M('MAXIMUM', scratch, line)
+        scratch = mul(mul(scratch, top), ramp(n.noise(vadd(p, (1.0, 2.0, 3.0)), 4.0, 3.0, 0.6), 0.4, 0.6))
+        fresh = ramp(n.noise(vadd(p, (8.0, 8.0, 1.0)), 12.0, 2.0, 0.5), 0.5, 0.55)
+        colour = n.mix(mul(scratch, 0.6), colour, n.mix(fresh, vscale(base, 0.35), vscale(base, 1.2)))
+        dv = voronoi(vadd(p, (3.0, 7.0, 1.0)), 30.0)
+        dent = mul(mul(ramp(dv.outputs['Distance'], 0.25, 0.1), ramp(n._xyz(dv.outputs['Color'])[0], 0.2, 0.15)), top)
+        colour = vscale(colour, sub(1.0, mul(dent, 0.3)))
+        dust = mul(mul(up, ramp(n.noise(vadd(p, (2.1, 9.3, 0.4)), 1.5, 4.0, 0.6), 0.45, 0.7)), sub(1.0, hands_z))
+        colour = n.mix(mul(dust, 0.35), colour, lin((0.52, 0.49, 0.44)))
+        colour = n.mix(mul(crevice, 0.6), colour, vscale(base, 0.22))
+        rough = sub(rough, add(add(mul(handled, 0.3), mul(oil, 0.3)), mul(soaked, 0.15)))
+        rough = add(rough, mul(dust, 0.1))
+        h = add(mul(late, 0.5), mul(fibre, 0.2))
+        h = add(h, mul(knot, 0.15))
+        h = sub(h, mul(check, 0.8))
+        h = sub(h, mul(seam, 2.0))
+        h = sub(h, mul(handled, mul(late, 0.3)))  # worn smooth where handled
+        h = sub(h, add(mul(scratch, 0.5), mul(dent, 0.6)))
+        normal = n.bump(h, 1.0, 0.0012)
+        bsdf = n.principled(colour, clamp01(rough), normal)
+        bsdf.inputs['Specular IOR Level'].default_value = 0.25  # bare, dry wood: a dull sheen
+        return n.finish(bsdf)
+
+    # Painted. The coat: brushed along the grain, mottled, a board here and there repainted in a
+    # slightly different mix.
+    paint = lin(painted)
+    brush = n.noise(vadd(stretched(0.04), seed), 45.0, 3.0, 0.6)
+    film = n.fbm(vadd(p, (7.1, 3.3, 0.9)), (0.8, 3.0), (1.0, 0.5))
+    plum = add(1.0, mul(sub(brush, 0.5), 0.08))
+    plum = add(plum, mul(sub(film, 0.5), 0.1))
+    plum = add(plum, mul(sub(late, 0.5), 0.04))  # the grain telegraphing through the paint
+    repaint = ramp(r_pick, 0.1, 0.07)
+    coat = n.mix(repaint, paint, tuple(c * f for c, f in zip(paint, (1.07, 1.05, 0.98))))
+    coat = vscale(coat, plum)
+    # The knots' resin bleeding through, yellow-brown.
+    bleed = mul(ramp(k_dist, mul(k_rad, 2.4), mul(k_rad, 0.8)), is_knot)
+    coat = n.mix(mul(bleed, 0.4), coat, vscale(lin((0.55, 0.40, 0.18)), add(0.45, mul(paint[1], 0.8))))
+
+    # Where it wears. Hands: near the sides of a door (both leaves' meeting and outer stiles, where
+    # sliding doors are pushed), at hand height, on its upright faces. The object's own bounds find
+    # its sides, across its wider horizontal axis.
+    gx, gy, _ = n._xyz(n.new('ShaderNodeTexCoord').outputs['Generated'])
+    wider = M('GREATER_THAN', dx, dy)
+    gh = add(mul(gx, wider), mul(gy, sub(1.0, wider)))
+    span = M('MAXIMUM', dx, dy)
+    side_m = mul(M('MINIMUM', gh, sub(1.0, gh)), span)
+    standing = sub(1.0, M('ABSOLUTE', n._xyz(nrm)[2]))
+    push = mul(mul(ramp(side_m, 1.3, 0.25), hands_z), standing)
+    push = mul(push, upright)  # the doors' boards stand: their grain is upright
+    low = mul(ramp(z, 0.5, 0.0), standing)  # damp and boots at the foot
+
+    pooled = clamp01(add(mul(seam, 1.5), mul(crevice, 1.2)))  # thick paint in the joints, which holds
+    wear_n = n.noise(vadd(p, seed), 14.0, 5.0, 0.65)
+    rubbed = mul(push, ramp(n.noise(vadd(stretched(0.3), seed), 9.0, 5.0, 0.7), 0.5, 0.68))  # in patches, not a disc
+    abrade = clamp01(add(mul(edge, add(0.7, mul(wear_n, 1.0))), mul(rubbed, 0.95)))
+    abrade = mul(abrade, sub(1.0, pooled))
+    to_under = ramp(abrade, 0.42, 0.52)
+    to_wood = ramp(abrade, 0.62, 0.74)
+
+    down = ramp(n._xyz(nrm)[2], -0.3, -0.8)  # the roof boards' undersides
+    # Water stains under the roof: blots (0.24 to 0.84 m) where it leaked, with a brown tide line.
+    lv = voronoi(vadd(p, (13.0, 5.0, 2.0)), 0.5)
+    l_pick, l_size, _ = n._xyz(lv.outputs['Color'])
+    l_rad = add(0.12, mul(l_size, 0.3))
+    l_d = add(lv.outputs['Distance'], mul(sub(n.noise(p, 3.0, 4.0, 0.6), 0.5), 0.12))
+    leak = mul(ramp(l_pick, 0.3, 0.25), down)
+    stain = mul(leak, add(mul(ramp(l_d, l_rad, sub(l_rad, 0.05)), 0.3),
+                          mul(ramp(M('ABSOLUTE', sub(l_d, l_rad)), 0.025, 0.0), 0.7)))
+    inside = mul(leak, ramp(l_d, l_rad, sub(l_rad, 0.1)))
+
+    # Cracking and flaking along the grain: in patches stretched along it, more low down, where
+    # hands go and where the roof leaked; the coat cracked into
+    # long scales, some of which have lifted off.
+    fz = ramp(n.fbm(vadd(stretched(0.2), seed), (2.5, 8.0), (1.0, 0.5)), 0.46, 0.64)
+    fz = mul(fz, sub(1.0, mul(down, 0.2)))
+    fz = clamp01(add(add(add(fz, mul(low, 0.6)), mul(rubbed, 0.3)), mul(inside, 0.8)))
+    fz = mul(fz, sub(1.0, pooled))
+    rag = n.noise(vadd(stretched(0.15), seed), 30.0, 6.0, 0.7)
+    lift = add(mul(fz, 0.75), sub(rag, 0.5))  # ragged scales along the grain, islands of paint left in them
+    flake = clamp01(mul(sub(lift, 0.5), 16.0))
+    rim = clamp01(sub(clamp01(mul(sub(lift, 0.43), 16.0)), flake))  # the undercoat showing round each scale
+    # Where the topcoat alone has lifted, the undercoat shows; elsewhere the wood.
+    layer = ramp(n.noise(vadd(stretched(0.3), (9.0, 4.0, 2.0)), 6.0, 3.0, 0.6), 0.45, 0.55)
+    layer = mul(layer, sub(1.0, mul(down, 0.85)))  # under the roof the damp lifts both coats
+    scv = vadd(n._combine(mul(along, 0.15), s, 0.0), vscale(n.noise(vadd(p, seed), 40.0, 3.0, 0.6), 0.012))
+    sc_e = voronoi(vadd(scv, seed), 70.0, 'DISTANCE_TO_EDGE', '2D')
+    pcrack = mul(ramp(sc_e.outputs['Distance'], 0.03, 0.008), ramp(fz, 0.15, 0.5))
+    bare = M('MAXIMUM', to_wood, mul(flake, sub(1.0, layer)))
+    to_under = M('MAXIMUM', to_under, M('MAXIMUM', rim, mul(flake, layer)))
+
+    # The wood under the paint: weathered grey, darkened with grease where hands go.
+    grey = n.mix(0.7, vscale(wood, 0.8), vscale(lin((0.36, 0.34, 0.31)), lum))
+    exposed = n.mix(clamp01(mul(push, 1.2)), grey, vscale(base, 0.3))
+    # The old coat under it: pale cream under a dark coat, an older buff under a light one.
+    under = lin((0.70, 0.66, 0.57)) if sum(painted) < 1.8 else lin((0.60, 0.52, 0.38))
+    colour = n.mix(to_under, coat, under)
+    colour = vscale(colour, sub(1.0, mul(pcrack, 0.45)))
+    colour = n.mix(bare, colour, exposed)
+    # Grime: in drifts, thicker on down faces (smoke under the roof); pooled paint deeper in the
+    # joints, with the dirt; dust on the ledges; hand grime on the coat where it is pushed.
+    colour = vscale(colour, sub(1.0, mul(drift, add(0.18, mul(down, 0.12)))))
+    colour = n.mix(mul(pooled, 0.45), colour, vscale(coat, 0.45))
+    smudge = mul(push, ramp(n.noise(vadd(p, (5.0, 1.0, 3.0)), 4.0, 4.0, 0.6), 0.35, 0.65))
+    colour = n.mix(mul(smudge, 0.5), colour, vscale(vscale(paint, 0.35), n._combine(1.0, 0.92, 0.8)))
+    colour = n.mix(mul(low, 0.35), colour, lin((0.30, 0.28, 0.25)))
+    dust = mul(up, ramp(n.noise(vadd(p, (2.1, 9.3, 0.4)), 1.5, 4.0, 0.6), 0.3, 0.6))
+    colour = n.mix(mul(dust, 0.5), colour, lin((0.56, 0.54, 0.50)))
+    colour = n.mix(mul(stain, 0.55), colour, vscale(lin((0.50, 0.37, 0.20)), add(0.4, mul(paint[1], 0.6))))
+
+    r = add(0.5, mul(sub(brush, 0.5), 0.1))
+    r = add(r, mul(film, 0.08))
+    r = sub(r, mul(pooled, 0.12))
+    r = add(r, mul(to_under, 0.12))
+    r = add(r, mul(bare, 0.22))
+    r = sub(r, mul(push, 0.2))
+    r = add(r, mul(add(drift, dust), 0.08))
+
+    # The height: the wood's raised grain under the coat; the coat itself standing on it, with its
+    # brushmarks; its cracks, the scales' edges and the bare wood below; the joints.
+    hw = add(mul(late, 0.5), mul(fibre, 0.15))
+    hw = sub(hw, mul(check, 0.6))
+    h = add(mul(hw, 0.6), mul(sub(1.0, bare), 0.3))
+    h = add(h, mul(sub(1.0, M('MAXIMUM', bare, mul(flake, layer))), 0.3))  # the undercoat a step below the topcoat
+    h = add(h, mul(brush, mul(sub(1.0, bare), 0.15)))
+    h = sub(h, mul(pcrack, 0.5))
+    h = sub(h, mul(seam, 2.0))
+    normal = n.bump(h, 1.0, 0.0012)
+    return n.finish(n.principled(colour, clamp01(r), normal))
 
 
 def paint(name, rgb, rough=0.5, metallic=0.0, wear=0.0, under=(0.35, 0.33, 0.30)):

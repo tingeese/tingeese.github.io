@@ -85,6 +85,11 @@ SWATCHES = [
      'place': 'workshop', 'at': (5.61, 7.99, 8.48), 'normal': (0, 0.283, -0.959),  # a slope's underside
      'far': 10.6,  # 8.3 to 17.1 m, 22° to the boards
      'make': lambda: common.timber('workshop roof boards', grain='X', painted=(0.80, 0.79, 0.74))},
+    {'name': 'workshop bench', 'shape': 'box', 'setting': 'workshop', 'key': 'bench', 'stop': 'D',
+     'place': 'workshop', 'at': (21.35, 2.6, 0.92), 'normal': (0, 0, 1),  # the top of the bench under the 5th window
+     # From the geometry, as the toolbox: the aircraft hides the starboard benches from the ray grid.
+     'far': 30.4,
+     'make': lambda: common.timber('workshop bench', (0.45, 0.32, 0.19), grain='Y')},
     {'name': 'workshop steel truss', 'shape': 'beam', 'setting': 'workshop', 'key': 'steel', 'stop': 'D',
      'place': 'workshop', 'at': (11.2, -2.06, 6.0), 'normal': (-1, 0, 0),  # a truss's bottom chord
      'far': 21.1,  # 14.1 to 28.4 m, 64° to the members' faces
