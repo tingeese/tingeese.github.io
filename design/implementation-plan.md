@@ -1218,6 +1218,411 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   and 0.3 overexposed the open concrete in stills. The camera's inside at E is the open air but
   for the hangar's shell.
 
+## The engines, propellers and landing gear (#32)
+
+Written by Claude for issue #32 (2026-12-08), from a design conversation with Robert; the choices
+are Robert's where marked and Claude's calls otherwise. Status: **approved** (Robert, 2026-12-08).
+
+- **The aim.** At E the camera faces the three engines from in front; D to E, E, and the loops at
+  E and F show them running. E is the engines' close-up, as C is the flight deck's and D the skin's,
+  so it sets how detailed they must be. Realism at the cameras comes first, as in #29 to #31.
+- **What is in this issue:**
+  - The three engines, nine-cylinder Pratt & Whitney Wasp radials, as on the 5-AT-B, with their
+    mounts, exhaust collectors and pipes.
+  - **A bare nose engine and ring-cowled wing engines** (Robert, 2026-12-08), as on San Diego's
+    5-AT, N9637: the nose engine's cylinders, fins, rocker boxes and pushrods in the open; each wing
+    engine inside a narrow ring cowl (a Townend ring) round its cylinder heads.
+  - The two-blade propellers and their hubs: wooden, laminated (Robert's review, 2026-12-09, below;
+    they were the metal Hamilton Standard type).
+  - The wing engines' nacelles and the struts that hang them from the wing and brace them to the
+    fuselage, with the engine gauges the Trimotor carries on its nacelle struts, read through the
+    windscreen (#30 left them here).
+  - **The main landing gear** (Robert, 2026-12-08): on the Trimotor the gear and the wing engines'
+    mounting are one structure (the gear's legs and shock struts run up into the nacelles and their
+    struts), and E sees it face-on, so it is built here with them, replacing the blockout legs and
+    wheels. The tailwheel stays a blockout shape; it is seen only at a distance.
+  - **The nose as an open engine bay** (Robert, 2026-12-08). #31 left the nose deck's faceting
+    here; its builder had no good reference for the nose, and much of that sheet would not exist,
+    since that is where the engine sits. Forward of the firewall the nose is an open bay until the
+    engine drops into it: the firewall, the engine mount on it and what the real bay carries, seen
+    at D. The nose deck is cut back to where the real one ends, and its sheet is rebuilt smooth
+    over what is left. The sheet that closes round the back of the engine (its accessory cowling)
+    comes with the engine at E.
+- **Left for later:** the surroundings and the scene's light (#33); the brand on the nose (#34),
+  which still meets the nose's exhaust staining as #31 left it, moved if the exhaust moves.
+  For the detail passes after the first full rendered animation: the engines sliding into place
+  not quite together, and starting one after another (Robert, 2026-12-08). This issue keeps them
+  together, but the slide and the spin-up each take a per-engine offset, zero for now, so the
+  pass only sets numbers; each engine still reaches idle before E, so the loops are unchanged.
+- **How it is built.** A package, `blender/engines/`, as `blender/flight_deck/` and `blender/skin/`
+  are: a shared module holding where everything goes (the thrust lines, the nacelles, the gear's
+  joints) and the materials, written and reviewed first; then one module per part, which can be
+  built in parallel and previewed on their own: `radial` (the Wasp, bare or in its ring cowl),
+  `propeller` (the blades and hub), `nacelle` (the nacelles, their struts and gauges), `gear` (the
+  legs, shock struts, axles, wheels, tyres and brakes) and `nose` (the open bay: the firewall, the nose
+  engine's mount, and the nose deck cut back); with `preview.py` and tests, one file per module, as `blender/skin/` has. The
+  gauges' faces are drawn by `scripts/instrument-faces.mjs`, as the panel's are. Shapes are fitted
+  by eye to photographs of 5-ATs (Claude's call): N9637 for the engines' fit and the gear, NC9645
+  and the Smithsonian's 5-AT-B for the bare Wasp, used for reference only and not kept in the
+  repository.
+- **Build groups** (Claude's call). The nacelles, their struts and gauges, the gear, the nose's bay
+  and the three engine mounts are airframe: they are built at D, with the skin and the gear, as the
+  gear is today (Robert, 2026-12-07), so each mount waits in place, as on the real aircraft before
+  its engine is hung. Each engine, with its ring cowl or accessory cowling, exhausts and propeller,
+  is the engines group: it slides down at E onto its mount, as now.
+  This moves the nacelles from the engines group (#28) to the skin group, since the gear hangs
+  from them.
+- **Drawn and real.** A bare radial drawn by Freestyle would draw every fin. So, as the skin does
+  (#31), the engines are in no line computation, and each is drawn by a stand-in in its place from
+  A: its cylinders as plain cylinders, its crankcase, ring cowl and exhaust ring as plain shapes, its
+  propeller's blades at rest, with clear faces (Claude's call). The stand-ins fade out as the
+  engines land, as the drawn outlines do now. The nacelles, struts and gear are simple enough to be
+  drawn by their own edges, and fade on the skin's schedule; their fasteners are left out of the
+  lines layer, as #71's are.
+- **The spinning propellers: real motion blur** (Robert, 2026-12-08, after a test loop at E). The
+  painted discs (#26, #61) are retired. The real blades turn, and Cycles blurs them over a shutter,
+  as a film camera does; nothing else blurs, so the moves, the cut after B and the stills stay sharp.
+  - **The regression illusion.** At rest the blades turn 172.5° a frame, 690 rpm at 24 frames a
+    second, a ground idle. A two-blade propeller looks the same every half turn, so each frame
+    reads as the blades having moved back 7.5°: they seem to creep backwards half a turn a second.
+    A 24-frame loop turns them 23 half-turns, so it repeats without a jump. All three engines turn
+    alike, as the discs did (Robert, 2026-12-06, in the review of #61), each from its own angle.
+  - **The shutter: 0.20 of a frame** (Robert, 2026-12-08), about 34° of smear at idle: a third
+    longer than the test's short shutter (0.15), which Robert preferred, towards its long one (0.5),
+    which a viewer with less aviation experience preferred. At 0.15 the blades read as blurred
+    blades and the creep is plain; at 0.5 they spread so thin that a fixed glint is most of what
+    shows.
+  - **The spin-up.** Where the discs faded in today, the blades start from rest after the engines
+    land and speed up to idle; as they pass through the speeds where the frame rate catches them
+    they strobe, as on film. From then on they turn at idle speed through E, the move to F, F, the
+    takeoff and the return (Claude's call: the same apparent speed everywhere, so no move jumps).
+  - **How** (from the test): motion blur is on in the scene and off on every object but the
+    blades and hubs; each frame's turn is keyed at the frame and at half the shutter either side,
+    with linear interpolation, so the blur follows the turn exactly; and a part that appears on a
+    frame is shown from half a frame before it, since Cycles drops the blur of an object hidden
+    when the shutter opens.
+- **The nose engine is full size** (Robert, 2026-12-08). The Wasp is about 1.31 m across; at the
+  blockout's centre height its top cylinders stand about 0.2 m above the lowered nose deck, in
+  front of the windscreen, as on N9637. This replaces the blockout's trimmed nose engine
+  (`NOSE_ENGINE_Z`, `NOSE_ENGINE_R`, #30). The cylinder heads show through the windscreen at C, so
+  C changes from the view accepted for #30 and is reviewed again.
+- **Where things sit** (Claude's call). The gear's wheels, their size and the wing engines'
+  thrust lines are fitted to the photographs; today's are blockout guesses (`WHEEL_R`, `ENGINE_X`,
+  the wheels at y 0). If the fit moves the wheels, the attitude on the tailwheel (`PITCH`, also a
+  guess) follows, and so does everything that hangs on it, in this PR: every camera's framing and
+  the safe-box report, A's and B's extents and the dimension lines in `site/index.html`, the
+  takeoff, and the wing's luggage bays and #31's exhaust staining where a nacelle moves.
+- **The nose deck** (Claude's call), cut back, stays part of the flight deck's finished skin (#30)
+  and keeps its schedule, built at C; the bay forward of it is airframe, at D.
+- **Moves played backwards** (Claude's call). Going back from F to E plays the move from E to F in
+  reverse, so for its second the blades creep forwards; going back from E to D runs the spin-up
+  as a spin-down. Both are accepted, as the discs' were, rather than rendering each move again in
+  reverse.
+- **The loops** (#61) keep their shake, now of the real engines, and the still at E is the loop's
+  first frame, which the Pause button and reduced motion show. The manifest is unchanged.
+- **Review.** Robert reviews stills of D, E and F; close-ups of the nose engine, a wing engine in
+  its ring cowl, the gear and a nacelle strut's gauges; frames of the move from D to E; and the
+  loops at E and F played in the page, before the PR. The safe-box report passes at every stop, and
+  `--check-split` still passes.
+- **Render time.** The test loop's frames took about 13 s each at 960 px with the blockout engines;
+  the real engines and the blur are measured and given in the PR.
+- **What the build settled** (Claude, 2026-12-09, for Robert's review of the stills):
+  - **The wing engines' places** (Claude, 2026-12-08, fitted to the photographs): 1.05 m aft of the
+    blockout's and 0.20 m lower, so the front struts stand nearly upright as in NC9645's side view
+    and the City of Reno's three-quarter view: the mount faces at y 2.15, 5 cm ahead of the wing's
+    leading edge, so each engine slides down past it with that margin (3.75 cm from the drawing's
+    stand-in, 14 mm outside the skin); the thrust lines at z 2.10 and x ±4.3 (now ±3.10, see below), the cylinder heads
+    about 0.3 m under the wing.
+  - **The main gear**: 36 × 8 in tyres (`WHEEL_R` 0.46), as N9637's and NC9645's are; the axle at y
+    1.95, about under the mount faces; the wheels at x ±4.42 (now ±3.22, see below), a little outboard of the shock struts.
+    The axle is split, as the 5-AT's is: on each side a knuckle carries the axle, swung from the
+    fuselage's lower longeron on a V of radius rods, with the oleo shock strut up to the nacelle's
+    firewall frame and a leg up and aft to its rear frame. The attitude on the tailwheel (`PITCH`)
+    is now computed, not guessed: the angle about the axle at which the blockout's tailwheel, kept
+    where it was, touches the ground too, 11.02° (it was 10°, with the tailwheel 0.55 m off the
+    ground). Every camera and the takeoff follow it. A's extent is unchanged; B's is 12 px shallower
+    at the top and the bottom ([240, 392, 1200, 608], was [240, 380, 1200, 620]; now [240, 389,
+    1200, 611], since the wooden propellers, below), and the dimension
+    lines at B in `site/index.html` rise 12 px with its bottom.
+  - **The nacelle gauges** (Claude, 2026-12-09): oil pressure and oil temperature, using the panel's
+    existing kinds and faces rather than kinds of their own, so the faces script and its check cover
+    them; side by side on a bracket on each nacelle's front inboard strut, 0.40 m up, each engine's
+    aimed at the nearer seated pilot's eye, taken as 0.10 m ahead of the seat's back and 0.72 m
+    above its cushion (`nacelle.pilot_eye()`); the check proves the line of sight for that eye.
+  - **The nose's open bay**: the firewall, a steel sheet over the foremost frame; the nose
+    engine's mount bolted through it; the oil tank across the top of the bay on two cradles, its
+    lines and the fuel line from a strainer, the throttle and mixture rods and the ignition leads,
+    each ending at a fitting just short of the mount face; all of it inside the accessory cowling
+    once the engine lands. The frame and the firewall stand about 2.4 cm proud of the skin's open
+    end; at E the cowling covers them.
+  - **The nose deck** is rebuilt as a flat run from the head of each side into a rounded crown
+    over its middle, narrowing aft to the windscreen's centre post (`NOSE_CROWN`, `NOSE_POST`),
+    in `aircraft.nose_deck()` and `cockpit_section()`, so the drawn fuselage, the structure and
+    the finished skin all follow it. It ends at the firewall.
+  - **The engines**: each Wasp carries a slotted front cover over its nose case, as N9637's three
+    do (Claude's call, for Robert to judge in the close-ups). Each wing engine's ring cowl is an
+    airfoil 36% of its chord thick, clear of the rocker boxes by 3 cm. The exhaust collector's
+    outlet on each wing engine is a stub that ends in the mount face, and the pipe aft along the
+    nacelle is airframe, built at D: nothing of an engine may reach aft of its mount face, since it
+    slides straight down onto it (so it was; the engines now come in from ahead, below). The nose engine's two side outlets reach aft past the firewall
+    to y 3.60, outside the fuselage's sides.
+  - **The slide and the spin-up.** Each engine comes down 5 m along the airframe's up, easing, over
+    the first 60% of the move from D to E (`aircraft.SLIDE`), with an offset in frames of its own
+    (`SLIDE_OFFSETS`, zero for now; the per-engine offsets for the slide and the spin-up are
+    Robert's, 2026-12-08). The wing engines drop straight onto their mounts (so they did; they now
+    come in as the nose engine does, below). The nose engine is hung
+    as a real engine is (Claude, 2026-12-09), so its accessory cowling, a closed ring round the bay,
+    passes through nothing: it comes down on its thrust line 0.6 m ahead of its mount
+    (`SLIDE_AHEAD`), where its accessory cowling's back clears the nose deck, the firewall and the
+    mount, and then moves straight aft onto the mount, easing, over the last 35% of its slide
+    (`SLIDE_AFT`), landing on the same frame. The spin-up now starts where the engines land, 60% of
+    the way (`spin.SPIN_UP`; the blockout's 55% started the blades turning two frames before they
+    landed), and reaches idle at the move's last frame, so E's still and the loops are at idle. The
+    build fails if an engine's slide offset would land it after its propeller starts to turn. Only
+    the turn blurs: the aircraft and the engines are held still through each shutter, so the
+    takeoff, the slide and the loops' shake happen between shutters.
+  - **The slide's clearances** (`test_engines.py`; superseded on 2026-12-09 by Robert's ruling below
+    that parts may pass through the airframe on the way in), at every frame before an engine lands: every
+    engine clears the wing and its fairing, the nacelles' struts and braces and the nose deck by
+    2 cm, and the nose engine everything in its bay (the firewall, the mount, the oil tank, the
+    lines, leads and controls). Moving aft, the nose's accessory cowling sleeves over the
+    firewall's edge and the oil tank, which it clears by 1.4 to 1.5 cm once landed, so there it is
+    held to 1 cm, its real clearance. Nothing passes through anything.
+  - **E's subject** for the safe box is the three engines and the discs their blades sweep, no
+    longer the nacelles, which are the skin's.
+  - **#31's exhaust staining** moves to where the exhausts now end: on the wing's underside behind
+    the wing engines' pipes (from y 0.80, centred at x ±4.61, now ±3.41, see below), and on the nose's lower sides behind
+    the nose engine's outlets (from y 3.60). `test_engines.py` checks the numbers against the
+    built pipes.
+  - **What the port nacelle hides at D** (a measurement, Claude, 2026-12-09): from camera D it hides
+    75% of the lettering's area and none of the nose art's.
+  - **`--check-split`** renders at 64 samples (Claude, 2026-12-08: at 16 the render noise alone
+    failed its test of the whole image) and now compares the lines alone (Claude, 2026-12-09). Its
+    test of the whole rendered images was flaky: the same build renders alike within a run (B twice,
+    no pixel apart by more than 8/255; the whole and split builds 3), but one run in several had
+    0.7% of B's pixels differ over the structure's shading, over its 0.1%, and passed when run
+    again. The split belongs to the drawing, and Freestyle draws the lines alike from run to run, so
+    the check now saves each render's lines (the lines layer's pass) and fails where a line pixel of
+    one drawing has none of the other's within a pixel: 10 or more such stray pixels at either stop.
+    A plain count of differing line pixels would not do, since splitting the mesh moves where the
+    hidden lines' dashes start (about 330 pixels at A, all along the fuselage's sides); the ring at
+    the split, left drawn on purpose, gives 29 stray pixels at A and 23 at B, against 1 and 0 for
+    the real split. It tests the lines only: the rendered images' count is still printed, as a
+    guide, so a seam in the shading would show there but not fail the check.
+  - **Render times on Robert's machine (Apple M1 Max, Metal), with the lines composited:** stills at
+    1280 px and 64 samples: 15 s at A, 88 s at B, 37 s at C, 67 s at D, 15 s at E, 12 s at F and
+    11 s at the contact (4 min 27 s for all seven, with the build); close-ups at E (the nose
+    engine 21 s, the ring-cowled engine 17 s, the propeller and hub sharp 10 s) and at D (the
+    nacelle's gauges 27 s, from the pilot's seat 50 s, the gear 60 to 63 s, the nose's bay 55 to
+    83 s; the stop's own still 63 to 65 s each time); frames at 960 px: the move from D to E 13 to
+    67 s a frame (43 s on average, the slowest where the skin is most in view), the move from E to
+    F 11 to 15 s, the engine loops 13.5 to 14.2 s a frame at E and 11.2 to 11.4 s at F; the page's
+    set (the seven stills at 960, both moves and both loops, 133 WebP files) took 54 min.
+    (Claude, 2026-12-09)
+  - **Render times after Robert's review** (Claude, 2026-12-09), on the same machine, with the
+    lines composited: stills at 1280 px and 64 samples: 18 s at A, 100 s at B, 53 s at C, 83 s at
+    D, 21 s at E, 15 s at F and 13 s at the contact (326 s for all seven); close-ups 47 to 76 s
+    each at E and 162 to 201 s at D; frames at 960 px and 64 samples: the move from D to E 14.7 to
+    79 s a frame (49 s on average), the move from E to F 13.7 s on average, the engine loops
+    12.9 s a frame on average at E and 9.6 s at F; the page's set took 58.7 min.
+  - **The wing engines' place across, measured** (Claude, 2026-12-09, answering Robert's review
+    below: the nacelles were too far outboard). On NC9645's photograph from ahead, with the Wasp's
+    cylinder heads (1.31 m) as the scale at their own depth, the wing engines' centres are 6.17 m
+    apart (x ±3.09) and the wheels' 6.36 m (±3.18, allowing for their being further from the
+    camera); on N9637's, x ±2.80 with its propellers as 2.74 m across and about ±3.08 with its ring
+    cowls as the scale (its propellers measure about 3.0 m against its engines, so `PROP_R` may be
+    small: not changed here). `ENGINE_X` is now 3.10, give or take 0.15 (it was the blockout's
+    4.3); the thrust lines' y and z are unchanged, and the wheels follow at x ±3.22. Everything
+    fitted to the engines follows, by code: the nacelles, their struts to the spars' rib stations
+    either side (now 2.73 and 3.64), the brace to the fuselage, the gauges (the pilots still see
+    them), the exhaust pipes and the wing's staining behind them (now centred at x ±3.41), and the
+    gear, whose radius rods to the fuselage are now 2.6 to 2.7 m long, not about 3.8. The luggage
+    bays stay just outboard of the nacelles, now in the bay from 3.64 to 4.55, inside the centre
+    section; the rear outboard strut ends under the bay's inboard rib, clear of its door. The
+    propellers' tips clear the fuselage by 0.97 m and the nose propeller's disc by 0.36 m across
+    (they are 1.9 m apart along y; now 0.87 m and 0.10 m, with the wooden propellers, below).
+    The radius rods are as N9637's and NC9645's photographs show them: round tubes about 6 cm
+    across (were 4.4 cm), three collars along each, tapering into rod ends, the fuselage's in a
+    forked fitting bolted across. At D the port nacelle now hides 66% of
+    the lettering's area (it hid 75%), still none of the nose art's. A's and B's extents are
+    unchanged; E's subject sits in the safe box at [216, 346, 1224, 691] (now [216, 335, 1224,
+    702], with the wooden propellers, below).
+  - **How the gear takes the shake in the loops** (Claude, 2026-12-09, answering Robert's review
+    below). The aircraft's root still shakes as before (`SHAKE`, `wobble()`), and `gear.absorb()`
+    keys the gear against it at every loop frame: the knuckles, axles, wheels, brakes, tyres, the
+    knuckles' bolts and the shock struts' pistons hang from an empty, `gear anchor`, under the
+    attitude empty, keyed to move back by the shake, so they stay where they rest; the tyres give
+    up to `SQUASH`, 3 mm, where the airframe is lowest in the loop and in proportion while it is
+    below its rest (a shape key flattens the tread at the ground and bulges the sidewalls a
+    little; nothing when it is up), and the anchor comes
+    down by as much, so each tyre's lowest point stays on the ground and its centre moves only
+    that much, straight down. The shock strut is now two objects: the cylinder, which turns about
+    the nacelle's joint, and the piston, which turns about the knuckle, on the line between them,
+    so the piston slides in and out by up to 20 mm. The leg and the two radius rods (now one object
+    each) turn about their joints on the airframe and stretch along their length to stay on the
+    knuckle, by at most 12.9 mm: as modelled, the V of rods and the leg make the knuckle a rigid
+    tripod on the airframe, so no true linkage lets the oleo travel (on the real 5-AT something
+    here must swing, perhaps the leg on the oleo's cylinder, which the photographs do not show).
+    Each moving part hangs from a pivot empty, so its mesh and its noise are unchanged, and is held
+    through each shutter (`spin.hold()`), so only the propellers blur. Outside the loops every gear
+    part is exactly where it was. The tailwheel, a blockout shape, still moves with the airframe.
+  - **Each loop starts from its still** (Claude, 2026-12-09, found while building the above; the
+    ruling to fix it here is the coordinator's). The design has E's still as the loop's first
+    frame, but it was not: the root crept forwards from frame 1 towards the takeoff's first key,
+    22 mm by E, and the loops' shakes (the aircraft's and the camera's) were not zero on their
+    first frames. The root now has a key at the origin at F, so the route up to F sits exactly
+    there, and each shake is `loop_wobble()`, `wobble()` less its value at the loop's first frame,
+    so each loop's first frame is its stop's still: the aircraft, the camera, the gear and the
+    propellers (`test_gear.py`). The shakes' sizes are unchanged, but now measured from the still,
+    so the airframe goes down further from it (19 mm at most) and the leg and radius rods stretch
+    up to 12.9 mm; the stills at A to F move by up to the 22 mm they had crept.
+  - **The shock struts' fairings** (Claude, 2026-12-09, from N9637's and NC9645's photographs): a
+    streamlined fairing round each oleo's cylinder, 30 cm by 16 cm, nose forward, rounded in under
+    the joint's eye and narrowing below the gland nut in a cone onto the piston, so about 23 cm of
+    the polished piston shows below it, sliding.
+  - **The gear's struts to the fuselage are faired, as on some Trimotors** (Robert, 2026-12-09).
+    The fairings' shape is Claude's (Claude, 2026-12-09): a streamlined sheath round each radius
+    rod, 17 cm by 8.2 cm (2.7 times the tube's diameter), nose forward, stopping 4 cm short of each
+    rod end's taper so the rod ends and the forked fittings show; it is part of its rod, and turns
+    and stretches with it in the loops.
+  - **The wing nacelles' fronts and the exhaust pipes' ends, as they wait at D** (Claude,
+    2026-12-09, answering Robert's review below). The fairing's front edge is now rolled inwards
+    round a 5 mm wire, flush with the sheet's outside and the mount face, and riveted through the
+    sheet to a front frame, an aluminium angle inside it (`nacelle_<side>_lip`). The firewall 0.45 m
+    behind the mount face, where the mount's tubes stand, closes the fairing's front until the
+    engine is hung (it was already there; it is now riveted round its edge), and through it pass,
+    as in the nose's bay: the oil lines through bulkhead fittings over the tank, the fuel line from
+    a strainer on the firewall, the throttle and mixture rods through bushes and the ignition leads
+    through a grommet (`nacelle_<side>_lines`, `_controls`, `_leads`), each ending at a fitting
+    4 cm behind the mount face inside the mount's ring, clear of its tubes, where the engine's back
+    and the ring cowl's hide them at E. Each exhaust pipe is now a steel tube with a 2 mm wall,
+    sooted inside (a material of its own, `exhaust soot`), its open end rolled over a bead, and a
+    flange 14.4 cm across round its mouth, its face in the mount face, which the outlet stub lands
+    on. Nothing of it stands ahead of the mount face, so the engine's way down stays clear.
+  - **Engine parts may pass through the airframe during the drop-in; the scene does not simulate an
+    engine install** (Robert, 2026-12-09). Only where the engines and their cowlings land is
+    checked: from the landing frame on nothing clips (`test_engines.py`'s `test_landed_clear`,
+    5 mm, but for what is meant to meet), and the clearances below are the landed ones.
+  - **The accessory section behind each engine** (Claude, 2026-12-09, answering Robert's review
+    below: the space between the nose engine and the firewall was only the mount's tubes). On the
+    Wasp the mount ring bolts to the rear of the supercharger section, and aft of it, inside the
+    mount's cage, are the rear accessory case and what it drives. Each of the three engines now
+    carries it at its true size (`radial.accessories()`, `engine_<name>_accessories`, in the
+    engines group, drawn until it lands by a plain drum): the case, necking in through the
+    mount's lugs and ring and swelling to 0.44 m across, nearly the blower section's size, 12 cm
+    deep, studded round its back; on its back, round the starter's drum in the middle (0.17 m
+    across, its crank's jaw 0.305 m behind the mount face), the two magnetos high either side
+    (45 degrees off the top, 0.12 m across), black, each with its distributor cap, three leads
+    forward along it into the case and a ground terminal; the generator low on the port side
+    (0.12 m), the fuel pump on the starboard and the oil pump at the top; and the carburettor under
+    the case, 0.14 m wide and 0.22 m long, its air intake's screen facing down, with the throttle
+    and mixture levers' bosses on its port side. The old magnetos on the forward crankcase are
+    gone. The supercharger section's rear housing has a flat mounting flange in the mount face out
+    to 0.228 m (`radial.MOUNT_FLANGE`, inside the ring's tube), which lies on the whole bare face
+    of each of the mount's eight lugs (`nacelle.LUG_IN`, 0.17 m, to the tube), bolted through each,
+    a nut ahead of it (`test_radial.py`'s `test_seats_on_lugs`; before, the case began at 0.20 m
+    and chamfered away, so it touched the lugs only on a sliver). What passes through each
+    firewall now ends beside or behind the accessory it serves (`radial.PORTS`, `radial.port()`):
+    the oil lines behind the oil pump, the fuel line behind the fuel pump, the rods' ends by the
+    carburettor's levers (in the nose straight from their bushes) and the ground leads by the
+    magnetos (in the nose over them from a grommet 4 cm higher, 2.16); in the wing nacelles each
+    turns out to its line 6 cm behind the accessories' back (`nacelle.TURN_BEHIND`, 8 cm ahead
+    of the firewall) and runs forward to its fitting. Measured landed, surface to surface
+    (`test_radial.py`): 1.4 to 1.5 cm to the mount's tubes, 1.8 cm to the lines' and leads'
+    fittings, 2.2 to the rods' ends, 2.1 cm to the nose's firewall and 9.6 to its oil tank, 14
+    cm to the nose's cowling; in the wing nacelles 14.3 cm to the firewall, 20 to the lip. The
+    nose's cage is filled to within 2.1 cm of its firewall; the wing nacelles' are deeper (0.45 m),
+    and the same engine leaves 14 cm before their firewalls, crossed by the oil and fuel lines,
+    the rods and the leads.
+  - **The engines' way in** (Claude, 2026-12-09; the controller's ruling; its look accepted by
+    Robert). All three engines come in as the nose engine did, straight down to `SLIDE_AHEAD`
+    (0.6 m for each) ahead of the mount, then aft along the thrust line onto it over the slide's
+    last 35%, landing on the same frame (133, 23 frames into the move from D to E, where the
+    spin-up starts; `test_engines.py`'s `test_landing_frame`).
+  - **The cowlings round the mounts and accessory sections** (Robert's idea, 2026-12-09: the real
+    aircraft had them, so they come down into place as the engines settle onto their mounts, two
+    halves held open like gull-wing doors that swing shut; their shapes and timing are Claude's
+    calls, 2026-12-09). Each engine's cowling is two halves, port and starboard, hinged along its
+    top on the thrust line's vertical plane (`radial.cowl()`): the nose's is its accessory cowling,
+    as before, from round the back of the cylinders to the fuselage's outline at the firewall;
+    each wing engine's, new, from just behind its ring cowl's trailing edge, round its outside,
+    closing smoothly onto the nacelle's rolled front lip at the mount face (2 mm off each), its
+    bottom cut away round the exhaust outlet's stub, where it passes through; smooth Alclad, as
+    the ring cowls, with seven hinge knuckles along the top, alternately on each half, and three
+    latches each side along the bottom seam. The bays are open at D, as before. Each cowling comes
+    down on its own, straight down 5 m over the whole of its engine's slide (`aircraft.slide()`
+    with no `SLIDE_AHEAD`, the same offset), its halves held open 72 degrees about the hinge
+    (`COWL_OPEN`), reaching its place on the frame its engine lands; then the halves swing shut
+    over 10 frames (`COWL_CLOSE`, smootherstep, slow in and slow out), shut by frame 143 of the
+    move's 148, so E's still and the loops show them shut. The nose's cowling arrives and shuts
+    3 cm ahead of its place (`COWL_SEAT`) and then moves aft onto it over 2 frames, seated by 145:
+    a top-hinged half's lower edge swings in across the bay as it shuts, and the nose's rim,
+    which sleeves over the firewall's edge, passed through the firewall when it shut in place
+    (found in review, 2026-12-09); shutting ahead, it clears the firewall by 8.8 mm at the least
+    (6.4 mm seated, its sleeve). The wing engines' shut in place, clear. The build fails if an
+    engine's offset would leave its cowling open at E, or the nose's not yet seated.
+    **For Robert: this caps the per-engine offsets** (Claude, 2026-12-09). With today's timing
+    (landing at 133 of the move's 110 to 148, 10 frames to shut, 2 to seat), the nose engine's
+    offset can be at most 3 frames (seated by 133 + 3 + 10 + 2 = 148) and each wing engine's at
+    most 5 (shut by 133 + 5 + 10 = 148); a later stagger pass that wants more shortens
+    `COWL_CLOSE` or `COWL_SEAT_FRAMES`, or lands the engines earlier. (`test_engines.py`'s
+    `test_cowl_offset_cap` checks that one frame past each cap fails the build.) Their place, and each hinge's angle, are held still through
+    each shutter. `test_engines.py` checks they arrive open by 60 degrees or more, take 8 frames or
+    more to shut, are shut by E with the halves meeting along the bottom seam within 3 mm, and
+    meet the nacelle's lip or the fuselage's skin at the firewall within 5 mm; and
+    `test_landed_clear` checks every engine part, the halves included, clears the airframe by 5
+    mm at every frame from the landing to E and at every third frame of both loops, and that the
+    halves never cross what they close onto, the nacelle and its lip or the skin at the firewall
+    (Claude, 2026-12-09, after a review: only the bolted contacts, the crankcase's flange on the
+    mount's lugs and a wing engine's exhaust stub in its pipe's flange, may touch).
+  - **The wooden propellers** (the wood is Robert's, 2026-12-09, below; the details are Claude's,
+    2026-12-09). Two-blade laminated fixed-pitch propellers, 3.0 m across (`PROP_R` 1.50, was
+    1.37): measured on N9637's photograph from ahead against the nose engine's cylinder heads and
+    the wing engines' front covers, allowing for the propellers being nearer the camera, 2.95 to
+    3.15 m. Each blade is an airfoil, flat face behind and cambered back ahead, 0.19 m wide where
+    the airfoil begins (0.42 m out), widest a little past halfway (0.255 m at 0.55 of the radius,
+    against the metal blade's 0.225 at a third), rounding to the tip; 30% of its chord thick
+    where the airfoil begins, thinning to 7.5% at the tip; with the metal blade's twist. The blades
+    grow out of a round wooden boss 0.30 m across and 0.15 m thick, carved with them as one
+    piece: each blade leaves the boss's edge in a concave fillet of 5 cm radius into a block as
+    thick as the boss, which blends into the airfoil (`propeller.root_width()`). The grain is procedural (`materials.propeller()`, no image): planks
+    19 mm thick stacked along the thrust line, so each glue line is the contour where a plane
+    across the thrust line cuts the carved blade; mahogany with every other plank a darker
+    walnut, each plank's tone its own, a long grain along the blade and fine pores, under a clear
+    varnish coat a little uneven. A brass sheath runs along each leading edge from 0.45 of the
+    radius, 2 to 3.2 cm back over each face, and over the whole tip from 0.88, with rows of small
+    screw heads inside its edge (from the mesh's `span` and `edge` attributes, in the same
+    material, so there is still one blades object). The tips are not painted: the period's wooden
+    propellers were varnished, the bright brass marking the tips. The hub is steel: a flange plate
+    behind the boss and a face plate in front, six bolts through both with their heads behind and
+    nuts and washers in front, and the retaining nut on the shaft. Clearances at E: the tips pass
+    the ground by 1.01 m at their lowest (nose) and 0.80 m (wing engines); the wing propellers'
+    discs pass the nose's flight deck skin by 0.87 m and the wing by 0.86 m, the nearest thing to
+    them being the tyres, 0.56 m; the nose propeller's nearest is the nose's skin, 1.16 m; and the
+    wing propellers' discs clear the nose propeller's by 0.10 m across (it was 0.36 m; they are
+    1.90 m apart along y). The camera at E, which fits the propellers' discs, widens a little.
+- **Robert's review of the stills and loops** (Robert, 2026-12-09):
+  - **The propellers are wood,** with the grain showing, not bare metal: a laminated wooden
+    propeller in place of the metal Hamilton Standard type, so its shape and hub change with it.
+    The grain is a procedural material, a simulation of wood, not a drawing.
+  - **Accepted as they are:** the nacelle hiding most of the lettering's area at D; C with the
+    nose engine's heads in the windscreen; the slotted front covers; the ring cowls' section; the
+    nose engine's way in, down ahead of the nose and aft onto its mount, with its 1 cm sleeve.
+  - **To check and fix:**
+    - Whether the wing engines are too far outboard: the gear's struts to the fuselage look
+      weirdly long. If the photographs put them further in, they move in, and everything fitted to
+      them with them; if they are right, the struts to the fuselage get more detail and heft.
+    - The space between the nose engine and the firewall is only the mount's tubes once the
+      engine lands. Real engines fill it: the Wasp's rear sections and what is fitted there.
+    - The wing nacelles end at the front in a thin edge, close to camera D, which needs a reason
+      to be so: the nacelle's front, as it is before its engine is hung.
+    - The wing engines' exhaust pipes under the nacelles have no inside surface, which shows at D.
+    - **In the loops the gear absorbs the shake** (Robert, 2026-12-09): the tyres stay on the
+      ground and the airframe moves on them, the oleo struts sliding in and out and the tyres
+      giving a little, instead of the whole aircraft, gear and all, moving up and down.
+  - **Rolling wheels in the takeoff are not needed** (Robert, 2026-12-09): they can't be seen
+    from the takeoff's angle.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
@@ -1279,7 +1684,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #29 | Airframe from the drawings: fuselage frames, truss, wing and tail structure | Claude | #28 |
 | #30 | Flight deck: controls and instruments for C | Claude | #29 |
 | #31 | Corrugated skin, glazing, invented registration and livery, "Tin Geese" lettering | Claude | #18, #29 |
-| #32 | Engines and propellers: slide into place, spin up, blurred-propeller still; with them, the nose deck's faceted smooth sheet (Robert, 2026-12-08) | Claude | #29 |
+| #32 | Engines and propellers: slide into place, spin up, motion-blurred propellers in the loops at E and F; with them, the nose as an open engine bay in place of the nose deck's faceted sheet, and the main landing gear (Robert, 2026-12-08) | Claude | #29 |
 | #61 | Engine-running loops at E and F, with a pause control; reduced motion shows stills | Claude, Robert reviews | #23, #24, #27 |
 | #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
 | #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |

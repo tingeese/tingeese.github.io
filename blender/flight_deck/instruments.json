@@ -24,6 +24,10 @@
     {"id": "fuel_press_1", "kind": "fuel_pressure", "d": 0.066, "u": -0.470, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 1", "range": [0, 10], "where": "panel"},
     {"id": "fuel_press_2", "kind": "fuel_pressure", "d": 0.066, "u": -0.345, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 2", "range": [0, 10], "where": "panel"},
     {"id": "fuel_press_3", "kind": "fuel_pressure", "d": 0.066, "u": -0.220, "v": -0.147, "legend": "FUEL PRESS. LBS. ENGINE 3", "range": [0, 10], "where": "panel"},
+    {"id": "nacelle_left_oil_press", "kind": "oil_pressure", "d": 0.08, "u": null, "v": null, "legend": "OIL PRESS. LBS.", "range": [0, 150], "where": "nacelle"},
+    {"id": "nacelle_left_oil_temp", "kind": "oil_temperature", "d": 0.08, "u": null, "v": null, "legend": "OIL TEMP. C", "range": [0, 120], "where": "nacelle"},
+    {"id": "nacelle_right_oil_press", "kind": "oil_pressure", "d": 0.08, "u": null, "v": null, "legend": "OIL PRESS. LBS.", "range": [0, 150], "where": "nacelle"},
+    {"id": "nacelle_right_oil_temp", "kind": "oil_temperature", "d": 0.08, "u": null, "v": null, "legend": "OIL TEMP. C", "range": [0, 120], "where": "nacelle"},
     {"id": "stab_indicator", "kind": "stabilizer", "d": 0.06, "u": null, "v": null, "legend": "STABILIZER NOSE UP NOSE DOWN", "range": [-1, 1], "where": "overhead"}
   ],
   "placards": [

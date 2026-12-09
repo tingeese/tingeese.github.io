@@ -1,0 +1,403 @@
+"""Tests of the main landing gear (#32, blender/engines/gear.py) and the attitude it sets: each
+member's ends meet the nacelle's joints, the fuselage's lower longeron or the axle; the tyres stand
+on the ground at rest, and so does the blockout tailwheel once the airframe is pitched up on them;
+each wheel is under its wing engine; and the gear's own checks pass. In the engine loops the gear
+takes the airframe's shake (gear.absorb()): the tyres stay planted, the pistons slide in their
+cylinders, the leg and the radius rods stay joined, the loops close, the parts hold still through
+each shutter; and outside the loops the gear is exactly where it rests.
+
+    blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_gear.py
+
+Each test prints 'ok <name>' as it passes; a failing test prints its traceback and the run exits 1
+(skin.testing.run()).
+"""
+
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
+
+import bpy  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
+
+import aircraft  # noqa: E402
+from engines import check, gear, nacelle  # noqa: E402
+from engines.layout import ENGINES  # noqa: E402
+from skin.testing import run  # noqa: E402
+
+SCENE = []
+SIDES = ('left', 'right')
+TOL = 0.01  # metres: how near a member's end must come to what it is fixed to
+
+
+def scene():
+    """The scene, built once, at D, where the airframe is built and the aircraft rests on its wheels."""
+    if not SCENE:
+        s = aircraft.build_scene(320, 1, need_faces=False)
+        aircraft.go_to(s.sc, s.stop_frame['skin'])
+        SCENE.append(s)
+    return SCENE[0]
+
+
+def reaches(o, p):
+    """Whether object o's surface comes within TOL of the world point p, or holds it."""
+    pts, faces = check._evaluated(o)
+    tree = BVHTree.FromPolygons(pts, faces)
+    near = tree.find_nearest(p)
+    if near[3] is not None and near[3] <= TOL:
+        return True
+    # Inside: a ray out from p crosses o's surface an odd number of times.
+    hits, start = 0, p.copy()
+    d = Vector((0.0, 0.0, 1.0))
+    while True:
+        loc, _, _, _ = tree.ray_cast(start, d)
+        if loc is None:
+            return hits % 2 == 1
+        hits += 1
+        start = loc + d * 1e-5
+
+
+def test_joined():
+    s = scene()
+    obj = bpy.data.objects
+    m = s.att.matrix_world
+    longerons = obj['fuselage_lower_longerons']
+    for side in SIDES:
+        fittings = obj[f'nacelle_{side}_gear_fittings']
+        axle = obj[f'gear_{side}_axle']
+        joints = nacelle.joints()[side]
+        for name, key in (('shock', 'shock'), ('leg', 'leg')):
+            member = obj[f'gear_{side}_{name}']
+            assert check.joined(member, fittings), f'{member.name} does not meet its nacelle\'s fitting'
+            assert reaches(member, m @ joints[key]), f'{member.name} does not reach the {key} joint'
+        for name in ('piston', 'leg'):
+            member = obj[f'gear_{side}_{name}']
+            assert check.joined(member, axle), f'{member.name} does not meet the axle'
+        assert check.joined(obj[f'gear_{side}_piston'], obj[f'gear_{side}_shock']), f'gear_{side}_piston is out of its cylinder'
+        for which, p in zip(('fore', 'aft'), gear.longeron_ends(side)):
+            rod = obj[f'gear_{side}_radius_rod_{which}']
+            assert check.joined(rod, longerons), f'{rod.name} does not meet the lower longeron'
+            assert check.joined(rod, axle), f'{rod.name} does not meet the axle'
+            assert reaches(rod, m @ p), f'{rod.name} does not reach the longeron at {tuple(p)}'
+            assert reaches(longerons, m @ p), f'{tuple(p)} is not on the lower longeron'
+        for name in ('wheel', 'brake'):
+            assert check.joined(obj[f'gear_{side}_{name}'], axle), f'gear_{side}_{name} is not on the axle'
+        assert check.joined(obj[f'gear_{side}_tyre'], obj[f'gear_{side}_wheel']), f'gear_{side}_tyre is off its wheel'
+
+
+def test_grounded():
+    scene()
+    tyres = gear.tyres()
+    assert sorted(o.name for o in tyres) == ['gear_left_tyre', 'gear_right_tyre'], [o.name for o in tyres]
+    assert check.grounded(tyres) == []
+
+
+def test_tailwheel_on_ground():
+    scene()
+    low = min(p.z for p in check._evaluated(bpy.data.objects['tailwheel'])[0])
+    assert abs(low) <= 0.005, low
+
+
+def test_wheels_under_engines():
+    s = scene()
+    to_airframe = s.att.matrix_world.inverted()
+    for side in SIDES:
+        pts = [to_airframe @ p for p in check._evaluated(bpy.data.objects[f'gear_{side}_tyre'])[0]]
+        x = (min(p.x for p in pts) + max(p.x for p in pts)) / 2
+        assert abs(x - ENGINES[side][0]) <= 0.15, (side, x)
+
+
+def test_checks():
+    scene()
+    assert gear.checks() == []
+
+
+def test_fairing():
+    """The fairing covers the barrel and its gland nut, rounded in below the joint's eye, and the
+    polished piston shows below its foot."""
+    from engines.gear import BARREL_END, BARREL_R, FAIRING_STATIONS, GLAND, PISTON_R, fairing_section
+    sec = fairing_section()
+    for h, k, cone in FAIRING_STATIONS:
+        if cone == 0 and h >= 0.13:  # round the barrel, or its gland nut
+            r = GLAND[0] if h >= BARREL_END else BARREL_R
+            for i in range(360):
+                a = math.radians(i)
+                p = Vector((r * math.cos(a), r * math.sin(a)))
+                assert inside(p, [Vector((k * u, k * v)) for u, v in sec]), (h, i)
+    assert FAIRING_STATIONS[-1][2] == 1.0
+    # The radius rods' fairings cover each tube and its collars, 2.5 to 3 times as deep as the tube.
+    rsec = [Vector(p) for p in fairing_section(gear.ROD_FAIRING)]
+    r = gear.ROD_R + gear.COLLARS[1]
+    for i in range(360):
+        a = math.radians(i)
+        assert inside(Vector((r * math.cos(a), r * math.sin(a))), rsec), i
+    assert 2.5 <= gear.ROD_FAIRING[0] / (2 * gear.ROD_R) <= 3.0
+    # and stop short of the rod ends' tapers and of the fork: no point of a rod's object as wide as
+    # the fairing within ROD_FAIRING_SHORT of either taper, measured along the rod.
+    s = scene()
+    obj = bpy.data.objects
+    r_end, l_end, l_taper = gear.ROD_END
+    for side in SIDES:
+        for which, (top, start) in (('fore', ends(side)['radius_rod_fore']), ('aft', ends(side)['radius_rod_aft'])):
+            o = obj[f'gear_{side}_radius_rod_{which}']
+            to_level = s.att.matrix_world.inverted()
+            u = (top - start).normalized()
+            n = (top - start).length
+            wide = gear.ROD_R + gear.COLLARS[1] + 0.002
+            spans = []
+            for p in check._evaluated(o)[0]:
+                q = to_level @ p - start
+                h = q.dot(u)
+                if (q - u * h).length > wide and 0.0 < h < n - gear.ROD_FORK[0] * 2:
+                    spans.append(h)
+            assert spans, o.name
+            assert min(spans) >= l_taper + gear.ROD_FAIRING_SHORT - 1e-3, (o.name, min(spans))
+            assert max(spans) <= n - l_taper - 0.03 - gear.ROD_FAIRING_SHORT + 1e-3, (o.name, max(spans))
+            # The fork, at the longeron's end, is clear of the fairing's end.
+            assert n - 2 * gear.ROD_FORK[0] > max(spans) + 0.02, (o.name, max(spans))
+    foot = FAIRING_STATIONS[-1][0]
+    length = (gear.knuckle_centre(-1) + Vector((0, 0, gear.KNUCKLE[2] - 0.01)) - nacelle.joints()['left']['shock']).length
+    assert length - 0.09 - foot > 0.15, 'too little of the piston shows'  # above the fork
+    assert BARREL_END + GLAND[1] < FAIRING_STATIONS[3][0] and PISTON_R < BARREL_R
+
+
+def inside(p, poly):
+    """Whether the 2D point p is inside the polygon poly."""
+    hits = 0
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y):
+            hits += 1
+    return hits % 2 == 1
+
+
+# --- The loops (gear.absorb()) ----------------------------------------------------------------------
+PLANT = 0.002  # metres: how near the ground each tyre's lowest point stays, and how still its centre
+JOIN = 0.001  # metres: how near each member's ends stay to what they are fixed to
+
+
+def loop_frames(s):
+    return [f for lp in s.loops for f in range(lp['first'], lp['last'] + 1)]
+
+
+def ends(side):
+    """The level airframe's points (rest) of each member's two ends on the side: the shock strut's
+    joint and foot, the leg's, and each radius rod's longeron end and knuckle end."""
+    sgn = -1 if side == 'left' else 1
+    j = nacelle.joints()[side]
+    k = gear.knuckle_centre(sgn)
+    rods = gear.longeron_ends(side)
+    start = k + Vector((-sgn * (gear.KNUCKLE[0] - 0.01), 0, 0))
+    return {'shock': (j['shock'], k + Vector((0, 0, gear.KNUCKLE[2] - 0.01))),
+            'leg': (j['leg'], k + Vector((0, -0.03, 0.03))),
+            'radius_rod_fore': (rods[0], start), 'radius_rod_aft': (rods[1], start)}
+
+
+def state(s):
+    """At the current frame, per side: the tyre's lowest point's height and its centre, and each
+    member's two ends as its object carries them, with where they should be: the airframe's end
+    with the attitude empty, the knuckle's with the tyre."""
+    obj = bpy.data.objects
+    out = {}
+    for side in SIDES:
+        sgn = -1 if side == 'left' else 1
+        tyre = obj[f'gear_{side}_tyre']
+        low = min(p.z for p in check._evaluated(tyre)[0])
+        centre = tyre.matrix_world @ gear.wheel_centre(sgn)
+        att, ground = s.att.matrix_world, tyre.matrix_world  # the airframe's and the knuckle's frames
+        members = {}
+        for name, (top, foot) in ends(side).items():
+            o = obj[f'gear_{side}_{name}']
+            members[name] = ((o.matrix_world @ top, att @ top), (o.matrix_world @ foot, ground @ foot))
+        out[side] = (low, centre, members)
+    return out
+
+
+def test_loops_planted():
+    """In every loop frame each tyre's lowest point is on the ground and its centre stays where it
+    rests but for the tyre's give, straight down, while the aircraft shakes."""
+    s = scene()
+    sc = s.sc
+    sc.frame_set(s.stop_frame['complete (after return)'])  # where the root rests, at the origin
+    rest = {side: v[1] for side, v in state(s).items()}
+    root0 = bpy.data.objects['aircraft'].matrix_world.translation.copy()
+    moved = 0.0
+    for f in loop_frames(s):
+        sc.frame_set(f)
+        moved = max(moved, (bpy.data.objects['aircraft'].matrix_world.translation - root0).length)
+        for side, (low, centre, _) in state(s).items():
+            assert abs(low) <= PLANT, (side, f, low)
+            d = centre - rest[side]
+            assert math.hypot(d.x, d.y) <= 1e-4, (side, f, tuple(d))
+            assert -gear.SQUASH - 1e-4 <= d.z <= 1e-4, (side, f, d.z)
+    assert moved > 0.01, moved
+    sc.frame_set(s.stop_frame['skin'])
+
+
+def test_loops_joined():
+    """In every loop frame the shock strut's piston is on its cylinder's axis and inside it, the
+    cylinder at its joint and the piston's fork at the knuckle; the leg and each radius rod are
+    joined at both ends, stretching at most STRETCH; and the pistons slide."""
+    s = scene()
+    sc = s.sc
+    obj = bpy.data.objects
+    travel, stretch = {}, 0.0
+    for f in loop_frames(s):
+        sc.frame_set(f)
+        for side, (_, _, members) in state(s).items():
+            for name, ((top, top_want), (foot, foot_want)) in members.items():
+                if name == 'shock':
+                    continue
+                assert (top - top_want).length <= JOIN, (side, name, f, 'airframe', (top - top_want).length)
+                assert (foot - foot_want).length <= JOIN, (side, name, f, 'knuckle', (foot - foot_want).length)
+                if name.startswith('radius_rod'):
+                    # The fairing stays on its rod: every point within its chord of the rod's line.
+                    u = (foot - top).normalized()
+                    far = max(((p - top) - u * (p - top).dot(u)).length for p in check._evaluated(obj[f'gear_{side}_{name}'])[0])
+                    assert far <= gear.ROD_FAIRING[0] * 0.75, (side, name, f, far)
+                e = obj[f'gear_{side}_{name} pivot']
+                length = (Vector(e['aim']) - e.location).length
+                stretch = max(stretch, abs(e.matrix_basis.to_scale().z - 1) * length)
+            (top, top_want), _ = members['shock']
+            cyl, pis = obj[f'gear_{side}_shock'], obj[f'gear_{side}_piston']
+            j, foot_rest = ends(side)['shock']
+            # The cylinder at its joint, the piston's fork at the knuckle.
+            assert (cyl.matrix_world @ j - s.att.matrix_world @ j).length <= JOIN, (side, f)
+            foot = pis.matrix_world @ foot_rest
+            assert (foot - obj[f'gear_{side}_tyre'].matrix_world @ foot_rest).length <= JOIN, (side, f)
+            # Both on the line from the joint to the knuckle, the piston's top inside the barrel.
+            top = cyl.matrix_world @ j
+            u = (foot - top).normalized()
+            axis = (foot_rest - j).normalized()
+            for o in (cyl, pis):
+                assert (o.matrix_world.to_3x3() @ axis).normalized().angle(u) < 1e-4, (o.name, f)
+            p_top = pis.matrix_world @ (j + axis * gear.PISTON_TOP)
+            h = (p_top - top).dot(u)
+            assert 0.13 < h < gear.BARREL_END, (side, f, h)
+            assert (p_top - top - u * h).length < JOIN, (side, f)
+            travel.setdefault(side, []).append((foot - top).length)
+    for side, lengths in travel.items():
+        assert max(lengths) - min(lengths) > 0.01, (side, max(lengths) - min(lengths))
+    print(f'  the leg and radius rods stretch at most {stretch * 1000:.1f} mm; the oleos travel '
+          f'{max(max(v) - min(v) for v in travel.values()) * 1000:.1f} mm')
+    assert stretch <= STRETCH, stretch
+    sc.frame_set(s.stop_frame['skin'])
+
+
+STRETCH = 0.015  # metres the leg and the radius rods may stretch, at most, to stay on the knuckle
+
+
+def test_loops_checks():
+    """The gear's own checks pass at each loop's highest and lowest frames."""
+    s = scene()
+    for lp in s.loops:
+        frames = range(lp['first'], lp['last'] + 1)
+        zs = {}
+        for f in frames:
+            s.sc.frame_set(f)
+            zs[f] = bpy.data.objects['aircraft'].matrix_world.translation.z
+        for f in (min(zs, key=zs.get), max(zs, key=zs.get)):
+            s.sc.frame_set(f)
+            assert gear.checks() == [], (f, gear.checks())
+    s.sc.frame_set(s.stop_frame['skin'])
+
+
+def gear_state():
+    """Every keyed value the gear's loops set, at the current frame: the anchor's place, each
+    pivot's turn and scale and each tyre's give."""
+    obj = bpy.data.objects
+    out = list(obj['gear anchor'].location)
+    for o in sorted((o for o in bpy.context.scene.objects if o.get('gear_pivot')), key=lambda o: o.name):
+        out += list(o.rotation_quaternion) + list(o.scale)
+    for side in SIDES:
+        out.append(obj[f'gear_{side}_tyre'].data.shape_keys.key_blocks['squash'].value)
+    return out
+
+
+def test_loops_seamless():
+    """Each loop's last frame leads into its first as smoothly as its frames lead one to the next,
+    for the gear as for the shake."""
+    s = scene()
+    for lp in s.loops:
+        values = []
+        for f in range(lp['first'], lp['last'] + 1):
+            s.sc.frame_set(f)
+            values.append(gear_state())
+        steps = [max(abs(a - b) for a, b in zip(values[i], values[i + 1])) for i in range(len(values) - 1)]
+        wrap = max(abs(a - b) for a, b in zip(values[-1], values[0]))
+        assert wrap <= 1.5 * max(steps), (lp['stop'], wrap, max(steps))
+    s.sc.frame_set(s.stop_frame['skin'])
+
+
+def test_loops_hold_through_shutter():
+    """Through every loop frame's shutter the tyres, pistons and members hold still where they are
+    at the frame, so only the propellers blur."""
+    from engines import spin
+    s = scene()
+    h = spin.SHUTTER / 2
+    names = [f'gear_{side}_{n}' for side in SIDES for n in ('tyre', 'piston', 'shock', 'leg', 'radius_rod_fore')]
+
+    def at(f):
+        s.sc.frame_set(math.floor(f), subframe=f - math.floor(f))
+        return [bpy.data.objects[n].matrix_world.copy() for n in names] + [gear_state()]
+
+    for f in loop_frames(s):
+        mid = at(f)
+        for d in (-h, h):
+            side = at(f + d)
+            for a, b in zip(side[:-1], mid[:-1]):
+                assert max(abs(x - y) for ra, rb in zip(a, b) for x, y in zip(ra, rb)) < 1e-5, (f, d)
+            assert max(abs(x - y) for x, y in zip(side[-1], mid[-1])) < 1e-5, (f, d)
+    s.sc.frame_set(s.stop_frame['skin'])
+
+
+def test_rest_outside_loops():
+    """Outside the loops the gear is exactly where it rests: every gear part's world matrix is the
+    attitude empty's (their meshes are in the level airframe's frame), the tyres have not given,
+    at every stop and through every move."""
+    s = scene()
+    obj = bpy.data.objects
+    parts = [o for o in s.sc.objects if o.type == 'MESH' and o.name.startswith(('gear_left_', 'gear_right_'))]
+    assert len(parts) == 2 * 9, sorted(o.name for o in parts)
+    loops = set(loop_frames(s))
+    first = min(loops)
+    frames = sorted(set(s.stop_frame.values()) | set(range(1, first, 3)) | {first - 1})
+    for f in frames:
+        s.sc.frame_set(f)
+        att = s.att.matrix_world
+        for o in parts:
+            d = max(abs(x - y) for ra, rb in zip(o.matrix_world, att) for x, y in zip(ra, rb))
+            assert d < 1e-4, (o.name, f, d)  # float32, with the root hundreds of metres out in the takeoff
+        for side in SIDES:
+            assert obj[f'gear_{side}_tyre'].data.shape_keys.key_blocks['squash'].value == 0.0, (side, f)
+    assert obj['gear anchor'].matrix_basis == Matrix(), 'the anchor is not back at rest'
+    s.sc.frame_set(s.stop_frame['skin'])
+
+
+def test_loops_start_at_their_stills():
+    """At E's and F's stills the aircraft is exactly at the origin, and each loop's first frame is
+    its stop's still: the root, the camera, the gear and the propellers."""
+    s = scene()
+    root = bpy.data.objects['aircraft']
+    for lp in s.loops:
+        still = s.stop_frame[lp['stop']]
+        s.sc.frame_set(still)
+        assert tuple(root.matrix_world.translation) == (0.0, 0.0, 0.0), (lp['stop'], tuple(root.matrix_world.translation))
+        want = (s.cam.matrix_world.copy(), gear_state(), [u.prop.rotation_euler[1] for u in s.engines.values()])
+        s.sc.frame_set(lp['first'])
+        assert root.matrix_world.translation.length < 1e-7, (lp['stop'], tuple(root.matrix_world.translation))
+        got = (s.cam.matrix_world.copy(), gear_state(), [u.prop.rotation_euler[1] for u in s.engines.values()])
+        cam = max(abs(x - y) for ra, rb in zip(got[0], want[0]) for x, y in zip(ra, rb))
+        assert cam < 1e-6, (lp['stop'], 'camera', cam)
+        assert max(abs(x - y) for x, y in zip(got[1], want[1])) < 1e-6, (lp['stop'], 'gear')
+        for a, b in zip(got[2], want[2]):
+            d = (a - b) % math.pi  # a two-blade propeller looks the same every half turn
+            assert min(d, math.pi - d) < 1e-4, (lp['stop'], 'propeller', a, b)
+    s.sc.frame_set(s.stop_frame['skin'])
+
+
+run([test_joined, test_grounded, test_tailwheel_on_ground, test_wheels_under_engines, test_checks, test_fairing,
+     test_loops_planted, test_loops_joined, test_loops_checks, test_loops_seamless, test_loops_hold_through_shutter,
+     test_rest_outside_loops, test_loops_start_at_their_stills])

@@ -250,7 +250,8 @@ def uncovered(o, standin):
 
 
 def test_no_cracks():
-    """The sheets meet: the skin's only open edges are its openings and the cut at the bulkhead."""
+    """The sheets meet: the skin's only open edges are its openings, the cut at the bulkhead and
+    the open end at the nose, on the firewall (#32)."""
     import bmesh
     from flight_deck.layout import BULKHEAD_Y
     windows = common.cabin_windows()
@@ -266,6 +267,8 @@ def test_no_cracks():
             c = (e.verts[0].co + e.verts[1].co) / 2
             if abs(c.y - BULKHEAD_Y) < 0.002 or (c.z > 3.0 and ro[0] - 0.13 < c.y < ro[1] + 0.1):
                 continue
+            if part == 'forward' and abs(c.y - aircraft.FIRST_FRAME) < 0.002:
+                continue  # the open end at the nose
             if part == 'aft':
                 if any(w.y0 - 0.002 < c.y < w.y1 + 0.002 and w.z0 - 0.002 < c.z < w.z1 + 0.002
                        and c.x * w.side > 0 for w in windows):
@@ -296,8 +299,9 @@ def test_flight_deck_sheet_is_corrugated_only_under_the_side_windows():
         # Under the side windows: ridges.
         outs = [out(Vector((0.0, 2.2, 1.6 + k * 0.002)), Vector((-1, 0, 0))) for k in range(40)]
         assert max(outs) - min(outs) > 0.8 * common.DEPTH, outs
-        # The nose deck ahead of the windscreen, and the flight deck's roof: smooth, a millimetre in.
-        for p in (Vector((0.0, 3.6, 1.9)), Vector((0.1, 3.8, 1.9)), Vector((0.0, 2.0, 2.5))):
+        # The nose deck ahead of the windscreen, back from the firewall (#32), and the flight deck's
+        # roof: smooth, a millimetre in.
+        for p in (Vector((0.0, 3.6, 1.9)), Vector((0.1, 3.66, 1.9)), Vector((0.0, 2.0, 2.5))):
             assert abs(out(p, Vector((0, 0, 1))) + aircraft.INSIDE_DRAWN) < 3e-4, p
         # Round the windscreen: smooth within 6 cm of its foot.
         foot = aircraft.windscreen_at('foot', 2.8)

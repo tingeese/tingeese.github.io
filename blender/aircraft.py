@@ -55,6 +55,21 @@ blender/surroundings/ (one per place) and faded from one to the next on the move
 one sun and the Nishita sky light them after B. The design is in the plan's "The surroundings
 (#33)".
 
+The engines, propellers and landing gear (issue #32): built by the modules in blender/engines/
+(one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
+mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
+its propeller is the engines group, in no line computation, drawn until it lands by plain stand-ins
+with clear faces. On the move from D to E each engine comes down SLIDE_DROP to ahead of its
+mount and then aft onto it (slide(), each with its offset in SLIDE_OFFSETS), and its propeller
+spins up once it has landed, reaching idle at E (engines/spin.py). Each engine's cowling comes
+straight down onto its place as the engine lands, its two halves held open about their top hinge
+like gull-wing doors, and then they swing shut (COWL_OPEN, COWL_CLOSE; the nose's then seats,
+COWL_SEAT), all before E. In the engine loops the gear takes the shake: the tyres stay on the
+ground and give, the oleos slide, and the airframe moves on them (engines/gear.py's absorb()).
+The propellers' painted discs are retired: the blades turn, and they alone are motion blurred,
+the aircraft and the engines held still through each shutter. The design is in the plan's "The
+engines, propellers and landing gear (#32)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -86,7 +101,7 @@ Options (after the `--`):
                         on the lines layer, with the fasteners.
     --check-split   test the drawn fuselage's split at the flight deck (#30): render A and B at
                     640 px with the fuselage whole and split into OUT, and exit 1 unless they
-                    match (check_split())
+                    draw the same lines (check_split())
 
 Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
 hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
@@ -122,11 +137,41 @@ SAFE = (1.2 / ASPECT, 0.8)  # the 3:2 safe box, as fractions of the frame's widt
 
 LENGTH = 15.32  # 50 ft 3 in
 SPAN = 23.72  # 77 ft 10 in
-PITCH = math.radians(10)  # nose-up attitude on the tailwheel: a blockout guess
-WHEEL_R = 0.55
-ENGINE_X = 4.3  # the wing engines' distance from the centreline; the main wheels are beneath them
-PROP_R = 1.37
-NOSE_ENGINE_Z, NOSE_ENGINE_R = 1.95, 0.55  # the blockout nose engine's centre height and radius (R25)
+# The main wheels (#32): 36 x 8 in tyres, as the period's photographs of 5-ATs show them (N9637,
+# NC9645), and their axle's place along y, about under the wing engines' mount faces (NC9645's side
+# view). The rest of the gear's layout is in blender/engines/layout.py.
+WHEEL_R = 0.46
+WHEEL_Y = 1.95
+# The tailwheel, which stays a blockout shape (plan, #32): its centre (y, z) in the level airframe,
+# under the tail post, and its radius. The z is where the blockout's formula put it (from its 10
+# degree guess and 0.55 m wheels), its top just inside the fuselage's underside. PITCH is computed
+# from it (ground_pitch()), so moving the tailwheel moves the whole aircraft's attitude, and with
+# it every camera.
+TAILWHEEL = (-9.5, 2.425, 0.2)
+
+
+def ground_pitch():
+    """The nose-up attitude on the tailwheel: the angle the level airframe turns through about the
+    main wheels' axle (WHEEL_Y, WHEEL_R) for the tailwheel to touch the ground too. A point (y, z)
+    comes to z' = WHEEL_R + (y - WHEEL_Y) sin p + (z - WHEEL_R) cos p; the tailwheel's centre must
+    come to its radius, so a sin p - b cos p = WHEEL_R - r, with a and b its centre's distances
+    behind and above the axle."""
+    y, z, r = TAILWHEEL
+    a, b = WHEEL_Y - y, z - WHEEL_R
+    return math.atan2(b, a) + math.asin((WHEEL_R - r) / math.hypot(a, b))
+
+
+PITCH = ground_pitch()  # about 11.0 degrees, near the ground angle in the photographs
+# The wing engines' distance from the centreline; the main wheels are beneath them. Measured on the
+# photographs of N9637 and NC9645 from ahead (Claude, 2026-12-09, for Robert's review of #32): 3.1 m,
+# give or take 0.15, with the Wasp's 1.31 m as the scale. It was the blockout's 4.3.
+ENGINE_X = 3.10
+# The propellers' radius: laminated wooden propellers 3.0 m across (Robert, 2026-12-09, for the wood;
+# Claude, 2026-12-09, for the size), measured on N9637's photograph from ahead against the nose
+# engine's cylinder heads (1.31 m) and the wing engines' front covers, allowing for the propellers
+# standing nearer the camera: 2.95 to 3.15 m. It was 1.37, the Hamilton Standard metal propeller's.
+PROP_R = 1.50
+# The engines' and the main wheels' other places are in blender/engines/layout.py (#32).
 
 # --- Stops and moves -------------------------------------------------------------------------------
 
@@ -155,15 +200,41 @@ SYSTEMS_SKIN_CTRL = (-4.36, 4.25, 2.56)
 # Engine-running loops (#61): frames played over and over while the page rests at E and F. They
 # follow the whole route on the timeline, one block each, so the route's frames are unchanged.
 LOOPS = [('engines', 24), ('complete', 24)]
-SHAKE = 0.015  # metres the aircraft shakes at most in a loop: a blockout guess
+# Metres each of the aircraft's shakes in a loop reaches at most, a blockout guess: up and down by
+# SHAKE, across and along by less (loop_wobble()). Measured from the stop's still, the loop's first
+# frame, the airframe goes down by up to about 19 mm (the plan's #32 record).
+SHAKE = 0.015
 SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
-# Spinning propellers are discs (Robert, 2026-12-06): the blades speed up and fade into a
-# translucent disc with curved streaks, which turn slowly to suggest the spin. Every disc turns at
-# the same rate, and a loop turns the streaks by whole repeats, so it has no jump.
-DISC_STREAKS = 4  # streaks round a disc
-DISC_SPEED = 2  # streaks passing a point each second
-DISC_STEP = 2 * math.pi / DISC_STREAKS * DISC_SPEED / 24  # radians a frame, at 24 frames a second
-DISC_SWIRL = 2.2  # how far a streak curves from hub to tip, in radians
+# The engines' slide onto their mounts (#32): each comes down SLIDE_DROP metres along the airframe's
+# up, easing in, over the first SLIDE of the move from D to E, still to still, and lands as its
+# propeller's spin-up starts (engines/spin.py's SPIN_UP), so the blades turn only once it is on its
+# mount, as its stand-ins' lines fade out. Each is hung as a real engine is (Claude, 2026-12-09):
+# it comes down SLIDE_AHEAD[name] ahead of its mount, on its thrust line, and then moves straight
+# aft onto the mount, easing, over the last SLIDE_AFT of its slide (the nose engine's first, then all
+# three; Robert accepted its look). Engine parts may pass through the airframe on the way: the scene
+# does not simulate an engine install (Robert, 2026-12-09), so only where they land is checked.
+# Each engine's cowling round its mount and accessory section (Robert's idea, 2026-12-09; the shape
+# and the timing are Claude's calls) comes down on its own, straight down over the whole slide, its
+# two halves held open about their top hinge by COWL_OPEN like gull-wing doors, reaching its place
+# (or COWL_SEAT ahead of it) as the engine lands; then they swing down and shut, easing, over
+# COWL_CLOSE frames, and it seats, all before E.
+SLIDE_DROP = 5.0
+SLIDE = 0.6
+SLIDE_AHEAD = {'nose': 0.6, 'left': 0.6, 'right': 0.6}
+SLIDE_AFT = 0.35
+COWL_OPEN = math.radians(72)
+COWL_CLOSE = 10  # frames, from the landing
+# How far ahead of its place each cowling hangs while its halves swing shut, and the frames it then
+# takes to move aft onto it, shut. The nose's: a top-hinged half's lower edge swings in across the
+# bay as it shuts, and its rim, which sleeves over the firewall's edge, would pass through the
+# firewall, so it shuts 3 cm ahead, its rim clear of the firewall's face, and then seats (Claude,
+# 2026-12-09). The wing engines' shut in place: theirs end at the nacelle's lip.
+COWL_SEAT = {'nose': 0.03, 'left': 0.0, 'right': 0.0}
+COWL_SEAT_FRAMES = 2
+# Frames each engine's slide starts and lands after the others', zero for now, so a later detail
+# pass can bring them down one after another by setting numbers (Robert, 2026-12-08). Each must
+# still land by its spin-up's start, so its offset is at most its spin-up's (spin.OFFSETS).
+SLIDE_OFFSETS = {'nose': 0, 'left': 0, 'right': 0}
 
 # --- Drawn and real (issue #28) ---------------------------------------------------------------------
 # A part not yet built is white lines; a built part is rendered material; both are the same model
@@ -177,6 +248,10 @@ LINE_PX = 1.4  # visible edges, in pixels at the 1000-pixel frame height, as the
 HIDDEN_PX = 1.0  # hidden edges, dashed
 DASH = (7.0, 5.0)  # a hidden edge's dash and gap, in pixels at the 1000-pixel frame height
 HIDDEN_ALPHA = 0.7  # hidden edges against visible ones
+
+# check_split(): the stray line pixels, at 640 px, at which the drawn fuselage's split fails: a
+# ring of lines drawn at the split has 20 to 30.
+SPLIT_STRAY = 10
 
 # --- Small helpers ---------------------------------------------------------------------------------
 
@@ -236,6 +311,44 @@ def wobble(f, n, seed):
     return total
 
 
+def loop_wobble(f, n, seed):
+    """wobble() less its value at the loop's first frame, so a loop's first frame is its stop's
+    still, unshaken, and the loop still closes."""
+    return wobble(f, n, seed) - wobble(0, n, seed)
+
+
+def landing(first, last, offset=0):
+    """Where an engine lands on its mount, as a route frame (not always whole): SLIDE of the way
+    through the move from D to E, whose first and last frames are first and last, still to still,
+    offset frames later than the others."""
+    return first - 1 + SLIDE * (last - first + 2) + offset
+
+
+def slide(f, first, last, offset=0, ahead=0.0):
+    """Where an engine is at route frame f, from its place on its mount, as (ahead, above) in the
+    airframe's frame, metres along y and z. Its slide starts offset frames after the move from D
+    to E's still, whose first and last frames are first and last, and ends where it lands
+    (landing()); before, it is SLIDE_DROP above, and after, on its mount. With ahead nothing, it
+    eases straight down over the whole slide: only the cowlings come down so, every engine coming
+    in with its SLIDE_AHEAD. With ahead, it eases down to ahead of its mount over the slide's first
+    1 - SLIDE_AFT, then straight aft onto the mount over the rest."""
+    start, land = first - 1 + offset, landing(first, last, offset)
+    if not ahead:
+        return 0.0, SLIDE_DROP * (1 - smooth((f - start) / (land - start)))
+    turn = land - SLIDE_AFT * (land - start)
+    aft = ahead * (1 - smooth((f - turn) / (land - turn)))
+    return aft, SLIDE_DROP * (1 - smooth((f - start) / (turn - start)))
+
+
+def cowl_open(f, land):
+    """How far the cowling's halves are swung open about their hinge at route frame f, radians, for
+    an engine landing at route frame land (landing()): COWL_OPEN until it lands, then swinging shut,
+    slow in and slow out, over COWL_CLOSE frames."""
+    t = (f - land) / COWL_CLOSE
+    t = min(1.0, max(0.0, t))
+    return COWL_OPEN * (1 - t * t * t * (t * (6 * t - 15) + 10))
+
+
 def look(pos, target, up=Vector((0, 0, 1))):
     """The camera's rotation looking from pos at target, with up as near to up as it can be."""
     f = (target - pos).normalized()
@@ -277,76 +390,9 @@ def outside_only(m):
 
 
 def blade_material():
-    """The blades: black, with an alpha the spin-up animates as they fade into the disc."""
+    """The blades: black."""
     m = material('blade', (0.03, 0.03, 0.03))
     return m
-
-
-def disc_material():
-    """A spinning propeller seen as a translucent disc with curved streaks, as the eye and a
-    camera see one. Its opacity is the value node 'spin', which the spin-up animates."""
-    m = bpy.data.materials.new('propeller disc')
-    m.use_nodes = True
-    nt = m.node_tree
-    nt.nodes.clear()
-    n = nt.nodes.new
-    link = nt.links.new
-
-    def math_node(op, a, b=None, c=None):
-        node = n('ShaderNodeMath')
-        node.operation = op
-        for i, v in enumerate((a, b, c)):
-            if v is None:
-                continue
-            if isinstance(v, (int, float)):
-                node.inputs[i].default_value = v
-            else:
-                link(v, node.inputs[i])
-        return node.outputs[0]
-
-    coords = n('ShaderNodeTexCoord')
-    xyz = n('ShaderNodeSeparateXYZ')
-    link(coords.outputs['Object'], xyz.inputs[0])
-    x, z = xyz.outputs['X'], xyz.outputs['Z']
-    r = math_node('DIVIDE', math_node('SQRT', math_node('ADD', math_node('MULTIPLY', x, x), math_node('MULTIPLY', z, z))), PROP_R)
-    angle = math_node('ARCTAN2', z, x)
-    swirl = math_node('ADD', angle, math_node('MULTIPLY', r, DISC_SWIRL))
-    wave = math_node('SINE', math_node('MULTIPLY', swirl, DISC_STREAKS))
-    streak = math_node('POWER', math_node('MULTIPLY_ADD', wave, 0.5, 0.5), 3.0)
-    spin = n('ShaderNodeValue')
-    spin.name = spin.label = 'spin'
-    spin.outputs[0].default_value = 1.0
-    # Denser towards the tips, where the blades are widest in the blockout and move fastest.
-    body = math_node('MULTIPLY_ADD', streak, 0.45, 0.2)
-    alpha = math_node('MULTIPLY', math_node('MULTIPLY', body, math_node('MULTIPLY_ADD', r, 0.5, 0.5)), spin.outputs[0])
-
-    colour = n('ShaderNodeMix')
-    colour.data_type = 'RGBA'
-    link(streak, colour.inputs['Factor'])
-    colour.inputs['A'].default_value = (0.04, 0.04, 0.04, 1)
-    colour.inputs['B'].default_value = (0.55, 0.56, 0.58, 1)
-    bsdf = n('ShaderNodeBsdfPrincipled')
-    link(colour.outputs['Result'], bsdf.inputs['Base Color'])
-    bsdf.inputs['Roughness'].default_value = 0.5
-    clear = n('ShaderNodeBsdfTransparent')
-    mix = n('ShaderNodeMixShader')
-    link(alpha, mix.inputs['Fac'])
-    link(clear.outputs[0], mix.inputs[1])
-    link(bsdf.outputs[0], mix.inputs[2])
-    out = n('ShaderNodeOutputMaterial')
-    link(mix.outputs[0], out.inputs['Surface'])
-    return m
-
-
-def disc(name, radius, coll, mat, parent):
-    """A flat disc facing along Y: one face, so it is seen once from either side."""
-    bm = bmesh.new()
-    bmesh.ops.create_circle(bm, cap_ends=True, segments=64, radius=radius)
-    bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    return mesh_object(name, me, coll, mat, parent)
 
 
 def collection(name, parent=None):
@@ -445,12 +491,15 @@ def line_layers(sc, mode):
     view on each frame it draws, so they are in no line computation in either mode (Robert,
     2026-12-08). The skin's smooth stand-ins hide the same lines instead. The flight deck's
     finished skin ('flight deck corrugated') stays in: it lies inside its stand-in, so it hides
-    only the lines #30's sheet hid, as it fades in over the push in (2026-12-08).
+    only the lines #30's sheet hid, as it fades in over the push in (2026-12-08). It leaves out the
+    engines likewise ('engine detail', #32): a bare radial would draw every fin, and their
+    stand-ins ('engine stand-ins') draw them instead.
 
-    composite: the scene's layer renders everything without Freestyle, but the skin's stand-ins,
-    which there would only be clear layers to trace through, and the lines layer draws every
-    line, without the fasteners either: the tens of thousands of rivets and bolts (#66) slow
-    Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
+    composite: the scene's layer renders everything without Freestyle, but the skin's and the
+    engines' stand-ins, which there would only be clear layers to trace through, and the lines
+    layer draws every line, without the fasteners either (the airframe's, the flight deck's and
+    the engines' airframe's, 'engine fasteners'): the tens of thousands of rivets and bolts (#66)
+    slow Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
     in front of them: accepted for development renders only (Robert, 2026-12-07).
     single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
     before #71, until the corrugated skin is first seen, on the move into D (sc['layered_from']);
@@ -472,13 +521,14 @@ def line_layers(sc, mode):
             return lc
         return next((hit for c in lc.children if (hit := find(c, name))), None)
 
-    left_out = ['corrugated skin', 'skin fasteners']
+    left_out = ['corrugated skin', 'skin fasteners', 'engine detail']
     if mode == 'composite':
-        left_out += ['fasteners', 'flight deck fasteners']
+        left_out += ['fasteners', 'flight deck fasteners', 'engine fasteners']
     for name in left_out:
         find(lines.layer_collection, name).exclude = True
     if mode == 'composite':  # the stand-ins only draw lines: in the render they are clear layers
-        find(main.layer_collection, 'skin stand-ins').exclude = True
+        for name in ('skin stand-ins', 'engine stand-ins'):
+            find(main.layer_collection, name).exclude = True
     sc.use_nodes = True
     nt = sc.node_tree
     nt.nodes.clear()
@@ -602,7 +652,7 @@ def reset(width, samples):
     sc.render.resolution_y = round(width / ASPECT / 2) * 2
     sc.render.resolution_percentage = 100
     sc.render.fps = 24
-    sc.render.use_motion_blur = False  # the blurred propellers at E are #32's
+    sc.render.use_motion_blur = False  # engines/spin.py's flags() turns it on, for the propellers alone
     sc.render.image_settings.file_format = 'PNG'
     sc.view_settings.view_transform = 'Standard'
     world = bpy.data.worlds.new('world')
@@ -674,8 +724,11 @@ ROOF_PROFILE = [(0.0, 3.05), (0.10, 3.046), (0.23, 3.01), (0.43, 2.94), (0.59, 2
 ARCH_LINE = [(0.0, 2.651), (0.23, 2.617), (0.43, 2.580), (0.59, 2.538), (0.70, 2.49)]
 HATCH = (2.20, 0.40)  # the hatch, aft of the arch: its aft edge (y) and its sides, the members running aft (x)
 DECK_BLEND = 1.60  # the cabin's sections from here aft; the flight deck's blend into them from SIDE_WINDOW[0]
+# The fuselage starts at the firewall, on the foremost frame (FIRST_FRAME): ahead of it the nose is
+# an open engine bay until the nose engine lands at E (Robert, 2026-12-08; #32). The first station
+# is the section the nose had there when it ran on to 4.00 m.
 FUSELAGE = [
-    (4.00, 0.50, 0.42, 1.78, 2.40, 0.06),
+    (3.70, 0.597, 0.503, 1.596, 2.444, 0.06),
     (3.55, 0.64, 0.54, 1.52, 2.47, 0.06),
     # These two shape only the top, which is the nose deck's at the first and the walls' lean
     # behind it: None leaves the widths and the floor to the stations either side, as they were
@@ -865,13 +918,42 @@ def roof_z(x, y):
     return lerp(z_arch, top.z, min(1.0, (y - y_arch) / max(top.y - y_arch, 1e-6)))
 
 
+# The nose deck (#32): flat from the head of each side in to a rounded crown over its middle, the
+# crown NOSE_CROWN of the half width wide at the firewall and narrowing aft to NOSE_POST at the
+# windscreen's foot, where the deck meets the flat strips running back beside the panes at the
+# centre post.
+NOSE_CROWN, NOSE_POST = 0.6, 0.02
+
+
+def nose_deck(x_side, z_side, zt, crown):
+    """The nose deck's top at a section, its starboard half as (x, z) from beside the side's head
+    (x_side, z_side) to the centreline at zt, ARCH // 2 + 1 points: a flat run in from the head to
+    the crown, crown metres either side of the centreline, and the crown a circular arc, level
+    across the centreline and meeting the flat run along its line, in equal steps. #31's deck was a
+    point halfway across and a flat middle, which shaded as facets; this one turns by a few degrees
+    from face to face (#32)."""
+    n = ARCH // 2  # the crown's steps
+    h = zt - z_side
+
+    def rise(phi):  # the deck's rise from the head to the centreline with its flat run at phi
+        return (x_side - crown) * math.tan(phi) + crown * (1 - math.cos(phi)) / math.sin(phi)
+    lo, hi = 1e-6, math.pi / 2 - 1e-6
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if rise(mid) < h else (lo, mid)
+    phi = (lo + hi) / 2
+    r = crown / math.sin(phi)
+    return [(r * math.sin(t), zt - r * (1 - math.cos(t))) for t in (phi * (1 - i / n) for i in range(n + 1))]
+
+
 def cockpit_section(y):
     """The flight deck's section at y forward of DECK_BLEND, as (heights of the starboard side's
     bottom, sill and head points, the top's starboard half as (x, z) from its outer point to the
     centreline): the top's eleven points (ARCH) are the starboard half and its mirror.
 
-    - Ahead of the windscreen (the nose): the head at the top of the side, a point halfway across
-      the deck, the rest at the deck's middle.
+    - Ahead of the windscreen (the nose): the head at the top of the side, and the smooth deck
+      across (nose_deck()), its crown narrowing aft to the centre post at the windscreen's foot,
+      where the deck meets the flat strips beside the panes.
     - Beside the windscreen: the head at the top of the side, where the nose deck runs back along
       the wall; the panes' foot, their head, the header's top, two points of the roof's triangular
       panes and its middle.
@@ -880,15 +962,14 @@ def cockpit_section(y):
     - Between DECK_BLEND and the side windows' aft end, blended into the cabin's section."""
     hb, ht, zb, zt, crown = (f(y) for f in _fus)
     low = zb + CHAMFER
-    if y >= WINDSCREEN_SILL[0]:  # the nose deck, arched as before the reshape
+    if y >= WINDSCREEN_SILL[0]:  # the nose deck, as high at its sides and middle as before
         rise = max(crown, 0.0)
         shoulder = 0.10 * smooth(rise / 0.05)
         z_side = zt - rise - shoulder
         x_side = wall_x(y, z_side)
-        a = math.pi * 3 / ARCH  # a point of cabin_section()'s arch
-        mid = (x_side * math.cos(a) ** (2 / 3), z_side + (rise + shoulder) * math.sin(a) ** (2 / 3))
         sill = min(SIDE_WINDOW[1], lerp(low, z_side, 0.85))
-        return (low, sill, z_side), [mid] + [(0.0, zt)] * 5
+        t = smooth((y - WINDSCREEN_SILL[0]) / (FUSELAGE[0][0] - WINDSCREEN_SILL[0]))
+        return (low, sill, z_side), nose_deck(x_side, z_side, zt, lerp(NOSE_POST, NOSE_CROWN * x_side, t))
     if y >= CORNER_Y:  # beside the windscreen
         nose = cockpit_section(WINDSCREEN_SILL[0])[0][2]
         z_wall = lerp(CORNER_Z[0], nose, smooth((y - 3.10) / (WINDSCREEN_SILL[0] - 3.10)))
@@ -1014,10 +1095,11 @@ def header_skin(j, ym, at):
 
 
 def fuselage_mesh(part='all'):
-    """The fuselage's skin, lofted through its sections nose to tail, open where skin_open() says.
-    part 'forward' is the skin ahead of the bulkhead behind the flight deck (BULKHEAD_Y) and 'aft'
-    the rest; the ring where they meet is a Freestyle edge mark on both, so the drawing, which
-    leaves edge marks out, draws no line at the split (#30)."""
+    """The fuselage's skin, lofted through its sections nose to tail, open where skin_open() says,
+    and open at the nose, where the firewall closes it (#32). part 'forward' is the skin ahead of
+    the bulkhead behind the flight deck (BULKHEAD_Y) and 'aft' the rest; the ring where they meet
+    is a Freestyle edge mark on both, so the drawing, which leaves edge marks out, draws no line at
+    the split (#30)."""
     from flight_deck.layout import BULKHEAD_Y
     ys, grid, ats = fuselage_grid()
     bm = bmesh.new()
@@ -1031,8 +1113,7 @@ def fuselage_mesh(part='all'):
         for j in range(n):
             if not skin_open(j, ym, ats[i]):
                 bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
-    if part != 'aft':
-        bm.faces.new(rings[0])
+    # Open at the nose: the fuselage ends at the firewall, which closes it (#32's nose bay).
     if part != 'forward':
         bm.faces.new(list(reversed(rings[-1])))
     marks = set()
@@ -1317,7 +1398,8 @@ def _mirror(p, x):
 # one mesh with real depth (Robert, 2026-12-07). Sizes are fitted by eye to the factory photos.
 
 # Heavy box sections, spaced widely, as in published cutaways of the 5-AT (Robert, 2026-12-07).
-FIRST_FRAME = 3.70  # the foremost fuselage frame, behind the nose engine's mount
+FIRST_FRAME = 3.70  # the foremost fuselage frame, behind the nose engine's mount: the firewall
+assert FIRST_FRAME == FUSELAGE[0][0], 'the fuselage starts at the firewall'
 FRAME_STEP = 0.95  # fuselage frames, metres apart: one to each window bay
 FRAME_BOX = (0.045, 0.080)  # a frame's box section: width along the fuselage, depth inwards
 DECK_FRAME = (0.045, 0.030)  # forward of the flight deck's bulkhead, against the skin, as the photograph's walls (#30)
@@ -2315,12 +2397,13 @@ def wing_structure(coll, mat, parent, fast):
     # The luggage compartments, one in each wing in the bay just outboard of the nacelle (Robert,
     # 2026-12-07), between the second and third spars, as in the photographs: the spars and ribs
     # round the bay are its walls, lined with sheet, and a framed door in the underside, shown
-    # closed, is hinged at its forward edge.
+    # closed, is hinged at its forward edge. Its inboard rib is the first outboard of the nacelle's
+    # widest (0.47 m off the thrust line).
     s0, s1 = SPARS[1], SPARS[2]
     liners, door, door_web = [], [], []
     leaves, knuckles, catches = [], [], []
     for sign in (-1, 1):
-        x0 = min(x for x in xs if x > ENGINE_X + 0.55)
+        x0 = min(x for x in xs if x > ENGINE_X + 0.5)
         x1 = min(x for x in xs if x > x0)
         x0, x1 = sorted((sign * x0, sign * x1))
         d = SPAR_CHORD / 2 + 0.006  # the lining sits just inside the spars and ribs
@@ -3483,12 +3566,13 @@ def placard_material(pid, path, mats):
     return m
 
 
-def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None):
+def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None, engine_parts=None):
     """The aircraft, its parts sorted into build groups (BUILD): each group's collection holds the
     parts built at its stop, and LINES[group] the parts drawn in lines until then. deck_parts limits
     the flight deck to those of its components, for its preview; None builds them all. need_faces
     makes a missing set of instrument faces an error (flight_deck.Deck); the preview builds without.
-    skin_parts likewise limits the skin's parts (skin.PARTS), for its preview.
+    skin_parts likewise limits the skin's parts (skin.PARTS), and engine_parts the engines' parts
+    (engines.PARTS), for their previews.
 
     The skin (#31) is corrugated, built by the skin package in 'corrugated skin' and its rivets in
     'skin fasteners', both in the skin group and in no drawing. The drawing keeps today's smooth
@@ -3502,18 +3586,20 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     fuselage is split where they begin: its forward piece is drawn by line sets of its own,
     LINES['flight deck skin'], which fade out as they fade in. split=False leaves the fuselage
     whole and builds no finished skin, for check_split(). Also returns (the finished objects, the
-    forward piece)."""
+    forward piece).
+
+    The engines, propellers and main gear (#32) are built by the engines package: the nacelles,
+    gear, nose bay and engine mounts in 'engine airframe', in the skin group and drawn by their own
+    edges, and each engine with its propeller in 'engine detail', in the engines group and in no
+    drawing, drawn by its stand-ins in 'engine stand-ins' under 'lines'. Returns the engines
+    (engines.Unit) by name in place of the blockout's parts."""
     coll = collection('aircraft')
     groups = {g: collection(g, coll) for g in BUILD}
     drawn = collection('lines')
     lines = {g: collection(f'{g} lines', drawn) for g in BUILD}
-    metal = outside_only(material('aluminium', (0.62, 0.64, 0.66)))
-    dark = material('interior', (0.16, 0.17, 0.18))
     tyre = material('tyre', (0.05, 0.05, 0.05))
     mark = outside_only(material('marking area', (0.30, 0.34, 0.42)))
-    blade = blade_material()
-    blur = disc_material()
-    # The faces of the drawn engines and of the skin's stand-ins (#31): never seen, only their lines.
+    # The faces of the engines' and the skin's stand-ins (#31, #32): never seen, only their lines.
     clear = bpy.data.materials.new('drawn')
     clear.use_nodes = True
     clear.node_tree.nodes.remove(clear.node_tree.nodes['Principled BSDF'])
@@ -3531,8 +3617,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     att = bpy.data.objects.new('attitude', None)  # sits the level airframe nose-up on its wheels
     coll.objects.link(att)
     att.parent = root
-    att.matrix_basis = (Matrix.Translation((0, 0, WHEEL_R)) @ Matrix.Rotation(PITCH, 4, 'X')
-                        @ Matrix.Translation((0, 0, -WHEEL_R)))
+    att.matrix_basis = (Matrix.Translation((0, WHEEL_Y, WHEEL_R)) @ Matrix.Rotation(PITCH, 4, 'X')
+                        @ Matrix.Translation((0, -WHEEL_Y, -WHEEL_R)))
 
     skin = groups['skin']
     # The drawing's stand-ins for the skin (#31): the smooth skins, made in a collection of their
@@ -3590,55 +3676,23 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     fastener_objects(corrugated.fast, collection('skin fasteners', skin), finishes, att, 'skin')
     lit = structure_lights(groups['structure'])
 
-    # Engines, hidden until the move from D to E: an engine object each, holding its parts. They
-    # slide down into their drawn outlines, which are the same meshes, in place from A. The nose
-    # engine is lowered and trimmed (radius NOSE_ENGINE_R) so its top stays below the lowered nose
-    # deck (FUSELAGE's nose top, 2.40 at y 4.00) in the side and front views; its propeller's disc
-    # keeps PROP_R. It is a blockout shape, #32's to replace (ruling R25, 2026-12-07).
-    eng_coll = groups['engines']
-    engine_parts = {}
-    for name, x, y, z, r in (('nose', 0.0, 4.35, NOSE_ENGINE_Z, NOSE_ENGINE_R), ('left', -ENGINE_X, 3.5, 2.30, 0.66),
-                             ('right', ENGINE_X, 3.5, 2.30, 0.66)):
-        eng = bpy.data.objects.new(f'engine_{name}', None)
-        eng_coll.objects.link(eng)
-        eng.parent = att
-        eng.location = (x, y, z)
-        parts = [cylinder(f'engine_{name}_cylinders', r, 0.6, eng_coll, dark, eng)]
-        if name != 'nose':
-            parts.append(box(f'nacelle_{name}', (0.9, 2.6, 0.9), (0, -1.5, 0), eng_coll, metal, eng))
-        prop = bpy.data.objects.new(f'prop_{name}', None)
-        eng_coll.objects.link(prop)
-        prop.parent = eng
-        prop.location = (0, 0.55, 0)
-        parts.append(box(f'prop_{name}_blades', (2 * PROP_R, 0.06, 0.22), (0, 0, 0), eng_coll, blade, prop))
-        parts.append(cylinder(f'prop_{name}_hub', 0.18, 0.3, eng_coll, metal, prop))
-        # The drawn engine: the same meshes at the engine's place, blades level, faces clear.
-        outline = []
-        for o in parts:
-            d = bpy.data.objects.new(f'drawn {o.name}', o.data)
-            lines['engines'].objects.link(d)
-            d.parent = att
-            d.matrix_basis = Matrix.Translation((x, y, z)) @ (o.parent.matrix_basis if o.parent is prop else Matrix()) @ o.matrix_basis
-            d.material_slots[0].link = 'OBJECT'
-            d.material_slots[0].material = clear
-            outline.append(d)
-        # The disc the blades fade into as they speed up. It turns on its own, slowly.
-        spinner = bpy.data.objects.new(f'disc_{name}', None)
-        eng_coll.objects.link(spinner)
-        spinner.parent = eng
-        spinner.location = prop.location
-        parts.append(disc(f'prop_{name}_disc', PROP_R, eng_coll, blur, spinner))
-        engine_parts[name] = (eng, prop, parts, outline)
+    # The engines, propellers and main gear (#32), from blender/engines/: the airframe (the
+    # nacelles, gear, nose bay and mounts) built at D with the skin, each engine with its propeller
+    # hidden until the move from D to E, when it slides down onto its mount.
+    import engines as engines_package  # here, not at the top: its modules import from this one
+    eng = engines_package.Engines(collection('engine airframe', skin), lines['skin'],
+                                  collection('engine detail', groups['engines']),
+                                  collection('engine stand-ins', drawn), lines['engines'], att)
+    engines_package.build(eng, engine_parts)
+    engine_fasteners = collection('engine fasteners', skin)
+    fastener_objects(eng.fast, engine_fasteners, finishes, att, 'engines')
+    # The knuckles' bolts, which stay on the ground with the gear's anchor in the loops.
+    fastener_objects(eng.anchored, engine_fasteners, finishes, eng.anchor or att, 'gear')
 
-    # Landing gear: main wheels under the wing engines, and a tailwheel. Built with the skin, at D
-    # (Robert, 2026-12-07).
-    for side, name in ((-1, 'left'), (1, 'right')):
-        part(cylinder(f'wheel_{name}', WHEEL_R, 0.3, skin, tyre, att, axis='X'), 'skin').location = (side * ENGINE_X, 0, WHEEL_R)
-        part(box(f'gear_{name}', (0.12, 0.12, 1.9), (side * ENGINE_X, 0.3, WHEEL_R + 0.95), skin, dark, att), 'skin')
-    # The tailwheel touches the ground once the airframe is pitched up.
-    tail_y = -9.5
-    tail_z = WHEEL_R + (-tail_y * math.sin(PITCH) + 0) / math.cos(PITCH)
-    part(cylinder('tailwheel', 0.2, 0.12, skin, tyre, att, axis='X'), 'skin').location = (0, tail_y, tail_z + 0.2)
+    # The tailwheel, a blockout shape, built with the skin at D (Robert, 2026-12-07). It touches the
+    # ground once the airframe is pitched up (PITCH).
+    tail_y, tail_z, tail_r = TAILWHEEL
+    part(cylinder('tailwheel', tail_r, 0.12, skin, tyre, att, axis='X'), 'skin').location = (0, tail_y, tail_z)
 
     # The flight deck (#30): its components, from blender/flight_deck/, built at C. Its screws and
     # bolts are fasteners of its own, built at C with it, not with the structure at B.
@@ -3682,7 +3736,7 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
         mesh_object(name, me, skin, mark, att).hide_render = True
 
     owners = buildable(groups)
-    return coll, root, att, engine_parts, groups, lines, owners, (finished, forward)
+    return coll, root, att, eng.units, groups, lines, owners, (finished, forward)
 
 
 def build_surroundings(sc):
@@ -3725,6 +3779,15 @@ def points(objs):
     return [o.matrix_world @ v.co for o in objs if o.type == 'MESH' for v in o.data.vertices]
 
 
+def prop_disc(prop, n=32):
+    """n points round the circle a propeller's blades sweep, PROP_R about its hub, across its axis
+    (the propeller's empty, prop, turns about its y), in world coordinates: whichever way the
+    blades point at the frame."""
+    m = prop.matrix_world
+    turns = [2 * math.pi * i / n for i in range(n)]
+    return [m @ Vector((PROP_R * math.cos(a), 0, PROP_R * math.sin(a))) for a in turns]
+
+
 def lens_to_fit(pos, target, width, share):
     """The lens that shows width across share of the frame's width at the target's distance."""
     return SENSOR * (Vector(target) - Vector(pos)).length * share / width
@@ -3752,7 +3815,7 @@ def stops_shots(att_m, aircraft_pts):
     target = L((-0.86, 1.5, 2.2))
     pos = L((-9.0, 3.4, 2.6))
     shots['skin'] = Shot.looking(pos, target, lens=lens_to_fit(pos, target, 5.6, 0.70))
-    # E: in front, facing aft at the three engines and propeller discs.
+    # E: in front, facing aft at the three engines and their propellers.
     eng_c = L((0, 3.9, 2.25))
     pos = eng_c + Vector((0, 15.0, 0.3))
     shots['engines'] = Shot.looking(pos, eng_c, lens=lens_to_fit(pos, eng_c, 2 * (ENGINE_X + PROP_R), 0.74))
@@ -3837,17 +3900,18 @@ def key_visible(objs, frame, visible):
 
 
 def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=True, need_faces=True,
-                skin_parts=None):
+                skin_parts=None, engine_parts=None):
     """The whole scene: the aircraft, its surroundings, the lines, every stop's camera and the
     timeline of stills, moves and loops, animated. Returns what main() and the previews
-    (flight_deck/preview.py, skin/preview.py) need. deck_parts limits the flight deck to those of
-    its components (flight_deck.PARTS), and skin_parts the skin to those of its parts (skin.PARTS),
-    for the previews; None builds them all. split=False builds the drawn fuselage whole, with no
+    (flight_deck/preview.py, skin/preview.py, engines/preview.py) need. deck_parts limits the
+    flight deck to those of its components (flight_deck.PARTS), skin_parts the skin to those of
+    its parts (skin.PARTS) and engine_parts the engines to those of theirs (engines.PARTS), for
+    the previews; None builds them all. split=False builds the drawn fuselage whole, with no
     finished flight deck, for check_split(). need_faces=False, for the preview, leaves parts plain
     whose face images are missing, instead of failing."""
     sc = reset(width, samples)
     coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(
-        deck_parts, split, need_faces, skin_parts)
+        deck_parts, split, need_faces, skin_parts, engine_parts)
     styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
     groups = build_surroundings(sc)
@@ -3865,23 +3929,24 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
 
     # Subjects that must sit inside the safe box at each stop (Frame format's table).
     obj = bpy.data.objects
-    eng_objs = [o for o in aircraft_objs if o.name.startswith(('engine_', 'nacelle_', 'prop_'))]
+    # E's: the three engines, not the nacelles or the gear, which are the skin's (#32).
+    eng_objs = [o for u in engines.values() for o in u.parts
+                if o.type == 'MESH' and o not in (u.blades, u.hub)]
     subjects = {
         'drawing': ('the whole aircraft', aircraft_objs),
         'structure': ('the whole aircraft', aircraft_objs),
         # The preview may build the flight deck without its panel.
         'systems': ('the instrument panel', [obj['panel']] if 'panel' in obj else []),
         'skin': ('the lettering and the nose art', [obj['lettering'], obj['nose_art']]),
-        'engines': ('the three engines and propeller discs', eng_objs),
+        'engines': ('the three engines and propellers', eng_objs),
         'complete': ('the whole aircraft', aircraft_objs),
         'contact': ('the painted address', [obj['message']]),
     }
     subject_pts = {k: (label, points(objs)) for k, (label, objs) in subjects.items()}
-    # The propeller discs, whichever way the blades point.
-    for name, (eng, prop, parts, outline) in engines.items():
-        m = prop.matrix_world
-        subject_pts['engines'][1].extend(m @ Vector((PROP_R * math.cos(i * math.pi / 16), 0, PROP_R * math.sin(i * math.pi / 16)))
-                                         for i in range(32))
+    # And the circles the propellers sweep.
+    for unit in engines.values():
+        if unit.prop is not None:
+            subject_pts['engines'][1].extend(prop_disc(unit.prop))
 
     # Timeline: a still at each stop, the moves between.
     frame = 1
@@ -3933,86 +3998,106 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
 
     root.location = (0, 0, 0)
     root.keyframe_insert('location', frame=1)
+    # and at F, so the route up to F sits exactly at the origin, not creeping towards the takeoff's
+    # first key.
+    root.keyframe_insert('location', frame=fr['takeoff']['first'] - 1)
     for f in range(fr['takeoff']['first'], fr['takeoff']['last'] + 2):
         root.location = aircraft_at(progress('takeoff', f))
         root.keyframe_insert('location', frame=f)
     root.location = (0, 0, 0)
     root.keyframe_insert('location', frame=fr['return']['first'])
-    # In the loops the aircraft shakes on its wheels. The key at the route's end holds it still
-    # until then.
+    # In the loops the aircraft shakes on its wheels, from where the stop's still has it (so the
+    # loop's first frame is the still). The key at the route's end holds it still until then.
     root.keyframe_insert('location', frame=route_end)
+    shakes = {route_end: Vector()}
     for lp in loop_ranges:
         n = lp['last'] - lp['first'] + 1
         for i in range(n):
-            root.location = Vector((SHAKE * 0.5 * wobble(i, n, 1), SHAKE * 0.3 * wobble(i, n, 2), SHAKE * wobble(i, n, 3)))
+            root.location = Vector((SHAKE * 0.5 * loop_wobble(i, n, 1), SHAKE * 0.3 * loop_wobble(i, n, 2),
+                                    SHAKE * loop_wobble(i, n, 3)))
             root.keyframe_insert('location', frame=lp['first'] + i)
+            shakes[lp['first'] + i] = root.location.copy()
     root.location = (0, 0, 0)
+    # The gear takes the shake (Robert, 2026-12-09): the tyres stay on the ground, the oleos slide
+    # and the tyres give (engines/gear.py's absorb()).
+    from engines import gear
+    absorbed = gear.absorb(att, shakes)
 
-    # Engines: hidden until D to E, then they slide down into place and the propellers spin up.
-    # The blades speed up and fade into the disc; from then on only the disc shows, at E, at F
-    # and in the takeoff.
+    # Engines: hidden until D to E, then they come down onto their mounts (slide()) and the
+    # propellers spin up once they land (engines/spin.py). The blades keep turning at idle from then
+    # on, through E, the move to F, F, the takeoff and the return, motion blurred. Each engine is
+    # shown from half a frame before the move, so its blades are there for the whole shutter.
+    from engines import spin
     de = fr['skin-engines']
 
-    def spin_up(f):
-        """The propellers' speed at frame f, 0 to 1: they start after the engines are in place."""
-        t = progress('skin-engines', f) if f <= de['last'] else 1.0
-        return smooth((t - 0.55) / 0.45) if f >= de['first'] else 0.0
-
-    def disc_fade(f):
-        return smooth((spin_up(f) - 0.3) / 0.6)
-
-    def blade_fade(f):
-        return 1.0 - smooth((spin_up(f) - 0.4) / 0.5)
-
-    # The fades, shared by the three engines, on the two materials.
-    spin_value = bpy.data.materials['propeller disc'].node_tree.nodes['spin'].outputs[0]
-    blade_alpha = bpy.data.materials['blade'].node_tree.nodes['Principled BSDF'].inputs['Alpha']
-    for f in (1, *range(de['first'], de['last'] + 2)):
-        spin_value.default_value = disc_fade(f)
-        spin_value.keyframe_insert('default_value', frame=f)
-        blade_alpha.default_value = blade_fade(f)
-        blade_alpha.keyframe_insert('default_value', frame=f)
-    blades_off = next(f for f in range(de['first'], de['last'] + 2) if blade_fade(f) <= 0.0)
-
-    for k, (name, (eng, prop, parts, outline)) in enumerate(engines.items()):
+    for name, unit in engines.items():
+        eng, prop = unit.eng, unit.prop
+        offset = SLIDE_OFFSETS[name]
+        land = landing(de['first'], de['last'], offset)
+        assert land <= spin.spin_up_start(de['first'], de['last'], spin.OFFSETS[name]), \
+            f'the {name} engine would land after its propeller starts to turn: its slide\'s offset, {offset}, ' \
+            f'is more than its spin-up\'s, {spin.OFFSETS[name]}'
         rest = eng.location.copy()
-        spinner = bpy.data.objects[f'disc_{name}']
-        blades = [o for o in parts if o.name == f'prop_{name}_blades']
-        key_visible(parts, 1, False)
-        key_visible(parts, de['first'], True)
-        key_visible(blades, blades_off, False)
-        angle = 0.0
-        turn = k * 2 * math.pi / DISC_STREAKS / 3  # each disc's streaks a little apart, all turning alike
-        turned = {}
-        for f in range(de['first'], route_end + 1):
-            t = progress('skin-engines', f) if f <= de['last'] else 1.0
-            eng.location = rest + Vector((0, 0, 5.0 * (1 - smooth(t / 0.6))))
+        spin.show(unit.parts, 1, False)
+        spin.show(unit.parts, de['first'], True)
+        for f in range(de['first'], math.ceil(land) + 1):
+            eng.location = rest + Vector((0, *slide(f, de['first'], de['last'], offset, SLIDE_AHEAD[name])))
             eng.keyframe_insert('location', frame=f)
-            if f <= blades_off:
-                angle += math.radians(47) * spin_up(f)
-                prop.rotation_euler = (0, angle, 0)
-                prop.keyframe_insert('rotation_euler', frame=f)
-            turn += DISC_STEP * disc_fade(f)
-            turned[f] = turn
-            spinner.rotation_euler = (0, turn, 0)
-            spinner.keyframe_insert('rotation_euler', frame=f)
-        # In a loop the disc goes on from where the stop's still has it, and turns by whole
-        # streaks, so its last frame leads into its first.
-        for lp in loop_ranges:
-            n = lp['last'] - lp['first'] + 1
-            start = turned[stop_frame[lp['stop']]]
-            for i in range(n):
-                spinner.rotation_euler = (0, start + DISC_STEP * i, 0)
-                spinner.keyframe_insert('rotation_euler', frame=lp['first'] + i)
-        eng.location = rest + Vector((0, 0, 5.0))
+        if prop:
+            turned = spin.angles(range(de['first'], route_end + 1), spin.STARTS[name], de['first'], de['last'],
+                                 spin.OFFSETS[name])
+            # In a loop the blades go on from where the stop's still has them, at idle, so its last
+            # frame leads into its first.
+            for lp in loop_ranges:
+                loop = spin.loop_angles(turned[stop_frame[lp['stop']]], lp['last'] - lp['first'] + 1)
+                turned.update({lp['first'] + i: a for i, a in loop.items()})
+            spin.key(unit, turned)
+        eng.location = rest + Vector((0, SLIDE_AHEAD[name], SLIDE_DROP))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
+        if unit.cowl:  # its cowling: straight down, open, then shutting from the landing, and seating
+            landed = math.ceil(land)
+            shut = landed + COWL_CLOSE
+            # It must be shut, and seated where it seats, by the move's last frame: this caps the
+            # engine's offset (the plan's #32 record gives the caps).
+            seated = shut + (COWL_SEAT_FRAMES if COWL_SEAT[name] > 0 else 0)
+            assert seated <= de['last'], \
+                f'the {name} engine\'s cowling would not be shut by E: its slide\'s offset, {offset}, is too late'
+            home = unit.cowl.location.copy()
+            seat = Vector((0, COWL_SEAT[name], 0))
+            unit.cowl.location = home + seat + Vector((0, 0, SLIDE_DROP))
+            unit.cowl.keyframe_insert('location', frame=1)
+            for f in range(de['first'], landed + 1):
+                unit.cowl.location = home + seat + Vector((0, *slide(f, de['first'], de['last'], offset)))
+                unit.cowl.keyframe_insert('location', frame=f)
+            for k in range(COWL_SEAT_FRAMES + 1):
+                unit.cowl.location = home + seat * (1 - smooth(k / COWL_SEAT_FRAMES))
+                unit.cowl.keyframe_insert('location', frame=shut + k)
+            unit.cowl.location = home
+            for hinge, side in unit.hinges:
+                for f in [1] + list(range(math.ceil(land), math.ceil(land) + COWL_CLOSE + 1)):
+                    hinge.rotation_axis_angle[0] = -side * cowl_open(f, land)
+                    hinge.keyframe_insert('rotation_axis_angle', index=0, frame=f)
+                hinge.rotation_axis_angle[0] = 0.0
+    # Only the turn blurs: the aircraft's motion (the takeoff, its jump back for the return, the
+    # loops' shake) and each engine's slide are held still through every shutter while the
+    # blades are shown, so they move between frames and smear nothing.
+    shown = range(de['first'], sc.frame_end + 1)
+    spin.hold(root, 'location', shown)
+    for unit in engines.values():
+        spin.hold(unit.eng, 'location', shown)
+        if unit.cowl:
+            spin.hold(unit.cowl, 'location', shown)
+            for hinge, _ in unit.hinges:
+                spin.hold(hinge, 'rotation_axis_angle', shown)
+    for data, path in absorbed:
+        spin.hold(data, path, shown)
 
     # Drawn and real (#28): each group's material fades in over the second half of the move into
     # the stop where it is built, and its lines fade out. The flight deck is left out of the
     # general drawings at A and B (Robert, 2026-12-07): its lines fade in over the first part of
     # the push in, before it is built at C. The engines are built as they slide down, and their
-    # drawn outlines fade as they land in them. Hidden edges belong to the general drawings at A
+    # stand-ins' lines fade as they land in them. Hidden edges belong to the general drawings at A
     # and B: they fade out over the first half of the push in, so from C on no dashed line is
     # drawn over the built parts and the scene.
     bc = fr['structure-systems']
@@ -4074,11 +4159,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 continue
             light.energy = watts * (1 - built)
             light.keyframe_insert('energy', frame=f)
-    # The drawn engines go once they are built: they would only add clear layers.
+    # The engines' stand-ins go once the engines are built: they would only add clear layers.
     landed = next(f for f, (_, drawn, _) in schedule('engines').items() if f > de['first'] and drawn <= 0.0)
-    for name, (eng, prop, parts, outline) in engines.items():
-        key_visible(outline, 1, True)
-        key_visible(outline, landed, False)
+    for unit in engines.values():
+        key_visible(unit.standins, 1, True)
+        key_visible(unit.standins, landed, False)
     # Nothing is drawn from then on, so go_to() turns Freestyle and the lines layer off, saving
     # their time on every later frame (they cannot be animated).
     sc['lines_until'] = landed
@@ -4145,12 +4230,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         m = fr[name]
         for f in range(m['first'], m['last'] + 1):
             by_frame[f] = move_shot(kind, shots[src], shots[dst], progress(name, f), ctx)
-    # In the loops the camera holds the stop's view and shakes a little about it.
+    # In the loops the camera holds the stop's view and shakes a little about it, from the view itself
+    # at the loop's first frame.
     for lp in loop_ranges:
         s0 = shots[lp['stop']]
         n = lp['last'] - lp['first'] + 1
         for i in range(n):
-            turn = Matrix.Rotation(SHAKE_TURN * wobble(i, n, 4), 3, 'X') @ Matrix.Rotation(SHAKE_TURN * wobble(i, n, 5), 3, 'Y')
+            turn = (Matrix.Rotation(SHAKE_TURN * loop_wobble(i, n, 4), 3, 'X')
+                    @ Matrix.Rotation(SHAKE_TURN * loop_wobble(i, n, 5), 3, 'Y'))
             by_frame[lp['first'] + i] = Shot(s0.pos, (s0.rot.to_matrix() @ turn).to_quaternion(), ortho=s0.ortho,
                                              lens=s0.lens, target=s0.target)
 
@@ -4214,9 +4301,12 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         key_visible(finished, start, True)
         key_visible([forward], done, False)
 
+    # Motion blur on the propellers alone, set last, once every object is made (the camera too).
+    spin.flags(sc)
+
     return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,
                            moves=move_ranges, loops=loop_ranges, subjects=subject_pts,
-                           finished=finished)
+                           finished=finished, engines=engines)
 
 
 def main():
@@ -4277,30 +4367,72 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
 
 
-def check_split(out, width=640, samples=16):
+def check_split(out, width=640, samples=64):
     """The test of the drawn fuselage's split (#30): A and B rendered with the fuselage whole and
-    with it split at the flight deck's bulkhead must match, fewer than 0.1% of their pixels
-    differing by more than 8/255 in any channel, so the split draws no line. Writes the renders
-    to out and returns whether both pass."""
+    with it split at the flight deck's bulkhead must draw the same lines, so the split draws none.
+    Writes the renders, and each one's lines alone (the lines layer's Freestyle pass,
+    lines-<stop>-<whole|split>.png), to out, and returns whether both stops pass.
+
+    It compares the lines, not the rendered images. The split belongs to the drawing and changes
+    nothing else, and the lines are drawn by Freestyle, alike from run to run, but the images are
+    not: the same build renders alike within a run (#32: B twice, 0 pixels apart by more than 8/255,
+    and the two builds 3), yet one run in several has had 0.7% of B's pixels differ over the
+    structure's shading, enough to fail the old test of the whole image at 0.1%, as the render noise
+    alone can at 16 samples. A line pixel (alpha over a quarter) of either drawing with no line
+    pixel of the other within a pixel of it is stray: fewer than SPLIT_STRAY may be, at either stop.
+    Splitting the mesh moves where the hidden lines' dashes start, so a plain count of differing
+    pixels would count the dashes (some 330 at A); a ring at the split is new line, away from the
+    others (left drawn, 29 stray pixels at A and 23 at B, where the drawings otherwise have 1 and
+    0). It tests the lines only: a seam in the shading at the split would show in the whole images'
+    count of differing pixels, which is printed as a guide, but does not fail the check. The
+    one-pixel tolerance absorbs the dashes' shift at this width (640) and at DASH; changing either
+    may need it, or SPLIT_STRAY, revisited. It renders at 64 samples (Claude, 2026-12-08: at 16 the
+    noise alone failed the old test)."""
+    from engines import spin
     renders = {}
     for split in (False, True):
         scene = build_scene(width, samples, split=split)
+        nt = scene.sc.node_tree
+        strokes = next(n for n in nt.nodes if n.type == 'R_LAYERS' and n.layer == 'lines')
+        save = nt.nodes.new('CompositorNodeOutputFile')
+        save.base_path = out
+        save.format.file_format = 'PNG'
+        save.format.color_mode = 'RGBA'
+        nt.links.new(strokes.outputs['Freestyle'], save.inputs[0])
         for stop in ('drawing', 'structure'):
             go_to(scene.sc, scene.stop_frame[stop])
-            path = os.path.join(out, f'{stop}-{"split" if split else "whole"}.png')
+            spin.flags(scene.sc)  # the propellers' blur, on them alone
+            name = f'{stop}-{"split" if split else "whole"}'
+            save.file_slots[0].path = f'lines-{name}-'
+            path = os.path.join(out, f'{name}.png')
             scene.sc.render.filepath = path
             bpy.ops.render.render(write_still=True)
-            renders[stop, split] = path
+            lines = os.path.join(out, f'lines-{name}.png')
+            os.replace(os.path.join(out, f'lines-{name}-{scene.stop_frame[stop]:04}.png'), lines)
+            renders[stop, split] = path, lines
+
+    def drawn(path):
+        """The drawing's line pixels, (x, y)."""
+        im = bpy.data.images.load(path)
+        w, px = im.size[0], im.pixels[:]
+        return {(i % w, i // w) for i in range(len(px) // 4) if px[4 * i + 3] > 0.25}
+
+    def stray(a, b):
+        """a's pixels with none of b's within a pixel."""
+        return [(x, y) for x, y in a if not any((x + dx, y + dy) in b for dx in (-1, 0, 1) for dy in (-1, 0, 1))]
+
     ok = True
     for stop in ('drawing', 'structure'):
-        a, b = (bpy.data.images.load(renders[stop, split]) for split in (False, True))
-        pa, pb = a.pixels[:], b.pixels[:]
-        n = len(pa) // 4
-        bad = sum(1 for i in range(n) if max(abs(pa[4 * i + c] - pb[4 * i + c]) for c in range(3)) > 8 / 255)
-        passed = bad < 0.001 * n
+        (whole, lw), (split, ls) = renders[stop, False], renders[stop, True]
+        a, b = drawn(lw), drawn(ls)
+        bad = max(len(stray(a, b)), len(stray(b, a)))
+        passed = bad < SPLIT_STRAY
         ok &= passed
-        print(f'split {stop}: {bad} of {n} pixels differ by more than 8/255 ({100 * bad / n:.3f}%): '
-              f'{"pass" if passed else "FAIL"}')
+        pa, pb = (bpy.data.images.load(p).pixels[:] for p in (whole, split))
+        n = len(pa) // 4
+        rendered = sum(1 for i in range(n) if max(abs(pa[4 * i + c] - pb[4 * i + c]) for c in range(3)) > 8 / 255)
+        print(f'split {stop}: {bad} stray line pixels of {len(a)}: {"pass" if passed else "FAIL"} '
+              f'(the rendered images: {rendered} of {n} pixels differ by more than 8/255, {100 * rendered / n:.3f}%)')
     return ok
 
 
@@ -4312,6 +4444,7 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
     its two stills, numbered from 001, and play at 24 frames a second, as rendered (#27 reviews
     them in the page). The format is in design/implementation-plan.md, "Frame player and manifest".
     """
+    from engines import spin
     out = os.path.join(a.out, 'frames')
     settings = sc.render.image_settings
     settings.file_format = 'WEBP'
@@ -4326,6 +4459,7 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
     def render(frame, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         go_to(sc, frame)
+        spin.flags(sc)  # the propellers' blur, on them alone, whatever was added since
         sc.render.filepath = path
         bpy.ops.render.render(write_still=True)
         print(f'wrote {path}')

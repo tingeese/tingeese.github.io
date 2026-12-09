@@ -24,6 +24,8 @@ way the real one was built, each corrugated with ridges running nose to tail (pl
   below the windscreen and the belly are corrugated. The nose deck, the windscreen's surround
   (WINDSCREEN_CLEAR of its foot) and the roof are smooth, as the photographs show, and the
   corrugation ends there, at the nose and at the tail in the flattened ends of the real sheet.
+- The skin starts at the firewall, on the foremost frame (#32): ahead of it the nose is an open
+  engine bay (engines/nose.py), so the skin is open there, its end riveted to the frame (END_RIVETS).
 
 The cabin windows' openings are exactly common.cabin_windows()' rectangles, with the corrugation
 running on to their edges (no flattening round them). The heavy frames carry lap seams: a ring of
@@ -54,6 +56,7 @@ SIDE_LINES = ('floor', 'bottom', 'sill', 'head', 'top')  # a side's named points
 ON_LINE = 1e-5  # metres: a point this near a line is on it (bmesh keeps single-precision points)
 LAP = 0.015  # metres: the row of rivets where the cabin's sheets lap over the flight deck's, aft of its edge
 DEGENERATE = 1e-4  # metres: edges shorter than this are slivers left by the cuts, and go
+END_RIVETS = 0.012  # metres: the ring of rivets aft of the skin's open end at the nose, over the firewall's frame (#32)
 CREASE = math.radians(45)  # faces meeting at more than this shade as a bend: the corrugation's are under 40
 
 
@@ -545,7 +548,8 @@ def _skin(part):
     else:
         _upper(bm, piece, seams)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=ON_LINE)
-    _cap(bm, piece.ys[0] if part == 'forward' else piece.ys[-1])
+    if part == 'aft':  # the tail's end is closed; the nose's is open, on the firewall (#32)
+        _cap(bm, piece.ys[-1])
     _clean(bm)
     return piece, bm, sides, panels, door
 
@@ -554,8 +558,9 @@ def _rivets(fast, piece, sides, panels, inside=0.0):
     """The seams' rivets: a ring on every trough at each heavy frame, and at the bulkhead behind
     the flight deck, where the cabin's sheets lap over the flight deck's (LAP aft of their edge,
     which stands out from the flight deck's sheet by its INSIDE_DRAWN, as a lap's does); and rows
-    along the floor's corners and the top of the sides where the top's sheet meets them; each
-    inside by inside."""
+    along the floor's corners and the top of the sides where the top's sheet meets them; and on the
+    flight deck's sheet a ring round its open end at the nose, END_RIVETS aft of it, on the
+    firewall's frame (#32); each inside by inside."""
     size = aircraft.SMALL_RIVET
     lo, hi = piece.ys[-1] + 0.02, piece.ys[0] - 0.02
     ro = aircraft.ROOF_OPEN
@@ -578,6 +583,17 @@ def _rivets(fast, piece, sides, panels, inside=0.0):
                 continue  # the top's sheet: open under the wing, hidden under the tailplane
             for p, n in panel.troughs(y):
                 put(p, n)
+    if piece.part == 'forward':  # the open end at the nose, on the firewall's frame (#32)
+        y = piece.ys[0] - END_RIVETS
+        for side in sides:  # on every trough, flattened or not
+            zl, zh = side.line_z(y, 0), side.line_z(y, 4)
+            for m in range(math.ceil(_phase(zh) - 1e-9), math.floor(_phase(zl) + 1e-9) + 1):
+                z = Z_TOP - m * SIDE_PITCH
+                put(side.point(y, z), side.normal(y, z))
+        for p, n in panels[0].troughs(y):  # the belly
+            put(p, n)
+        for p, n in _deck_end(piece, y):
+            put(p, n)
     steps = int((hi - lo) / SEAM_PITCH)
     for side in sides:
         for s in range(steps + 1):
@@ -587,6 +603,21 @@ def _rivets(fast, piece, sides, panels, inside=0.0):
             if piece.part == 'aft' and TAIL_FRONT < y < ro[0]:
                 z = side.line_z(y, 4)
                 put(side.point(y, z), side.normal(y, z))
+
+
+def _deck_end(piece, y):
+    """Points along the nose deck at y, from one side's head over to the other's, SEAM_PITCH or so
+    apart (but the heads, on the sides' lines), with their outward normals."""
+    i, t = piece.interval(y)
+    at, a, b = piece.ats[i], piece.rings[i], piece.rings[i + 1]
+    line = [a[j].lerp(b[j], t) for j in range(at['head starboard'], at['head port'] + 1)]
+    line = [p for k, p in enumerate(line) if k == 0 or (p - line[k - 1]).length > 1e-6]
+    centre = sum(a, Vector()) / len(a)
+    n = max(2, round(length(line, False) / SEAM_PITCH))
+    pts = resample(line, False, n)
+    for k in range(1, n):
+        nrm = (pts[k + 1] - pts[k - 1]).cross(Vector((0, 1, 0))).normalized()
+        yield pts[k], (nrm if nrm.dot(pts[k] - centre) > 0 else -nrm)
 
 
 def _box(bm, centre, normal, along, size):
