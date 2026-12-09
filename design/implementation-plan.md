@@ -1415,6 +1415,22 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     F 11 to 15 s, the engine loops 13.5 to 14.2 s a frame at E and 11.2 to 11.4 s at F; the page's
     set (the seven stills at 960, both moves and both loops, 133 WebP files) took 54 min.
     (Claude, 2026-12-09)
+- **Robert's review of the stills and loops** (Robert, 2026-12-09):
+  - **The propellers are wood,** with the grain showing, not bare metal: a laminated wooden
+    propeller in place of the metal Hamilton Standard type, so its shape and hub change with it.
+    The grain is a procedural material, a simulation of wood, not a drawing.
+  - **Accepted as they are:** the nacelle hiding most of the lettering's area at D; C with the
+    nose engine's heads in the windscreen; the slotted front covers; the ring cowls' section; the
+    nose engine's way in, down ahead of the nose and aft onto its mount, with its 1 cm sleeve.
+  - **To check and fix:**
+    - Whether the wing engines are too far outboard: the gear's struts to the fuselage look
+      weirdly long. If the photographs put them further in, they move in, and everything fitted to
+      them with them; if they are right, the struts to the fuselage get more detail and heft.
+    - The space between the nose engine and the firewall is only the mount's tubes once the
+      engine lands. Real engines fill it: the Wasp's rear sections and what is fitted there.
+    - The wing nacelles end at the front in a thin edge, close to camera D, which needs a reason
+      to be so: the nacelle's front, as it is before its engine is hung.
+    - The wing engines' exhaust pipes under the nacelles have no inside surface, which shows at D.
 
 ## Milestones and issues
 
