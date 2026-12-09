@@ -59,11 +59,12 @@ The engines, propellers and landing gear (issue #32): built by the modules in bl
 (one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
 mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
 its propeller is the engines group, in no line computation, drawn until it lands by plain stand-ins
-with clear faces. On the move from D to E each engine comes down SLIDE_DROP onto its mount, the
-nose engine down ahead of its bay and then aft onto it (slide(), each with its offset in
-SLIDE_OFFSETS), and its propeller spins up once it has landed, reaching idle at E (engines/spin.py). The propellers' painted discs are retired: the blades
-turn, and they alone are motion blurred, the aircraft and the engines held still through each
-shutter. The design is in the plan's "The engines, propellers and landing gear (#32)".
+with clear faces. On the move from D to E each engine comes down SLIDE_DROP onto its mount, the nose
+engine down ahead of its bay and then aft onto it (slide(), each with its offset in SLIDE_OFFSETS),
+and its propeller spins up once it has landed, reaching idle at E (engines/spin.py). The propellers'
+painted discs are retired: the blades turn, and they alone are motion blurred, the aircraft and the
+engines held still through each shutter. The design is in the plan's "The engines, propellers and
+landing gear (#32)".
 
 Run it with `npm run blockout`, or directly:
 
@@ -195,7 +196,7 @@ SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
 # propeller's spin-up starts (engines/spin.py's SPIN_UP), so the blades turn only once it is on its
 # mount, as its stand-ins' lines fade out. The wing engines drop straight onto their mounts. The
 # nose engine would pass its accessory cowling, a closed ring round the bay, through the bay's
-# firewall, mount and nose deck on the way down, so it is hung as a real engine is (R14,
+# firewall, mount and nose deck on the way down, so it is hung as a real engine is (Claude,
 # 2026-12-09): it comes down SLIDE_AHEAD[name] ahead of its mount, on its thrust line, where the
 # cowling's back clears them all, and then moves straight aft onto the mount, easing, over the last
 # SLIDE_AFT of its slide.
@@ -301,7 +302,8 @@ def slide(f, first, last, offset=0, ahead=0.0):
     if not ahead:
         return 0.0, SLIDE_DROP * (1 - smooth((f - start) / (land - start)))
     turn = land - SLIDE_AFT * (land - start)
-    return ahead * (1 - smooth((f - turn) / (land - turn))), SLIDE_DROP * (1 - smooth((f - start) / (turn - start)))
+    aft = ahead * (1 - smooth((f - turn) / (land - turn)))
+    return aft, SLIDE_DROP * (1 - smooth((f - start) / (turn - start)))
 
 
 def look(pos, target, up=Vector((0, 0, 1))):
@@ -3735,8 +3737,8 @@ def prop_disc(prop, n=32):
     (the propeller's empty, prop, turns about its y), in world coordinates: whichever way the
     blades point at the frame."""
     m = prop.matrix_world
-    return [m @ Vector((PROP_R * math.cos(2 * math.pi * i / n), 0, PROP_R * math.sin(2 * math.pi * i / n)))
-            for i in range(n)]
+    turns = [2 * math.pi * i / n for i in range(n)]
+    return [m @ Vector((PROP_R * math.cos(a), 0, PROP_R * math.sin(a))) for a in turns]
 
 
 def lens_to_fit(pos, target, width, share):
@@ -3881,7 +3883,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # Subjects that must sit inside the safe box at each stop (Frame format's table).
     obj = bpy.data.objects
     # E's: the three engines, not the nacelles or the gear, which are the skin's (#32).
-    eng_objs = [o for u in engines.values() for o in u.parts if o.type == 'MESH' and o not in (u.blades, u.hub)]
+    eng_objs = [o for u in engines.values() for o in u.parts
+                if o.type == 'MESH' and o not in (u.blades, u.hub)]
     subjects = {
         'drawing': ('the whole aircraft', aircraft_objs),
         'structure': ('the whole aircraft', aircraft_objs),
@@ -4283,16 +4286,19 @@ def check_split(out, width=640, samples=64):
 
     It compares the lines, not the rendered images. The split belongs to the drawing and changes
     nothing else, and the lines are drawn by Freestyle, alike from run to run, but the images are
-    not: the same build renders alike within a run (#32: B twice, 0 pixels apart by more than
-    8/255, and the two builds 3), yet one run in several has had 0.7% of B's pixels differ over
-    the structure's shading, enough to fail the old test of the whole image at 0.1%, as the render
-    noise alone can at 16 samples (R13). A line pixel (alpha over a quarter) of either drawing with
-    no line pixel of the other within a pixel of it is stray: fewer than SPLIT_STRAY may be, at
-    either stop. Splitting the mesh moves where the hidden lines' dashes start, so a plain count of
-    differing pixels would count the dashes (some 330 at A); a ring at the split is new line,
-    away from the others (left drawn, 29 stray pixels at A and 23 at B, where the drawings
-    otherwise have 1 and 0). The whole images' differing pixels are printed too, as a guide. It
-    renders at 64 samples, as R13 set."""
+    not: the same build renders alike within a run (#32: B twice, 0 pixels apart by more than 8/255,
+    and the two builds 3), yet one run in several has had 0.7% of B's pixels differ over the
+    structure's shading, enough to fail the old test of the whole image at 0.1%, as the render noise
+    alone can at 16 samples. A line pixel (alpha over a quarter) of either drawing with no line
+    pixel of the other within a pixel of it is stray: fewer than SPLIT_STRAY may be, at either stop.
+    Splitting the mesh moves where the hidden lines' dashes start, so a plain count of differing
+    pixels would count the dashes (some 330 at A); a ring at the split is new line, away from the
+    others (left drawn, 29 stray pixels at A and 23 at B, where the drawings otherwise have 1 and
+    0). It tests the lines only: a seam in the shading at the split would show in the whole images'
+    count of differing pixels, which is printed as a guide, but does not fail the check. The
+    one-pixel tolerance absorbs the dashes' shift at this width (640) and at DASH; changing either
+    may need it, or SPLIT_STRAY, revisited. It renders at 64 samples (Claude, 2026-12-08: at 16 the
+    noise alone failed the old test)."""
     from engines import spin
     renders = {}
     for split in (False, True):

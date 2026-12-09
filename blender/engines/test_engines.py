@@ -163,7 +163,7 @@ def test_one_part_with_the_others_as_placeholders():
 # skin and its drawing); and for the nose engine, whose accessory cowling closes round the bay and
 # whose side outlets reach aft past the firewall, everything in the bay: the firewall, its mount,
 # the oil tank, the lines, the leads and the controls. The nose engine comes down ahead of the
-# bay and moves aft into it (R14, aircraft.slide()), so nothing passes through anything. Moving aft,
+# bay and moves aft into it (aircraft.slide()), so nothing passes through anything. Moving aft,
 # the cowling sleeves over the firewall's edge and the oil tank, which it clears by 1.4 to 1.5 cm
 # once landed (nacelle.checks() asks 5 mm), so in that last part of the slide, and only against
 # them, it is asked SLEEVE_GAP, its real clearance there.
@@ -225,7 +225,7 @@ def test_lands_on_mount():
 
 
 def test_slide_offset():
-    """A per-engine offset (R5) moves that engine's slide later by as many frames, and must land it
+    """A per-engine offset (Robert, 2026-12-08) moves that engine's slide later by as many frames, and must land it
     before its propeller's spin-up starts."""
     from engines import spin
     first, last = 110, 148
@@ -265,8 +265,8 @@ def test_slide_offset():
         aircraft.SLIDE_OFFSETS['left'] = 4
         try:
             aircraft.build_scene(320, 1, need_faces=False)
-        except AssertionError:
-            pass
+        except AssertionError as e:
+            assert 'would land after its propeller starts to turn' in str(e), e
         else:
             raise AssertionError('a slide landing after its spin-up starts must fail')
     finally:

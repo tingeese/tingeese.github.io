@@ -1326,24 +1326,25 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
 - **Render time.** The test loop's frames took about 13 s each at 960 px with the blockout engines;
   the real engines and the blur are measured and given in the PR.
 - **What the build settled** (Claude, 2026-12-09, for Robert's review of the stills):
-  - **The wing engines' places** (R10, Claude's call from the photographs, 2026-12-08): 1.05 m
-    aft of the blockout's and 0.20 m lower, so the front struts stand nearly upright as in N9645's
-    side view and the City of Reno's three-quarter view: the mount faces at y 2.15, 5 cm ahead of
-    the wing's leading edge, so each engine slides down past it with that margin (3.75 cm from the
-    drawing's stand-in, 14 mm outside the skin); the thrust lines at z 2.10 and x ±4.3, the
-    cylinder heads about 0.3 m under the wing.
-  - **The main gear**: 36 × 8 in tyres (`WHEEL_R` 0.46), as N9637's and NC9645's are; the axle at
-    y 1.95, about under the mount faces; the wheels at x ±4.42, a little outboard of the shock
-    struts. The axle is split, as the 5-AT's is: on each side a knuckle carries the axle, swung
-    from the fuselage's lower longeron on a V of radius rods, with the oleo shock strut up to the
-    nacelle's firewall frame and a leg up and aft to its rear frame. The attitude on the tailwheel (`PITCH`) is
-    now computed, not guessed: the angle about the axle at which the blockout's tailwheel, kept
+  - **The wing engines' places** (Claude, 2026-12-08, fitted to the photographs): 1.05 m aft of the
+    blockout's and 0.20 m lower, so the front struts stand nearly upright as in N9645's side view
+    and the City of Reno's three-quarter view: the mount faces at y 2.15, 5 cm ahead of the wing's
+    leading edge, so each engine slides down past it with that margin (3.75 cm from the drawing's
+    stand-in, 14 mm outside the skin); the thrust lines at z 2.10 and x ±4.3, the cylinder heads
+    about 0.3 m under the wing.
+  - **The main gear**: 36 × 8 in tyres (`WHEEL_R` 0.46), as N9637's and NC9645's are; the axle at y
+    1.95, about under the mount faces; the wheels at x ±4.42, a little outboard of the shock struts.
+    The axle is split, as the 5-AT's is: on each side a knuckle carries the axle, swung from the
+    fuselage's lower longeron on a V of radius rods, with the oleo shock strut up to the nacelle's
+    firewall frame and a leg up and aft to its rear frame. The attitude on the tailwheel (`PITCH`)
+    is now computed, not guessed: the angle about the axle at which the blockout's tailwheel, kept
     where it was, touches the ground too, 11.02° (it was 10°, with the tailwheel 0.55 m off the
-    ground). Every camera and the takeoff follow it. A's extent is unchanged; B's is 12 px
-    shallower at the top and the bottom ([240, 392, 1200, 608], was [240, 380, 1200, 620]), and
-    the dimension lines at B in `site/index.html` rise 12 px with its bottom.
-  - **The nacelle gauges** (R11): oil pressure and oil temperature, the panel's kinds and faces,
-    side by side on a bracket on each nacelle's front inboard strut, 0.40 m up, each engine's
+    ground). Every camera and the takeoff follow it. A's extent is unchanged; B's is 12 px shallower
+    at the top and the bottom ([240, 392, 1200, 608], was [240, 380, 1200, 620]), and the dimension
+    lines at B in `site/index.html` rise 12 px with its bottom.
+  - **The nacelle gauges** (Claude, 2026-12-09): oil pressure and oil temperature, using the panel's
+    existing kinds and faces rather than kinds of their own, so the faces script and its check cover
+    them; side by side on a bracket on each nacelle's front inboard strut, 0.40 m up, each engine's
     aimed at the nearer seated pilot's eye, taken as 0.10 m ahead of the seat's back and 0.72 m
     above its cushion (`nacelle.pilot_eye()`); the check proves the line of sight for that eye.
   - **The nose's open bay**: the firewall, a steel sheet over the foremost frame; the nose
@@ -1363,18 +1364,20 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     nacelle is airframe, built at D: nothing of an engine may reach aft of its mount face, since it
     slides straight down onto it. The nose engine's two side outlets reach aft past the firewall
     to y 3.60, outside the fuselage's sides.
-  - **The slide and the spin-up.** Each engine comes down 5 m along the airframe's up, easing,
-    over the first 60% of the move from D to E (`aircraft.SLIDE`), with an offset in frames of its
-    own (`SLIDE_OFFSETS`, zero for now). The wing engines drop straight onto their mounts. The nose
-    engine is hung as a real engine is (R14, coordinator's ruling, 2026-12-09): it comes down on
-    its thrust line 0.6 m ahead of its mount (`SLIDE_AHEAD`), where its accessory cowling's back
-    clears the nose deck, the firewall and the mount, and then moves straight aft onto the mount,
-    easing, over the last 35% of its slide (`SLIDE_AFT`), landing on the same frame. The spin-up now starts where the engines land, 60% of the
-    way (`spin.SPIN_UP`; the blockout's 55% started the blades turning two frames before they
-    landed), and reaches idle at the move's last frame, so E's still and the loops are at idle.
-    The build fails if an engine's slide offset would land it after its propeller starts to turn.
-    Only the turn blurs: the aircraft and the engines are held still through each shutter, so
-    the takeoff, the slide and the loops' shake happen between shutters.
+  - **The slide and the spin-up.** Each engine comes down 5 m along the airframe's up, easing, over
+    the first 60% of the move from D to E (`aircraft.SLIDE`), with an offset in frames of its own
+    (`SLIDE_OFFSETS`, zero for now; the per-engine offsets for the slide and the spin-up are
+    Robert's, 2026-12-08). The wing engines drop straight onto their mounts. The nose engine is hung
+    as a real engine is (Claude, 2026-12-09), so its accessory cowling, a closed ring round the bay,
+    passes through nothing: it comes down on its thrust line 0.6 m ahead of its mount
+    (`SLIDE_AHEAD`), where its accessory cowling's back clears the nose deck, the firewall and the
+    mount, and then moves straight aft onto the mount, easing, over the last 35% of its slide
+    (`SLIDE_AFT`), landing on the same frame. The spin-up now starts where the engines land, 60% of
+    the way (`spin.SPIN_UP`; the blockout's 55% started the blades turning two frames before they
+    landed), and reaches idle at the move's last frame, so E's still and the loops are at idle. The
+    build fails if an engine's slide offset would land it after its propeller starts to turn. Only
+    the turn blurs: the aircraft and the engines are held still through each shutter, so the
+    takeoff, the slide and the loops' shake happen between shutters.
   - **The slide's clearances** (`test_engines.py`), at every frame before an engine lands: every
     engine clears the wing and its fairing, the nacelles' struts and braces and the nose deck by
     2 cm, and the nose engine everything in its bay (the firewall, the mount, the oil tank, the
@@ -1387,20 +1390,21 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     the wing engines' pipes (from y 0.80, centred at x ±4.61), and on the nose's lower sides behind
     the nose engine's outlets (from y 3.60). `test_engines.py` checks the numbers against the
     built pipes.
-  - **R6:** from camera D the port nacelle hides 75% of the lettering's area and none of the nose
-    art's.
-  - **`--check-split`** renders at 64 samples (R13, 2026-12-08) and now compares the lines
-    alone (Claude, 2026-12-09). Its test of the whole rendered images was flaky: the same build
-    renders alike within a run (B twice, no pixel apart by more than 8/255; the whole and split
-    builds 3), but one run in several had 0.7% of B's pixels differ over the structure's shading,
-    over its 0.1%, and passed when run again. The split belongs to the drawing, and Freestyle
-    draws the lines alike from run to run, so the check now saves each render's lines (the lines
-    layer's pass) and fails where a line pixel of one drawing has none of the other's within a
-    pixel: 10 or more such stray pixels at either stop. A plain count of differing line pixels
-    would not do, since splitting the mesh moves where the hidden lines' dashes start (about 330
-    pixels at A, all along the fuselage's sides); the ring at the split, left drawn on purpose,
-    gives 29 stray pixels at A and 23 at B, against 1 and 0 for the real split. The rendered
-    images' count is still printed, as a guide.
+  - **What the port nacelle hides at D** (a measurement, Claude, 2026-12-09): from camera D it hides
+    75% of the lettering's area and none of the nose art's.
+  - **`--check-split`** renders at 64 samples (Claude, 2026-12-08: at 16 the render noise alone
+    failed its test of the whole image) and now compares the lines alone (Claude, 2026-12-09). Its
+    test of the whole rendered images was flaky: the same build renders alike within a run (B twice,
+    no pixel apart by more than 8/255; the whole and split builds 3), but one run in several had
+    0.7% of B's pixels differ over the structure's shading, over its 0.1%, and passed when run
+    again. The split belongs to the drawing, and Freestyle draws the lines alike from run to run, so
+    the check now saves each render's lines (the lines layer's pass) and fails where a line pixel of
+    one drawing has none of the other's within a pixel: 10 or more such stray pixels at either stop.
+    A plain count of differing line pixels would not do, since splitting the mesh moves where the
+    hidden lines' dashes start (about 330 pixels at A, all along the fuselage's sides); the ring at
+    the split, left drawn on purpose, gives 29 stray pixels at A and 23 at B, against 1 and 0 for
+    the real split. It tests the lines only: the rendered images' count is still printed, as a
+    guide, so a seam in the shading would show there but not fail the check.
 
 ## Milestones and issues
 

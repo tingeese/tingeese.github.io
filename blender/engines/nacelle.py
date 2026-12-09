@@ -28,12 +28,12 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
 - the gauges: each wing engine's oil pressure and oil temperature, side by side on a bracket on
   its front inboard strut, each engine's facing the nearer seated pilot's eye (pilot_eye()), who
   reads them through the side window (flight_deck/instruments.json, "where": "nacelle", drawn as
-  the panel's oil gauges are, ruling R11; which gauges is Claude's call from the period's
+  the panel's oil gauges are, with the panel's kinds (Claude, 2026-12-09); which gauges is Claude's call from the period's
   descriptions: the panel carries the tachometers). Built as the panel's instruments are (flight_deck.instruments)
   in a case of their own, with their faces from the faces script's folder (renders/faces, or
   PANEL_FACES) where they are drawn, and plain where they are not.
 
-The wing engines' places (layout.ENGINES) are fitted to the photographs (R10): each mount face about
+The wing engines' places (layout.ENGINES) are fitted to the photographs (Claude, 2026-12-08): each mount face about
 under the wing's leading edge, so the firewall and the rear frame stand nearly under the front and
 second spars.
 """
