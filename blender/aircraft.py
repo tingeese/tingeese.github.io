@@ -96,7 +96,7 @@ Options (after the `--`):
                         on the lines layer, with the fasteners.
     --check-split   test the drawn fuselage's split at the flight deck (#30): render A and B at
                     640 px with the fuselage whole and split into OUT, and exit 1 unless they
-                    match (check_split())
+                    draw the same lines (check_split())
 
 Units are metres. The nose points +Y, the span is along X, and Z is up. Nothing here is drawn by
 hand: the shapes are a model of a real aircraft (CLAUDE.md, Hard limits).
@@ -213,6 +213,10 @@ LINE_PX = 1.4  # visible edges, in pixels at the 1000-pixel frame height, as the
 HIDDEN_PX = 1.0  # hidden edges, dashed
 DASH = (7.0, 5.0)  # a hidden edge's dash and gap, in pixels at the 1000-pixel frame height
 HIDDEN_ALPHA = 0.7  # hidden edges against visible ones
+
+# check_split(): the stray line pixels, at 640 px, at which the drawn fuselage's split fails: a
+# ring of lines drawn at the split has 20 to 30.
+SPLIT_STRAY = 10
 
 # --- Small helpers ---------------------------------------------------------------------------------
 
@@ -4260,32 +4264,67 @@ def main():
 
 def check_split(out, width=640, samples=64):
     """The test of the drawn fuselage's split (#30): A and B rendered with the fuselage whole and
-    with it split at the flight deck's bulkhead must match, fewer than 0.1% of their pixels
-    differing by more than 8/255 in any channel, so the split draws no line. Writes the renders
-    to out and returns whether both pass. It renders at 64 samples, not the previews' 16: at 16,
-    once the geometry differs at all between the two builds, the render noise alone can pass 0.1%
-    (#32, ruling R13)."""
+    with it split at the flight deck's bulkhead must draw the same lines, so the split draws none.
+    Writes the renders, and each one's lines alone (the lines layer's Freestyle pass,
+    lines-<stop>-<whole|split>.png), to out, and returns whether both stops pass.
+
+    It compares the lines, not the rendered images. The split belongs to the drawing and changes
+    nothing else, and the lines are drawn by Freestyle, alike from run to run, but the images are
+    not: the same build renders alike within a run (#32: B twice, 0 pixels apart by more than
+    8/255, and the two builds 3), yet one run in several has had 0.7% of B's pixels differ over
+    the structure's shading, enough to fail the old test of the whole image at 0.1%, as the render
+    noise alone can at 16 samples (R13). A line pixel (alpha over a quarter) of either drawing with
+    no line pixel of the other within a pixel of it is stray: fewer than SPLIT_STRAY may be, at
+    either stop. Splitting the mesh moves where the hidden lines' dashes start, so a plain count of
+    differing pixels would count the dashes (some 330 at A); a ring at the split is new line,
+    away from the others (left drawn, 29 stray pixels at A and 23 at B, where the drawings
+    otherwise have 1 and 0). The whole images' differing pixels are printed too, as a guide. It
+    renders at 64 samples, as R13 set."""
     from engines import spin
     renders = {}
     for split in (False, True):
         scene = build_scene(width, samples, split=split)
+        nt = scene.sc.node_tree
+        strokes = next(n for n in nt.nodes if n.type == 'R_LAYERS' and n.layer == 'lines')
+        save = nt.nodes.new('CompositorNodeOutputFile')
+        save.base_path = out
+        save.format.file_format = 'PNG'
+        save.format.color_mode = 'RGBA'
+        nt.links.new(strokes.outputs['Freestyle'], save.inputs[0])
         for stop in ('drawing', 'structure'):
             go_to(scene.sc, scene.stop_frame[stop])
             spin.flags(scene.sc)  # the propellers' blur, on them alone
-            path = os.path.join(out, f'{stop}-{"split" if split else "whole"}.png')
+            name = f'{stop}-{"split" if split else "whole"}'
+            save.file_slots[0].path = f'lines-{name}-'
+            path = os.path.join(out, f'{name}.png')
             scene.sc.render.filepath = path
             bpy.ops.render.render(write_still=True)
-            renders[stop, split] = path
+            lines = os.path.join(out, f'lines-{name}.png')
+            os.replace(os.path.join(out, f'lines-{name}-{scene.stop_frame[stop]:04}.png'), lines)
+            renders[stop, split] = path, lines
+
+    def drawn(path):
+        """The drawing's line pixels, (x, y)."""
+        im = bpy.data.images.load(path)
+        w, px = im.size[0], im.pixels[:]
+        return {(i % w, i // w) for i in range(len(px) // 4) if px[4 * i + 3] > 0.25}
+
+    def stray(a, b):
+        """a's pixels with none of b's within a pixel."""
+        return [(x, y) for x, y in a if not any((x + dx, y + dy) in b for dx in (-1, 0, 1) for dy in (-1, 0, 1))]
+
     ok = True
     for stop in ('drawing', 'structure'):
-        a, b = (bpy.data.images.load(renders[stop, split]) for split in (False, True))
-        pa, pb = a.pixels[:], b.pixels[:]
-        n = len(pa) // 4
-        bad = sum(1 for i in range(n) if max(abs(pa[4 * i + c] - pb[4 * i + c]) for c in range(3)) > 8 / 255)
-        passed = bad < 0.001 * n
+        (whole, lw), (split, ls) = renders[stop, False], renders[stop, True]
+        a, b = drawn(lw), drawn(ls)
+        bad = max(len(stray(a, b)), len(stray(b, a)))
+        passed = bad < SPLIT_STRAY
         ok &= passed
-        print(f'split {stop}: {bad} of {n} pixels differ by more than 8/255 ({100 * bad / n:.3f}%): '
-              f'{"pass" if passed else "FAIL"}')
+        pa, pb = (bpy.data.images.load(p).pixels[:] for p in (whole, split))
+        n = len(pa) // 4
+        rendered = sum(1 for i in range(n) if max(abs(pa[4 * i + c] - pb[4 * i + c]) for c in range(3)) > 8 / 255)
+        print(f'split {stop}: {bad} stray line pixels of {len(a)}: {"pass" if passed else "FAIL"} '
+              f'(the rendered images: {rendered} of {n} pixels differ by more than 8/255, {100 * rendered / n:.3f}%)')
     return ok
 
 
