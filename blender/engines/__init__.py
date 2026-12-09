@@ -32,13 +32,15 @@ PARTS = ('nacelle', 'nose', 'gear', 'radial', 'propeller')
 
 class Unit:
     """One engine: its empty (eng), which slides down onto its mount, the propeller's empty (prop),
-    which turns, a child of eng, the propeller's blades and hub, children of prop, every object of
-    the engine (parts) and its stand-ins (standins). The radial makes it; the propeller fills in
+    which turns, a child of eng, the propeller's blades and hub, children of prop, the cowling's
+    empty (cowl), which comes down on its own, and its two halves' hinges (hinges, each (hinge,
+    side), side -1 port), every object of the engine (parts) and its stand-ins (standins). The radial makes it; the propeller fills in
     prop, blades and hub."""
 
     def __init__(self, eng):
         self.eng = eng
         self.prop = self.blades = self.hub = None
+        self.cowl, self.hinges = None, []  # the cowling's empty and its halves' hinges, (hinge, side)
         self.parts = [eng]
         self.standins = []
 

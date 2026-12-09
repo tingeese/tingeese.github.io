@@ -75,6 +75,9 @@ CLOSE = {
     'accessories': ((-1.75, 3.92, 2.02), (0.0, 3.90, 1.95), 35.0),
     # the port engine's accessory section, from outboard, a little ahead and below (hide its fairing)
     'wing_accessories': ((-1.6 - X, 2.35, 1.80), (-X, 1.98, 2.08), 35.0),
+    # the nose engine's mounting flange on its mount's lower port lugs, from port, behind and below
+    # (hide its cowling and accessory section)
+    'lug_seat': ((-0.52, 3.80, 1.62), (-0.17, 4.04, 1.86), 35.0),
 }
 
 

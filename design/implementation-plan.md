@@ -1232,7 +1232,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   - **A bare nose engine and ring-cowled wing engines** (Robert, 2026-12-08), as on San Diego's
     5-AT, N9637: the nose engine's cylinders, fins, rocker boxes and pushrods in the open; each wing
     engine inside a narrow ring cowl (a Townend ring) round its cylinder heads.
-  - The two-blade metal propellers and their hubs.
+  - The two-blade propellers and their hubs: wooden, laminated (Robert's review, 2026-12-09, below;
+    they were the metal Hamilton Standard type).
   - The wing engines' nacelles and the struts that hang them from the wing and brace them to the
     fuselage, with the engine gauges the Trimotor carries on its nacelle struts, read through the
     windscreen (#30 left them here).
@@ -1379,7 +1380,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     build fails if an engine's slide offset would land it after its propeller starts to turn. Only
     the turn blurs: the aircraft and the engines are held still through each shutter, so the
     takeoff, the slide and the loops' shake happen between shutters.
-  - **The slide's clearances** (`test_engines.py`), at every frame before an engine lands: every
+  - **The slide's clearances** (`test_engines.py`; superseded on 2026-12-09 by Robert's ruling below
+    that parts may pass through the airframe on the way in), at every frame before an engine lands: every
     engine clears the wing and its fairing, the nacelles' struts and braces and the nose deck by
     2 cm, and the nose engine everything in its bay (the firewall, the mount, the oil tank, the
     lines, leads and controls). Moving aft, the nose's accessory cowling sleeves over the
@@ -1487,44 +1489,67 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     sooted inside (a material of its own, `exhaust soot`), its open end rolled over a bead, and a
     flange 14.4 cm across round its mouth, its face in the mount face, which the outlet stub lands
     on. Nothing of it stands ahead of the mount face, so the engine's way down stays clear.
+  - **Engine parts may pass through the airframe during the drop-in; the scene does not simulate an
+    engine install** (Robert, 2026-12-09). Only where the engines and their cowlings land is
+    checked: from the landing frame on nothing clips (`test_engines.py`'s `test_landed_clear`,
+    5 mm, but for what is meant to meet), and the clearances below are the landed ones.
   - **The accessory section behind each engine** (Claude, 2026-12-09, answering Robert's review
     below: the space between the nose engine and the firewall was only the mount's tubes). On the
     Wasp the mount ring bolts to the rear of the supercharger section, and aft of it, inside the
     mount's cage, are the rear accessory case and what it drives. Each of the three engines now
-    carries it (`radial.accessories()`, `engine_<name>_accessories`, in the engines group, drawn
-    until it lands by a plain drum, `drawn engine_<name>_accessories`): the case, 0.34 m across
-    and 7 cm deep, studded round its rim; on its back the two magnetos high either side (50
-    degrees off the top), black, each with its distributor cap and three leads forward along it
-    into the case, and a ground terminal; the starter, an inertia starter's drum in the middle with
-    its crank's jaw, reaching 0.28 m behind the mount face; the generator low on the port side and
-    the fuel pump on the starboard; the oil pump at the top; and the carburettor under the case, its
-    air intake's screen facing down, with the throttle and mixture levers' bosses on its port side.
-    The engine passes aft through its mount's ring as it is hung, so all of this stays within
-    0.175 m of the thrust line (`ACC_R`), and the mount's lugs, which reached in to 0.17 m, now
-    reach in to 0.195 (`nacelle.LUG_IN`); the supercharger section still seats on them. The old
-    magnetos on the forward crankcase are gone. What passes through each firewall now ends
-    beside the accessory it serves (`radial.PORTS`, `radial.port()`): the oil lines by the oil
-    pump, the fuel line by the fuel pump, the rods' ends by the carburettor's levers (in the nose,
-    straight from their bushes) and the ground leads by the magnetos (the nose's grommet is 4 cm
-    higher, 2.16); in the wing nacelles each turns out to its line 11 cm ahead of the firewall,
-    behind the accessories, and runs forward to its fitting. Measured landed, surface to surface
-    (`test_radial.py`): 2.3 cm to the mount's lugs, 2.4 to the rods' ends, 2.6 to the leads' fittings, 3.0 to the oil and
-    fuel lines' fittings, 4.6 cm to the nose's firewall and 16.4 to its oil tank, 19.5 to the
-    nose's accessory cowling; in the wing nacelles the same at the mount and the fittings, 16.8 cm
-    to the firewall, 25 to the fairing's lip. The nose's cage is filled to within 4.6 cm of its
-    firewall; the wing nacelles' cages are deeper (0.45 m), and the same engine fills them to
-    within 16.8 cm.
-  - **The engines' way in** (Claude, 2026-12-09; the controller's ruling). The accessory sections
-    reach aft of the mount faces, so a straight drop would carry the wing engines' through their
-    nacelles' fronts: all three engines now come in as the nose engine did, straight down to
-    `SLIDE_AHEAD` (0.6 m for each) ahead of the mount, then aft along the thrust line onto it over
-    the slide's last 35%, landing on the same frame (133, 23 frames into the move from D to E,
-    where the spin-up starts; `test_engines.py`'s `test_landing_frame`). At 0.6 m the wing
-    engines' backs pass the wing's leading edge with 0.37 m to spare; the closest anything comes on
-    the way in is the accessory section passing the mount's lugs, 2.3 cm, two frames before it
-    lands; the frame before, each engine is 2.3 cm ahead of its mount. `test_slide_clear` now also
-    holds each wing engine 2 cm clear of everything at its nacelle's front (its mount, fairing,
-    lip, firewall, frames, lines, rods, leads and exhaust pipe), with no new exemptions.
+    carries it at its true size (`radial.accessories()`, `engine_<name>_accessories`, in the
+    engines group, drawn until it lands by a plain drum): the case, necking in through the
+    mount's lugs and ring and swelling to 0.44 m across, nearly the blower section's size, 12 cm
+    deep, studded round its back; on its back, round the starter's drum in the middle (0.17 m
+    across, its crank's jaw 0.305 m behind the mount face), the two magnetos high either side
+    (45 degrees off the top, 0.12 m across), black, each with its distributor cap, three leads
+    forward along it into the case and a ground terminal; the generator low on the port side
+    (0.12 m), the fuel pump on the starboard and the oil pump at the top; and the carburettor under
+    the case, 0.14 m wide and 0.22 m long, its air intake's screen facing down, with the throttle
+    and mixture levers' bosses on its port side. The old magnetos on the forward crankcase are
+    gone. The supercharger section's rear housing has a flat mounting flange in the mount face out
+    to 0.228 m (`radial.MOUNT_FLANGE`, inside the ring's tube), which lies on the whole bare face
+    of each of the mount's eight lugs (`nacelle.LUG_IN`, 0.17 m, to the tube), bolted through each,
+    a nut ahead of it (`test_radial.py`'s `test_seats_on_lugs`; before, the case began at 0.20 m
+    and chamfered away, so it touched the lugs only on a sliver). What passes through each
+    firewall now ends beside or behind the accessory it serves (`radial.PORTS`, `radial.port()`):
+    the oil lines behind the oil pump, the fuel line behind the fuel pump, the rods' ends by the
+    carburettor's levers (in the nose straight from their bushes) and the ground leads by the
+    magnetos (in the nose over them from a grommet 4 cm higher, 2.16); in the wing nacelles each
+    turns out to its line 6 cm behind the accessories' back (`nacelle.TURN_BEHIND`, 8 cm ahead
+    of the firewall) and runs forward to its fitting. Measured landed, surface to surface
+    (`test_radial.py`): 1.4 to 1.5 cm to the mount's tubes, 1.8 cm to the lines' and leads'
+    fittings, 2.2 to the rods' ends, 2.1 cm to the nose's firewall and 9.6 to its oil tank, 14
+    cm to the nose's cowling; in the wing nacelles 14.3 cm to the firewall, 20 to the lip. The
+    nose's cage is filled to within 2.1 cm of its firewall; the wing nacelles' are deeper (0.45 m),
+    and the same engine leaves 14 cm before their firewalls, crossed by the oil and fuel lines,
+    the rods and the leads.
+  - **The engines' way in** (Claude, 2026-12-09; the controller's ruling; its look accepted by
+    Robert). All three engines come in as the nose engine did, straight down to `SLIDE_AHEAD`
+    (0.6 m for each) ahead of the mount, then aft along the thrust line onto it over the slide's
+    last 35%, landing on the same frame (133, 23 frames into the move from D to E, where the
+    spin-up starts; `test_engines.py`'s `test_landing_frame`).
+  - **The cowlings round the mounts and accessory sections** (Robert's idea, 2026-12-09: the real
+    aircraft had them, so they come down into place as the engines settle onto their mounts, two
+    halves held open like gull-wing doors that swing shut; their shapes and timing are Claude's
+    calls, 2026-12-09). Each engine's cowling is two halves, port and starboard, hinged along its
+    top on the thrust line's vertical plane (`radial.cowl()`): the nose's is its accessory cowling,
+    as before, from round the back of the cylinders to the fuselage's outline at the firewall;
+    each wing engine's, new, from just behind its ring cowl's trailing edge, round its outside,
+    closing smoothly onto the nacelle's rolled front lip at the mount face (2 mm off each), its
+    bottom cut away round the exhaust outlet's stub, where it passes through; smooth Alclad, as
+    the ring cowls, with seven hinge knuckles along the top, alternately on each half, and three
+    latches each side along the bottom seam. The bays are open at D, as before. Each cowling comes
+    down on its own, straight down 5 m over the whole of its engine's slide (`aircraft.slide()`
+    with no `SLIDE_AHEAD`, the same offset), its halves held open 72 degrees about the hinge
+    (`COWL_OPEN`), reaching its place on the frame its engine lands; then the halves swing shut
+    over 12 frames (`COWL_CLOSE`, smootherstep, slow in and slow out), shut by frame 145 of the
+    move's 148, so E's still and the loops show them shut. The build fails if an engine's offset
+    would leave its cowling open at E. Their place, and each hinge's angle, are held still through
+    each shutter. `test_engines.py` checks they arrive open by 60 degrees or more, take 8 frames or
+    more to shut, are shut by E with the halves meeting along the bottom seam within 3 mm, and,
+    shut, clear the mount, the fittings and the accessories by 5 mm and meet the nacelle's lip or
+    the fuselage's skin at the firewall within 5 mm.
   - **The wooden propellers** (the wood is Robert's, 2026-12-09, below; the details are Claude's,
     2026-12-09). Two-blade laminated fixed-pitch propellers, 3.0 m across (`PROP_R` 1.50, was
     1.37): measured on N9637's photograph from ahead against the nose engine's cylinder heads and
@@ -1533,8 +1558,9 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     the airfoil begins (0.42 m out), widest a little past halfway (0.255 m at 0.55 of the radius,
     against the metal blade's 0.225 at a third), rounding to the tip; 30% of its chord thick
     where the airfoil begins, thinning to 7.5% at the tip; with the metal blade's twist. The blades
-    grow out of a round wooden boss 0.30 m across and 0.15 m thick, as a rounded block that
-    blends into the airfoil. The grain is procedural (`materials.propeller()`, no image): planks
+    grow out of a round wooden boss 0.30 m across and 0.15 m thick, carved with them as one
+    piece: each blade leaves the boss's edge in a concave fillet of 5 cm radius into a block as
+    thick as the boss, which blends into the airfoil (`propeller.root_width()`). The grain is procedural (`materials.propeller()`, no image): planks
     19 mm thick stacked along the thrust line, so each glue line is the contour where a plane
     across the thrust line cuts the carved blade; mahogany with every other plank a darker
     walnut, each plank's tone its own, a long grain along the blade and fine pores, under a clear

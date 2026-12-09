@@ -6,8 +6,8 @@ grain showing, in place of the Hamilton Standard metal type; the details are Cla
 piece glued up from planks stacked along the thrust line and carved, two blades of airfoil
 section, a flat face behind and a cambered back in front, thicker at the root and broader than the
 metal blade, widest a little past halfway out (WIDEST) and rounding to the tip, twisted from about
-38 degrees near the root to 12 at the tip, growing out of a round boss through which the hub is
-bolted. Its laminations show as contour lines over the faces where the carving cuts them, and a
+38 degrees near the root to 12 at the tip, growing out of a round boss, through which the hub is
+bolted, in a concave fillet either side (root_width()). Its laminations show as contour lines over the faces where the carving cuts them, and a
 brass sheath runs along each blade's leading edge and round its tip, held by rows of small screws
 (materials.propeller(), which reads where each point is from the mesh's 'span' and 'edge'
 attributes: SHEATH_FROM, SHEATH_TIP, sheath_width()). The tips are not painted: the period's wooden
@@ -15,7 +15,7 @@ propellers were varnished, the bright brass marking the tips. There are no maker
 is steel: a flange plate behind the boss and a face plate in front, six bolts through both and
 the boss, with their heads behind and nuts in front, and the retaining nut on the shaft's nose.
 
-The blades (with the boss, all of the wood) are one mesh and the hub another, children of
+The blades (with the boss, all of the wood, carved as one piece) are one mesh and the hub another, children of
 Unit.prop (an empty on the thrust line at the hub's centre, which the spin turns about its Y axis,
 spin.py), which spin.key() marks to blur. Along prop's X axis (the blades), Y is ahead along the
 thrust line and Z across the chord: a blade turns towards its leading edge (-Z at +X, as spin.STEP
@@ -34,14 +34,19 @@ from . import check, spin
 from .layout import ENGINES, MOUNT_Y, PROP_R
 
 # The wooden boss the blades grow from, round the thrust line: its radius and half its thickness
-# along the thrust line, 0.15 m thick, as a wooden propeller's hub is.
+# along the thrust line, 0.15 m thick, as a wooden propeller's hub is. It is not a part of its own:
+# the blades' sections start at the hub's axis as slices of it (its outline across, root_width()),
+# so the two blades and the boss are one carved piece; each blade's sides leave the boss's round
+# edge in a concave fillet of radius FILLET into the root, a block ROOT_BLOCK = (half across, half
+# thick), which blends into the airfoil from ROOT_END to AIRFOIL_FROM (metres).
 BOSS_R, BOSS_T = 0.15, 0.075
-# The blade, along +X from the hub's axis. Inside the boss its section is a rounded block
-# ROOT_BLOCK = (half across, half thick), which blends into the airfoil from ROOT_END to
-# AIRFOIL_FROM (metres).
-ROOT = 0.10  # x: the root, inside the boss
-ROOT_BLOCK = (0.100, BOSS_T - 0.003)  # just inside the boss's faces
-ROOT_END, AIRFOIL_FROM = 0.14, 0.42
+ROOT = 0.10  # x: where the stand-in's blade starts
+ROOT_BLOCK = (0.100, BOSS_T)
+FILLET = 0.05
+FILLET_C = math.sqrt((BOSS_R + FILLET) ** 2 - (ROOT_BLOCK[0] + FILLET) ** 2)  # x of the fillet's centre: it ends there
+FILLET_T = FILLET_C * BOSS_R / (BOSS_R + FILLET)  # x where it leaves the boss's edge, tangent to it
+SQUARE = 10.0  # the root's section is a superellipse this square, its corners rounded as the boss's edges
+ROOT_END, AIRFOIL_FROM = 0.15, 0.42
 WIDEST = 0.55  # where the chord is widest, as a share of the radius
 CHORD = (0.190, 0.255, 0.190)  # at AIRFOIL_FROM, at its widest, and at the start of the tip's rounding
 TIP_FROM = 0.90  # the tip's rounding begins, as a share of the radius
@@ -51,8 +56,10 @@ LE_TO_AXIS = 0.40  # the pitch axis, a share of the chord back from the leading 
 SECTION_POINTS = 48  # points round each section
 LOWER = 0.12  # the flat face's share of the section's thickness: nearly flat, the back cambered
 # The blade's stations, metres out, close together near the root's blend and the tip.
-STATIONS = ([x / PROP_R for x in (ROOT, 0.12, ROOT_END, 0.17, 0.20, 0.24, 0.28, 0.33, 0.38, AIRFOIL_FROM, 0.48,
-                                  0.56, 0.65, 0.75, 0.85, 0.95, 1.05, 1.15, 1.25)]
+STATIONS = ([x / PROP_R for x in [BOSS_R * math.sin(0.5 * math.pi * k / 8) * FILLET_T / BOSS_R for k in range(8)]
+              + [FILLET_T + (FILLET_C - FILLET_T) * k / 6 for k in range(7)]
+              + [ROOT_END, 0.17, 0.20, 0.24, 0.28, 0.33, 0.38, AIRFOIL_FROM, 0.48, 0.56, 0.65, 0.75, 0.85, 0.95,
+                 1.05, 1.15, 1.25]]
             + [TIP_FROM + (1 - TIP_FROM - 0.0003) * math.sin(math.pi / 2 * k / 12) for k in range(13)] + [1.0])
 # The brass sheath (materials.propeller()): along the leading edge from SHEATH_FROM of the radius,
 # sheath_width() back from it over each face, and over the whole tip from SHEATH_TIP; its screws
@@ -131,6 +138,17 @@ def sheathed(span, edge):
     return r >= SHEATH_TIP or (r >= SHEATH_FROM and edge <= sheath_width(span))
 
 
+def root_width(x):
+    """Half the root's width across, x metres out: the boss's round edge to FILLET_T, the fillet's
+    concave arc to FILLET_C, and the root block's from there."""
+    hw = ROOT_BLOCK[0]
+    if x <= FILLET_T:
+        return math.sqrt(max(0.0, BOSS_R ** 2 - x ** 2))
+    if x < FILLET_C:
+        return hw + FILLET - math.sqrt(max(0.0, FILLET ** 2 - (FILLET_C - x) ** 2))
+    return hw
+
+
 def section(x):
     """The blade's section x metres out as SECTION_POINTS points, each (across the chord, along the
     thickness, metres back from the leading edge round the section): round from the trailing edge
@@ -140,9 +158,10 @@ def section(x):
     w = smoothstep((x - ROOT_END) / (AIRFOIL_FROM - ROOT_END))
     rr = max(r, AIRFOIL_FROM / PROP_R)
     ch, th = chord(rr), thickness(rr)
-    b = twist(r)
+    b = twist(max(r, 0.01))  # the root's block, untwisted, is all there is at the axis
     cb, sb = math.cos(b), math.sin(b)
-    hw, ht = ROOT_BLOCK
+    hw, ht = root_width(x), ROOT_BLOCK[1]
+    e = 2 / SQUARE
     out = []
     for i in range(SECTION_POINTS):
         phi = 2 * math.pi * i / SECTION_POINTS
@@ -153,10 +172,11 @@ def section(x):
         # twisted: the chord from the leading edge back along (-sin b, cos b) in (y, z), the
         # cambered back's side ahead along (cos b, sin b)
         a = (-sb * u + cb * t, cb * u + sb * t)  # (y, z)
-        # the block, squarish: across from its leading edge (c 0) at -z, its thickness along y
-        si = math.sin(phi)
-        bz = hw * (2 * c - 1)
-        by = ht * math.copysign(abs(si) ** 0.5, si)
+        # the boss's slice or the root block: a superellipse, across from its leading edge (c 0)
+        # at -z, its faces flat along y
+        si, co = math.sin(phi), math.cos(phi)
+        bz = hw * math.copysign(abs(co) ** e, co)
+        by = ht * math.copysign(abs(si) ** e, si)
         y = (1 - w) * by + w * a[0]
         z = (1 - w) * bz + w * a[1]
         out.append((y, z, c * ((1 - w) * 2 * hw + w * ch)))
@@ -164,8 +184,9 @@ def section(x):
 
 
 def blade(bm, span, edge):
-    """One blade, along +X, added to bm: rings of points at STATIONS and a fan at the tip, closed at
-    the root, each point given its 'span' and 'edge' (the bmesh float layers span and edge)."""
+    """One blade, along +X, added to bm: rings of points at STATIONS, from the hub's axis, and a fan
+    at the tip, closed at the root, each point given its 'span' and 'edge' (the bmesh float layers
+    span and edge)."""
     rings = []
     for r in STATIONS[:-1]:
         x = r * PROP_R
@@ -184,27 +205,6 @@ def blade(bm, span, edge):
     for j in range(SECTION_POINTS):
         bm.faces.new((rings[-1][j], tip, rings[-1][(j + 1) % SECTION_POINTS]))
     bm.faces.new(rings[0][::-1])
-
-
-def boss(bm, span, edge):
-    """The wooden boss round the thrust line, its edges rounded."""
-    profile_pts = [(0.0005, -BOSS_T), (BOSS_R - 0.012, -BOSS_T), (BOSS_R - 0.003, -BOSS_T + 0.004),
-                   (BOSS_R, -BOSS_T + 0.012), (BOSS_R, BOSS_T - 0.012), (BOSS_R - 0.003, BOSS_T - 0.004),
-                   (BOSS_R - 0.012, BOSS_T), (0.0005, BOSS_T)]
-    segs = 64
-    rings = []
-    for j in range(segs):
-        a = 2 * math.pi * j / segs
-        ring = []
-        for rad, y in profile_pts:
-            v = bm.verts.new((rad * math.cos(a), y, rad * math.sin(a)))
-            v[span], v[edge] = rad, 1.0
-            ring.append(v)
-        rings.append(ring)
-    for j in range(segs):
-        r0, r1 = rings[j], rings[(j + 1) % segs]
-        for i in range(len(profile_pts) - 1):
-            bm.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
 
 
 def turned_copy(bm):
@@ -255,14 +255,17 @@ def smooth(mesh):
 
 
 def blades_mesh():
-    """The wood: the boss and both blades, one mesh, with the 'span' and 'edge' attributes the
+    """The wood: both blades and the boss between them, one mesh, with the 'span' and 'edge' attributes the
     material reads for the sheath."""
     bm = bmesh.new()
     span = bm.verts.layers.float.new('span')
     edge = bm.verts.layers.float.new('edge')
     blade(bm, span, edge)
     turned_copy(bm)  # the second blade, its points' attributes with it
-    boss(bm, span, edge)
+    # The two blades meet in the hub's axis, in the boss's middle slice: one solid there.
+    caps = [f for f in bm.faces if all(abs(v.co.x) < 1e-7 for v in f.verts)]
+    bmesh.ops.delete(bm, geom=caps, context='FACES_ONLY')
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co.x) < 1e-7], dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('prop blades')
     bm.to_mesh(me)

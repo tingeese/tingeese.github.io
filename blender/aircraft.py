@@ -201,20 +201,21 @@ SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
 # The engines' slide onto their mounts (#32): each comes down SLIDE_DROP metres along the airframe's
 # up, easing in, over the first SLIDE of the move from D to E, still to still, and lands as its
 # propeller's spin-up starts (engines/spin.py's SPIN_UP), so the blades turn only once it is on its
-# mount, as its stand-ins' lines fade out. Each engine reaches aft of its mount face (its accessory
-# section, and the nose engine's accessory cowling, a closed ring round the bay), so a straight drop
-# would pass it through its mount, its firewall and the nose deck or the nacelle's front; so each is
-# hung as a real engine is (Claude, 2026-12-09; the nose engine's first, then all three, answering
-# Robert's review): it comes down SLIDE_AHEAD[name] ahead of its mount, on its thrust line, where
-# its back clears them all and the wing's leading edge, and then moves straight aft onto the mount,
-# through the mount's ring, easing, over the last SLIDE_AFT of its slide. 0.6 for each: the nose's
-# cowling reaches 0.35 m aft of its mount face and the wing engines' accessory sections 0.28 m
-# (engines/radial.py's STARTER_JAW), and at 0.6 the frame before each lands still leaves 2.4 cm to
-# its mount (test_engines.py's test_slide_clear asks 2).
+# mount, as its stand-ins' lines fade out. Each is hung as a real engine is (Claude, 2026-12-09):
+# it comes down SLIDE_AHEAD[name] ahead of its mount, on its thrust line, and then moves straight
+# aft onto the mount, easing, over the last SLIDE_AFT of its slide (the nose engine's first, then all
+# three; Robert accepted its look). Engine parts may pass through the airframe on the way: the scene
+# does not simulate an engine install (Robert, 2026-12-09), so only where they land is checked.
+# Each engine's cowling round its mount and accessory section (Robert's idea, 2026-12-09; the shape
+# and the timing are Claude's calls) comes down on its own, straight down over the whole slide, its
+# two halves held open about their top hinge by COWL_OPEN like gull-wing doors, reaching its place
+# as the engine lands; then they swing down and shut, easing, over COWL_CLOSE frames, before E.
 SLIDE_DROP = 5.0
 SLIDE = 0.6
 SLIDE_AHEAD = {'nose': 0.6, 'left': 0.6, 'right': 0.6}
 SLIDE_AFT = 0.35
+COWL_OPEN = math.radians(72)
+COWL_CLOSE = 12  # frames, from the landing
 # Frames each engine's slide starts and lands after the others', zero for now, so a later detail
 # pass can bring them down one after another by setting numbers (Robert, 2026-12-08). Each must
 # still land by its spin-up's start, so its offset is at most its spin-up's (spin.OFFSETS).
@@ -321,6 +322,15 @@ def slide(f, first, last, offset=0, ahead=0.0):
     turn = land - SLIDE_AFT * (land - start)
     aft = ahead * (1 - smooth((f - turn) / (land - turn)))
     return aft, SLIDE_DROP * (1 - smooth((f - start) / (turn - start)))
+
+
+def cowl_open(f, land):
+    """How far the cowling's halves are swung open about their hinge at route frame f, radians, for
+    an engine landing at route frame land (landing()): COWL_OPEN until it lands, then swinging shut,
+    slow in and slow out, over COWL_CLOSE frames."""
+    t = (f - land) / COWL_CLOSE
+    t = min(1.0, max(0.0, t))
+    return COWL_OPEN * (1 - t * t * t * (t * (6 * t - 15) + 10))
 
 
 def look(pos, target, up=Vector((0, 0, 1))):
@@ -4029,6 +4039,21 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         eng.location = rest + Vector((0, SLIDE_AHEAD[name], SLIDE_DROP))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
+        if unit.cowl:  # its cowling: straight down, open, then shutting from the landing
+            assert math.ceil(land) + COWL_CLOSE <= de['last'], \
+                f'the {name} engine\'s cowling would not be shut by E: its slide\'s offset, {offset}, is too late'
+            home = unit.cowl.location.copy()
+            unit.cowl.location = home + Vector((0, 0, SLIDE_DROP))
+            unit.cowl.keyframe_insert('location', frame=1)
+            for f in range(de['first'], math.ceil(land) + 1):
+                unit.cowl.location = home + Vector((0, *slide(f, de['first'], de['last'], offset)))
+                unit.cowl.keyframe_insert('location', frame=f)
+            unit.cowl.location = home
+            for hinge, side in unit.hinges:
+                for f in [1] + list(range(math.ceil(land), math.ceil(land) + COWL_CLOSE + 1)):
+                    hinge.rotation_axis_angle[0] = -side * cowl_open(f, land)
+                    hinge.keyframe_insert('rotation_axis_angle', index=0, frame=f)
+                hinge.rotation_axis_angle[0] = 0.0
     # Only the turn blurs: the aircraft's motion (the takeoff, its jump back for the return, the
     # loops' shake) and each engine's slide are held still through every shutter while the
     # blades are shown, so they move between frames and smear nothing.
@@ -4036,6 +4061,10 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     spin.hold(root, 'location', shown)
     for unit in engines.values():
         spin.hold(unit.eng, 'location', shown)
+        if unit.cowl:
+            spin.hold(unit.cowl, 'location', shown)
+            for hinge, _ in unit.hinges:
+                spin.hold(hinge, 'rotation_axis_angle', shown)
     for data, path in absorbed:
         spin.hold(data, path, shown)
 

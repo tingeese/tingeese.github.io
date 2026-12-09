@@ -8,8 +8,8 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
 
 - the mount ('mount_<name>', which eng.mounts holds): a welded ring of steel tube round the thrust
   line, its front face in the mount face (layout.MOUNT_Y), with eight bolting lugs inside it, which
-  the engine's supercharger section seats on, its accessory section passing aft through them into
-  the tubes' cage, and eight tubes (four Vs) back to the nacelle's firewall.
+  the engine's supercharger section's flange seats on, its accessory section behind them in the
+  tubes' cage, and eight tubes (four Vs) back to the nacelle's firewall.
   The nose engine's is the same, its tubes back to the fuselage's foremost frame
   (layout.FIREWALL_Y), where the nose's firewall (#32's nose bay) will be.
 - the fairing ('nacelle_<name>'): smooth beaten sheet, as the photographs show it, round behind the
@@ -84,11 +84,12 @@ LIP_FRAME = (0.010, 0.055)
 LIP_WEB, LIP_T = 0.035, 0.002
 LIP_RIVETS = 0.032
 # What passes through the firewall, as in the nose's bay (nose.py): the oil lines, the fuel line,
-# the throttle and mixture rods and the ignition leads, each turned out to its end's line by
-# TURN_AHEAD ahead of the firewall, behind the engine's accessory section, and ending at a fitting
-# beside the accessory it serves (radial.port()), where the engine's own connect once it is hung.
+# the throttle and mixture rods and the ignition leads, each turned out to its end's line
+# TURN_BEHIND behind the back of the engine's accessory section (radial.STARTER_JAW), and ending at
+# a fitting beside the accessory it serves (radial.port()), where the engine's own connect once it
+# is hung. Each needs TURN_ROOM ahead of the firewall to turn in (through_firewall() checks both).
 LINE_R, ROD_R, LEAD_R = 0.008, 0.005, 0.006
-TURN_AHEAD = 0.11
+TURN_BEHIND, TURN_ROOM = 0.06, 0.04
 # The exhaust pipe: a steel tube EXHAUST_WALL thick, sooted inside, its open end rolled over a bead
 # of RIM_R, and a flange FLANGE = (radius, thickness) round its mouth in the mount face, which the
 # engine's outlet stub lands on.
@@ -97,11 +98,10 @@ RIM_R = 0.0035
 FLANGE = (0.072, 0.006)
 
 # The mount: the ring's radius on its tube's centre, the tube's radius, the lugs' inner radius and
-# thickness, and where its tubes meet the firewall, at radius MOUNT_FOOT on the diagonals. The lugs
-# stand clear of the engine's accessory section (radial.ACC_R) by radial.ACC_CLEAR, since the engine
-# is hung by moving it aft through the ring (Claude, 2026-12-09; they reached in to 0.17).
+# thickness, and where its tubes meet the firewall, at radius MOUNT_FOOT on the diagonals. The
+# engine's supercharger section bolts to the lugs by its flange (radial.MOUNT_FLANGE).
 RING_R, TUBE_R = 0.245, 0.016
-LUG_IN, LUG_T, LUG_W = 0.195, 0.008, 0.04
+LUG_IN, LUG_T, LUG_W = 0.17, 0.008, 0.04
 MOUNT_FOOT = 0.36
 MOUNT_TUBE = 0.014  # the tubes back to the firewall
 
@@ -307,7 +307,7 @@ def through_firewall(eng, name):
     strainer on the firewall low on the inboard side, to its fuel pump; the throttle and mixture
     rods, through bushes on the inboard side, to the carburettor's levers; and the magnetos'
     ground leads, through a grommet high in it. Each leaves the firewall where it did, turns out to
-    where it ends close behind it, behind the engine's accessory section (radial.STARTER_JAW), and
+    where it ends, TURN_BEHIND behind the engine's accessory section (radial.STARTER_JAW), and
     runs forward beside the accessory it serves to a fitting at radial.port(), so nothing stands
     where the engine lands, and once it lands the ring cowl's hide them. Modest and plain, as the
     nose's (nose.py; Claude's call). Returns the objects."""
@@ -315,7 +315,10 @@ def through_firewall(eng, name):
     y0 = MOUNT_Y[name]
     back = y0 - FIREWALL_BACK - 0.0015  # the firewall's back face
     front = y0 - FIREWALL_BACK + 0.0015  # and its front, which the mount's pads stand on
-    turn = front + TURN_AHEAD  # where each has turned out to its end's line, behind the accessories
+    # where each has turned out to its end's line, behind the accessories
+    turn = y0 + radial.STARTER_JAW - TURN_BEHIND
+    assert turn >= front + TURN_ROOM, f'{name}: no room ahead of the firewall to turn the lines out in'
+    assert turn <= y0 + radial.STARTER_JAW - radial.ACC_CLEAR, 'the lines turn out behind the accessories'
     out = []
 
     def port(key, i=0):
@@ -737,7 +740,7 @@ def checks():
     mount face; nothing of the
     airframe stands where an engine slides down onto its mount; each exhaust pipe and the gauges
     and their bracket clear their fairing; the nearer seated pilot sees each gauge's dial; and the
-    nose's mount clears its engine's accessory cowling and exhaust, if built."""
+    nose's mount clears its engine's cowling and exhaust, if built."""
     obj = bpy.data.objects
     if 'nacelle_left_frames' not in obj:
         return []  # built as its placeholder
@@ -777,6 +780,7 @@ def checks():
         for o in airframe:
             if any(p.y > MOUNT_Y[name] + 0.001 and abs(p.x - x) < reach and p.z > z - reach for p in _airframe(o)):
                 bad.append(f'{o.name} stands in the {name} engine\'s way')
-    nose = [obj[n] for n in ('engine_nose_accessory_cowl', 'engine_nose_exhaust_ring') if n in obj]
+    nose = [obj[n] for n in ('engine_nose_cowl_port', 'engine_nose_cowl_starboard', 'engine_nose_exhaust_ring')
+            if n in obj]
     bad += [f'{a} touches {b}' for a, b in check.clear([obj['mount_nose']], nose, 0.005)]
     return bad

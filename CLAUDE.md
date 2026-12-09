@@ -239,11 +239,13 @@ before opening a PR and before each later push with new work, and say in the PR 
   computation, drawn until it lands by clear stand-ins (`engine stand-ins` under `lines`), it comes
   down onto its mount on the move into E (`aircraft.slide()`, with a per-engine offset in
   `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up): each engine down ahead of its mount and
-  then aft onto it through the mount's ring (`SLIDE_AHEAD`), so its accessory section behind the
-  mount face, and the nose's accessory cowling, pass through nothing; every engine clears what it
-  passes by 2 cm (`test_engines.py`);
+  then aft onto it (`SLIDE_AHEAD`), and its cowling's two halves straight down, held open like
+  gull-wing doors, reaching their place as it lands and then swinging shut before E
+  (`COWL_OPEN`, `COWL_CLOSE`). Parts may pass through the airframe on the way (Robert,
+  2026-12-09: the scene does not simulate an engine install); once landed nothing clips
+  (`test_engines.py`);
   its propeller spins up once it has landed. Only the blades and hubs have motion blur
-  (`spin.flags()`, run again before each render), and the aircraft and the engines are held still
+  (`spin.flags()`, run again before each render), and the aircraft, the engines and their cowlings are held still
   through each shutter (`spin.hold()`), so only the turn blurs. `blender/engines/preview.py` builds
   the scene with one part (or `--part all`) and renders it at E (D for the airframe's parts, or
   `--stop`) and in the part's close-up (`--close NAME`); `--check` runs the parts' own checks,

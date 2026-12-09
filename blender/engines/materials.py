@@ -123,7 +123,7 @@ def exhaust():
 
 
 def cowl():
-    """The ring cowls and the nose engine's accessory cowling: bare Alclad, as the skin's (#31:
+    """The ring cowls and the cowlings round the mounts: bare Alclad, as the skin's (#31:
     skin.materials' colour and roughness), each sheet's tone a little its own, with a faint grain
     round the ring as it was spun. Not the skin's own material, which paints the band and the
     registration in the airframe's frame, where the engines' parts, which slide, are not."""

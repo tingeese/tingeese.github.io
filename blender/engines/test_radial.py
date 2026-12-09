@@ -21,7 +21,7 @@ from mathutils import Matrix  # noqa: E402
 
 import aircraft  # noqa: E402
 from engines import radial  # noqa: E402
-from engines.layout import FIREWALL_Y, MOUNT_Y, WASP_R  # noqa: E402
+from engines.layout import ENGINES, FIREWALL_Y, MOUNT_Y, WASP_R  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 SCENE = []
@@ -85,10 +85,10 @@ def test_cowls():
     obj = bpy.data.objects
     for name, unit in scene().engines.items():
         names = {o.name for o in unit.parts}
-        ring, accessory = f'engine_{name}_ring_cowl', f'engine_{name}_accessory_cowl'
+        ring = f'engine_{name}_ring_cowl'
         assert radial.cowled(name) == (name != 'nose'), name
         assert (ring in names) == radial.cowled(name), name
-        assert (accessory in names) == (not radial.cowled(name)), name
+        assert {f'engine_{name}_cowl_port', f'engine_{name}_cowl_starboard'} <= names, name
         if radial.cowled(name):
             # Round the cylinder heads: inside it clear of every cylinder, its leading edge ahead of
             # the heads (all past the barrels' tops).
@@ -100,10 +100,22 @@ def test_cowls():
             assert max(p.y for p in pts) > max(p.y for p in front), name
             chord = max(p.y for p in pts) - min(p.y for p in pts)
             assert 0.25 <= chord <= 0.30, chord
-    o = obj['engine_nose_accessory_cowl']
-    m = to_airframe(o)
-    back = min((m @ v.co).y for v in o.data.vertices)
-    assert abs(back - FIREWALL_Y) <= 0.01, back
+    for side in ('port', 'starboard'):
+        o = obj[f'engine_nose_cowl_{side}']
+        m = to_airframe(o)
+        back = min((m @ v.co).y for v in o.data.vertices)
+        assert abs(back - FIREWALL_Y) <= 0.01, back
+    # Each wing engine's cowling runs from just behind its ring cowl to its nacelle's lip at the
+    # mount face, round the outside.
+    from engines import nacelle
+    for name in ('left', 'right'):
+        for side in ('port', 'starboard'):
+            o = obj[f'engine_{name}_cowl_{side}']
+            pts = [to_airframe(o) @ v.co for v in o.data.vertices]
+            assert abs(min(p.y for p in pts) - MOUNT_Y[name]) < 0.01, name
+            x, _, z = ENGINES[name]
+            rear = [p for p in pts if p.y < MOUNT_Y[name] + 0.005]
+            assert all(abs(math.hypot(p.x - x, p.z - z) - nacelle.FRONT_R) < 0.01 for p in rear), name
 
 
 def test_wing_outlets_end_at_the_mount_face():
@@ -135,13 +147,45 @@ def test_standins():
             assert len(o.data.edges) <= 200, (o.name, len(o.data.edges))
 
 
+def test_seats_on_lugs():
+    """Landed, each engine's supercharger section seats on every one of its mount's eight lugs: its
+    flange, flat in the mount face, lies on each lug's front face over all of it that the ring's
+    tube leaves bare (from nacelle.LUG_IN to the flange's edge, within 2 mm of the tube's inner
+    edge), within a millimetre; and a flange bolt goes through each lug."""
+    from engines import check, nacelle
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    s = scene()
+    att = bpy.data.objects['attitude'].matrix_world
+    assert radial.MOUNT_FLANGE >= nacelle.RING_R - nacelle.TUBE_R - 0.002
+    assert radial.MOUNT_FLANGE < nacelle.RING_R - nacelle.TUBE_R
+    br, b0 = radial.MOUNT_BOLTS
+    assert nacelle.LUG_IN + 0.009 <= br <= radial.MOUNT_FLANGE - 0.009  # each nut's on its lug's span
+    for name, unit in s.engines.items():
+        pts, faces = check._evaluated(bpy.data.objects[f'engine_{name}_crankcase'])
+        tree = BVHTree.FromPolygons(pts, faces)
+        x, _, z = ENGINES[name]
+        worst = 0.0
+        for k in range(8):
+            a = math.pi * k / 4 + math.pi / 8  # as nacelle.mount() puts the lugs
+            assert abs((a - b0 - k * math.pi / 4)) < 1e-9
+            out = Vector((math.sin(a), 0, math.cos(a)))
+            across = Vector((0, 1, 0)).cross(out)
+            for i in range(6):
+                r = nacelle.LUG_IN + (radial.MOUNT_FLANGE - nacelle.LUG_IN) * i / 5
+                for j in (-0.45, 0.0, 0.45):
+                    q = Vector((x, MOUNT_Y[name], z)) + out * r + across * (j * nacelle.LUG_W)
+                    worst = max(worst, tree.find_nearest(att @ q)[3])
+        assert worst <= 0.001, (name, worst)
+
+
 def test_accessory_section():
-    """Each engine's accessory section is behind its mount face, inside the mount's cage: from the
-    mount face back towards the firewall, within ACC_R of the thrust line, inside the mount's lugs
-    and ring, which it passes through as the engine is hung; it fills most of the cage's depth,
-    to within 6 cm of the nose's firewall (whose bay is the shallowest); and it carries two
-    magnetos, the starter, the generator, the fuel and oil pumps and the carburettor (their
-    places are radial's, so check what was built reaches each)."""
+    """Each engine's accessory section is behind its mount face, inside the mount's cage, at a real
+    Wasp's size: from the mount face back towards the firewall, its case 0.44 m across or more
+    and all of it within ACC_R of the thrust line; it fills the cage's depth to within 3 cm of the
+    nose's firewall (whose bay is the shallowest); and it carries two magnetos, the starter, the
+    generator, the fuel and oil pumps and the carburettor (their places are radial's, so check what
+    was built reaches each)."""
     from engines import nacelle
     from engines.nose import FIREWALL_FRONT
     scene()
@@ -154,13 +198,12 @@ def test_accessory_section():
         assert max(p.y for p in pts) <= 1e-6, (name, max(p.y for p in pts))  # behind the mount face
         far = max(math.hypot(p.x, p.z) for p in pts)
         assert far <= radial.ACC_R + 1e-4, (name, far)
-        assert far + radial.ACC_CLEAR <= nacelle.LUG_IN + 1e-6  # through the lugs on the way in
-        assert far + radial.ACC_CLEAR <= nacelle.RING_R - nacelle.TUBE_R  # and the ring
+        assert 2 * max(r for r, _ in radial.ACC_CASE) >= 0.44
         back = min(p.y for p in pts)
         firewall = (FIREWALL_FRONT if name == 'nose' else MOUNT_Y[name] - nacelle.FIREWALL_BACK) - MOUNT_Y[name]
         assert back > firewall + radial.ACC_CLEAR, (name, back, firewall)
         if name == 'nose':
-            assert back - firewall < 0.06, (back, firewall)
+            assert back - firewall < 0.03, (back, firewall)
         # Something of it at each accessory's place.
         places = [radial.MAGNETO, (-radial.MAGNETO[0], *radial.MAGNETO[1:]), radial.STARTER, radial.GENERATOR,
                   radial.FUEL_PUMP, radial.OIL_PUMP]
@@ -173,15 +216,15 @@ def test_accessory_section():
 
 def test_accessory_clearances():
     """Landed, each accessory section clears its mount (tubes, lugs and ring), its firewall and what
-    passes through it, and the nose's accessory cowling or the wing nacelle's front by ACC_CLEAR,
-    measured surface to surface; and the radials' checks pass."""
+    passes through it, the wing nacelle's front and its cowling, shut, by ACC_CLEAR, measured
+    surface to surface; and the radials' checks pass."""
     scene()
     for name in ('nose', 'left', 'right'):
         near = radial.accessory_clearances(name)
         assert set(near) == set(radial.around_accessories(name)), (name, sorted(near))
+        print(f'  {name}: ' + ', '.join(f'{k} {d * 100:.1f} cm' for k, d in sorted(near.items(), key=lambda kv: kv[1])))
         close = {k: round(d, 4) for k, d in near.items() if d < radial.ACC_CLEAR}
         assert not close, (name, close)
-        print(f'  {name}: ' + ', '.join(f'{k} {d * 100:.1f} cm' for k, d in sorted(near.items(), key=lambda kv: kv[1])))
     assert radial.checks() == [], radial.checks()
 
 
@@ -199,4 +242,4 @@ def test_no_lettering():
 
 
 run([test_nine_cylinders, test_size, test_cowls, test_wing_outlets_end_at_the_mount_face, test_standins,
-     test_accessory_section, test_accessory_clearances, test_no_lettering])
+     test_seats_on_lugs, test_accessory_section, test_accessory_clearances, test_no_lettering])

@@ -1,7 +1,8 @@
 """Tests of the engines package's plumbing in aircraft.py (#32): its collections and build groups,
 the lines layer, the engines' stand-ins, the nose engine's size, the propeller discs' retirement,
 the checks (check.py), building one part with the others as placeholders, and the parts together
-in the scene: each engine's slide clear of the airframe onto its mount, its offset, E's subject
+in the scene: each engine clear of the airframe once landed (it may pass through it on the way), its
+cowling coming down open and shutting, its landing frame and offset, E's subject
 for the safe box and the exhaust staining behind the outlets.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_engines.py
@@ -158,74 +159,118 @@ def test_one_part_with_the_others_as_placeholders():
     assert all(u.prop and u.standins for u in s.engines.values())
 
 
-# What each engine passes on its way down, which it must clear by SLIDE_GAP at every frame of its
-# slide before it lands (where it meets its mount, and the nose's accessory cowling the skin's
-# end: test_lands_on_mount): the wing and its fairing (their drawing's stand-ins, 14 mm outside the
-# corrugated skin), the nacelles' struts and braces, and the nose deck (the flight deck's finished
-# skin and its drawing); for the nose engine, whose accessory cowling closes round the bay and
-# whose side outlets reach aft past the firewall, everything in the bay: the firewall, its mount,
-# the oil tank, the lines, the leads and the controls; and for each wing engine, whose accessory
-# section reaches into its nacelle, everything at the nacelle's front: its mount, the fairing, its
-# lip, the firewall, the frames, the lines, rods and leads through the firewall and the exhaust
-# pipe its outlet lands on. Each engine comes down ahead of its mount and moves aft onto it
-# (aircraft.slide()), so nothing passes through anything. Moving aft,
-# the cowling sleeves over the firewall's edge and the oil tank, which it clears by 1.4 to 1.5 cm
-# once landed (nacelle.checks() asks 5 mm), so in that last part of the slide, and only against
-# them, it is asked SLEEVE_GAP, its real clearance there.
-SLIDE_GAP = 0.02
-SLEEVE_GAP = 0.01
+# Engine parts may pass through the airframe as they come down: the scene does not simulate an
+# engine install (Robert, 2026-12-09). What matters is where they land: from the landing frame on,
+# each engine's parts, and at E its cowling's halves, shut, clear LANDED_GAP of what is round them:
+# the wing and its fairing (their drawing's stand-ins, 14 mm outside the corrugated skin), the
+# nacelles' struts and braces, the nose deck (the flight deck's finished skin and its drawing);
+# for the nose engine everything in the bay (the firewall, its mount, the oil tank, the lines,
+# leads and rods); for each wing engine everything at its nacelle's front (its mount, the fairing,
+# its lip, the firewall, the frames, the lines, rods and leads and the exhaust pipe). But for where
+# they are meant to meet, within MEET of each other: the supercharger section's flange on its mount
+# (test_lands_on_mount), a wing engine's outlet stub on its exhaust pipe's flange, a wing cowling's
+# halves on the nacelle's lip and fairing, and the nose's on the fuselage's skin at the firewall.
+LANDED_GAP = 0.005
+MEET = 0.005
 SLIDE_PAST = ['wing', 'wing fairing', 'flight deck skin', 'fuselage forward']
 NOSE_PAST = ['nose_firewall', 'mount_nose', 'nose_oil_tank', 'nose_lines', 'nose_leads', 'nose_controls']
 WING_PAST = ['mount_{}', 'nacelle_{}', 'nacelle_{}_lip', 'nacelle_{}_firewall', 'nacelle_{}_frames', 'nacelle_{}_lines',
              'nacelle_{}_controls', 'nacelle_{}_leads', 'exhaust_pipe_{}']
-SLEEVED = {('engine_nose_accessory_cowl', 'nose_firewall'), ('engine_nose_accessory_cowl', 'nose_oil_tank')}
 
 
-def test_slide_clear():
+def meets(name):
+    """The pairs (engine part, airframe part) that are meant to meet once the engine named lands."""
+    out = {(f'engine_{name}_crankcase', f'mount_{name}')}
+    for side in ('port', 'starboard'):
+        half = f'engine_{name}_cowl_{side}'
+        if name == 'nose':
+            out |= {(half, 'flight deck skin'), (half, 'fuselage forward')}
+        else:
+            out |= {(half, f'nacelle_{name}_lip'), (half, f'nacelle_{name}')}
+    if name != 'nose':
+        out.add((f'engine_{name}_exhaust_ring', f'exhaust_pipe_{name}'))
+    return out
+
+
+def test_landed_clear():
+    """From the landing frame on, nothing of an engine passes through the airframe, and at E
+    nothing of its shut cowling: everything clears LANDED_GAP but for what is meant to meet,
+    which meets within MEET."""
     from engines import check
     s = scene()
     obj = bpy.data.objects
     struts = [o for o in obj if o.name.startswith(('nacelle_left_strut_', 'nacelle_right_strut_'))
               or o.name in ('nacelle_left_brace', 'nacelle_right_brace')]
     assert len(struts) == 10, [o.name for o in struts]
-    de = next(m for m in s.moves if m['name'] == 'skin-engines')
-    hits = []
+    hits, apart = [], []
     for name, unit in s.engines.items():
-        parts = [o for o in unit.parts if o.type == 'MESH']
         own = NOSE_PAST if name == 'nose' else [n.format(name) for n in WING_PAST]
         past = [obj[n] for n in SLIDE_PAST + own] + struts
-        # Up to the frame before the landing frame. The last frame tested passes the mount's
-        # fittings by only about 4 mm, and only because SLIDE * 40 (the move's 40 frames) is a
-        # whole number, so the engine lands on a frame: a landing between frames would fail
-        # here, loudly.
-        for f in slide_frames(s, name)[:-1]:
+        halves = {f'engine_{name}_cowl_port', f'engine_{name}_cowl_starboard'}
+        meet = meets(name)
+        for f in (slide_frames(s, name)[-1], s.stop_frame['engines']):
             s.sc.frame_set(f)
-            # Only what is there at the frame: the nose deck's drawing ('fuselage forward') is
-            # hidden once the finished skin is built at C, and a hidden object's world matrix is
-            # not updated, so it would be measured where it was when hidden. (It passed by luck
-            # while the aircraft crept forwards on its way to F; Claude, 2026-12-09.)
+            # Only what is there at the frame: a hidden object's world matrix is not updated.
             here = [p for p in past if not p.hide_render]
-            ahead, above = aircraft.slide(f, de['first'], de['last'], aircraft.SLIDE_OFFSETS[name],
-                                          aircraft.SLIDE_AHEAD[name])
-            sleeving = ahead > 0 and above == 0.0
-            close = check.clear(parts, here, SLIDE_GAP)
-            if sleeving:
-                close = [p for p in close if p not in SLEEVED] + [
-                    p for p in check.clear([obj[a] for a, _ in SLEEVED], [obj[b] for _, b in SLEEVED], SLEEVE_GAP)
-                    if p in SLEEVED]
-            hits += [(f, a, b) for a, b in close]
+            parts = [o for o in unit.parts if o.type == 'MESH' and (f == s.stop_frame['engines'] or o.name not in halves)]
+            close = check.clear(parts, here, LANDED_GAP)
+            hits += [(f, a, b) for a, b in close if (a, b) not in meet]
+            if f == s.stop_frame['engines']:
+                for a, b in meet:
+                    if obj[b].hide_render:
+                        continue
+                    d = check.distance(obj[a], obj[b])
+                    if d > MEET:
+                        apart.append((a, b, round(d, 4)))
     assert not hits, hits
-    # Each engine came down ahead of its mount and then aft onto it.
-    for name in s.engines:
+    assert not apart, apart
+    # Each engine still comes down ahead of its mount and then aft onto it (its look, which Robert
+    # accepted), and each accessory section is among what was tested.
+    de = next(m for m in s.moves if m['name'] == 'skin-engines')
+    for name, unit in s.engines.items():
         path = [aircraft.slide(f, de['first'], de['last'], aircraft.SLIDE_OFFSETS[name], aircraft.SLIDE_AHEAD[name])
                 for f in slide_frames(s, name)]
         assert any(a > 0 and h == 0.0 for a, h in path[:-1]), name
-    # What reaches farthest aft is among what was tested: the nose's side outlets and each
-    # engine's accessory section.
+        assert f'engine_{name}_accessories' in [o.name for o in unit.parts], name
+
+
+def test_cowls_come_down_open_and_shut():
+    """Each cowling comes down straight onto its place, arriving as its engine lands, its halves
+    swung open by 60 degrees or more like gull-wing doors; they swing shut over at least 8 frames,
+    shut before the move's last frame, so E's still shows them shut, meeting along the bottom seam
+    within a few millimetres. Its offset moves it with its engine."""
+    from engines import check
+    s = scene()
+    de = next(m for m in s.moves if m['name'] == 'skin-engines')
+    obj = bpy.data.objects
     for name, unit in s.engines.items():
-        names = [o.name for o in unit.parts]
-        assert f'engine_{name}_accessories' in names, name
-    assert 'engine_nose_exhaust_ring' in [o.name for o in s.engines['nose'].parts]
+        assert unit.cowl is not None and len(unit.hinges) == 2, name
+        land = slide_frames(s, name)[-1]
+        s.sc.frame_set(s.stop_frame['engines'])
+        home = unit.cowl.matrix_world.translation.copy()
+        s.sc.frame_set(land - 3)
+        assert (unit.cowl.matrix_world.translation - home).length > 0.05, name  # still coming down
+        s.sc.frame_set(land)
+        assert (unit.cowl.matrix_world.translation - home).length < 1e-6, name
+        for hinge, side in unit.hinges:
+            assert abs(hinge.rotation_axis_angle[0]) >= math.radians(60), (name, side)
+            assert hinge.rotation_axis_angle[0] * side < 0, (name, side)  # swung up and outwards
+        shut = next(f for f in range(land, de['last'] + 2)
+                    if (s.sc.frame_set(f) or True) and all(abs(h.rotation_axis_angle[0]) < 1e-6 for h, _ in unit.hinges))
+        assert shut - land >= 8, (name, shut - land)
+        assert shut <= de['last'], (name, shut, de['last'])
+        s.sc.frame_set(s.stop_frame['engines'])
+        port, star = obj[f'engine_{name}_cowl_port'], obj[f'engine_{name}_cowl_starboard']
+        assert check.distance(port, star) <= 0.003, name
+        # the bottom seam: each of the port half's points along it has the starboard half's within
+        # 3 mm (the sheet's points, in the level airframe's frame)
+        from engines.layout import ENGINES
+        x, _, z = ENGINES[name]
+        a_pts, b_pts = ([to_airframe(q) for q in check._evaluated(o)[0]] for o in (port, star))
+        seam = [q for q in a_pts if abs(q.x - x) < 0.0015 and q.z < z - 0.2]
+        assert seam, name
+        assert max(min((q - r).length for r in b_pts if abs(r.x - x) < 0.01) for q in seam) <= 0.003, name
+    s.sc.frame_set(s.stop_frame['engines'])
 
 
 # The frame each engine lands on: unchanged by its way in (Claude, 2026-12-09), so the spin-up
@@ -362,15 +407,16 @@ def test_staining_behind_outlets():
 
 
 def test_cowl_meets_the_firewall():
-    """The nose's accessory cowling ends on the fuselage's outline at the firewall: its rear loop
-    passes through every corner of the section there (radial.accessory_cowl())."""
+    """The nose's cowling ends on the fuselage's outline at the firewall, shut at E: its two halves'
+    rear edges pass through every corner of the section there (radial.cowl_loops())."""
     from engines.layout import FIREWALL_Y
     s = scene()
     s.sc.frame_set(s.stop_frame['engines'])
-    cowl = bpy.data.objects['engine_nose_accessory_cowl']
-    m = bpy.data.objects['attitude'].matrix_world.inverted() @ cowl.matrix_world
-    rear = [m @ v.co for v in cowl.data.vertices]
-    rear = [p for p in rear if abs(p.y - FIREWALL_Y) < 1e-4]
+    rear = []
+    for side in ('port', 'starboard'):
+        cowl = bpy.data.objects[f'engine_nose_cowl_{side}']
+        m = bpy.data.objects['attitude'].matrix_world.inverted() @ cowl.matrix_world
+        rear += [p for p in (m @ v.co for v in cowl.data.vertices) if abs(p.y - FIREWALL_Y) < 1e-4]
     assert rear
     for x, z in aircraft.fuselage_section(FIREWALL_Y)[0]:
         near = min(math.hypot(p.x - x, p.z - z) for p in rear)
@@ -378,5 +424,6 @@ def test_cowl_meets_the_firewall():
 
 
 run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_full_size, test_checks,
-     test_one_part_with_the_others_as_placeholders, test_slide_clear, test_landing_frame, test_lands_on_mount, test_slide_offset,
+     test_one_part_with_the_others_as_placeholders, test_landed_clear, test_cowls_come_down_open_and_shut,
+     test_landing_frame, test_lands_on_mount, test_slide_offset,
      test_subjects, test_staining_behind_outlets, test_cowl_meets_the_firewall])
