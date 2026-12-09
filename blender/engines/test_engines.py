@@ -193,35 +193,37 @@ def meets(name):
 
 
 def test_landed_clear():
-    """From the landing frame on, nothing of an engine passes through the airframe, and at E
-    nothing of its shut cowling: everything clears LANDED_GAP but for what is meant to meet,
-    which meets within MEET."""
+    """From the landing frame on, nothing of an engine passes through the airframe, its cowling's
+    halves included as they swing shut: at every frame from its landing frame to E, and at every
+    third frame of both engine loops, everything clears LANDED_GAP but for what is meant to meet;
+    and at E what is meant to meet meets, within MEET."""
     from engines import check
     s = scene()
     obj = bpy.data.objects
     struts = [o for o in obj if o.name.startswith(('nacelle_left_strut_', 'nacelle_right_strut_'))
               or o.name in ('nacelle_left_brace', 'nacelle_right_brace')]
     assert len(struts) == 10, [o.name for o in struts]
+    loops = [f for lp in s.loops for f in range(lp['first'], lp['last'] + 1, 3)]
+    assert loops
     hits, apart = [], []
     for name, unit in s.engines.items():
         own = NOSE_PAST if name == 'nose' else [n.format(name) for n in WING_PAST]
         past = [obj[n] for n in SLIDE_PAST + own] + struts
-        halves = {f'engine_{name}_cowl_port', f'engine_{name}_cowl_starboard'}
         meet = meets(name)
-        for f in (slide_frames(s, name)[-1], s.stop_frame['engines']):
+        parts = [o for o in unit.parts if o.type == 'MESH']
+        for f in list(range(slide_frames(s, name)[-1], s.stop_frame['engines'] + 1)) + loops:
             s.sc.frame_set(f)
             # Only what is there at the frame: a hidden object's world matrix is not updated.
             here = [p for p in past if not p.hide_render]
-            parts = [o for o in unit.parts if o.type == 'MESH' and (f == s.stop_frame['engines'] or o.name not in halves)]
             close = check.clear(parts, here, LANDED_GAP)
             hits += [(f, a, b) for a, b in close if (a, b) not in meet]
-            if f == s.stop_frame['engines']:
-                for a, b in meet:
-                    if obj[b].hide_render:
-                        continue
-                    d = check.distance(obj[a], obj[b])
-                    if d > MEET:
-                        apart.append((a, b, round(d, 4)))
+        s.sc.frame_set(s.stop_frame['engines'])
+        for a, b in meet:
+            if obj[b].hide_render:
+                continue
+            d = check.distance(obj[a], obj[b])
+            if d > MEET:
+                apart.append((a, b, round(d, 4)))
     assert not hits, hits
     assert not apart, apart
     # Each engine still comes down ahead of its mount and then aft onto it (its look, which Robert
@@ -251,7 +253,8 @@ def test_cowls_come_down_open_and_shut():
         s.sc.frame_set(land - 3)
         assert (unit.cowl.matrix_world.translation - home).length > 0.05, name  # still coming down
         s.sc.frame_set(land)
-        assert (unit.cowl.matrix_world.translation - home).length < 1e-6, name
+        ahead = bpy.data.objects['attitude'].matrix_world.to_3x3() @ Vector((0, aircraft.COWL_SEAT[name], 0))
+        assert (unit.cowl.matrix_world.translation - home - ahead).length < 1e-6, name
         for hinge, side in unit.hinges:
             assert abs(hinge.rotation_axis_angle[0]) >= math.radians(60), (name, side)
             assert hinge.rotation_axis_angle[0] * side < 0, (name, side)  # swung up and outwards

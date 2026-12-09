@@ -209,13 +209,21 @@ SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
 # Each engine's cowling round its mount and accessory section (Robert's idea, 2026-12-09; the shape
 # and the timing are Claude's calls) comes down on its own, straight down over the whole slide, its
 # two halves held open about their top hinge by COWL_OPEN like gull-wing doors, reaching its place
-# as the engine lands; then they swing down and shut, easing, over COWL_CLOSE frames, before E.
+# (or COWL_SEAT ahead of it) as the engine lands; then they swing down and shut, easing, over
+# COWL_CLOSE frames, and it seats, all before E.
 SLIDE_DROP = 5.0
 SLIDE = 0.6
 SLIDE_AHEAD = {'nose': 0.6, 'left': 0.6, 'right': 0.6}
 SLIDE_AFT = 0.35
 COWL_OPEN = math.radians(72)
-COWL_CLOSE = 12  # frames, from the landing
+COWL_CLOSE = 10  # frames, from the landing
+# How far ahead of its place each cowling hangs while its halves swing shut, and the frames it then
+# takes to move aft onto it, shut. The nose's: a top-hinged half's lower edge swings in across the
+# bay as it shuts, and its rim, which sleeves over the firewall's edge, would pass through the
+# firewall, so it shuts 3 cm ahead, its rim clear of the firewall's face, and then seats (Claude,
+# 2026-12-09). The wing engines' shut in place: theirs end at the nacelle's lip.
+COWL_SEAT = {'nose': 0.03, 'left': 0.0, 'right': 0.0}
+COWL_SEAT_FRAMES = 2
 # Frames each engine's slide starts and lands after the others', zero for now, so a later detail
 # pass can bring them down one after another by setting numbers (Robert, 2026-12-08). Each must
 # still land by its spin-up's start, so its offset is at most its spin-up's (spin.OFFSETS).
@@ -4039,15 +4047,21 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         eng.location = rest + Vector((0, SLIDE_AHEAD[name], SLIDE_DROP))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
-        if unit.cowl:  # its cowling: straight down, open, then shutting from the landing
-            assert math.ceil(land) + COWL_CLOSE <= de['last'], \
+        if unit.cowl:  # its cowling: straight down, open, then shutting from the landing, and seating
+            landed = math.ceil(land)
+            shut = landed + COWL_CLOSE
+            assert shut + COWL_SEAT_FRAMES <= de['last'], \
                 f'the {name} engine\'s cowling would not be shut by E: its slide\'s offset, {offset}, is too late'
             home = unit.cowl.location.copy()
-            unit.cowl.location = home + Vector((0, 0, SLIDE_DROP))
+            seat = Vector((0, COWL_SEAT[name], 0))
+            unit.cowl.location = home + seat + Vector((0, 0, SLIDE_DROP))
             unit.cowl.keyframe_insert('location', frame=1)
-            for f in range(de['first'], math.ceil(land) + 1):
-                unit.cowl.location = home + Vector((0, *slide(f, de['first'], de['last'], offset)))
+            for f in range(de['first'], landed + 1):
+                unit.cowl.location = home + seat + Vector((0, *slide(f, de['first'], de['last'], offset)))
                 unit.cowl.keyframe_insert('location', frame=f)
+            for k in range(COWL_SEAT_FRAMES + 1):
+                unit.cowl.location = home + seat * (1 - smooth(k / COWL_SEAT_FRAMES))
+                unit.cowl.keyframe_insert('location', frame=shut + k)
             unit.cowl.location = home
             for hinge, side in unit.hinges:
                 for f in [1] + list(range(math.ceil(land), math.ceil(land) + COWL_CLOSE + 1)):

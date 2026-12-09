@@ -1543,13 +1543,19 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     down on its own, straight down 5 m over the whole of its engine's slide (`aircraft.slide()`
     with no `SLIDE_AHEAD`, the same offset), its halves held open 72 degrees about the hinge
     (`COWL_OPEN`), reaching its place on the frame its engine lands; then the halves swing shut
-    over 12 frames (`COWL_CLOSE`, smootherstep, slow in and slow out), shut by frame 145 of the
-    move's 148, so E's still and the loops show them shut. The build fails if an engine's offset
+    over 10 frames (`COWL_CLOSE`, smootherstep, slow in and slow out), shut by frame 143 of the
+    move's 148, so E's still and the loops show them shut. The nose's cowling arrives and shuts
+    3 cm ahead of its place (`COWL_SEAT`) and then moves aft onto it over 2 frames, seated by 145:
+    a top-hinged half's lower edge swings in across the bay as it shuts, and the nose's rim,
+    which sleeves over the firewall's edge, passed through the firewall when it shut in place
+    (found in review, 2026-12-09); shutting ahead, it clears the firewall by 8.8 mm at the least
+    (6.4 mm seated, its sleeve). The wing engines' shut in place, clear. The build fails if an engine's offset
     would leave its cowling open at E. Their place, and each hinge's angle, are held still through
     each shutter. `test_engines.py` checks they arrive open by 60 degrees or more, take 8 frames or
-    more to shut, are shut by E with the halves meeting along the bottom seam within 3 mm, and,
-    shut, clear the mount, the fittings and the accessories by 5 mm and meet the nacelle's lip or
-    the fuselage's skin at the firewall within 5 mm.
+    more to shut, are shut by E with the halves meeting along the bottom seam within 3 mm, and
+    meet the nacelle's lip or the fuselage's skin at the firewall within 5 mm; and
+    `test_landed_clear` checks every engine part, the halves included, clears the airframe by 5
+    mm at every frame from the landing to E and at every third frame of both loops.
   - **The wooden propellers** (the wood is Robert's, 2026-12-09, below; the details are Claude's,
     2026-12-09). Two-blade laminated fixed-pitch propellers, 3.0 m across (`PROP_R` 1.50, was
     1.37): measured on N9637's photograph from ahead against the nose engine's cylinder heads and

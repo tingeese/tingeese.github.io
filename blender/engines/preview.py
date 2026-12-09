@@ -26,9 +26,9 @@ Options (after the `--`):
     --loop N        render the Nth frame (from 1) of E's engine loop (with --stop e) instead of its
                     still, with the close-up's camera where it is at rest, to see the gear take the
                     shake (the files end -loopN)
-    --frame N       render route frame N from the route's own camera instead of the stop, and no
-                    close-up: a frame of a move, such as the engines' arrival on the move from D to
-                    E (the file is <part>-frameN.png)
+    --frame N       render route frame N instead of the stop: from the route's own camera, or with
+                    --close from that close-up only (the file is <part>-frameN.png or
+                    <close>-close-frameN.png), such as the engines' arrival on the move from D to E
     --hide NAME ... hide these objects (exact names) from the renders, to see what they cover,
                     such as the nose's accessory cowling or a nacelle's fairing (the files end
                     -cut)
@@ -143,9 +143,12 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     if a.frame is not None:
         aircraft.go_to(sc, a.frame)
-        render(sc, scene.cam, os.path.join(a.out, f'{a.part}-frame{a.frame}{tag}.png'))
-        sys.exit(1 if failed else 0)
-    render(sc, scene.cam, os.path.join(a.out, f'{a.part}-{a.stop}{tag}.png'))
+        m = scene.att.matrix_world.copy()
+        if not a.close:
+            render(sc, scene.cam, os.path.join(a.out, f'{a.part}-frame{a.frame}{tag}.png'))
+            sys.exit(1 if failed else 0)
+    else:
+        render(sc, scene.cam, os.path.join(a.out, f'{a.part}-{a.stop}{tag}.png'))
     eye, target, lens = CLOSE[a.close or a.part]
     data = bpy.data.cameras.new('close')
     data.sensor_fit = 'HORIZONTAL'
@@ -157,7 +160,8 @@ def main():
     close.rotation_mode = 'QUATERNION'
     close.location = m @ Vector(eye)
     close.rotation_quaternion = aircraft.look(m @ Vector(eye), m @ Vector(target))
-    render(sc, close, os.path.join(a.out, f'{a.close or a.part}-close{tag}.png'))
+    frame = f'-frame{a.frame}' if a.frame is not None else ''
+    render(sc, close, os.path.join(a.out, f'{a.close or a.part}-close{frame}{tag}.png'))
     sys.exit(1 if failed else 0)
 
 

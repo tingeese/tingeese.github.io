@@ -314,9 +314,11 @@ def test_engine_path_clear():
 
 
 def test_slide_clears_wing():
-    """Where each engine comes down, SLIDE_AHEAD ahead of its place at E, every part of it (and its
-    propeller) is ahead of the wing's leading edge over the span it covers, by SLIDE_MARGIN: it
-    comes down past the wing, and only then aft onto its mount (aircraft.slide())."""
+    """The look of each engine's way in, which Robert accepted: where it turns to move aft
+    (aircraft.slide(), SLIDE_AHEAD ahead of its place at E), every part of it and its propeller
+    is ahead of the wing's leading edge over the span it covers, by SLIDE_MARGIN, so it is seen to
+    come down in front of the wing and then move back onto its mount. Not a clearance: parts may
+    pass through the airframe on the way in (Robert, 2026-12-09)."""
     s = scene()
     aircraft.go_to(s.sc, s.stop_frame['engines'])
     try:

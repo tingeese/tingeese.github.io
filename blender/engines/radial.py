@@ -552,14 +552,14 @@ def hinge_line(loops):
 
 def cowl_skip(name):
     """Which quads a cowling leaves out: under a wing engine, round the exhaust outlet's stub where
-    it passes through the cowling's bottom (COWL_CUT either side of the bottom, ahead of
-    COWL_CUT_Y)."""
+    it passes through the cowling's bottom (COWL_CUT either side of the bottom, over its first
+    COWL_CUT_ROWS rows from the front)."""
     if not cowled(name):
         return None
     return lambda i, a: abs(a - math.pi) < COWL_CUT and i < COWL_CUT_ROWS
 
 
-def cowl(eng, name, unit, mats, coll):
+def cowl(eng, name, mats, coll):
     """The engine named's cowling round its mount and accessory section, in two halves, port and
     starboard, hinged along the top (Robert's idea, 2026-12-09; the shapes are Claude's calls): each
     half on a hinge empty ('engine_<name>_cowl_hinge_<side>', rotation about the hinge's line, its
@@ -781,7 +781,7 @@ def build(eng):
         ring = ring_cowl(f'engine_{name}_ring_cowl', mats, coll, e) if cowled(name) else None
         if ring:
             made += [ring, ring_brackets(f'engine_{name}_ring_brackets', mats, coll, e)]
-        carrier, hinges, halves = cowl(eng, name, unit, mats, coll)
+        carrier, hinges, halves = cowl(eng, name, mats, coll)
         unit.cowl, unit.hinges = carrier, hinges
         made += [carrier] + [h for h, _ in hinges] + [o for o, _ in halves]
         for o in made:
