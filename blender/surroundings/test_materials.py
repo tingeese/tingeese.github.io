@@ -1,4 +1,5 @@
-"""Tests of the shared wear and relief helpers on Nodes (#81).
+"""Tests of the surroundings' materials (#81): the shared wear and relief helpers on Nodes, and the
+swatches that show each material (swatches.py).
 
     blender -b --factory-startup --python-exit-code 1 --python blender/surroundings/test_materials.py
 
@@ -41,5 +42,19 @@ def test_displace_sets_both():
     assert n.out.inputs['Displacement'].is_linked
 
 
+def test_every_material_has_a_swatch():
+    from surroundings import swatches
+    kinds = ('concrete', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
+    # Each make() is matched by the names its code calls: common.steel(...) names 'steel'.
+    seen = set()
+    for entry in swatches.SWATCHES:
+        names = set(entry['make'].__code__.co_names)
+        seen |= {k for k in kinds if k in names}
+        m = entry['make']()
+        assert isinstance(m, bpy.types.Material), entry['name']
+    missing = [k for k in kinds if k not in seen]
+    assert not missing, f'no swatch calls {", ".join(missing)}'
+
+
 if __name__ == '__main__':
-    run([test_helpers_build, test_displace_sets_both])
+    run([test_helpers_build, test_displace_sets_both, test_every_material_has_a_swatch])
