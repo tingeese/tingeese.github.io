@@ -1088,8 +1088,8 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   materials, within the rule on AI art.
 - **Decided** (Robert, 2026-12-09):
   - **The era: the late 1920s.** A brick workshop with a sawtooth roof, steel-sash windows,
-    benches and tools; a steel-arched hangar with sliding doors; a concrete runway with expansion
-    joints. The places are of the period in flavour, not any one historic airfield (Robert,
+    benches and tools; a steel-arched hangar with sliding doors; a runway (concrete with expansion
+    joints in #33; asphalt since #81, below). The places are of the period in flavour, not any one historic airfield (Robert,
     2026-12-09).
   - **The painted address is the address alone,** HELLO@TINGEESE.DEV, as the safe box's row for the
     takeoff assumes. "Get in touch" is in the page's HTML beside it.
@@ -1241,8 +1241,10 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     stays the page's `--paper` exactly. The exposures are set again under AgX from stills.
   - **More wear, not less** (Robert, 2026-12-09): wear is detail, and detail makes a surface
     interesting, so the runway and the apron are worn as much as the floors.
-  - **The apron is asphalt** (Robert, 2026-12-09), cracked and patched, not concrete: a new
-    material, `asphalt`, in `common.py`. The apron keeps its geometry.
+  - **The apron and the runway are asphalt** (Robert, 2026-12-09), cracked and patched, not
+    concrete: a new material, `asphalt`, in `common.py`. They keep their geometry. The address
+    is white paint on the dark asphalt. Concrete stays in the workshop's and the hangar's floors
+    and the plinths.
   - **The materials.** `common.py`'s concrete, brick and mortar, timber, paint, steel, corrugated
     sheet, glass and grass are reworked with their call signatures kept, so the forty-odd
     materials the places build from them change without edits to the places' modules. Each gets
