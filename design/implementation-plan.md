@@ -1239,10 +1239,6 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     after B, where the blueprint gives way to the workshop: Standard rendered sunlit concrete flat
     and blue-white, clipping where a camera rolls off. A and B keep Standard, so the blueprint blue
     stays the page's `--paper` exactly. The exposures are set again under AgX from stills.
-  - **The concrete's age** (Claude's call). Paved runways were new and rare in the late 1920s,
-    so the runway and the apron read as recently laid and kept up: light tyre and oil marks along
-    the tracks, little spalling, sealed joints. The workshop floor and the hangar floor, under
-    years of work, carry the heavier wear.
   - **The materials.** `common.py`'s concrete, brick and mortar, timber, paint, steel, corrugated
     sheet, glass and grass are reworked with their call signatures kept, so the forty-odd
     materials the places build from them change without edits to the places' modules. Each gets
