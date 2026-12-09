@@ -23,6 +23,9 @@ Options (after the `--`):
     --sharp         render with the propellers' motion blur off, to judge their shape (the blades are
                     at the angle E's still has them; the files end -sharp)
     --samples N     Cycles samples per pixel, denoised (default 16)
+    --loop N        render the Nth frame (from 1) of E's engine loop (with --stop e) instead of its
+                    still, with the close-up's camera where it is at rest, to see the gear take the
+                    shake (the files end -loopN)
 """
 
 import argparse
@@ -54,6 +57,7 @@ CLOSE = {
     'gauges': ((-1.85, 1.78, 2.66), (-2.69, 1.69, 2.70), 40.0),  # the port nacelle's gauges, from the flight deck's side
     'seat': ((-0.39, 2.06, 2.55), (-2.69, 1.69, 2.70), 120.0),  # the same, from the port pilot's eye (nacelle.pilot_eye())
     'gear': ((-2.3 - X, 5.6, 1.1), (0.3 - X, 1.6, 0.95), 30.0),  # the port main gear, from ahead and outboard
+    'oleo': ((1.5 - X, 3.3, 0.75), (-X, 1.85, 0.8), 40.0),  # the port oleo and its fairing, from inboard and ahead
     'gear_side': ((-6.2 - X, 1.3, 1.0), (-X, 1.3, 1.0), 30.0),  # the port main gear from the side, square on
     'nose': ((-1.5, 5.6, 2.75), (0.0, 3.85, 2.0), 32.0),  # the nose's bay, from ahead and to port, a little above
     'nose_side': ((-3.4, 3.85, 2.15), (0.0, 3.85, 2.0), 32.0),  # the nose's bay from port, square on
@@ -72,9 +76,12 @@ def args():
     p.add_argument('--width', type=int, default=640)
     p.add_argument('--sharp', action='store_true')
     p.add_argument('--samples', type=int, default=16)
+    p.add_argument('--loop', type=int)
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stop = a.stop or ('d' if a.part in AIRFRAME else 'e')
+    if a.loop is not None and a.stop != 'e':
+        p.error('--loop needs --stop e, the stop here with an engine loop')
     return a
 
 
@@ -91,6 +98,11 @@ def main():
                                  engine_parts=None if a.part == 'all' else [a.part])
     sc = scene.sc
     aircraft.go_to(sc, scene.stop_frame[STOPS[a.stop]])
+    m = scene.att.matrix_world.copy()  # at rest, for the close-up
+    if a.loop is not None:
+        lp = next(lp for lp in scene.loops if lp['stop'] == STOPS[a.stop])
+        assert 1 <= a.loop <= lp['last'] - lp['first'] + 1, f'the loop has {lp["last"] - lp["first"] + 1} frames'
+        aircraft.go_to(sc, lp['first'] + a.loop - 1)
 
     failed = False
     if a.check:
@@ -101,11 +113,10 @@ def main():
 
     if a.sharp:
         sc.render.use_motion_blur = False
-    tag = '-sharp' if a.sharp else ''
+    tag = ('-sharp' if a.sharp else '') + (f'-loop{a.loop}' if a.loop is not None else '')
     os.makedirs(a.out, exist_ok=True)
     render(sc, scene.cam, os.path.join(a.out, f'{a.part}-{a.stop}{tag}.png'))
     eye, target, lens = CLOSE[a.close or a.part]
-    m = scene.att.matrix_world
     data = bpy.data.cameras.new('close')
     data.sensor_fit = 'HORIZONTAL'
     data.sensor_width = aircraft.SENSOR

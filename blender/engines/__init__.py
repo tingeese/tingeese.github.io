@@ -49,7 +49,8 @@ class Engines:
     in the engines group), the engines' stand-ins' collection (standins, 'engine stand-ins' under
     'lines') and the engines group's lines (engine_lines), which also holds each stand-in, the
     'attitude' empty every part hangs from (parent), the Fasteners the airframe's rivets and bolts
-    go to (fast, built into 'engine fasteners' in the skin group), the materials (mats, from
+    go to (fast, built into 'engine fasteners' in the skin group), the gear's anchor and the
+    fasteners hung from it (anchor and anchored, gear.py), the materials (mats, from
     materials.make()), the three engine mounts by name (mounts, which the nacelle fills) and the
     engines by name (units, which the radial fills)."""
 
@@ -57,6 +58,10 @@ class Engines:
         self.airframe, self.lines, self.detail = airframe, lines, detail
         self.standins, self.engine_lines, self.parent = standins, engine_lines, parent
         self.fast = aircraft.Fasteners()
+        # The gear's anchor and the fasteners that hang from it, which stay on the ground in the
+        # loops (gear.py's build() and absorb()): None and empty with the gear's placeholder.
+        self.anchor = None
+        self.anchored = aircraft.Fasteners()
         self.mats = materials.make()
         self.mounts = {}
         self.units = {}

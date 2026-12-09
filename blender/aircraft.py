@@ -3644,7 +3644,10 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
                                   collection('engine detail', groups['engines']),
                                   collection('engine stand-ins', drawn), lines['engines'], att)
     engines_package.build(eng, engine_parts)
-    fastener_objects(eng.fast, collection('engine fasteners', skin), finishes, att, 'engines')
+    engine_fasteners = collection('engine fasteners', skin)
+    fastener_objects(eng.fast, engine_fasteners, finishes, att, 'engines')
+    # The knuckles' bolts, which stay on the ground with the gear's anchor in the loops.
+    fastener_objects(eng.anchored, engine_fasteners, finishes, eng.anchor or att, 'gear')
 
     # The tailwheel, a blockout shape, built with the skin at D (Robert, 2026-12-07). It touches the
     # ground once the airframe is pitched up (PITCH).
@@ -3963,12 +3966,18 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # In the loops the aircraft shakes on its wheels. The key at the route's end holds it still
     # until then.
     root.keyframe_insert('location', frame=route_end)
+    shakes = {route_end: Vector()}
     for lp in loop_ranges:
         n = lp['last'] - lp['first'] + 1
         for i in range(n):
             root.location = Vector((SHAKE * 0.5 * wobble(i, n, 1), SHAKE * 0.3 * wobble(i, n, 2), SHAKE * wobble(i, n, 3)))
             root.keyframe_insert('location', frame=lp['first'] + i)
+            shakes[lp['first'] + i] = root.location.copy()
     root.location = (0, 0, 0)
+    # The gear takes the shake (Robert, 2026-12-09): the tyres stay on the ground, the oleos slide
+    # and the tyres give (engines/gear.py's absorb()).
+    from engines import gear
+    absorbed = gear.absorb(att, shakes)
 
     # Engines: hidden until D to E, then they come down onto their mounts (slide()) and the
     # propellers spin up once they land (engines/spin.py). The blades keep turning at idle from then
@@ -4009,6 +4018,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     spin.hold(root, 'location', shown)
     for unit in engines.values():
         spin.hold(unit.eng, 'location', shown)
+    for data, path in absorbed:
+        spin.hold(data, path, shown)
 
     # Drawn and real (#28): each group's material fades in over the second half of the move into
     # the stop where it is built, and its lines fade out. The flight deck is left out of the

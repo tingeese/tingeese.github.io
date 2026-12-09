@@ -1330,10 +1330,10 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     blockout's and 0.20 m lower, so the front struts stand nearly upright as in NC9645's side view
     and the City of Reno's three-quarter view: the mount faces at y 2.15, 5 cm ahead of the wing's
     leading edge, so each engine slides down past it with that margin (3.75 cm from the drawing's
-    stand-in, 14 mm outside the skin); the thrust lines at z 2.10 and x ±4.3, the cylinder heads
+    stand-in, 14 mm outside the skin); the thrust lines at z 2.10 and x ±4.3 (now ±3.10, see below), the cylinder heads
     about 0.3 m under the wing.
   - **The main gear**: 36 × 8 in tyres (`WHEEL_R` 0.46), as N9637's and NC9645's are; the axle at y
-    1.95, about under the mount faces; the wheels at x ±4.42, a little outboard of the shock struts.
+    1.95, about under the mount faces; the wheels at x ±4.42 (now ±3.22, see below), a little outboard of the shock struts.
     The axle is split, as the 5-AT's is: on each side a knuckle carries the axle, swung from the
     fuselage's lower longeron on a V of radius rods, with the oleo shock strut up to the nacelle's
     firewall frame and a leg up and aft to its rear frame. The attitude on the tailwheel (`PITCH`)
@@ -1387,7 +1387,7 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   - **E's subject** for the safe box is the three engines and the discs their blades sweep, no
     longer the nacelles, which are the skin's.
   - **#31's exhaust staining** moves to where the exhausts now end: on the wing's underside behind
-    the wing engines' pipes (from y 0.80, centred at x ±4.61), and on the nose's lower sides behind
+    the wing engines' pipes (from y 0.80, centred at x ±4.61, now ±3.41, see below), and on the nose's lower sides behind
     the nose engine's outlets (from y 3.60). `test_engines.py` checks the numbers against the
     built pipes.
   - **What the port nacelle hides at D** (a measurement, Claude, 2026-12-09): from camera D it hides
@@ -1435,6 +1435,32 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     ends, the fuselage's in a forked fitting bolted across. At D the port nacelle now hides 66% of
     the lettering's area (it hid 75%), still none of the nose art's. A's and B's extents are
     unchanged; E's subject sits in the safe box at [216, 346, 1224, 691].
+  - **How the gear takes the shake in the loops** (Claude, 2026-12-09, answering Robert's review
+    below). The aircraft's root still shakes as before (`SHAKE`, `wobble()`), and `gear.absorb()`
+    keys the gear against it at every loop frame: the knuckles, axles, wheels, brakes, tyres, the
+    knuckles' bolts and the shock struts' pistons hang from an empty, `gear anchor`, under the
+    attitude empty, keyed to move back by the shake, so they stay where they rest; the tyres give
+    up to `SQUASH`, 3 mm, as the airframe comes down below its rest (a shape key flattens the tread
+    at the ground and bulges the sidewalls a little; nothing when it is up), and the anchor comes
+    down by as much, so each tyre's lowest point stays on the ground and its centre moves only
+    that much, straight down. The shock strut is now two objects: the cylinder, which turns about
+    the nacelle's joint, and the piston, which turns about the knuckle, on the line between them,
+    so the piston slides in and out by up to 20 mm. The leg and the two radius rods (now one object
+    each) turn about their joints on the airframe and stretch along their length to stay on the
+    knuckle, by at most 7.8 mm: as modelled, the V of rods and the leg make the knuckle a rigid
+    tripod on the airframe, so no true linkage lets the oleo travel (on the real 5-AT something
+    here must swing, perhaps the leg on the oleo's cylinder, which the photographs do not show).
+    Each moving part hangs from a pivot empty, so its mesh and its noise are unchanged, and is held
+    through each shutter (`spin.hold()`), so only the propellers blur. Outside the loops every gear
+    part is exactly where it was. The tailwheel, a blockout shape, still moves with the airframe.
+  - **The shock struts' fairings** (Claude, 2026-12-09, from N9637's and NC9645's photographs): a
+    streamlined fairing round each oleo's cylinder, 30 cm by 16 cm, nose forward, rounded in under
+    the joint's eye and narrowing below the gland nut in a cone onto the piston, so about 23 cm of
+    the polished piston shows below it, sliding.
+  - **The gear's struts to the fuselage are faired, as on some Trimotors** (Robert, 2026-12-09):
+    each radius rod has a streamlined sheath, 17 cm by 8.2 cm (2.7 times the tube's diameter), nose
+    forward, stopping 4 cm short of each rod end's taper so the rod ends and the forked fittings
+    show; it is part of its rod, and turns and stretches with it in the loops.
 - **Robert's review of the stills and loops** (Robert, 2026-12-09):
   - **The propellers are wood,** with the grain showing, not bare metal: a laminated wooden
     propeller in place of the metal Hamilton Standard type, so its shape and hub change with it.
