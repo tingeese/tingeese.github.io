@@ -1405,6 +1405,16 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     the split, left drawn on purpose, gives 29 stray pixels at A and 23 at B, against 1 and 0 for
     the real split. It tests the lines only: the rendered images' count is still printed, as a
     guide, so a seam in the shading would show there but not fail the check.
+  - **Render times on Robert's machine (Apple M1 Max, Metal), with the lines composited:** stills at
+    1280 px and 64 samples: 15 s at A, 88 s at B, 37 s at C, 67 s at D, 15 s at E, 12 s at F and
+    11 s at the contact (4 min 27 s for all seven, with the build); close-ups at E (the nose
+    engine 21 s, the ring-cowled engine 17 s, the propeller and hub sharp 10 s) and at D (the
+    nacelle's gauges 27 s, from the pilot's seat 50 s, the gear 60 to 63 s, the nose's bay 55 to
+    83 s; the stop's own still 63 to 65 s each time); frames at 960 px: the move from D to E 13 to
+    67 s a frame (43 s on average, the slowest where the skin is most in view), the move from E to
+    F 11 to 15 s, the engine loops 13.5 to 14.2 s a frame at E and 11.2 to 11.4 s at F; the page's
+    set (the seven stills at 960, both moves and both loops, 133 WebP files) took 54 min.
+    (Claude, 2026-12-09)
 
 ## Milestones and issues
 
