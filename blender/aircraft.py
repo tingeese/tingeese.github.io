@@ -49,6 +49,11 @@ drawing and in no line computation, in either lines mode: the drawing keeps the 
 clear stand-ins pushed out past the corrugation's crests, which carry the lines. The design is in
 the plan's "The skin (#31)".
 
+The surroundings (issue #33): the workshop at C and D, the hangar at E and the runway at F and the
+takeoff, with the address painted on it, built by the modules in blender/surroundings/ (one per
+place) and faded from one to the next on the moves between them; one sun and the Nishita sky
+light them after B. The design is in the plan's "The surroundings (#33)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -3679,39 +3684,16 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     return coll, root, att, engine_parts, groups, lines, owners, (finished, forward)
 
 
-def build_surroundings():
-    top = collection('surroundings')
-    groups = {}
-
-    def room(name, size, wall, floor_rgb, props):
-        c = collection(name, top)
-        w, d, h = size
-        fm = material(f'{name} floor', floor_rgb)
-        wm = material(f'{name} wall', wall)
-        objs = [box(f'{name}_floor', (w, d, 0.1), (0, 0, -0.05), c, fm)]
-        for i, (sz, loc) in enumerate((((w, 0.3, h), (0, d / 2, h / 2)), ((w, 0.3, h), (0, -d / 2, h / 2)),
-                                       ((0.3, d, h), (w / 2, 0, h / 2)), ((0.3, d, h), (-w / 2, 0, h / 2)))):
-            objs.append(box(f'{name}_wall_{i}', sz, loc, c, wm))
-        pm = material(f'{name} things', (0.45, 0.30, 0.18))
-        for i, (sz, loc) in enumerate(props):
-            objs.append(box(f'{name}_thing_{i}', sz, loc, c, pm))
-        groups[name] = objs
-
-    # No ceilings, so the sun lights them.
-    room('workshop', (44, 36, 9), (0.55, 0.50, 0.42), (0.30, 0.29, 0.27), [
-        ((3, 1, 1), (-16, 14, 0.5)), ((2, 1.2, 2), (12, 15, 1)), ((1.5, 6, 1), (-20, -4, 0.5)),
-        ((4, 1.5, 3), (16, -12, 1.5)), ((1, 1, 2.5), (6, 16, 1.25))])
-    room('hangar', (80, 64, 20), (0.42, 0.45, 0.48), (0.36, 0.37, 0.38), [
-        ((6, 3, 3), (-30, -24, 1.5)), ((2, 8, 2), (34, 10, 1)), ((4, 4, 4), (25, -26, 2))])
-
-    c = collection('runway', top)
-    groups['runway'] = [
-        box('ground', (2000, 2000, 0.1), (0, 0, -0.06), c, material('grass', (0.24, 0.30, 0.20))),
-        box('runway_strip', (30, 1000, 0.02), (0, 420, 0), c, material('asphalt', (0.12, 0.12, 0.13))),
-        # The painted address (#33); a slab marks where it goes.
-        box('message', (22, 7, 0.02), (0, MESSAGE_Y, 0.02), c, material('paint', (0.85, 0.85, 0.82))),
-    ]
-    return groups
+def build_surroundings(sc):
+    """The surroundings (#33): the workshop, the hangar and the runway with its painted address,
+    built by the surroundings package (blender/surroundings/), and the Nishita sky in the world
+    beside A and B's grey. They are in no drawing, so the lines layer leaves them out. Returns
+    {name: surroundings.Place}."""
+    import surroundings  # here, not at the top: its modules import from this one
+    places = surroundings.build()
+    surroundings.sky(sc.world)
+    sc.view_layers['lines'].layer_collection.children['surroundings'].exclude = True
+    return places
 
 
 # --- Cameras ---------------------------------------------------------------------------------------
@@ -3867,7 +3849,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         deck_parts, split, need_faces, skin_parts)
     styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
-    groups = build_surroundings()
+    groups = build_surroundings(sc)
     bpy.context.view_layer.update()
     att_m = att.matrix_world.copy()
 
@@ -4115,28 +4097,21 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     key_visible(standins, 1, True)
     key_visible(standins, landed, False)
 
-    # Surroundings: none at A and B; the workshop late in the push in to C, the hangar halfway from
-    # D to E, the runway halfway from E to F.
-    bc, ef = fr['structure-systems'], fr['engines-complete']
-    workshop_on = bc['first'] + round(0.8 * (bc['last'] - bc['first'] + 2))
-    hangar_on = de['first'] + round(0.5 * (de['last'] - de['first'] + 2))
-    runway_on = ef['first'] + round(0.5 * (ef['last'] - ef['first'] + 2))
-    for name, on, off in (('workshop', workshop_on, hangar_on), ('hangar', hangar_on, runway_on),
-                          ('runway', runway_on, None)):
-        key_visible(groups[name], 1, False)
-        key_visible(groups[name], on, True)
-        if off:
-            key_visible(groups[name], off, False)
-    # The blueprint blue the camera sees gives way to the workshop as it appears (a hard cut, as
-    # the surroundings' are in the blockout; #33 fades them).
-    blueprint = sc.world.node_tree.nodes['blueprint'].outputs[0]
-    key_value(blueprint, 1, 1.0)
-    key_value(blueprint, workshop_on - 1, 1.0)
-    key_value(blueprint, workshop_on, 0.0)
-    # Each loop in its stop's surroundings: the hangar at E, the runway at F.
-    for lp in loop_ranges:
-        for name in ('hangar', 'runway'):
-            key_visible(groups[name], lp['first'], name == {'engines': 'hangar', 'complete': 'runway'}[lp['stop']])
+    # The surroundings (#33): none at A and B; the workshop fades in late in the push in to C, the
+    # hangar in halfway from D to E and the runway halfway from E to F, as the blueprint blue gives
+    # way to the workshop and the grey world to the sky (plan, "The surroundings (#33)").
+    import surroundings  # here, not at the top: its modules import from this one
+    from surroundings import check as surroundings_check
+    ef = fr['engines-complete']
+
+    def fade(m, share, n):
+        """n frames centred at share of move m."""
+        mid = m['first'] + round(share * (m['last'] - m['first'] + 2))
+        return mid - n // 2, mid - n // 2 + n - 1
+
+    ws, hs, rs = fade(bc, 0.8, 8), fade(de, 0.5, 12), fade(ef, 0.5, 12)
+    windows = {'workshop': (*ws, *hs), 'hangar': (*hs, *rs), 'runway': (*rs, None, None)}
+    # Keyed once the camera is baked, below, so each cross-fade can be fitted to its path.
 
     # The camera: every frame baked from the stops' shots and the moves between them.
     cam_data = bpy.data.cameras.new('camera')
@@ -4201,6 +4176,23 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         cam_data.keyframe_insert('type', frame=f)
         cam_data.keyframe_insert('clip_start', frame=f)
         cam_data.keyframe_insert('clip_end', frame=f)
+
+    # The surroundings' fades (#33), each cross-fade moved earlier where the camera would leave the
+    # place going before it ends (check.fit_windows(): the move from E to F climbs out through the
+    # hangar's roof before its halfway). Then no move passes through the surroundings while they
+    # are shown, and nothing in them stands in the aircraft.
+    path = surroundings_check.camera_path(cam, range(1, sc.frame_end + 1))
+    windows, notes = surroundings_check.fit_windows(windows, groups, path)
+    for note in notes:
+        print(f'surroundings: {note}')
+    place_of = {'engines': 'hangar', 'complete': 'runway'}
+    loop_places = [(lp['first'], lp['last'], place_of[lp['stop']]) for lp in loop_ranges]
+    surroundings.animate(sc, groups, windows, route_end, [(first, here) for first, _, here in loop_places],
+                         sc.world.node_tree.nodes['blueprint'].outputs[0])
+    problems = surroundings_check.camera_clear(cam, groups, windows, route_end, loop_places, sc.frame_end)
+    problems += surroundings_check.clear_of_aircraft(groups, aircraft_pts)
+    if problems:
+        raise RuntimeError('the surroundings (#33):\n  ' + '\n  '.join(problems[:40]))
 
     # The flight deck's finished skin and glazing (#30) fade in with the systems, over the push
     # in's second half, as the drawn fuselage's forward piece's lines fade out (Robert,
