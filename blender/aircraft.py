@@ -648,6 +648,47 @@ def line_scale(sc):
 # --- The scene -------------------------------------------------------------------------------------
 
 
+# The film's view transform (Robert, 2026-12-09): Standard at A and B and on to the workshop, so the
+# blueprint blue is the page's --paper exactly, and FILM_VIEW from the frame the blueprint is gone
+# (sc['film_from'], go_to()), so sunlit surfaces roll off where Standard rendered them flat and
+# blue-white and clipped them. An enum, it cannot be keyed: go_to() sets it on every render.
+FILM_VIEW = 'AgX'
+
+
+def film_view(sc, after):
+    """Sets the scene's view transform: FILM_VIEW after the blueprint, else Standard; no look."""
+    sc.view_settings.view_transform = FILM_VIEW if after else 'Standard'
+    sc.view_settings.look = 'None'
+
+
+# The view transform as go_to() sets it, for scrubbing a --save'd .blend: a handler registered here
+# is not saved, so the .blend carries it as a text block that registers itself when the file opens,
+# if Blender is allowed to run its scripts (Preferences, Save & Load, Auto Run Python Scripts).
+# Without that, the .blend shows Standard throughout, as at frame 1.
+FILM_VIEW_SCRIPT = f"""import bpy
+
+
+def film_view(scene, *_):
+    after = scene.frame_current >= scene.get('film_from', scene.frame_current + 1)
+    want = {FILM_VIEW!r} if after else 'Standard'
+    if scene.view_settings.view_transform != want:
+        scene.view_settings.view_transform = want
+        scene.view_settings.look = 'None'
+
+
+handlers = bpy.app.handlers.frame_change_pre
+handlers[:] = [h for h in handlers if h.__name__ != 'film_view']
+handlers.append(film_view)
+"""
+
+
+def film_view_script():
+    """Adds FILM_VIEW_SCRIPT to the file as a text block that runs as it opens."""
+    text = bpy.data.texts.new('film_view.py')
+    text.write(FILM_VIEW_SCRIPT)
+    text.use_module = True
+
+
 def reset(width, samples):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.edit.keyframe_new_interpolation_type = 'LINEAR'
@@ -684,7 +725,7 @@ def reset(width, samples):
     sc.render.use_motion_blur = False  # engines/spin.py's flags() turns it on, for the propellers alone
     sc.render.image_settings.media_type = 'IMAGE'  # Blender 5: before file_format
     sc.render.image_settings.file_format = 'PNG'
-    sc.view_settings.view_transform = 'Standard'
+    film_view(sc, False)
     world = bpy.data.worlds.new('world')
     nt = world.node_tree
     light = nt.nodes['Background']
@@ -3904,8 +3945,10 @@ def move_shot(kind, a, b, t, ctx):
 def go_to(sc, frame):
     """Sets the scene to frame for a render: Freestyle, and the lines layer, only while some part
     is drawn. In single mode the scene's layer draws the lines itself until the corrugated skin is
-    first seen (sc['layered_from']), and the lines layer from then on (line_layers())."""
+    first seen (sc['layered_from']), and the lines layer from then on (line_layers()). The view
+    transform: Standard until the blueprint is gone (sc['film_from']), FILM_VIEW from then on."""
     sc.frame_set(frame)
+    film_view(sc, frame >= sc.get('film_from', frame + 1))
     drawn = frame < sc.get('lines_until', frame + 1)
     layered = drawn
     if sc.get('lines_mode') == 'single':
@@ -4301,6 +4344,15 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     loop_places = [(lp['first'], lp['last'], place_of[lp['stop']]) for lp in loop_ranges]
     surroundings.animate(sc, groups, windows, route_end, [(first, here) for first, _, here in loop_places],
                          sc.world.node_tree.nodes['blueprint'].outputs[0])
+    # AgX after B (Robert, 2026-12-09) from the first frame the blueprint is gone, the workshop's
+    # fade in done (go_to()). Not at the cut to perspective after B: the push in shows the blueprint
+    # blue for most of its length, and through AgX it would no longer be the page's --paper; nor
+    # in the fade, which would shift the blue still seen. Here the frame is all workshop and
+    # aircraft; the exposure steps from surroundings.WORKSHOP_STANDARD to the workshop's EXPOSURE
+    # with it, so the frame's mean holds (75.8 and 75.4 of 255 at 69 and 70), and the switch shows
+    # as the sky in the windows turning from blown cyan-white to a soft blue-grey, in a fast move
+    # (Claude, 2026-12-09, from frames 68 to 71).
+    sc['film_from'] = windows['workshop'][1] + 1
     problems = surroundings_check.camera_clear(cam, groups, windows, route_end, loop_places, sc.frame_end)
     problems += surroundings_check.clear_of_aircraft(groups, aircraft_pts)
     if problems:
@@ -4388,6 +4440,7 @@ def main():
 
     if a.save:
         go_to(sc, 1)
+        film_view_script()
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, 'aircraft.blend'))
 
 

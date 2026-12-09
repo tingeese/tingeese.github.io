@@ -14,7 +14,7 @@ tile's width. OUT/sheet.png puts them together, a row per swatch in the order of
 and close right; the rows are listed in OUT/sheet.txt.
 
 The light is the stop's: the sun (SUN_WATTS, at sun_rotation()) and the multiple-scattering sky, with
-the place's EXPOSURE. Inside, the swatch stands in its place's own building, built by the place's
+the place's EXPOSURE, seen through the film's view transform after B (aircraft.FILM_VIEW, AgX). Inside, the swatch stands in its place's own building, built by the place's
 module without its props (workshop.py's walls, roof and lamps, with one bench and its toolbox;
 hangar.py's floor, roof, arches, walls, ends, outside and lamps, on apron.py's apron and grass),
 with the place's materials, so the sun and the sky come in through its windows and doors as they
@@ -190,6 +190,7 @@ def build(s):
     sun = bpy.data.objects['sun']
     sun.rotation_euler = surroundings.sun_rotation()
     sun.data.energy = surroundings.SUN_WATTS
+    aircraft.film_view(sc, True)  # as the film sees the places: AgX
     sc.view_settings.exposure = surroundings.EXPOSURE[s['place']]
     place = surroundings.Place(s['setting'], aircraft.collection('surroundings'))
     mat = s['make']()

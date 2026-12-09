@@ -30,15 +30,24 @@ SUN_ELEVATION = math.radians(38)
 SUN_AZIMUTH = math.radians(210)  # clockwise from north (+Y), as a compass gives it
 TO_SUN = Vector((math.sin(SUN_AZIMUTH) * math.cos(SUN_ELEVATION), math.cos(SUN_AZIMUTH) * math.cos(SUN_ELEVATION),
                  math.sin(SUN_ELEVATION)))
-SUN_WATTS = 4.0  # the sun lamp's strength, in W/m², under the Standard view transform
+SUN_WATTS = 4.0  # the sun lamp's strength, in W/m²
 # The multiple-scattering sky's strength. It is in physical units, and lights the shadows more than the
 # single-scattering sky did, so 0.22 put the open concrete 5 to 7 percent above the single-scattering
 # stills of #80 at D and F; 0.18 puts the lower part of each frame within 3 percent of them (Robert, 2026-12-09).
 SKY_STRENGTH = 0.18
 
-# The film's exposure in each place, in stops: the inside of a building is darker than the open
-# apron and runway. A and B keep 0.
-EXPOSURE = {'workshop': 1.3, 'apron': 0.0, 'runway': 0.0}
+# The film's exposure in each place, in stops, under AgX (aircraft.FILM_VIEW): the inside of a
+# building is darker than the open apron and runway. A and B keep 0, under Standard. Set from
+# stills of C to F against the Standard stills (Claude, 2026-12-09): AgX rolls the highlights off
+# and lays the mids lower than Standard, so at Standard's 1.3 the workshop came out 10 levels
+# darker (of 255) and its shade crushed; at 1.8, C's mean is Standard's and D's a little above it,
+# with the windows' sky still blue, not white. Outside, 0.2 keeps the means within 3 to 6% of
+# Standard's while the sunlit concrete, which Standard clipped (2.5% of F), keeps its texture.
+EXPOSURE = {'workshop': 1.8, 'apron': 0.2, 'runway': 0.2}
+# The workshop's exposure while it fades in, the blueprint still seen and so the film still
+# Standard (aircraft.go_to()): the value it was set to under Standard, so the frame keeps its
+# brightness when the view turns to AgX at the fade's end.
+WORKSHOP_STANDARD = 1.3
 
 
 class Place:
@@ -193,9 +202,11 @@ def animate(sc, places, windows, route_end, loops, blueprint):
     for fc in list(aircraft.fcurves(sun)) + list(aircraft.fcurves(sun.data)):
         for kp in fc.keyframe_points:
             kp.interpolation = 'CONSTANT'
-    # The exposure follows what is shown: each place's in proportion, from 0 at A and B.
+    # The exposure follows what is shown: each place's in proportion, from 0 at A and B, and the
+    # workshop's under Standard until its fade in ends, where the view turns to AgX.
     vs = sc.view_settings
-    seq = {f: sum(EXPOSURE[n] * v for n, v in st.items()) for f, st in states.items()}
+    seq = {f: sum((WORKSHOP_STANDARD if n == 'workshop' and f <= win[1] else EXPOSURE[n]) * v
+                  for n, v in st.items()) for f, st in states.items()}
     for f, v in seq.items():
         if keep(seq, f):
             vs.exposure = v

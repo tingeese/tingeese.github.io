@@ -180,9 +180,46 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
     assert not find(main.layer_collection, 'skin stand-ins').exclude
 
 
+def test_view_transform_by_stop():
+    """Standard at A, B and on the move between them, so the blueprint blue is the page's --paper;
+    AgX from the frame the blueprint is gone, at C to F, the takeoff and the loops; go_to() sets it,
+    whichever frame came before."""
+    s = scene()
+    sc = s.sc
+    ab = next(m for m in s.moves if m['name'] == 'drawing-structure')
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    blueprint = sc.world.node_tree.nodes['blueprint'].outputs[0]
+    after = ('systems', 'skin', 'engines', 'complete', 'contact')
+    frames = [s.stop_frame[stop] for stop in after] + [lp['first'] for lp in s.loops]
+    for f in frames + [s.stop_frame['drawing'], (ab['first'] + ab['last']) // 2, s.stop_frame['structure']]:
+        aircraft.go_to(sc, f)
+        vs = sc.view_settings
+        want = 'AgX' if f in frames else 'Standard'
+        assert (vs.view_transform, vs.look) == (want, 'None'), (f, vs.view_transform, vs.look)
+    # The switch is where nothing of the blueprint is seen, and none of the push in before it is AgX.
+    for f in range(bc['first'], s.stop_frame['systems'] + 1):
+        aircraft.go_to(sc, f)
+        gone = blueprint.default_value == 0.0
+        assert (sc.view_settings.view_transform == 'AgX') == (f >= sc['film_from']), f
+        if f >= sc['film_from']:
+            assert gone, (f, blueprint.default_value)
+    aircraft.go_to(sc, sc['film_from'] - 1)
+    assert blueprint.default_value > 0.0
+    # A --save'd .blend's text block does the same on every frame change, once it has run.
+    handlers = bpy.app.handlers.frame_change_pre
+    exec(aircraft.FILM_VIEW_SCRIPT, {})
+    try:
+        for f in (sc['film_from'], s.stop_frame['structure'], sc['film_from'] - 1, s.stop_frame['complete']):
+            sc.frame_set(f)
+            want = 'AgX' if f >= sc['film_from'] else 'Standard'
+            assert sc.view_settings.view_transform == want, (f, sc.view_settings.view_transform)
+    finally:
+        handlers[:] = [h for h in handlers if h.__name__ != 'film_view']
+
+
 run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
-     test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen])
+     test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen, test_view_transform_by_stop])
