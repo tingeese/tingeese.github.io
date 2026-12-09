@@ -212,7 +212,7 @@ def checks():
     and leg meets its nacelle's fitting and the knuckle, and each V of radius rods the knuckle and
     the fuselage's lower longeron; and each tyre clears the struts, the brake and the nacelle."""
     bad = [f'{n} is off the ground' for n in check.grounded(tyres())]
-    obj = bpy.data.objects
+    obj = bpy.context.scene.objects  # this build's, as tyres()
     if 'gear_left_axle' not in obj:
         return bad  # built as its placeholder
     longerons = obj['fuselage_lower_longerons']

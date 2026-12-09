@@ -74,8 +74,8 @@
           <div class="grid" aria-hidden="true"></div>
           <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by
                1000 and its 3:2 safe box runs from (120, 100) to (1320, 900). Cropped as the frame
-               is. Positions are the blockout aircraft's extent at A and B, from timeline.json
-               (#27); the model from the drawings (#29) may move them. -->
+               is. Positions are the aircraft's extent at A and B, from timeline.json (#27); B's
+               rose 12 px from the bottom with the attitude on the fitted gear (#32). -->
           <svg class="dims" aria-hidden="true" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
             <g class="dim dim-a">
               <path class="datum" d="M720 180V830"/>
@@ -86,10 +86,10 @@
               <text class="view" x="1290" y="852" text-anchor="end">Plan view</text>
             </g>
             <g class="dim dim-b">
-              <path class="datum" d="M170 662H1270"/>
-              <path d="M240 600V752 M1200 560V752 M240 740H1200"/>
-              <path class="head" d="M240 740l14 -5v10z M1200 740l-14 -5v10z"/>
-              <text x="720" y="726" text-anchor="middle">Length</text>
+              <path class="datum" d="M170 650H1270"/>
+              <path d="M240 588V740 M1200 548V740 M240 728H1200"/>
+              <path class="head" d="M240 728l14 -5v10z M1200 728l-14 -5v10z"/>
+              <text x="720" y="714" text-anchor="middle">Length</text>
               <text class="view" x="1290" y="852" text-anchor="end">Side elevation</text>
             </g>
           </svg>

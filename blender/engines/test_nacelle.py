@@ -183,9 +183,7 @@ def test_exhaust_pipes_take_on_outlets():
         # It runs aft, clear of its nacelle's fairing.
         assert min(p.y for p in pts) < MOUNT_Y[side] - 1.0, side
         assert check.clear([pipe], [bpy.data.objects[f'nacelle_{side}']], 0.02) == [], side
-    # #31's staining under the wing starts at the wing engines' mount face.
-    from skin.materials import SOOT_AHEAD
-    assert abs(SOOT_AHEAD[0] - MOUNT_Y['left']) < 1e-6
+        # #31's staining under the wing starts behind the pipe's end (test_engines.py checks it).
 
 
 def test_engine_path_clear():

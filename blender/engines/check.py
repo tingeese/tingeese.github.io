@@ -9,6 +9,7 @@ All read the objects as evaluated, with their modifiers, in world coordinates.
 """
 
 import bpy
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 
@@ -48,7 +49,20 @@ def grounded(tyres, tol=0.005):
     return [o.name for o in tyres if abs(min(p.z for p in _evaluated(o)[0])) > tol]
 
 
+def _box(o):
+    """o's evaluated bounding box in world coordinates, as its lowest and highest corners."""
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pts = [ev.matrix_world @ Vector(c) for c in ev.bound_box]
+    return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+
+
 def clear(objs, others, gap):
     """The pairs of names (one of objs, one of others) whose objects are closer than gap metres,
-    in order."""
-    return [(a.name, b.name) for a in objs for b in others if a is not b and distance(a, b) < gap]
+    in order. Pairs whose bounding boxes are gap apart are passed without measuring."""
+    boxes = {o.name: _box(o) for o in list(objs) + list(others)}
+
+    def apart(a, b):
+        (a0, a1), (b0, b1) = boxes[a.name], boxes[b.name]
+        return any(b0[i] - a1[i] >= gap or a0[i] - b1[i] >= gap for i in range(3))
+    return [(a.name, b.name) for a in objs for b in others
+            if a is not b and not apart(a, b) and distance(a, b) < gap]

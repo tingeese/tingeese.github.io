@@ -58,10 +58,12 @@ one sun and the Nishita sky light them after B. The design is in the plan's "The
 The engines, propellers and landing gear (issue #32): built by the modules in blender/engines/
 (one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
 mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
-its propeller is the engines group, which slides down onto its mount at E, in no line computation,
-drawn until it lands by plain stand-ins with clear faces. The propellers' painted discs are
-retired: the blades turn. The design is in the plan's "The engines, propellers and landing gear
-(#32)".
+its propeller is the engines group, in no line computation, drawn until it lands by plain stand-ins
+with clear faces. On the move from D to E each engine slides SLIDE_DROP down onto its mount
+(slide_height(), each with its offset in SLIDE_OFFSETS) and its propeller spins up once it has
+landed, reaching idle at E (engines/spin.py). The propellers' painted discs are retired: the blades
+turn, and they alone are motion blurred, the aircraft and the engines held still through each
+shutter. The design is in the plan's "The engines, propellers and landing gear (#32)".
 
 Run it with `npm run blockout`, or directly:
 
@@ -188,6 +190,16 @@ SYSTEMS_SKIN_CTRL = (-4.36, 4.25, 2.56)
 LOOPS = [('engines', 24), ('complete', 24)]
 SHAKE = 0.015  # metres the aircraft shakes at most in a loop: a blockout guess
 SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
+# The engines' slide onto their mounts (#32): each comes down SLIDE_DROP metres along the airframe's
+# up, easing in, over the first SLIDE of the move from D to E, still to still, and lands as its
+# propeller's spin-up starts (engines/spin.py's SPIN_UP), so the blades turn only once it is on its
+# mount, as its stand-ins' lines fade out.
+SLIDE_DROP = 5.0
+SLIDE = 0.6
+# Frames each engine's slide starts and lands after the others', zero for now, so a later detail
+# pass can bring them down one after another by setting numbers (Robert, 2026-12-08). Each must
+# still land by its spin-up's start, so its offset is at most its spin-up's (spin.OFFSETS).
+SLIDE_OFFSETS = {'nose': 0, 'left': 0, 'right': 0}
 
 # --- Drawn and real (issue #28) ---------------------------------------------------------------------
 # A part not yet built is white lines; a built part is rendered material; both are the same model
@@ -258,6 +270,21 @@ def wobble(f, n, seed):
         phase = math.sin(seed * 12.9898 + k * 78.233) * 43758.5453 % (2 * math.pi)
         total += weight * math.sin(2 * math.pi * cycles * f / n + phase)
     return total
+
+
+def landing(first, last, offset=0):
+    """Where an engine lands on its mount, as a route frame (not always whole): SLIDE of the way
+    through the move from D to E, whose first and last frames are first and last, still to still,
+    offset frames later than the others."""
+    return first - 1 + SLIDE * (last - first + 2) + offset
+
+
+def slide_height(f, first, last, offset=0):
+    """How far above its mount an engine is at route frame f: SLIDE_DROP until its slide starts,
+    offset frames after the move from D to E's still, easing down to nothing where it lands
+    (landing()), and nothing from then on."""
+    start = first - 1 + offset
+    return SLIDE_DROP * (1 - smooth((f - start) / (landing(first, last, offset) - start)))
 
 
 def look(pos, target, up=Vector((0, 0, 1))):
@@ -3686,6 +3713,15 @@ def points(objs):
     return [o.matrix_world @ v.co for o in objs if o.type == 'MESH' for v in o.data.vertices]
 
 
+def prop_disc(prop, n=32):
+    """n points round the circle a propeller's blades sweep, PROP_R about its hub, across its axis
+    (the propeller's empty, prop, turns about its y), in world coordinates: whichever way the
+    blades point at the frame."""
+    m = prop.matrix_world
+    return [m @ Vector((PROP_R * math.cos(2 * math.pi * i / n), 0, PROP_R * math.sin(2 * math.pi * i / n)))
+            for i in range(n)]
+
+
 def lens_to_fit(pos, target, width, share):
     """The lens that shows width across share of the frame's width at the target's distance."""
     return SENSOR * (Vector(target) - Vector(pos)).length * share / width
@@ -3827,7 +3863,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
 
     # Subjects that must sit inside the safe box at each stop (Frame format's table).
     obj = bpy.data.objects
-    eng_objs = [o for o in aircraft_objs if o.name.startswith(('engine_', 'nacelle_', 'prop_'))]
+    # E's: the three engines, not the nacelles or the gear, which are the skin's (#32).
+    eng_objs = [o for u in engines.values() for o in u.parts if o.type == 'MESH' and o not in (u.blades, u.hub)]
     subjects = {
         'drawing': ('the whole aircraft', aircraft_objs),
         'structure': ('the whole aircraft', aircraft_objs),
@@ -3839,13 +3876,10 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         'contact': ('the painted address', [obj['message']]),
     }
     subject_pts = {k: (label, points(objs)) for k, (label, objs) in subjects.items()}
-    # The circles the propellers sweep, whichever way the blades point at the stop's frame.
+    # And the circles the propellers sweep.
     for unit in engines.values():
-        if unit.prop is None:
-            continue
-        m = unit.prop.matrix_world
-        subject_pts['engines'][1].extend(m @ Vector((PROP_R * math.cos(i * math.pi / 16), 0, PROP_R * math.sin(i * math.pi / 16)))
-                                         for i in range(32))
+        if unit.prop is not None:
+            subject_pts['engines'][1].extend(prop_disc(unit.prop))
 
     # Timeline: a still at each stop, the moves between.
     frame = 1
@@ -3912,21 +3946,25 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
             root.keyframe_insert('location', frame=lp['first'] + i)
     root.location = (0, 0, 0)
 
-    # Engines: hidden until D to E, then they slide down onto their mounts and the propellers spin
-    # up after they land (engines/spin.py). The blades keep turning at idle from then on, through
-    # E, the move to F, F, the takeoff and the return, motion blurred. Each engine is shown from
-    # half a frame before the move, so its blades are there for the whole shutter.
+    # Engines: hidden until D to E, then they slide down onto their mounts (slide_height()) and the
+    # propellers spin up once they land (engines/spin.py). The blades keep turning at idle from then
+    # on, through E, the move to F, F, the takeoff and the return, motion blurred. Each engine is
+    # shown from half a frame before the move, so its blades are there for the whole shutter.
     from engines import spin
     de = fr['skin-engines']
 
     for name, unit in engines.items():
         eng, prop = unit.eng, unit.prop
+        offset = SLIDE_OFFSETS[name]
+        land = landing(de['first'], de['last'], offset)
+        assert land <= spin.spin_up_start(de['first'], de['last'], spin.OFFSETS[name]), \
+            f'the {name} engine would land after its propeller starts to turn: its slide\'s offset, {offset}, ' \
+            f'is more than its spin-up\'s, {spin.OFFSETS[name]}'
         rest = eng.location.copy()
         spin.show(unit.parts, 1, False)
         spin.show(unit.parts, de['first'], True)
-        for f in range(de['first'], route_end + 1):
-            t = progress('skin-engines', f) if f <= de['last'] else 1.0
-            eng.location = rest + Vector((0, 0, 5.0 * (1 - smooth(t / 0.6))))
+        for f in range(de['first'], math.ceil(land) + 1):
+            eng.location = rest + Vector((0, 0, slide_height(f, de['first'], de['last'], offset)))
             eng.keyframe_insert('location', frame=f)
         if prop:
             turned = spin.angles(range(de['first'], route_end + 1), spin.STARTS[name], de['first'], de['last'],
@@ -3937,7 +3975,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 loop = spin.loop_angles(turned[stop_frame[lp['stop']]], lp['last'] - lp['first'] + 1)
                 turned.update({lp['first'] + i: a for i, a in loop.items()})
             spin.key(unit, turned)
-        eng.location = rest + Vector((0, 0, 5.0))
+        eng.location = rest + Vector((0, 0, SLIDE_DROP))
         eng.keyframe_insert('location', frame=1)
         eng.location = rest
     # Only the turn blurs: the aircraft's motion (the takeoff, its jump back for the return, the

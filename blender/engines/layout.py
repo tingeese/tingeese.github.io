@@ -16,10 +16,10 @@ WASP_R = 0.655  # the Wasp's radius over its cylinder heads: about 1.31 m across
 PROP_AHEAD = 0.85  # each propeller's hub ahead of its engine's mount face, along y (the blockout's)
 DEPTH = 0.6  # the blockout engine's depth along y, from its mount face
 
-# Each engine's mount face, along y, where #31's exhaust staining starts (skin.materials.SOOT_AHEAD):
-# the nose engine's the back of the blockout's; the wing engines' WING_MOUNT_Y, 0.05 m ahead of the
-# wing's leading edge (aircraft.WING_LE, 2.10), 1.05 m aft of the blockout's (R10), so the
-# engine, which slides straight down onto it at E, passes clear of the wing.
+# Each engine's mount face, along y: the nose engine's the back of the blockout's; the wing
+# engines' WING_MOUNT_Y, 0.05 m ahead of the wing's leading edge (aircraft.WING_LE, 2.10), 1.05 m
+# aft of the blockout's (R10), so the engine, which slides straight down onto it at E, passes
+# clear of the wing.
 WING_MOUNT_Y = 2.15
 MOUNT_Y = {'nose': 4.35 - DEPTH / 2, 'left': WING_MOUNT_Y, 'right': WING_MOUNT_Y}
 

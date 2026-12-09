@@ -29,10 +29,13 @@ WING_PANEL = (0.6, aircraft.WING_CHORD / 2)  # the wing's sheets, (x, y): across
 SOOT = (0.075, 0.068, 0.060)  # the exhaust's staining
 GLASS_SPECULAR = 1.0  # the glass's Specular IOR Level: 0.5 is plain glass's reflection
 GLASS_COAT = 1.0  # the cabin panes' coat, as the flight deck's single-face panes have
-# The engines' backs along y, the wing engines' and the nose engine's: their mount faces
-# (engines.layout.MOUNT_Y, not imported, as the engines package imports this module): the staining
-# starts behind them, where the exhausts end.
-SOOT_AHEAD = (2.15, 4.35 - 0.3)
+# Where the exhausts end (#32), along y, the wing engines' and the nose engine's: the ends of the
+# wing engines' pipes under their nacelles (engines.nacelle.exhaust()) and of the nose engine's side
+# outlets (engines.radial.outlets()). Not imported, as the engines package imports this module;
+# blender/engines/test_engines.py checks them against the built pipes. The staining starts behind
+# them.
+SOOT_AHEAD = (0.80, 3.60)
+SOOT_X = 4.61  # the wing engines' pipes' ends, across: the wing's staining is centred behind them
 BAND_ROUGH = 0.45  # the band's satin paint, the page's blueprint blue (aircraft.PAPER)
 LETTER_ROUGH = 0.50  # the registration's black satin paint
 BAND_MARGIN = (0.06, 0.06)  # the band below the cabin windows' foot and above their head
@@ -241,13 +244,14 @@ def _metal(name, inside_rgb=None, need_faces=True):
     streak = n.noise(n.xyz(n.math('MULTIPLY', x, 14.0), n.math('MULTIPLY', y, 0.6), n.math('MULTIPLY', z, 14.0)),
                      1.0, detail=4.0, roughness=0.55)
     streak = n.ramp(streak, 0.38, 0.7)
-    wing = n.math('MULTIPLY', n.band(ax, aircraft.ENGINE_X - 0.25, aircraft.ENGINE_X + 0.25, 0.25),
+    wing = n.math('MULTIPLY', n.band(ax, SOOT_X - 0.25, SOOT_X + 0.25, 0.25),
                   n.ramp(n.math('MULTIPLY', nz, -1.0), 0.3, 0.6))
-    # Each only behind its engine's exhaust: none ahead of the engine's back (SOOT_AHEAD).
-    wing = n.math('MULTIPLY', wing, n.ramp(y, -1.2, 2.4))
+    # Each only behind its engine's exhaust, heaviest there and fading aft: none ahead of where the
+    # exhaust ends (SOOT_AHEAD).
+    wing = n.math('MULTIPLY', wing, n.ramp(y, -1.2, SOOT_AHEAD[0] + 0.25))
     wing = n.math('MULTIPLY', wing, n.math('SUBTRACT', 1.0, n.ramp(y, SOOT_AHEAD[0], SOOT_AHEAD[0] + 0.15)))
     nose = n.math('MULTIPLY', n.band(z, 1.3, 1.80, 0.25), n.ramp(ax, 0.2, 0.4))
-    nose = n.math('MULTIPLY', nose, n.ramp(y, 0.8, 3.8))
+    nose = n.math('MULTIPLY', nose, n.ramp(y, 0.8, SOOT_AHEAD[1] - 0.25))
     nose = n.math('MULTIPLY', nose, n.math('SUBTRACT', 1.0, n.ramp(y, SOOT_AHEAD[1], SOOT_AHEAD[1] + 0.15)))
     soot = n.math('MULTIPLY', streak, n.math('MAXIMUM', wing, nose))
     soot = n.math('MULTIPLY', soot, 0.6)

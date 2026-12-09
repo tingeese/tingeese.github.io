@@ -28,9 +28,9 @@ STARTS = {'nose': 0.3, 'left': 1.1, 'right': 2.0}
 # Frames each engine's spin-up starts after the others', so a later detail pass can start them one
 # after another by setting numbers (Robert, 2026-12-08). Each must still reach idle by E.
 OFFSETS = {'nose': 0, 'left': 0, 'right': 0}
-# Where the spin-up starts, as a share of the move from D to E, still to still: over its last 45%,
-# after the engines have landed, as the blockout's.
-SPIN_UP = 0.55
+# Where the spin-up starts, as a share of the move from D to E, still to still: over its last 40%,
+# from where the engines land (aircraft.SLIDE; the blockout's started at 55%, a little before).
+SPIN_UP = 0.6
 BLUR = 'motion_blur'  # the property that marks an object to blur (key(), flags())
 
 
