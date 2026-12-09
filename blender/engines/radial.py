@@ -66,7 +66,7 @@ INTAKE_R = 0.023  # the intake pipes' radius
 STUB_R = 0.024  # the exhaust stubs' radius
 OUTLET_R = 0.05  # the collector's outlet pipes' radius
 # Where each wing engine's outlet stub ends, in its engine's frame: under the engine at its mount
-# face, where the nacelle's pipe (Task 5, airframe, built at D) takes it on aft under the nacelle.
+# face, where the nacelle's exhaust pipe (nacelle.exhaust(), airframe, built at D) takes it on aft under the nacelle.
 # The engine slides down from above at E, so nothing of it may reach aft of its mount face.
 OUTLET_END = (0.0, 0.0, -0.60)
 
@@ -344,7 +344,7 @@ def collector(name, outlets, mats, coll, parent):
 
 def outlet_end(name):
     """Where the wing engine named's outlet stub ends, at rest, in the level airframe's frame: the
-    nacelle's exhaust pipe (Task 5) starts here, of radius OUTLET_R, running aft."""
+    nacelle's exhaust pipe (nacelle.exhaust()) starts here, of radius OUTLET_R, running aft."""
     assert cowled(name), 'the nose engine\'s outlets are its own, out to the sides'
     x, _, z = ENGINES[name]
     return Vector((x, MOUNT_Y[name], z)) + Vector(OUTLET_END)

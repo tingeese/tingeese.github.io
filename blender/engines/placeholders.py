@@ -1,7 +1,7 @@
 """The engines' placeholders (#32): the blockout's shapes for each part, one function per part,
 named as the part. engines.build() builds a part's placeholder in place of the part when the
 part is not asked for, so a part can be built and previewed with the others as these (preview.py);
-each part's module builds its placeholder too until its task details it.
+preview.py builds them for the parts a one-part build is not asked for.
 """
 
 import bpy

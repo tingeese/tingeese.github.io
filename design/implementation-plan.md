@@ -1327,7 +1327,7 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   the real engines and the blur are measured and given in the PR.
 - **What the build settled** (Claude, 2026-12-09, for Robert's review of the stills):
   - **The wing engines' places** (Claude, 2026-12-08, fitted to the photographs): 1.05 m aft of the
-    blockout's and 0.20 m lower, so the front struts stand nearly upright as in N9645's side view
+    blockout's and 0.20 m lower, so the front struts stand nearly upright as in NC9645's side view
     and the City of Reno's three-quarter view: the mount faces at y 2.15, 5 cm ahead of the wing's
     leading edge, so each engine slides down past it with that margin (3.75 cm from the drawing's
     stand-in, 14 mm outside the skin); the thrust lines at z 2.10 and x ±4.3, the cylinder heads

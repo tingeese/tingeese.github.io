@@ -8,8 +8,8 @@ in the scene: nacelle (the nacelles, their struts and gauges, and all three engi
 (the open bay: the firewall and the nose deck cut back), gear (the legs, shock struts, wheels and
 tyres), radial (the engines) and propeller (the blades and hubs). They share where everything goes
 (layout.py) and the materials (materials.py). The design is in design/implementation-plan.md, "The
-engines, propellers and landing gear (#32)". Until each part's task details it, its module builds
-its placeholder (placeholders.py), the blockout's shapes.
+engines, propellers and landing gear (#32)". Every part is detailed in its own module;
+placeholders.py keeps the blockout's shapes, which preview.py builds for the parts it is not asked for.
 
 Two build groups (plan, "Build groups"). The nacelles, struts, gear, nose bay and mounts are
 airframe, in the skin group ('engine airframe'), built at D and drawn by their own edges until then.

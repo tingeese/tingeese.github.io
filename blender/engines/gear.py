@@ -12,8 +12,8 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
   knuckle swings on the radius rods, and the shock strut carries it.
 - the shock strut ('gear_<side>_shock'): an oleo, nearly upright from ahead, and from the side
   running down and forward from the nacelle's 'shock' joint (nacelle.joints()) under its firewall
-  frame to the knuckle, its foot 0.25 m ahead of its top: an eye on the joint's fitting, the painted barrel, its gland nut, and the
-  polished piston below it, which slides in the barrel, to a fork on the knuckle.
+  frame to the knuckle, its foot 0.25 m ahead of its top: an eye on the joint's fitting, the painted barrel, its gland nut,
+  and the polished piston below it, which slides in the barrel, to a fork on the knuckle.
 - the leg ('gear_<side>_leg'): a streamlined tube from the knuckle up and aft to the nacelle's
   'leg' joint, under its rear frame, taking the drag.
 - the radius rods ('gear_<side>_radius_rods'): a V of tubes from the knuckle inboard and up to the
@@ -218,7 +218,8 @@ def checks():
     longerons = obj['fuselage_lower_longerons']
     for name, _ in SIDES:
         axle_o = obj[f'gear_{name}_axle']
-        fittings = obj.get(f'nacelle_{name}_gear_fittings')  # none with the nacelle as its placeholder
+        # none with the nacelle as its placeholder
+        fittings = obj.get(f'nacelle_{name}_gear_fittings')
         for part in ('shock', 'leg'):
             o = obj[f'gear_{name}_{part}']
             if fittings and not check.joined(o, fittings):

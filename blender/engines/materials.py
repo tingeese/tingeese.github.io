@@ -1,10 +1,10 @@
-"""The engines' materials (#32): the blockout's (aircraft.build_aircraft()'s aluminium, interior,
-tyre and blades, and the stand-ins' clear 'drawn'), which the parts' tasks replace, and the Wasp's
-(radial.py): its cylinders' dark paint, the heads' cast aluminium, the crankcase's grey enamel, the
-polished pushrod tubes, the heat-blued exhaust, the ignition leads and the cowls' Alclad, and the propeller's (propeller.py): the polished blades with
-their painted tips and the hub's steel, and the nacelles' (nacelle.py): their smooth sheet, the
-mounts' black tube and the struts' paint, with the flight deck's black paint and glass for the
-gauges on the struts. One
+"""The engines' materials (#32): the aircraft's own (aircraft.py's aluminium, interior, tyre and
+blades, which this finds by name; its clear 'drawn' for the stand-ins, which must already exist),
+and the Wasp's (radial.py): its cylinders' dark paint, the heads' cast aluminium, the crankcase's
+grey enamel, the polished pushrod tubes, the heat-blued exhaust, the ignition leads and the cowls'
+Alclad, and the propeller's (propeller.py): the polished blades with their painted tips and the
+hub's steel, and the nacelles' (nacelle.py): their smooth sheet, the mounts' black tube and the
+struts' paint, with the flight deck's black paint and glass for the gauges on the struts. One
 function per key, so each can be worked on alone; make() builds them once per scene and returns
 them by key. Colours are linear.
 
@@ -37,26 +37,19 @@ def blade():
     return aircraft.blade_material()
 
 
-def drawn():
-    """The stand-ins' faces: clear, never seen, only their lines (as the skin's stand-ins')."""
-    m = bpy.data.materials.new('drawn')
-    m.use_nodes = True
-    nt = m.node_tree
-    nt.nodes.remove(nt.nodes['Principled BSDF'])
-    nt.links.new(nt.nodes.new('ShaderNodeBsdfTransparent').outputs[0], nt.nodes['Material Output'].inputs['Surface'])
-    return m
-
-
 # The Wasp's finishes, and the mounts' and struts', key: (name, base colour, roughness, metallic,
 # how much the colour varies from part to part, how much it mottles over a part).
 FINISHES = {
-    'paint': ('engine paint', (0.020, 0.020, 0.021), 0.50, 0.0, 0.25, 0.35),  # the barrels, magnetos
+    # the barrels, magnetos
+    'paint': ('engine paint', (0.020, 0.020, 0.021), 0.50, 0.0, 0.25, 0.35),
     'head': ('engine head', (0.40, 0.40, 0.38), 0.48, 1.0, 0.10, 0.30),  # cast aluminium, weathered
     'case': ('engine case', (0.15, 0.16, 0.17), 0.36, 0.0, 0.10, 0.15),  # grey enamel
     'polished': ('engine polished', (0.70, 0.70, 0.68), 0.18, 1.0, 0.04, 0.05),  # the pushrod tubes
     'lead': ('engine lead', (0.30, 0.30, 0.29), 0.50, 0.8, 0.10, 0.20),  # the harness and leads
-    'mount': ('engine mount', (0.025, 0.025, 0.026), 0.42, 0.0, 0.15, 0.25),  # the mounts' black enamel
-    'strut': ('nacelle strut', (0.50, 0.51, 0.52), 0.40, 0.55, 0.06, 0.12),  # aluminium paint on steel
+    # the mounts' black enamel
+    'mount': ('engine mount', (0.025, 0.025, 0.026), 0.42, 0.0, 0.15, 0.25),
+    # aluminium paint on steel
+    'strut': ('nacelle strut', (0.50, 0.51, 0.52), 0.40, 0.55, 0.06, 0.12),
 }
 
 
@@ -71,7 +64,8 @@ def _finish(key):
     vary = n.math('SUBTRACT', n.math('FRACT', n.math('ADD', member, n.new('ShaderNodeObjectInfo').outputs['Random'])),
                   0.5)  # -0.5 to 0.5 for each part
     pos = n.new('ShaderNodeTexCoord').outputs['Object']
-    blot = n.math('SUBTRACT', n.noise(pos, 9.0, detail=4.0, roughness=0.6), 0.5)  # about -0.2 to 0.2
+    # about -0.2 to 0.2
+    blot = n.math('SUBTRACT', n.noise(pos, 9.0, detail=4.0, roughness=0.6), 0.5)
     tone = n.math('ADD', 1.0, n.math('ADD', n.math('MULTIPLY', vary, 2 * spread), n.math('MULTIPLY', blot, 2 * mottle)))
     n.put(bsdf.inputs['Base Color'], n.scale((*rgb, 1), tone))
     n.put(bsdf.inputs['Roughness'], n.math('ADD', rough, n.math('ADD', n.math('MULTIPLY', vary, 0.08),
@@ -242,11 +236,11 @@ def gauge_glass():
     return deck.make()['glass']
 
 
-MAKERS = {'metal': metal, 'dark': dark, 'tyre': tyre, 'blade': blade, 'drawn': drawn, 'paint': paint,
+MAKERS = {'metal': metal, 'dark': dark, 'tyre': tyre, 'blade': blade, 'paint': paint,
           'head': head, 'case': case, 'polished': polished, 'lead': lead, 'exhaust': exhaust, 'cowl': cowl,
           'propeller': propeller, 'steel': steel, 'nacelle': nacelle, 'mount': mount, 'strut': strut,
           'gauge_black': gauge_black, 'gauge_glass': gauge_glass}
-NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'blade': 'blade', 'drawn': 'drawn',
+NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'blade': 'blade',
          **{key: f[0] for key, f in FINISHES.items()}, 'exhaust': 'engine exhaust', 'cowl': 'engine cowl', 'propeller': 'propeller blade',
          'steel': 'propeller steel', 'nacelle': 'nacelle sheet', 'gauge_black': 'black paint', 'gauge_glass': 'glass'}
 
@@ -254,4 +248,9 @@ NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'blade': 'bla
 def make():
     """The engines' materials by key, each made once: later calls in the same scene, and the
     aircraft's own materials of the same name, return the same materials."""
-    return {key: bpy.data.materials.get(NAMES[key]) or MAKERS[key]() for key in MAKERS}
+    mats = {key: bpy.data.materials.get(NAMES[key]) or MAKERS[key]() for key in MAKERS}
+    # The stand-ins' clear 'drawn' is the aircraft's own, made when its scene is built.
+    mats['drawn'] = bpy.data.materials.get('drawn')
+    if mats['drawn'] is None:
+        raise RuntimeError("materials.make(): the aircraft's 'drawn' material is missing")
+    return mats

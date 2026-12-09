@@ -146,9 +146,11 @@ def test_one_part_with_the_others_as_placeholders():
     s = aircraft.build_scene(320, 1, need_faces=False, engine_parts=('gear',))
     obj = bpy.data.objects
     marked = {o.name: o['placeholder'] for o in obj if 'placeholder' in o}
-    for name in ('gear_left_tyre', 'gear_right_tyre', 'gear_left_shock', 'gear_right_shock'):  # the gear, built by its module
+    # The gear, built by its module:
+    for name in ('gear_left_tyre', 'gear_right_tyre', 'gear_left_shock', 'gear_right_shock'):
         assert name in obj and name not in marked, name
-    assert set(marked.values()) == set(PARTS) - {'gear', 'nose'}  # the nose's placeholder makes nothing
+    # the nose's placeholder makes nothing
+    assert set(marked.values()) == set(PARTS) - {'gear', 'nose'}
     for name in ('mount_nose', 'nacelle_left', 'engine_nose_cylinders', 'prop_left_blades'):
         assert name in marked, name
     # The scene is whole: three engines, each with its propeller and stand-ins.
@@ -186,6 +188,10 @@ def test_slide_clear():
     for name, unit in s.engines.items():
         parts = [o for o in unit.parts if o.type == 'MESH']
         past = [obj[n] for n in SLIDE_PAST + (NOSE_PAST if name == 'nose' else [])] + struts
+        # Up to the frame before the landing frame. The last frame tested passes the mount's
+        # fittings by only about 4 mm, and only because SLIDE * 40 (the move's 40 frames) is a
+        # whole number, so the engine lands on a frame: a landing between frames would fail
+        # here, loudly.
         for f in slide_frames(s, name)[:-1]:
             s.sc.frame_set(f)
             ahead, above = aircraft.slide(f, de['first'], de['last'], aircraft.SLIDE_OFFSETS[name],
@@ -225,8 +231,8 @@ def test_lands_on_mount():
 
 
 def test_slide_offset():
-    """A per-engine offset (Robert, 2026-12-08) moves that engine's slide later by as many frames, and must land it
-    before its propeller's spin-up starts."""
+    """A per-engine offset (Robert, 2026-12-08) moves that engine's slide later by as many frames,
+    and must land it before its propeller's spin-up starts."""
     from engines import spin
     first, last = 110, 148
     land = aircraft.landing(first, last)

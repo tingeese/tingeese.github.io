@@ -107,7 +107,7 @@ def test_cowls():
 
 def test_wing_outlets_end_at_the_mount_face():
     # The engines slide down from above, so nothing of a wing engine's exhaust reaches aft of its
-    # mount face, where the nacelle's pipe (Task 5) takes it on from radial.outlet_end().
+    # mount face, where the nacelle's exhaust pipe (nacelle.exhaust()) takes it on from radial.outlet_end().
     scene()
     for name in ('left', 'right'):
         o = bpy.data.objects[f'engine_{name}_exhaust_ring']

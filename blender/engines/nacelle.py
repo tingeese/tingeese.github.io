@@ -9,8 +9,8 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
 - the mount ('mount_<name>', which eng.mounts holds): a welded ring of steel tube round the thrust
   line, its front face in the mount face (layout.MOUNT_Y), with eight bolting lugs inside it, which
   the engine's accessory case seats on, and eight tubes (four Vs) back to the nacelle's firewall.
-  The nose engine's is the same, its tubes back to the fuselage's foremost frame (layout.FIREWALL_Y),
-  where the nose's firewall (#32's nose bay) will be.
+  The nose engine's is the same, its tubes back to the fuselage's foremost frame
+  (layout.FIREWALL_Y), where the nose's firewall (#32's nose bay) will be.
 - the fairing ('nacelle_<name>'): smooth beaten sheet, as the photographs show it, round behind the
   engine, open at the front round the mount, and tapering aft to a point behind the wing's second
   spar; a firewall across it FIREWALL_BACK behind the mount face; two ring frames inside it, at the
@@ -24,18 +24,19 @@ frame (metres; nose +y, span x, up z), for each wing engine, from its mount face
   the firewall's to the front spar and the rear frame's to the second, on the rib stations either
   side of the nacelle (an A from ahead, nearly upright from the side, as on N9637), and a brace
   from the firewall's frame inboard and down to the fuselage's lower longeron at the fuselage's
-  frame nearest it. The main gear (#32's gear module) hangs from the fittings under the frames (joints()).
+  frame nearest it. The main gear (#32's gear module) hangs from the fittings under the frames
+  (joints()).
 - the gauges: each wing engine's oil pressure and oil temperature, side by side on a bracket on
   its front inboard strut, each engine's facing the nearer seated pilot's eye (pilot_eye()), who
   reads them through the side window (flight_deck/instruments.json, "where": "nacelle", drawn as
-  the panel's oil gauges are, with the panel's kinds (Claude, 2026-12-09); which gauges is Claude's call from the period's
-  descriptions: the panel carries the tachometers). Built as the panel's instruments are (flight_deck.instruments)
-  in a case of their own, with their faces from the faces script's folder (renders/faces, or
+  the panel's oil gauges are, with the panel's kinds (Claude, 2026-12-09); which gauges is Claude's
+  call from the period's descriptions: the panel carries the tachometers). Built as the panel's
+  instruments are (flight_deck.instruments) in a case of their own, with their faces from the faces script's folder (renders/faces, or
   PANEL_FACES) where they are drawn, and plain where they are not.
 
-The wing engines' places (layout.ENGINES) are fitted to the photographs (Claude, 2026-12-08): each mount face about
-under the wing's leading edge, so the firewall and the rear frame stand nearly under the front and
-second spars.
+The wing engines' places (layout.ENGINES) are fitted to the photographs (Claude, 2026-12-08): each
+mount face about under the wing's leading edge, so the firewall and the rear frame stand nearly
+under the front and second spars.
 """
 
 import itertools
@@ -57,7 +58,7 @@ WINGS = (('left', -1), ('right', 1))
 
 # The fairing: its radius at the mount face and at its widest (the firewall); and its tail's
 # distance aft of the mount face, where it closes to a point behind the wing's second spar (about
-# 1.7 m in N9645's side view).
+# 1.7 m in NC9645's side view).
 FRONT_R, WIDE_R = 0.46, 0.47
 FIREWALL_BACK = 0.45  # the firewall, and the frame on it, behind the mount face: the mount's depth
 TAIL_BACK = 1.75  # the fairing's tail behind the mount face
@@ -85,7 +86,8 @@ FITTING = (0.12, 0.10, 0.006)  # across, along, thick
 # off it towards the nearer pilot's eye, side by side GAUGE_GAP apart; each case CASE_DEPTH deep.
 GAUGE_T = 0.40
 # A seated pilot's eye: EYE_AFT ahead of the seat's back and EYE_UP above its cushion (EYE_C, camera
-# C's eye just behind the seats, is "about where a seated pilot's head is", 0.67 m over the cushion).
+# C's eye just behind the seats, is "about where a seated pilot's head is", 0.67 m over the
+# cushion).
 EYE_AFT, EYE_UP = 0.10, 0.72
 GAUGE_OFF = 0.11
 GAUGE_GAP = 0.012
@@ -163,7 +165,8 @@ def joints():
 
 
 def block(p, key, centre, axes, half):
-    """A box on the Part p: its centre, its three axes (unit Vectors) and its half sizes along them."""
+    """A box on the Part p: its centre, its three axes (unit Vectors) and its half sizes along
+    them."""
     start = p._start()
     bm = p.bm
     vs = [bm.verts.new(centre + axes[0] * (i * half[0]) + axes[1] * (j * half[1]) + axes[2] * (k * half[2]))
@@ -357,7 +360,7 @@ def exhaust(eng, name):
     return [pipe, eng.add(hangers, 'airframe', drawn=True)]
 
 
-# --- The gauges -------------------------------------------------------------------------------------
+# --- The gauges -----------------------------------------------------------------------------------
 
 
 class Facing:
@@ -505,7 +508,7 @@ def gauges(eng, name, foot, head):
     return out
 
 
-# --- The part ---------------------------------------------------------------------------------------
+# --- The part -------------------------------------------------------------------------------------
 
 
 def build(eng):
@@ -526,7 +529,7 @@ def build(eng):
     return out
 
 
-# --- Checks -----------------------------------------------------------------------------------------
+# --- Checks ---------------------------------------------------------------------------------------
 
 
 def _airframe(o):
@@ -558,7 +561,8 @@ def checks():
         clear = [obj[f'exhaust_pipe_{name}'], obj[f'nacelle_{name}_gauge_bracket']] + [obj[i] for i in ids]
         bad += [f'{a} touches {b}' for a, b in check.clear(clear, [obj[f'nacelle_{name}']], 0.02)]
         for i in ids:
-            hit = sight(pilot_eye(name), Vector(obj[i]['dial']), skip=(i,))  # its own needle and glass aside
+            # its own needle and glass aside
+            hit = sight(pilot_eye(name), Vector(obj[i]['dial']), skip=(i,))
             if hit:
                 bad.append(f'{hit} hides {i} from its pilot')
     airframe = [o for o in bpy.data.collections['engine airframe'].all_objects if o.type == 'MESH']

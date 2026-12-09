@@ -24,7 +24,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 import aircraft
-from . import check
+from . import check, spin
 from .layout import ENGINES, MOUNT_Y, PROP_R
 
 # The blade, along +X from the hub's axis, as radius shares of PROP_R.
@@ -238,13 +238,14 @@ def build(eng):
     """Each engine's propeller: the turning empty at its hub's centre on the thrust line, its blades
     and its hub, each drawn by a stand-in."""
     out = []
-    blades_data, hub_data = blades_mesh(), None
+    blades_data = blades_mesh()
     for name, unit in eng.units.items():
         prop = bpy.data.objects.new(f'prop_{name}', None)
         prop.parent = unit.eng
         prop.location = (0, ENGINES[name][1] - MOUNT_Y[name], 0)
         eng.add(prop, 'engine')
         unit.prop = prop
+        prop.rotation_euler[1] = spin.STARTS[name]  # the blades' starting angle, which the stand-ins copy
         unit.blades = aircraft.mesh_object(f'prop_{name}_blades', blades_data.copy(), eng.detail, eng.mats['propeller'], prop)
         hub = hub_mesh()
         hub_data = bpy.data.meshes.new(f'prop_{name}_hub')

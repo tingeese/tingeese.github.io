@@ -6,7 +6,7 @@
 
 The scene is built as the aircraft script builds it (aircraft.build_scene()), with only the named
 part (or every part, with all) and the others as their placeholders, the blockout's shapes
-(placeholders.py), which is also what a part's module builds until its task details it. It is set to
+(placeholders.py). It is set to
 stop E (the engines landed and turning), or D for the airframe's parts (the nacelles, the nose's bay
 and the gear, built at D with the skin), and renders OUT/<part>-<stop>.png from the stop's camera
 and OUT/<part>-close.png from the part's close-up (CLOSE). It builds without the instrument faces,
@@ -42,8 +42,8 @@ from engines import PARTS  # noqa: E402
 AIRFRAME = ('nacelle', 'nose', 'gear')  # the parts built at D, with the skin
 STOPS = {'d': 'skin', 'e': 'engines'}
 
-# Each part's close-up: (eye, target, lens in mm), in the level airframe's frame. Starting views,
-# for the parts' modules to set as they are built.
+# Each part's close-up: (eye, target, lens in mm), in the level airframe's frame. Set by hand
+# to show each part well.
 CLOSE = {
     'radial': ((-1.3, 7.2, 2.45), (0.0, 4.45, 1.95), 40.0),  # the bare nose engine, from ahead and to port
     'ring': ((-3.3, 5.55, 2.55), (-4.3, 2.6, 2.1), 40.0),  # the port engine in its ring cowl, from ahead, inboard

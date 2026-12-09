@@ -455,8 +455,8 @@ def line_layers(sc, mode):
     composite: the scene's layer renders everything without Freestyle, but the skin's and the
     engines' stand-ins, which there would only be clear layers to trace through, and the lines
     layer draws every line, without the fasteners either (the airframe's, the flight deck's and
-    the engines' airframe's, 'engine fasteners'): the tens of thousands of rivets and bolts (#66) slow
-    Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
+    the engines' airframe's, 'engine fasteners'): the tens of thousands of rivets and bolts (#66)
+    slow Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
     in front of them: accepted for development renders only (Robert, 2026-12-07).
     single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
     before #71, until the corrugated skin is first seen, on the move into D (sc['layered_from']);

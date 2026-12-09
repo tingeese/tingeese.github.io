@@ -130,6 +130,34 @@ def test_standins():
         assert [slot.material.name for slot in blades.material_slots] == ['drawn']
 
 
+def test_standin_blades_match():
+    """The stand-in's blades point where the blades do at the frame the engine lands, before the
+    propeller turns (spin.STARTS)."""
+    s = scene()
+    de = next(m for m in s.moves if m['name'] == 'skin-engines')
+    try:
+        for name, unit in s.engines.items():
+            land = math.ceil(aircraft.landing(de['first'], de['last'], aircraft.SLIDE_OFFSETS[name]))
+            s.sc.frame_set(land)
+            blades = unit.blades
+            stand = {o.name: o for o in unit.standins}[f'drawn prop_{name}_blades']
+            axis = unit.prop.matrix_world.to_3x3() @ Vector((0, 1, 0))
+
+            def in_plane(v):
+                return (v - axis * v.dot(axis)).normalized()
+            centre = unit.prop.matrix_world.translation
+            tips = [blades.matrix_world @ v.co for v in blades.data.vertices
+                    if v.co.x > 0 and math.hypot(v.co.x, v.co.z) > PROP_R - 0.02]
+            real = in_plane(sum(tips, Vector()) / len(tips) - centre)
+            tip = max((v.co for v in stand.data.vertices if v.co.x > 0), key=lambda c: c.x)
+            drawn = in_plane((stand.matrix_world @ tip) - centre)
+            assert real.angle(drawn) < 0.06, (name, real.angle(drawn))
+            level = in_plane(unit.eng.matrix_world.to_3x3() @ Vector((1, 0, 0)))
+            assert real.angle(level) > 0.1, name  # the blades start off level, as spin.STARTS says
+    finally:
+        aircraft.go_to(s.sc, s.stop_frame['engines'])
+
+
 def test_no_markings():
     """No lettering: the blades and hub carry no text and no image."""
     for unit in scene().engines.values():
@@ -138,4 +166,4 @@ def test_no_markings():
 
 
 run([test_radius, test_two_blades, test_blade_shape, test_turns_about_thrust_line, test_clear_of_ground,
-     test_hub_clear_of_cover, test_one_blades_one_hub, test_standins, test_no_markings])
+     test_hub_clear_of_cover, test_one_blades_one_hub, test_standins, test_standin_blades_match, test_no_markings])
