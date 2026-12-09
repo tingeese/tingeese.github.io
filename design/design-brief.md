@@ -96,7 +96,9 @@ Robert writes the real copy.
   - A and B: no surroundings. The scene is all blueprint.
   - C: the workshop, seen through the windscreen.
   - D: the workshop.
-  - E: the hangar. The workshop changes to the hangar during the move from D to E.
+  - E: the apron in front of the hangar, the hangar's open doors behind the aircraft. Engines are
+    not run in a hangar, and they start at E (Robert, 2026-12-09, issue #78; it was the hangar,
+    Robert, 2026-12-06). The workshop changes to the apron during the move from D to E.
   - F and the takeoff: the runway.
 
 ## Scroll behaviour
@@ -174,8 +176,9 @@ Robert writes the real copy.
 3. ~~Decide whether the structure at B is line drawing or rendered material.~~ Decided: rendered
    material, so the build visibly starts at B. The mockup shows lines here (Robert, 2026-12-06).
 4. ~~Decide at which steps the workshop changes to the hangar.~~ Decided: no surroundings at A
-   and B, the workshop at C and D, the hangar at E, the runway at F (Robert, 2026-12-06). See
-   How the scene changes.
+   and B, the workshop at C and D, the hangar at E, the runway at F (Robert, 2026-12-06). E is
+   now the apron in front of the hangar (Robert, 2026-12-09, issue #78). See How the scene
+   changes.
 5. ~~Choose the frame aspect ratio, the safe area for each camera, and the resolution tiers. Decide
    here whether phones reuse these frames or get their own stills.~~ Decided: 1.44:1 frames with
    a 3:2 safe box, covering scene boxes from 1.2:1 to 1.8:1; stills in three tiers and move frames
