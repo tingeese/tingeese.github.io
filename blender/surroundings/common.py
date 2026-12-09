@@ -1655,23 +1655,195 @@ def steel(name, rgb=(0.20, 0.21, 0.22), rough=0.55, rust=0.15):
     return paint(name, rgb, rough, wear=min(1.0, 0.25 + rust), under=(0.30, 0.16, 0.08))
 
 
+CORRUGATED_SHEET = (0.76, 2.44)  # m: a sheet's cover width across the corrugation, and its length along it on a wall (8 ft)
+CORRUGATED_ROOF_SHEET = 4.25  # m: a roof sheet's length down the arch, from purlin to purlin (hangar.py's 16 bays)
+CORRUGATED_DEPTH = 0.019  # m, crest to trough of a 3-inch corrugation: the Displacement node's Scale
+CORRUGATED_EAVES = 8.3  # m: the top of the hangar's side walls, under the gutters (hangar.SPRING + 0.3)
+
+
 def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=None):
-    """Corrugated sheet steel, painted: the corrugation as a bump, its ridges running along axis
-    (its waves across the other wall axis), streaked with weather and rust."""
+    """Galvanised corrugated iron, painted, of the late 1920s, years out in the weather (#81).
+
+    The corrugation is one height, a sine of pitch across the sheet, its ridges running along axis
+    ('Z' up a wall; 'X' down a roof's arch from the crown at X 0), CORRUGATED_DEPTH deep: displaced
+    where the surface is subdivided and bumped everywhere else (displace()). On it, the sheets:
+    CORRUGATED_SHEET wide, each laid a little off its neighbours, each its own paint (a few
+    replaced, fresher), lapped over the course below every sheet length (on the roof at the
+    purlins), the lap a shadowed line with its cut edge rusting, and fixed by rows of bolts (in the
+    troughs on a wall, on the crests on a roof), each with a rust halo that runs down the sheet
+    (streaks()). The paint chalks and fades, most where it faces the sun (surroundings.TO_SUN) and
+    on the crests; a north face stays damp, greener and dirtier. Dirt collects in the troughs and
+    runs down from the laps; the paint fails in patches to the dull zinc and then to rust, the more
+    the higher rust, and the rust runs down below it. On the side walls ('yz') wet runs come down
+    from the gutters; at the foot of a wall, splash-back from the ground, dark and wet."""
+    from surroundings import TO_SUN  # the package imports this module: read at call time
+
     n = Nodes(name)
-    p = n.coords('Object', 1.0, swizzle)
-    sep = n.new('ShaderNodeSeparateXYZ')
-    n.link(p, sep.inputs[0])
-    across = sep.outputs['X'] if axis in ('Z', 'Y') else sep.outputs['Y']
-    ridge = n.math('SINE', n.math('MULTIPLY', across, 2 * math.pi / pitch))
+    M, ramp, clamp01, vadd, vscale = n.math, n.ramp, n.clamp01, n.vadd, n.vscale
+
+    def add(a, b):
+        return M('ADD', a, b)
+
+    def sub(a, b):
+        return M('SUBTRACT', a, b)
+
+    def mul(a, b):
+        return M('MULTIPLY', a, b)
+
+    def dot(v, w):
+        d = n.new('ShaderNodeVectorMath')
+        d.operation = 'DOT_PRODUCT'
+        n._val(d.inputs[0], v)
+        n._val(d.inputs[1], w)
+        return d.outputs['Value']
+
+    p = n.coords('Object')  # world metres: the places' objects are unrotated
+    _, _, z = n._xyz(p)
+    tx, ty, tz = n._xyz(n.coords('Object', 1.0, swizzle))
+    across, along = (tx, ty) if axis in ('Z', 'Y') else (ty, tx)
+    wall = axis == 'Z'
+    if wall:
+        # Up the wall; each wall its own seed, from its place along its normal in steps of 7 m (not
+        # the place itself, which the displacement moves).
+        u, length, seed = along, CORRUGATED_SHEET[1], M('ROUND', M('DIVIDE', tz, 7.0))
+    else:  # a roof: uphill is toward the crown, at 0; each side its own
+        u, length, seed = mul(M('ABSOLUTE', along), -1.0), CORRUGATED_ROOF_SHEET, M('SIGN', along)
+    normal = n.new('ShaderNodeNewGeometry').outputs['Normal']  # toward the viewer, on either face
+    standing = sub(1.0, M('ABSOLUTE', n._xyz(normal)[2]))
+
+    # The corrugation: 0 in the troughs, 1 on the crests.
+    hc = add(0.5, mul(M('SINE', mul(across, 2 * math.pi / pitch)), 0.5))
+    trough = ramp(hc, 0.5, 0.05)
+
+    # The sheets: courses up the wall (j), sheets across (i), each course laid a little off.
+    j = M('FLOOR', M('DIVIDE', u, length))
+    d = sub(u, mul(j, length))  # metres up from this sheet's lower edge
+    jx, _, _, _ = n.white(n._combine(j, seed, 3.1))
+    wobble = mul(sub(n.noise(n._combine(mul(u, 0.3), seed, 0.0), 1.0, 2.0, 0.5), 0.5), 0.04)
+    ia = M('DIVIDE', add(across, add(mul(sub(jx, 0.5), 0.06), wobble)), CORRUGATED_SHEET[0])
+    i = M('FLOOR', ia)
+    r_tone, r_hue, r_rust, r_new = n.white(n._combine(i, j, seed))
+    fresh = ramp(r_new, 0.93, 0.935)  # a sheet replaced since: its paint newer
+    worst = mul(ramp(r_rust, 0.8, 0.95), sub(1.0, fresh))  # a sheet rusting worse than the rest
+    pp = vadd(p, vscale(n._combine(seed, mul(seed, 0.7), 0.0), 13.0))
+    sv = n._combine(across, seed, u)  # for streaks(): across, the wall's seed, and up (the height)
+
+    # The laps: each sheet's lower edge over the course below, a shadow just under it.
+    lap_shadow = ramp(d, length - 0.014, length - 0.002)
+    lap_edge = ramp(d, 0.035, 0.0)  # the cut edge, where the rust starts
+    # The fixings: rows through the lap and at the mid rail, every second corrugation, in the
+    # troughs on a wall and on the crests on a roof.
+    phase = pitch * (0.75 if wall else 0.25)
+    fa = sub(M('FLOORED_MODULO', sub(across, phase), 2 * pitch), pitch)  # across from the nearest column
+    rows = (0.06, length / 2)
+    fd = M('MINIMUM', M('ABSOLUTE', sub(d, rows[0])), M('ABSOLUTE', sub(d, rows[1])))
+    fdist = M('SQRT', add(mul(fa, fa), mul(fd, fd)))
+    head = ramp(fdist, 0.009, 0.006)
+    halo = mul(ramp(fdist, 0.04, 0.008), ramp(n.noise(pp, 6.0, 2.0, 0.5), 0.35, 0.6))
+    column = ramp(M('ABSOLUTE', fa), 0.04, 0.01)  # a fixing's run spreads down its trough (or off its crest)
+    row_above = add(rows[0], add(mul(M('GREATER_THAN', d, rows[0]), rows[1] - rows[0]),
+                                 mul(M('GREATER_THAN', d, rows[1]), length + rows[0] - rows[1])))
+    fix_top = add(mul(j, length), row_above)
+    # Each fixing its own: whether it runs at all (the more the higher rust), and how far.
+    k = M('FLOOR', M('DIVIDE', sub(add(across, pitch), phase), 2 * pitch))
+    f_runs, f_len, _, _ = n.white(n._combine(k, fix_top, add(seed, 0.5)))
+    fix_runs = mul(ramp(n.streaks(n._combine(mul(across, 0.4), seed, u), fix_top, 1000.0), 0.0, 0.45), column)
+    fix_runs = mul(fix_runs, ramp(f_runs, 0.62 - 0.6 * rust, 0.64 - 0.6 * rust))
+    fix_runs = mul(fix_runs, M('POWER', ramp(sub(fix_top, u), add(0.2, mul(f_len, 1.6)), 0.0), 0.6))
+
+    # The paint: each sheet's own tone and age; chalked and faded toward the sun and on the crests;
+    # a north face damp and greener; drifts of grime over the whole.
     base = lin(rgb)
-    streak = n.noise(n.coords('Object', 1.0), 1.0, 5, 0.6)
-    colour = n.mix(n.math('MULTIPLY', n.ramp(streak, 0.35, 0.8), 0.4), base, tuple(c * 0.7 for c in base))
-    rustm = n.ramp(n.noise(n.coords('Object', 4.0), 1.0, 8, 0.7), 0.75 - 0.15 * rust, 0.78 - 0.15 * rust)
-    colour = n.mix(rustm, colour, lin((0.32, 0.17, 0.08)))
-    shade = n.ramp(ridge, -1.0, 1.0)
-    colour = n.mix(n.math('MULTIPLY', shade, 0.12), colour, tuple(c * 0.8 for c in base))
-    return n.finish(n.principled(colour, rough, n.bump(ridge, 0.6, 0.015), metallic=0.2))
+    coat = n.mix(mul(r_hue, 0.7), base, tuple(c * f for c, f in zip(base, (1.06, 1.02, 0.9))))
+    coat = vscale(coat, add(add(1.0, mul(sub(r_tone, 0.5), 0.4)), mul(fresh, -0.15)))
+    patch = ramp(n.fbm(pp, (0.25, 0.9, 3.5), (1.0, 0.6, 0.3)), 0.38, 0.62)
+    sun = clamp01(dot(normal, tuple(TO_SUN)))
+    chalk = mul(mul(add(0.3, mul(sun, 0.7)), add(0.5, mul(patch, 0.8))), add(0.75, mul(hc, 0.4)))
+    chalk = clamp01(mul(mul(chalk, add(0.7, mul(r_hue, 0.6))), sub(1.0, mul(fresh, 0.8))))
+    coat = n.mix(mul(chalk, 0.42), coat, lin((0.72, 0.73, 0.71)))
+    north = mul(clamp01(dot(normal, (0.0, 1.0, 0.0))), patch)
+    coat = n.mix(mul(north, 0.22), coat, lin((0.27, 0.31, 0.24)))
+    drift = ramp(n.fbm(vadd(pp, (5.2, 1.3, 7.7)), (0.15, 0.6, 2.4), (1.0, 0.5, 0.25)), 0.4, 0.75)
+    colour = vscale(coat, sub(1.0, mul(drift, 0.25)))
+    # Weathering down the standing sheets in long runs, lighter and darker, a few metres long.
+    vruns = ramp(n.noise(n._combine(across, seed, mul(u, 0.06)), 4.0, 3.0, 0.55), 0.36, 0.64)
+    colour = vscale(colour, add(1.0, mul(mul(sub(vruns, 0.5), 0.32), standing)))
+
+    # Dirt: in the troughs, thicker in vertical runs; washed down from each lap in wide runs.
+    tr_runs = n.noise(n._combine(mul(across, 4.0), seed, mul(u, 0.15)), 3.0, 3.0, 0.6)
+    dirt = mul(trough, add(0.25, mul(ramp(tr_runs, 0.4, 0.7), 0.75)))
+    dirt = mul(dirt, add(0.4, mul(standing, 0.6)))
+    # (streaks() stretches its runs 20 times along its z: z given at a quarter scale stretches these 80
+    # times, a few metres long and 20 cm wide)
+    grime = n.streaks(n._combine(mul(across, 0.12), seed, mul(u, 0.25)), mul(add(j, 1.0), length * 0.25), 0.45)
+    grime = ramp(grime, 0.12, 0.6)
+    low = ramp(z, 3.0, 0.3) if wall else 0.0  # the foot of a wall dirtier
+    colour = n.mix(mul(dirt, 0.6), colour, lin((0.20, 0.19, 0.17)))
+    colour = n.mix(mul(grime, 0.65), colour, vscale(colour, 0.45))
+    if wall:
+        colour = n.mix(mul(low, 0.3), colour, vscale(colour, 0.7))
+
+    # The paint failing: in patches, worse on the worst sheets, at the laps' cut edges and low on a
+    # wall; first to the dull zinc, then to rust.
+    fail = n.fbm(vadd(pp, (2.0, 8.0, 3.0)), (1.2, 5.0, 18.0), (1.0, 0.7, 0.55))
+    a = add(fail, mul(worst, 0.06))
+    a = add(a, mul(mul(lap_edge, ramp(n.noise(pp, 4.0, 3.0, 0.6), 0.35, 0.6)), 0.3))
+    a = add(a, mul(ramp(z, 1.2, 0.0), 0.12 if wall else 0.0))
+    a = add(a, mul(halo, 0.25))
+    a = sub(a, mul(fresh, 0.3))
+    t = 0.63 - 0.25 * rust
+    to_zinc = ramp(a, t, t + 0.02)
+    to_rust = ramp(a, t + 0.07, t + 0.09)
+    rn = n.noise(pp, 50.0, 4.0, 0.6)
+    zinc = vscale(lin((0.48, 0.49, 0.48)), add(0.85, mul(rn, 0.3)))  # weathered zinc: dull grey
+    rust_col = n.mix(ramp(rn, 0.35, 0.65), lin((0.38, 0.21, 0.10)), lin((0.19, 0.10, 0.05)))
+    colour = n.mix(to_zinc, colour, zinc)
+    colour = n.mix(mul(to_rust, 0.9), colour, rust_col)
+    colour = n.mix(mul(halo, 0.45), colour, lin((0.36, 0.20, 0.10)))
+    colour = n.mix(mul(head, 0.6), colour, lin((0.22, 0.13, 0.08)))
+
+    # Rust carried down: from the fixings, from the laps' cut edges, from the rusting patches above.
+    lap_runs = n.streaks(sv, mul(add(j, 1.0), length), 0.35 + 0.6 * rust)
+    above = None
+    # (sampled higher up a wall; on a roof, whose uphill is not Z, where it is)
+    for dz, w in ((0.1, 0.6), (0.3, 0.45), (0.7, 0.3), (1.2, 0.2)) if wall else ((0.0, 0.8),):
+        q = vadd(pp, (0.0, 0.0, dz))
+        term = mul(ramp(n.fbm(vadd(q, (2.0, 8.0, 3.0)), (1.2, 5.0), (1.0, 0.7)), t - 0.03, t + 0.05), w)
+        above = term if above is None else add(above, term)
+    runs = n.streaks(sv, add(u, 0.1), 1000.0)  # its top always 0.1 m above: its runs alone
+    stain = add(mul(fix_runs, 1.2), mul(lap_runs, 0.8))
+    stain = add(stain, mul(mul(clamp01(above), runs), 0.7))
+    stain = mul(clamp01(stain), mul(min(1.0, 0.45 + rust), sub(1.0, to_rust)))
+    colour = n.mix(mul(stain, 0.7), colour, lin((0.36, 0.21, 0.11)))
+
+    # Water: wet runs down from the gutters (the side walls); splash-back at the foot of a wall.
+    wet = 0.0
+    if swizzle == 'yz':
+        wet = n.streaks(n._combine(mul(across, 0.15), seed, mul(z, 0.25)), CORRUGATED_EAVES * 0.25, 4.0 * 0.25)
+        colour = n.mix(mul(wet, 0.5), colour, vscale(colour, 0.45))
+    splash = mul(ramp(z, 0.9, 0.05), mul(standing, ramp(n.noise(pp, 3.0, 4.0, 0.6), 0.3, 0.6)))
+    colour = n.mix(mul(splash, 0.55), colour, lin((0.22, 0.19, 0.15)))
+    colour = n.mix(mul(lap_shadow, 0.55), colour, vscale(colour, 0.35))
+
+    r = add(rough + 0.2, mul(chalk, 0.25))  # aged paint: dull, the more where it has chalked
+    r = add(r, mul(add(dirt, drift), 0.12))
+    r = add(r, mul(to_zinc, 0.1))
+    r = add(r, mul(to_rust, 0.3))
+    r = sub(r, mul(add(wet, mul(splash, 0.5)), 0.3))
+    metal = mul(mul(to_zinc, sub(1.0, to_rust)), 0.6)
+
+    # The height: the corrugation; the bolt heads proud of it; a notch at each lap's edge. The paint
+    # standing above the zinc and the rust pitted are a finer bump.
+    h = add(mul(hc, 0.9), mul(head, 0.12))
+    h = sub(h, mul(ramp(d, 0.004, 0.0), 0.15))
+    n.displace(h, CORRUGATED_DEPTH)
+    fine = add(mul(sub(1.0, to_zinc), 0.4), mul(to_rust, mul(ramp(rn, 0.5, 0.2), -0.3)))
+    fine = add(fine, mul(n.noise(pp, 300.0, 2.0, 0.5), 0.15))
+    b = n.principled(colour, clamp01(r), n.bump(fine, 1.0, 0.0005))
+    n._val(b.inputs['Metallic'], metal)
+    # Chalked paint is matte: little sheen, so the bright sky and apron do not veil the sheet's tone.
+    n._val(b.inputs['Specular IOR Level'], add(sub(0.3, mul(chalk, 0.2)), mul(fresh, 0.15)))
+    return n.finish(b)
 
 
 def glass(name, dirt=0.25, tint=(0.88, 0.92, 0.90)):

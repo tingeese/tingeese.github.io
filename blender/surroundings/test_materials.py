@@ -232,6 +232,34 @@ def test_worn_paint_finds_edges_and_crevices():
         assert 'AMBIENT_OCCLUSION' in kinds, f'{m.name}: no AO node'
 
 
+def _corrugated_calls():
+    """Every call the places make to common.corrugated(), copied from hangar.materials()."""
+    return [
+        common.corrugated('hangar roof sheet', (0.46, 0.47, 0.46), axis='X', rust=0.25, swizzle='xy'),
+        common.corrugated('hangar cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='yz'),
+        common.corrugated('hangar end cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='xz'),
+        common.corrugated('hangar door cladding', (0.40, 0.45, 0.43), axis='Z', rust=0.3, swizzle='xz'),
+    ]
+
+
+def test_corrugated_builds_as_called():
+    for m in _corrugated_calls():
+        assert isinstance(m, bpy.types.Material), m
+        assert m.node_tree.nodes['Material Output'].inputs['Surface'].is_linked, m.name
+
+
+def test_corrugation_is_displaced():
+    """The corrugation is one height, displaced where the surface is subdivided and bumped beyond
+    (displacement 'BOTH'), as deep as a 3-inch sheet's (about 19 mm)."""
+    for m in _corrugated_calls():
+        out = m.node_tree.nodes['Material Output'].inputs['Displacement']
+        assert out.is_linked, f'{m.name}: displacement not linked'
+        assert m.displacement_method == 'BOTH', m.name
+        disp = out.links[0].from_node
+        assert disp.type == 'DISPLACEMENT', m.name
+        assert 0.012 <= disp.inputs['Scale'].default_value <= 0.025, m.name
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'asphalt', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -252,4 +280,5 @@ if __name__ == '__main__':
          test_asphalt_stays_below_the_surface, test_pavement_is_asphalt, test_brick_builds_as_called,
          test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_timber_builds_as_called,
          test_painted_timber_wears_at_its_edges, test_paint_builds_as_called, test_steel_builds_as_called,
-         test_worn_paint_finds_edges_and_crevices, test_every_material_has_a_swatch])
+         test_worn_paint_finds_edges_and_crevices, test_corrugated_builds_as_called, test_corrugation_is_displaced,
+         test_every_material_has_a_swatch])
