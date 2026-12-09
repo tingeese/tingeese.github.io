@@ -42,6 +42,36 @@ def test_displace_sets_both():
     assert n.out.inputs['Displacement'].is_linked
 
 
+def _concrete_calls():
+    """Every call the places make to common.concrete(), copied from their modules."""
+    from surroundings import runway
+    return [
+        common.concrete('workshop floor', (0.55, 0.54, 0.51), stains=0.55, joints=(4.4, 4.4, 0.012)),
+        common.concrete('workshop plinth', (0.6, 0.59, 0.56), stains=0.1),
+        common.concrete('hangar plinth', (0.6, 0.59, 0.56), stains=0.2),
+        common.concrete('hangar floor', (0.58, 0.57, 0.54), stains=0.6, joints=(6.0, 6.0, 0.015)),
+        common.concrete('apron concrete', (0.64, 0.63, 0.59), stains=0.45, joints=(7.5, 7.5, 0.02)),
+        common.concrete('runway concrete', (0.66, 0.65, 0.61), scale=1.0, stains=0.25,
+                        joints=runway.SLAB, tracks=runway.TRACKS),
+    ]
+
+
+def test_concrete_builds_as_called():
+    for m in _concrete_calls():
+        assert isinstance(m, bpy.types.Material), m
+        assert m.node_tree.nodes['Material Output'].inputs['Surface'].is_linked, m.name
+
+
+def test_concrete_relief_and_chipped_joints():
+    for m in _concrete_calls():
+        assert m.displacement_method == 'BOTH', m.name
+        assert m.node_tree.nodes['Material Output'].inputs['Displacement'].is_linked, m.name
+        disp = [nd for nd in m.node_tree.nodes if nd.type == 'DISPLACEMENT']
+        assert disp and abs(disp[0].inputs['Scale'].default_value - 0.004) < 1e-6, m.name
+        if 'floor' in m.name or 'apron' in m.name or 'runway' in m.name:  # the calls with joints
+            assert any(nd.type == 'BEVEL' for nd in m.node_tree.nodes), f'{m.name}: no Bevel node'
+
+
 def test_every_material_has_a_swatch():
     from surroundings import swatches
     kinds = ('concrete', 'brick', 'timber', 'paint', 'steel', 'corrugated', 'glass', 'grass')
@@ -57,4 +87,5 @@ def test_every_material_has_a_swatch():
 
 
 if __name__ == '__main__':
-    run([test_helpers_build, test_displace_sets_both, test_every_material_has_a_swatch])
+    run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
+         test_concrete_relief_and_chipped_joints, test_every_material_has_a_swatch])

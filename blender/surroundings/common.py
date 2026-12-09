@@ -343,57 +343,252 @@ def lin(rgb):
 
 
 def concrete(name, rgb=(0.62, 0.61, 0.58), scale=1.0, stains=0.35, joints=None, tracks=None):
-    """Poured concrete: blotched and speckled, rougher where worn, with darker oil stains. joints
-    (along x, along y, width) cuts it into slabs with tarred joints, each slab a slightly different
-    tone; tracks (half spacing, half width) darkens two worn tracks along Y either side of x = 0,
-    where wheels run."""
+    """Poured concrete of the late 1920s, built up in layers (#81): each slab (or each object, without
+    joints) its own tone, mottled within; aggregate at three sizes and air-void pits; a steel-trowel
+    finish on floors inside, dusty where feet seldom go, and a weathered belt finish on pavement
+    outside; hairline cracks; oil, soaked in and in drips, and tyre rubber; dirt along the floor's
+    edges, at the walls; damp and standing water in low spots; and on standing faces,
+    efflorescence and splashed dirt low down. Relief (joints, chips, cracks, pits, aggregate and
+    the finish) is one height, displaced and bumped (DISPLACE).
+
+    joints (along x, along y, width) cuts it into slabs with tarred joints of that width, their
+    arrises chipped, as are the object's own edges; slabs 7 m or more across are taken for
+    pavement poured outside (the apron and the runway), narrower ones for a floor inside. tracks
+    (half spacing, half width) wears two tracks along Y either side of x = 0, where wheels run,
+    dark with tyre rubber, with oil dripped along the middle. scale scales the textures' sizes."""
     n = Nodes(name)
-    p = n.coords('Object')
+    pw = n.coords('Object')  # world metres: the joints, tracks and heights are measured in it
+    x, y, z = n._xyz(pw)
+    p = n.coords('Object', scale) if scale != 1.0 else pw
     base = lin(rgb)
-    blotch = n.noise(p, 0.35 * scale, 6, 0.6)
-    speck = n.noise(p, 40.0 * scale, 2, 0.5)
-    colour = n.mix(n.ramp(blotch, 0.3, 0.7), tuple(c * 0.86 for c in base), tuple(min(1.0, c * 1.08) for c in base))
-    colour = n.mix(n.math('MULTIPLY', n.ramp(speck, 0.45, 0.75), 0.25), colour, tuple(c * 0.7 for c in base))
-    stain = n.ramp(n.noise(n.coords('Object', 0.11 * scale), 1.0, 8, 0.65), 0.62, 0.78)
-    colour = n.mix(n.math('MULTIPLY', stain, stains), colour, (0.05, 0.045, 0.04))
-    rough = n.math('ADD', 0.78, n.math('MULTIPLY', n.math('SUBTRACT', speck, 0.5), 0.2))
-    height = n.math('MULTIPLY', speck, 0.3)
-    if tracks:
-        sep = n.new('ShaderNodeSeparateXYZ')
-        n.link(p, sep.inputs[0])
-        off, half = tracks
-        d = n.math('ABSOLUTE', n.math('SUBTRACT', n.math('ABSOLUTE', sep.outputs['X']), off))
-        streak = n.noise(n.coords('Object', 1.0), 1.0, 3, 0.5)
-        worn = n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.ramp(d, half * 0.3, half)),
-                      n.ramp(streak, 0.35, 0.65))
-        colour = n.mix(n.math('MULTIPLY', worn, 0.35), colour, (0.06, 0.06, 0.06))
-        rough = n.math('SUBTRACT', rough, n.math('MULTIPLY', worn, 0.15))
+    outside = bool(tracks) or bool(joints and joints[0] >= 7.0)
+    up = n.facing_up()
+
+    def vadd(a, b):
+        vm = n.new('ShaderNodeVectorMath')
+        vm.operation = 'ADD'
+        n._val(vm.inputs[0], a)
+        n._val(vm.inputs[1], b)
+        return vm.outputs[0]
+
+    def vscale(v, k):
+        vm = n.new('ShaderNodeVectorMath')
+        vm.operation = 'SCALE'
+        n._val(vm.inputs[0], v)
+        n._val(vm.inputs['Scale'], k)
+        return vm.outputs[0]
+
+    def clamp01(v):
+        return n.ramp(v, 0.0, 1.0)
+
+    # Per slab (per object without joints): three random numbers, for tone, hue and a seed that
+    # moves every texture, so each slab's pattern is its own and breaks at the joints, as poured.
     if joints:
         jx, jy, jw = joints
-        brick = n.new('ShaderNodeTexBrick')
-        sep = n.new('ShaderNodeSeparateXYZ')
-        n.link(p, sep.inputs[0])
-        comb = n.new('ShaderNodeCombineXYZ')
-        n.link(sep.outputs['X'], comb.inputs['X'])
-        n.link(sep.outputs['Y'], comb.inputs['Y'])
-        n.link(comb.outputs[0], brick.inputs['Vector'])
-        brick.offset, brick.squash = 0.0, 1.0
-        brick.inputs['Scale'].default_value = 1.0
-        brick.inputs['Brick Width'].default_value = jx
-        brick.inputs['Row Height'].default_value = jy
-        brick.inputs['Mortar Size'].default_value = jw
-        brick.inputs['Mortar Smooth'].default_value = 0.2
-        brick.inputs['Color1'].default_value = (0.0, 0.0, 0.0, 1)
-        brick.inputs['Color2'].default_value = (1.0, 1.0, 1.0, 1)
-        brick.inputs['Mortar'].default_value = (0, 0, 0, 1)
-        tone = n.new('ShaderNodeSeparateColor')
-        n.link(brick.outputs['Color'], tone.inputs[0])
-        # Each slab a little lighter or darker; the joints sealed with tar, dark but weathered, and
-        # thin, so at a distance they read as a change in the surface, not as a drawn line.
-        colour = n.mix(n.math('MULTIPLY', tone.outputs['Red'], 0.22), colour, tuple(c * 0.84 for c in base))
-        colour = n.mix(n.math('MULTIPLY', brick.outputs['Fac'], 0.75), colour, tuple(c * 0.35 for c in base))
-        height = n.math('SUBTRACT', height, n.math('MULTIPLY', brick.outputs['Fac'], 0.6))
-    return n.finish(n.principled(colour, rough, n.bump(height, 0.25, 0.004)))
+        cell = n._combine(n.math('FLOOR', n.math('DIVIDE', x, jx)), n.math('FLOOR', n.math('DIVIDE', y, jy)), 0.0)
+        white = n.new('ShaderNodeTexWhiteNoise')
+        white.noise_dimensions = '3D'
+        n.link(cell, white.inputs['Vector'])
+        r_tone, r_hue, _ = n._xyz(white.outputs['Color'])
+        seed = white.outputs['Color']
+    else:
+        info = n.new('ShaderNodeObjectInfo').outputs['Random']
+        r_tone = info
+        r_hue = n.math('FRACT', n.math('MULTIPLY', info, 7.31))
+        seed = n._combine(info, r_hue, 0.0)
+    sp = vadd(p, vscale(seed, 173.0))  # the seeded position
+
+    # Tone: slab to slab (±8 %), mottled within the slab at three sizes (±8 %), weathered darker
+    # in drifts (dirt worked into the surface, more outside), clouded where it cured unevenly
+    # (±6 %), and the sand's speckle.
+    mottle = n.fbm(sp, (0.12 * scale, 0.5 * scale, 2.2 * scale), (1.0, 0.6, 0.35))
+    sand = n.noise(sp, 300.0 * scale, 2.0, 0.5)
+    lum = n.math('ADD', 1.0, n.math('MULTIPLY', n.math('SUBTRACT', r_tone, 0.5), 0.16))
+    lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('SUBTRACT', n.ramp(mottle, 0.3, 0.7), 0.5), 0.16))
+    grime = n.ramp(n.fbm(vadd(sp, (3.7, 8.1, 0.0)), (0.25 * scale, 1.0 * scale, 4.0 * scale), (1.0, 0.5, 0.3)), 0.5, 0.72)
+    lum = n.math('SUBTRACT', lum, n.math('MULTIPLY', grime, 0.16 if outside else 0.1))
+    cloud = n.ramp(n.noise(vadd(sp, (1.9, 6.4, 0.0)), 3.0 * scale, 5.0, 0.62), 0.38, 0.66)
+    lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('SUBTRACT', cloud, 0.5), 0.12))
+    lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('SUBTRACT', sand, 0.5), 0.14))
+
+    # Aggregate at three sizes: the sand's speckle (above), grit of a few millimetres, and coarse
+    # stones (6 to 20 mm) where the paste has worn off them, more outside and in the wheel tracks,
+    # each stone its own shade. Air-void pits, about 3 mm, in a few cells.
+    grit = n.noise(vadd(sp, (2.2, 9.6, 0.0)), 90.0 * scale, 2.0, 0.5)
+    lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('SUBTRACT', grit, 0.5), 0.1))
+    stones = n.new('ShaderNodeTexVoronoi')
+    n.link(vadd(sp, vscale(n.noise(sp, 25.0 * scale, 2.0, 0.5), 0.35)), stones.inputs['Vector'])
+    stones.inputs['Scale'].default_value = 40.0 * scale
+    stone_tone, stone_size, _ = n._xyz(stones.outputs['Color'])
+    radius = n.math('ADD', 0.12, n.math('MULTIPLY', stone_size, 0.3))  # 3 to 10 mm, each its own (cells of 25 mm)
+    stone = clamp01(n.math('DIVIDE', n.math('SUBTRACT', radius, stones.outputs['Distance']), 0.06))
+    worn = n.ramp(n.noise(sp, 1.5 * scale, 3.0, 0.6), 0.45 if outside else 0.62, 0.7 if outside else 0.8)
+    exposed = n.math('MULTIPLY', stone, n.math('ADD', 0.35 if outside else 0.08, n.math('MULTIPLY', worn, 0.55)))
+    lum = n.math('ADD', lum, n.math('MULTIPLY', exposed, n.math('MULTIPLY', n.math('SUBTRACT', stone_tone, 0.45), 0.4)))
+    voids = n.new('ShaderNodeTexVoronoi')
+    n.link(vadd(sp, (11.3, 4.7, 2.9)), voids.inputs['Vector'])
+    voids.inputs['Scale'].default_value = 70.0 * scale
+    pit = n.math('MULTIPLY', n.ramp(voids.outputs['Distance'], 0.12, 0.06),
+                 n.ramp(n._xyz(voids.outputs['Color'])[0], 0.12, 0.08))
+    lum = n.math('SUBTRACT', lum, n.math('MULTIPLY', pit, 0.35))
+
+    # The finish. Inside: a steel trowel's overlapping arcs, burnished smoother and a shade darker.
+    # Outside: a belt dragged across the pour (along X), its fine ridges weathered down.
+    if outside:
+        across = n._combine(n.math('MULTIPLY', x, 0.03 * scale), n.math('MULTIPLY', y, scale), n.math('MULTIPLY', z, scale))
+        finish = n.math('SUBTRACT', n.noise(across, 45.0, 3.0, 0.6), 0.5)
+        burnish = 0.0
+    else:
+        # Each small cell holds two arcs about its centre, about 20 and 14 cm out; its neighbours cut
+        # them short, so they read as the ends of sweeps, not as rings.
+        swirl = n.new('ShaderNodeTexVoronoi')
+        swirl.voronoi_dimensions = '2D'
+        n.link(vadd(sp, vscale(n.noise(sp, 1.5 * scale, 2.0, 0.5), 0.15)), swirl.inputs['Vector'])
+        swirl.inputs['Scale'].default_value = 2.2 * scale
+        dist_c = swirl.outputs['Distance']
+        arcs = n.math('MAXIMUM',
+                      n.ramp(n.math('ABSOLUTE', n.math('SUBTRACT', dist_c, 0.44)), 0.03, 0.0),
+                      n.math('MULTIPLY', n.ramp(n.math('ABSOLUTE', n.math('SUBTRACT', dist_c, 0.31)), 0.02, 0.0), 0.6))
+        burnish = n.math('MULTIPLY', arcs, n.ramp(n.noise(sp, 1.6 * scale, 3.0, 0.55), 0.42, 0.7))
+        finish = n.math('MULTIPLY', n.math('SUBTRACT', burnish, 0.5), 0.3)
+        lum = n.math('SUBTRACT', lum, n.math('MULTIPLY', burnish, 0.015))
+        # Dust settled where feet seldom go: paler and drier.
+        dust = n.ramp(n.fbm(vadd(sp, (7.7, 1.3, 0.0)), (0.35 * scale, 1.4 * scale, 6.0 * scale), (1.0, 0.5, 0.35)), 0.52, 0.7)
+        lum = n.math('ADD', lum, n.math('MULTIPLY', dust, 0.1))
+        burnish = n.math('MULTIPLY', burnish, n.math('SUBTRACT', 1.0, dust))
+
+    # Hairline cracks across the slabs, wandering, some lengths open and dirty.
+    crack = None
+    if joints:
+        cracks = n.new('ShaderNodeTexVoronoi')
+        cracks.feature = 'DISTANCE_TO_EDGE'
+        cracks.voronoi_dimensions = '2D'  # in 3D the floor slices cell walls at a slant, blurring them
+        wander = vadd(vscale(n.noise(sp, 0.6 * scale, 2.0, 0.5), 0.25), vscale(n.noise(sp, 8.0 * scale, 2.0, 0.5), 0.012))
+        n.link(vadd(sp, wander), cracks.inputs['Vector'])
+        cracks.inputs['Scale'].default_value = 0.22 * scale
+        crack = n.math('MULTIPLY', n.ramp(cracks.outputs['Distance'], 0.0016, 0.0005),  # 2 to 7 mm, with the dirt in them
+                       n.ramp(n.noise(sp, 0.9 * scale, 2.0, 0.5), 0.6 if outside else 0.64, 0.68 if outside else 0.7))
+        lum = n.math('SUBTRACT', lum, n.math('MULTIPLY', crack, 0.5))
+
+    colour = vscale(base, lum)
+    warm = tuple(c * k for c, k in zip(base, (1.04, 1.0, 0.93)))
+    colour = n.mix(n.math('MULTIPLY', r_hue, 0.35), colour, vscale(warm, lum))
+    rough = n.math('ADD', 0.86 if outside else 0.68, n.math('MULTIPLY', n.math('SUBTRACT', mottle, 0.5), 0.12))
+    rough = n.math('SUBTRACT', rough, n.math('MULTIPLY', burnish, 0.18))
+
+    # Stains: oil soaked in over years, in broad soft patches, and drips, sparse, each with a halo.
+    soak = n.ramp(n.noise(vadd(n.coords('Object', 0.11 * scale), (5.1, 2.3, 0.0)), 1.0, 6.0, 0.65), 0.58, 0.8)
+    colour = n.mix(n.math('MULTIPLY', soak, 0.55 * stains), colour, tuple(c * 0.42 for c in warm))
+    drops = n.new('ShaderNodeTexVoronoi')
+    n.link(vadd(n.coords('Object', scale), (vscale(n.noise(pw, 3.0, 2.0, 0.5), 0.4))), drops.inputs['Vector'])
+    drops.inputs['Scale'].default_value = 0.9
+    drop_pick, drop_size, _ = n._xyz(drops.outputs['Color'])
+    reach = n.math('ADD', 0.05, n.math('MULTIPLY', drop_size, 0.22))  # 6 to 30 cm in radius
+    drip = n.math('MULTIPLY', clamp01(n.math('DIVIDE', n.math('SUBTRACT', reach, drops.outputs['Distance']), reach)),
+                  n.ramp(drop_pick, 0.3 * stains + 0.02, 0.3 * stains))
+    drip = n.math('POWER', drip, 0.6)
+    if tracks:  # on the runway, oil drips only where the aircraft run: along the middle
+        drip = n.math('MULTIPLY', drip, n.ramp(n.math('ABSOLUTE', x), 3.5, 1.0))
+    colour = n.mix(n.math('MULTIPLY', drip, 0.8), colour, (0.035, 0.031, 0.026))
+    rough = n.math('SUBTRACT', rough, n.math('MULTIPLY', n.math('MAXIMUM', drip, n.math('MULTIPLY', soak, stains)), 0.3))
+
+    if tracks:
+        off, half = tracks
+        d = n.math('ABSOLUTE', n.math('SUBTRACT', n.math('ABSOLUTE', x), off))
+        lane = n.ramp(d, half, half * 0.3)
+        runs = n._combine(n.math('MULTIPLY', x, 4.0), n.math('MULTIPLY', y, 0.08), 0.0)
+        rubber = n.math('MULTIPLY', lane, n.ramp(n.noise(runs, 3.0, 4.0, 0.6), 0.35, 0.7))
+        colour = n.mix(n.math('MULTIPLY', rubber, 0.3), colour, tuple(c * 0.3 for c in base))
+        rough = n.math('SUBTRACT', rough, n.math('MULTIPLY', rubber, 0.12))
+        exposed = n.math('MAXIMUM', exposed, n.math('MULTIPLY', stone, lane))
+
+    # Dirt along the floor's edges (the walls inside, the grass outside), from the object's own
+    # bounds: within 2.5 % of its length and width of a side.
+    if joints:
+        gx, gy, _ = n._xyz(n.new('ShaderNodeTexCoord').outputs['Generated'])
+        edge = n.math('MINIMUM', n.math('MINIMUM', gx, n.math('SUBTRACT', 1.0, gx)),
+                      n.math('MINIMUM', gy, n.math('SUBTRACT', 1.0, gy)))
+        near = n.math('MULTIPLY', n.ramp(edge, 0.025, 0.0),
+                      n.math('MULTIPLY', up, n.ramp(n.noise(pw, 0.7, 4.0, 0.6), 0.3, 0.6)))
+        colour = n.mix(n.math('MULTIPLY', near, 0.5), colour, tuple(c * k for c, k in zip(base, (0.55, 0.5, 0.42))))
+
+    # Standing faces (plinths, column bases): efflorescence low down, from rising damp, and dirt
+    # splashed up from the floor.
+    stand = n.math('SUBTRACT', 1.0, up)
+    salt = n.math('MULTIPLY', n.math('MULTIPLY', stand, n.ramp(z, 0.6, 0.05)),
+                  n.ramp(n.noise(sp, 5.0 * scale, 5.0, 0.65), 0.5, 0.72))
+    colour = n.mix(n.math('MULTIPLY', salt, 0.55), colour, lin((0.86, 0.85, 0.81)))
+    splash = n.math('MULTIPLY', stand, n.ramp(z, 0.15, 0.0))
+    colour = n.mix(n.math('MULTIPLY', splash, 0.4), colour, tuple(c * 0.5 for c in warm))
+
+    # Joints: tar, weathered grey in places, a little below the surface; their arrises chipped by
+    # noise along their length, as are the object's own edges (the Bevel node, through edges()).
+    chip = n.math('MULTIPLY', n.edges(0.012), n.ramp(n.noise(sp, 9.0 * scale, 3.0, 0.6), 0.45, 0.6))
+    joint = None
+    if joints:
+        def to_line(v, step):
+            f = n.math('DIVIDE', v, step)
+            return n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', f, n.math('ROUND', f))), step)
+        dist = n.math('MINIMUM', to_line(x, jx), to_line(y, jy))
+        joint = n.ramp(dist, jw / 2 + 0.0015, jw / 2 - 0.0015)
+        reach = n.math('ADD', jw / 2, n.math('MULTIPLY', n.ramp(n.noise(sp, 6.0 * scale, 4.0, 0.65), 0.5, 0.78),
+                                             0.045 if outside else 0.025))
+        arris = clamp01(n.math('DIVIDE', n.math('SUBTRACT', reach, dist), 0.004))
+        chip = n.math('MAXIMUM', chip, n.math('SUBTRACT', arris, joint))
+        tar = n.mix(n.ramp(n.noise(sp, 4.0 * scale, 3.0, 0.6), 0.4, 0.75), (0.028, 0.026, 0.024),
+                    tuple(c * 0.4 for c in base))
+        # Tar smeared past the joint when it was poured in, worn to a ragged band, and dirt along it.
+        band = n.math('ADD', jw / 2 + 0.005, n.math('MULTIPLY', n.ramp(n.noise(sp, 3.0 * scale, 4.0, 0.6), 0.4, 0.7),
+                                                   0.05 if outside else 0.02))
+        smear = n.math('MULTIPLY', clamp01(n.math('DIVIDE', n.math('SUBTRACT', band, dist), 0.006)),
+                       n.ramp(n.noise(sp, 20.0 * scale, 3.0, 0.6), 0.35, 0.55))
+        along = n.ramp(dist, 0.25 if outside else 0.12, jw / 2)
+        colour = vscale(colour, n.math('SUBTRACT', 1.0, n.math('MULTIPLY', along, 0.12)))
+        colour = n.mix(n.math('MULTIPLY', smear, 0.6), colour, tar)
+        colour = n.mix(n.math('MULTIPLY', chip, 0.45), colour, tuple(c * 0.55 for c in warm))
+        colour = n.mix(joint, colour, tar)
+        rough = n.math('ADD', rough, n.math('MULTIPLY', joint, -0.25))
+    else:
+        colour = n.mix(n.math('MULTIPLY', chip, 0.4), colour, tuple(c * 0.6 for c in warm))
+
+    # Water: standing in the low spots outside, smooth and dark, with damp round it; inside, damp
+    # patches only. The low spots are the settlement in the height below, so they agree.
+    w_scale, level = 0.09 / scale, 0.64 if outside else 0.72
+    low = n.noise(pw, w_scale, 3.0, 0.5)
+    damp = n.math('MULTIPLY', n.ramp(low, level - 0.08, level), up)
+    colour = vscale(colour, n.math('SUBTRACT', 1.0, n.math('MULTIPLY', damp, 0.3)))
+    rough = n.math('SUBTRACT', rough, n.math('MULTIPLY', damp, 0.25))
+    wet = n.pools(pw, w_scale, level) if outside else None
+    if wet is not None:
+        colour = vscale(colour, n.math('SUBTRACT', 1.0, n.math('MULTIPLY', wet, 0.35)))
+
+    # The height, about 0.5 (the surface), in units of DISPLACE metres; the joints and chips well
+    # below. Settlement (the low spots) is a gentle dish; standing water is flat.
+    h = n.math('ADD', 0.5, n.math('MULTIPLY', exposed, 0.12))
+    h = n.math('ADD', h, n.math('MULTIPLY', finish, 0.3 if outside else 0.1))
+    h = n.math('ADD', h, n.math('MULTIPLY', n.math('SUBTRACT', sand, 0.5), 0.1))
+    h = n.math('ADD', h, n.math('MULTIPLY', n.math('SUBTRACT', grit, 0.5), 0.08))
+    h = n.math('SUBTRACT', h, n.math('MULTIPLY', pit, 0.6))
+    h = n.math('ADD', h, n.math('MULTIPLY', n.math('SUBTRACT', 0.5, low), 0.6))
+    if joints:
+        h = n.math('ADD', h, n.math('MULTIPLY', n.math('SUBTRACT', r_tone, 0.5), 0.25))  # slabs settled unevenly
+        h = n.math('SUBTRACT', h, n.math('MULTIPLY', crack, 0.8))
+        h = n.math('SUBTRACT', h, n.math('MULTIPLY', joint, 1.4))
+    h = n.math('SUBTRACT', h, n.math('MULTIPLY', chip, 1.2))
+    if wet is not None:
+        flat = 0.5 + (0.5 - level) * 0.6
+        h = n.math('ADD', h, n.math('MULTIPLY', wet, n.math('SUBTRACT', flat, h)))
+    n.displace(h, DISPLACE)
+
+    bsdf = n.principled(colour, clamp01(rough))
+    if wet is not None:
+        n.link(wet, bsdf.inputs['Coat Weight'])
+        bsdf.inputs['Coat Roughness'].default_value = 0.03
+        bsdf.inputs['Coat IOR'].default_value = 1.33
+    return n.finish(bsdf)
+
+
+DISPLACE = 0.004  # concrete's relief, metres per unit of its height
 
 
 def brick(name, swizzle, rgb=(0.50, 0.24, 0.17)):
