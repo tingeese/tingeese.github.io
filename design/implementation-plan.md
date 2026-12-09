@@ -1451,6 +1451,9 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     - The wing nacelles end at the front in a thin edge, close to camera D, which needs a reason
       to be so: the nacelle's front, as it is before its engine is hung.
     - The wing engines' exhaust pipes under the nacelles have no inside surface, which shows at D.
+    - **In the loops the gear absorbs the shake** (Robert, 2026-12-09): the tyres stay on the
+      ground and the airframe moves on them, the oleo struts sliding in and out and the tyres
+      giving a little, instead of the whole aircraft, gear and all, moving up and down.
 
 ## Milestones and issues
 
