@@ -1341,7 +1341,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     is now computed, not guessed: the angle about the axle at which the blockout's tailwheel, kept
     where it was, touches the ground too, 11.02° (it was 10°, with the tailwheel 0.55 m off the
     ground). Every camera and the takeoff follow it. A's extent is unchanged; B's is 12 px shallower
-    at the top and the bottom ([240, 392, 1200, 608], was [240, 380, 1200, 620]), and the dimension
+    at the top and the bottom ([240, 392, 1200, 608], was [240, 380, 1200, 620]; now [240, 389,
+    1200, 611], since the wooden propellers, below), and the dimension
     lines at B in `site/index.html` rise 12 px with its bottom.
   - **The nacelle gauges** (Claude, 2026-12-09): oil pressure and oil temperature, using the panel's
     existing kinds and faces rather than kinds of their own, so the faces script and its check cover
@@ -1418,6 +1419,12 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     F 11 to 15 s, the engine loops 13.5 to 14.2 s a frame at E and 11.2 to 11.4 s at F; the page's
     set (the seven stills at 960, both moves and both loops, 133 WebP files) took 54 min.
     (Claude, 2026-12-09)
+  - **Render times after Robert's review** (Claude, 2026-12-09), on the same machine, with the
+    lines composited: stills at 1280 px and 64 samples: 18 s at A, 100 s at B, 53 s at C, 83 s at
+    D, 21 s at E, 15 s at F and 13 s at the contact (326 s for all seven); close-ups 47 to 76 s
+    each at E and 162 to 201 s at D; frames at 960 px and 64 samples: the move from D to E 14.7 to
+    79 s a frame (49 s on average), the move from E to F 13.7 s on average, the engine loops
+    12.9 s a frame on average at E and 9.6 s at F; the page's set took 58.7 min.
   - **The wing engines' place across, measured** (Claude, 2026-12-09, answering Robert's review
     below: the nacelles were too far outboard). On NC9645's photograph from ahead, with the Wasp's
     cylinder heads (1.31 m) as the scale at their own depth, the wing engines' centres are 6.17 m
@@ -1433,18 +1440,21 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     bays stay just outboard of the nacelles, now in the bay from 3.64 to 4.55, inside the centre
     section; the rear outboard strut ends under the bay's inboard rib, clear of its door. The
     propellers' tips clear the fuselage by 0.97 m and the nose propeller's disc by 0.36 m across
-    (they are 1.9 m apart along y). The radius rods are as N9637's and NC9645's photographs show
-    them: round tubes about 6 cm across (were 4.4 cm), three collars along each, tapering into rod
-    ends, the fuselage's in a forked fitting bolted across. At D the port nacelle now hides 66% of
+    (they are 1.9 m apart along y; now 0.87 m and 0.10 m, with the wooden propellers, below).
+    The radius rods are as N9637's and NC9645's photographs show them: round tubes about 6 cm
+    across (were 4.4 cm), three collars along each, tapering into rod ends, the fuselage's in a
+    forked fitting bolted across. At D the port nacelle now hides 66% of
     the lettering's area (it hid 75%), still none of the nose art's. A's and B's extents are
-    unchanged; E's subject sits in the safe box at [216, 346, 1224, 691].
+    unchanged; E's subject sits in the safe box at [216, 346, 1224, 691] (now [216, 335, 1224,
+    702], with the wooden propellers, below).
   - **How the gear takes the shake in the loops** (Claude, 2026-12-09, answering Robert's review
     below). The aircraft's root still shakes as before (`SHAKE`, `wobble()`), and `gear.absorb()`
     keys the gear against it at every loop frame: the knuckles, axles, wheels, brakes, tyres, the
     knuckles' bolts and the shock struts' pistons hang from an empty, `gear anchor`, under the
     attitude empty, keyed to move back by the shake, so they stay where they rest; the tyres give
-    up to `SQUASH`, 3 mm, where the airframe is lowest in the loop and in proportion while it is below its rest (a shape key flattens the tread
-    at the ground and bulges the sidewalls a little; nothing when it is up), and the anchor comes
+    up to `SQUASH`, 3 mm, where the airframe is lowest in the loop and in proportion while it is
+    below its rest (a shape key flattens the tread at the ground and bulges the sidewalls a
+    little; nothing when it is up), and the anchor comes
     down by as much, so each tyre's lowest point stays on the ground and its centre moves only
     that much, straight down. The shock strut is now two objects: the cylinder, which turns about
     the nacelle's joint, and the piston, which turns about the knuckle, on the line between them,
@@ -1549,13 +1559,22 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     a top-hinged half's lower edge swings in across the bay as it shuts, and the nose's rim,
     which sleeves over the firewall's edge, passed through the firewall when it shut in place
     (found in review, 2026-12-09); shutting ahead, it clears the firewall by 8.8 mm at the least
-    (6.4 mm seated, its sleeve). The wing engines' shut in place, clear. The build fails if an engine's offset
-    would leave its cowling open at E. Their place, and each hinge's angle, are held still through
+    (6.4 mm seated, its sleeve). The wing engines' shut in place, clear. The build fails if an
+    engine's offset would leave its cowling open at E, or the nose's not yet seated.
+    **For Robert: this caps the per-engine offsets** (Claude, 2026-12-09). With today's timing
+    (landing at 133 of the move's 110 to 148, 10 frames to shut, 2 to seat), the nose engine's
+    offset can be at most 3 frames (seated by 133 + 3 + 10 + 2 = 148) and each wing engine's at
+    most 5 (shut by 133 + 5 + 10 = 148); a later stagger pass that wants more shortens
+    `COWL_CLOSE` or `COWL_SEAT_FRAMES`, or lands the engines earlier. (`test_engines.py`'s
+    `test_cowl_offset_cap` checks that one frame past each cap fails the build.) Their place, and each hinge's angle, are held still through
     each shutter. `test_engines.py` checks they arrive open by 60 degrees or more, take 8 frames or
     more to shut, are shut by E with the halves meeting along the bottom seam within 3 mm, and
     meet the nacelle's lip or the fuselage's skin at the firewall within 5 mm; and
     `test_landed_clear` checks every engine part, the halves included, clears the airframe by 5
-    mm at every frame from the landing to E and at every third frame of both loops.
+    mm at every frame from the landing to E and at every third frame of both loops, and that the
+    halves never cross what they close onto, the nacelle and its lip or the skin at the firewall
+    (Claude, 2026-12-09, after a review: only the bolted contacts, the crankcase's flange on the
+    mount's lugs and a wing engine's exhaust stub in its pipe's flange, may touch).
   - **The wooden propellers** (the wood is Robert's, 2026-12-09, below; the details are Claude's,
     2026-12-09). Two-blade laminated fixed-pitch propellers, 3.0 m across (`PROP_R` 1.50, was
     1.37): measured on N9637's photograph from ahead against the nose engine's cylinder heads and
@@ -1601,6 +1620,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     - **In the loops the gear absorbs the shake** (Robert, 2026-12-09): the tyres stay on the
       ground and the airframe moves on them, the oleo struts sliding in and out and the tyres
       giving a little, instead of the whole aircraft, gear and all, moving up and down.
+  - **Rolling wheels in the takeoff are not needed** (Robert, 2026-12-09): they can't be seen
+    from the takeoff's angle.
 
 ## Milestones and issues
 

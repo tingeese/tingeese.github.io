@@ -26,9 +26,10 @@ Options (after the `--`):
     --loop N        render the Nth frame (from 1) of E's engine loop (with --stop e) instead of its
                     still, with the close-up's camera where it is at rest, to see the gear take the
                     shake (the files end -loopN)
-    --frame N       render route frame N instead of the stop: from the route's own camera, or with
-                    --close from that close-up only (the file is <part>-frameN.png or
-                    <close>-close-frameN.png), such as the engines' arrival on the move from D to E
+    --frame N       render route frame N instead of the stop (not with --loop): from the route's
+                    own camera, or with --close from that close-up only (the file is
+                    <part>-frameN.png or <close>-close-frameN.png), such as the engines' arrival
+                    on the move from D to E
     --hide NAME ... hide these objects (exact names) from the renders, to see what they cover,
                     such as the nose's accessory cowling or a nacelle's fairing (the files end
                     -cut)
@@ -63,8 +64,9 @@ CLOSE = {
     'nacelle_front': ((-1.5 - X, 2.95, 2.4), (-X, 2.0, 2.02), 40.0),  # the port nacelle's open front, from D's side
     'exhaust_mouth': ((-0.75 - X, 2.65, 1.62), (-X, 2.1, 1.5), 50.0),  # the port exhaust pipe's flanged mouth, from D's side
     'exhaust_end': ((-1.0 - X, 0.15, 1.55), (-0.31 - X, 0.8, 1.70), 50.0),  # its open end, from aft and outboard
-    'gauges': ((-1.85, 1.78, 2.66), (-2.69, 1.69, 2.70), 40.0),  # the port nacelle's gauges, from the flight deck's side
-    'seat': ((-0.39, 2.06, 2.55), (-2.69, 1.69, 2.70), 120.0),  # the same, from the port pilot's eye (nacelle.pilot_eye())
+    'gauges': ((1.25 - X, 1.78, 2.66), (0.41 - X, 1.69, 2.70), 40.0),  # the port nacelle's gauges, from the flight deck's side
+    # the same, from the port pilot's eye (nacelle.pilot_eye()), which is fixed by the seat, not the engine
+    'seat': ((-0.39, 2.06, 2.55), (0.41 - X, 1.69, 2.70), 120.0),
     'gear': ((-2.3 - X, 5.6, 1.1), (0.3 - X, 1.6, 0.95), 30.0),  # the port main gear, from ahead and outboard
     'oleo': ((1.5 - X, 3.3, 0.75), (-X, 1.85, 0.8), 40.0),  # the port oleo and its fairing, from inboard and ahead
     'gear_side': ((-6.2 - X, 1.3, 1.0), (-X, 1.3, 1.0), 30.0),  # the port main gear from the side, square on
@@ -98,6 +100,8 @@ def args():
     a = p.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.stop = a.stop or ('d' if a.part in AIRFRAME else 'e')
+    if a.loop is not None and a.frame is not None:
+        p.error('--loop and --frame are mutually exclusive: each picks the frame to render')
     if a.loop is not None and a.stop != 'e':
         p.error('--loop needs --stop e, the stop here with an engine loop')
     return a

@@ -59,12 +59,16 @@ The engines, propellers and landing gear (issue #32): built by the modules in bl
 (one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
 mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
 its propeller is the engines group, in no line computation, drawn until it lands by plain stand-ins
-with clear faces. On the move from D to E each engine comes down SLIDE_DROP to ahead of its mount and
-then aft onto it (slide(), each with its offset in SLIDE_OFFSETS),
-and its propeller spins up once it has landed, reaching idle at E (engines/spin.py). The propellers'
-painted discs are retired: the blades turn, and they alone are motion blurred, the aircraft and the
-engines held still through each shutter. The design is in the plan's "The engines, propellers and
-landing gear (#32)".
+with clear faces. On the move from D to E each engine comes down SLIDE_DROP to ahead of its
+mount and then aft onto it (slide(), each with its offset in SLIDE_OFFSETS), and its propeller
+spins up once it has landed, reaching idle at E (engines/spin.py). Each engine's cowling comes
+straight down onto its place as the engine lands, its two halves held open about their top hinge
+like gull-wing doors, and then they swing shut (COWL_OPEN, COWL_CLOSE; the nose's then seats,
+COWL_SEAT), all before E. In the engine loops the gear takes the shake: the tyres stay on the
+ground and give, the oleos slide, and the airframe moves on them (engines/gear.py's absorb()).
+The propellers' painted discs are retired: the blades turn, and they alone are motion blurred,
+the aircraft and the engines held still through each shutter. The design is in the plan's "The
+engines, propellers and landing gear (#32)".
 
 Run it with `npm run blockout`, or directly:
 
@@ -196,7 +200,10 @@ SYSTEMS_SKIN_CTRL = (-4.36, 4.25, 2.56)
 # Engine-running loops (#61): frames played over and over while the page rests at E and F. They
 # follow the whole route on the timeline, one block each, so the route's frames are unchanged.
 LOOPS = [('engines', 24), ('complete', 24)]
-SHAKE = 0.015  # metres the aircraft shakes at most in a loop: a blockout guess
+# Metres each of the aircraft's shakes in a loop reaches at most, a blockout guess: up and down by
+# SHAKE, across and along by less (loop_wobble()). Measured from the stop's still, the loop's first
+# frame, the airframe goes down by up to about 19 mm (the plan's #32 record).
+SHAKE = 0.015
 SHAKE_TURN = math.radians(0.04)  # radians the camera shakes at most in a loop
 # The engines' slide onto their mounts (#32): each comes down SLIDE_DROP metres along the airframe's
 # up, easing in, over the first SLIDE of the move from D to E, still to still, and lands as its
@@ -322,8 +329,9 @@ def slide(f, first, last, offset=0, ahead=0.0):
     airframe's frame, metres along y and z. Its slide starts offset frames after the move from D
     to E's still, whose first and last frames are first and last, and ends where it lands
     (landing()); before, it is SLIDE_DROP above, and after, on its mount. With ahead nothing, it
-    eases straight down over the whole slide. With ahead, it eases down to ahead of its mount over
-    the slide's first 1 - SLIDE_AFT, then straight aft onto the mount over the rest."""
+    eases straight down over the whole slide: only the cowlings come down so, every engine coming
+    in with its SLIDE_AHEAD. With ahead, it eases down to ahead of its mount over the slide's first
+    1 - SLIDE_AFT, then straight aft onto the mount over the rest."""
     start, land = first - 1 + offset, landing(first, last, offset)
     if not ahead:
         return 0.0, SLIDE_DROP * (1 - smooth((f - start) / (land - start)))
@@ -4050,7 +4058,10 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         if unit.cowl:  # its cowling: straight down, open, then shutting from the landing, and seating
             landed = math.ceil(land)
             shut = landed + COWL_CLOSE
-            assert shut + COWL_SEAT_FRAMES <= de['last'], \
+            # It must be shut, and seated where it seats, by the move's last frame: this caps the
+            # engine's offset (the plan's #32 record gives the caps).
+            seated = shut + (COWL_SEAT_FRAMES if COWL_SEAT[name] > 0 else 0)
+            assert seated <= de['last'], \
                 f'the {name} engine\'s cowling would not be shut by E: its slide\'s offset, {offset}, is too late'
             home = unit.cowl.location.copy()
             seat = Vector((0, COWL_SEAT[name], 0))

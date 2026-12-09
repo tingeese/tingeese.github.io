@@ -20,8 +20,8 @@ DEPTH = 0.6  # the blockout engine's depth along y, from its mount face
 
 # Each engine's mount face, along y: the nose engine's the back of the blockout's; the wing engines'
 # WING_MOUNT_Y, 0.05 m ahead of the wing's leading edge (aircraft.WING_LE, 2.10), 1.05 m aft of the
-# blockout's (Claude, 2026-12-08), so the engine, which slides straight down onto it at E, passes
-# clear of the wing.
+# blockout's (Claude, 2026-12-08), so the engine, which comes down ahead of it and then moves aft
+# onto it at E (aircraft.slide()), passes clear of the wing.
 WING_MOUNT_Y = 2.15
 MOUNT_Y = {'nose': 4.35 - DEPTH / 2, 'left': WING_MOUNT_Y, 'right': WING_MOUNT_Y}
 

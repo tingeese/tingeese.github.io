@@ -317,8 +317,9 @@ def test_slide_clears_wing():
     """The look of each engine's way in, which Robert accepted: where it turns to move aft
     (aircraft.slide(), SLIDE_AHEAD ahead of its place at E), every part of it and its propeller
     is ahead of the wing's leading edge over the span it covers, by SLIDE_MARGIN, so it is seen to
-    come down in front of the wing and then move back onto its mount. Not a clearance: parts may
-    pass through the airframe on the way in (Robert, 2026-12-09)."""
+    come down in front of the wing and then move back onto its mount. Its cowling's halves are left
+    out: they come straight down onto their place, not ahead of it. Not a clearance: parts may pass
+    through the airframe on the way in (Robert, 2026-12-09)."""
     s = scene()
     aircraft.go_to(s.sc, s.stop_frame['engines'])
     try:
@@ -326,7 +327,7 @@ def test_slide_clears_wing():
         for name, unit in s.engines.items():
             pts = []
             for o in unit.parts:
-                if o.type != 'MESH':
+                if o.type != 'MESH' or o.name.startswith(f'engine_{name}_cowl_'):
                     continue
                 m = to_airframe @ o.matrix_world
                 n = len(o.data.vertices)

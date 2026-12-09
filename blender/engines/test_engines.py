@@ -178,24 +178,40 @@ WING_PAST = ['mount_{}', 'nacelle_{}', 'nacelle_{}_lip', 'nacelle_{}_firewall', 
              'nacelle_{}_controls', 'nacelle_{}_leads', 'exhaust_pipe_{}']
 
 
-def meets(name):
-    """The pairs (engine part, airframe part) that are meant to meet once the engine named lands."""
+def bolted(name):
+    """The pairs (engine part, airframe part) bolted together once the engine named lands: the
+    crankcase's flange on the mount's lugs, and a wing engine's exhaust stub in its pipe's flange.
+    Only these may touch or cross."""
     out = {(f'engine_{name}_crankcase', f'mount_{name}')}
+    if name != 'nose':
+        out.add((f'engine_{name}_exhaust_ring', f'exhaust_pipe_{name}'))
+    return out
+
+
+def seats(name):
+    """The pairs (cowling half, airframe part) where the engine named's cowling closes onto the
+    airframe once it lands: a wing cowl half onto its nacelle and its lip, a nose half onto the
+    skin at the firewall. They come within LANDED_GAP but must never cross."""
+    out = set()
     for side in ('port', 'starboard'):
         half = f'engine_{name}_cowl_{side}'
         if name == 'nose':
             out |= {(half, 'flight deck skin'), (half, 'fuselage forward')}
         else:
             out |= {(half, f'nacelle_{name}_lip'), (half, f'nacelle_{name}')}
-    if name != 'nose':
-        out.add((f'engine_{name}_exhaust_ring', f'exhaust_pipe_{name}'))
     return out
+
+
+def meets(name):
+    """The pairs (engine part, airframe part) that are meant to meet once the engine named lands."""
+    return bolted(name) | seats(name)
 
 
 def test_landed_clear():
     """From the landing frame on, nothing of an engine passes through the airframe, its cowling's
     halves included as they swing shut: at every frame from its landing frame to E, and at every
     third frame of both engine loops, everything clears LANDED_GAP but for what is meant to meet;
+    of that, the cowling's halves never cross what they close onto (only the bolted pairs may);
     and at E what is meant to meet meets, within MEET."""
     from engines import check
     s = scene()
@@ -205,11 +221,11 @@ def test_landed_clear():
     assert len(struts) == 10, [o.name for o in struts]
     loops = [f for lp in s.loops for f in range(lp['first'], lp['last'] + 1, 3)]
     assert loops
-    hits, apart = [], []
+    hits, crossed, apart = [], [], []
     for name, unit in s.engines.items():
         own = NOSE_PAST if name == 'nose' else [n.format(name) for n in WING_PAST]
         past = [obj[n] for n in SLIDE_PAST + own] + struts
-        meet = meets(name)
+        meet, seat = meets(name), seats(name)
         parts = [o for o in unit.parts if o.type == 'MESH']
         for f in list(range(slide_frames(s, name)[-1], s.stop_frame['engines'] + 1)) + loops:
             s.sc.frame_set(f)
@@ -217,6 +233,8 @@ def test_landed_clear():
             here = [p for p in past if not p.hide_render]
             close = check.clear(parts, here, LANDED_GAP)
             hits += [(f, a, b) for a, b in close if (a, b) not in meet]
+            crossed += [(f, a, b) for a, b in sorted(seat) if not obj[b].hide_render
+                        and check.overlap(obj[a], obj[b])]
         s.sc.frame_set(s.stop_frame['engines'])
         for a, b in meet:
             if obj[b].hide_render:
@@ -225,6 +243,7 @@ def test_landed_clear():
             if d > MEET:
                 apart.append((a, b, round(d, 4)))
     assert not hits, hits
+    assert not crossed, crossed
     assert not apart, apart
     # Each engine still comes down ahead of its mount and then aft onto it (its look, which Robert
     # accepted), and each accessory section is among what was tested.
@@ -334,7 +353,8 @@ def test_slide_offset():
             assert aircraft.slide(f, first, last, 3, ahead) == aircraft.slide(f - 3, first, last, 0, ahead), (ahead, f)
         assert aircraft.slide(first - 1, first, last, 0, ahead) == (ahead, aircraft.SLIDE_DROP)
         assert aircraft.slide(math.ceil(land), first, last, 0, ahead) == (0.0, 0.0)
-    # The wing engines straight down; the nose engine down ahead of its mount, then straight aft.
+    # With no ahead (the cowlings') straight down; with ahead (every engine's) down ahead of its
+    # mount, then straight aft.
     path = [aircraft.slide(f, first, last, 0, 0.6) for f in range(first - 1, math.ceil(land) + 1)]
     assert all(a == 0.0 for a, _ in (aircraft.slide(f, first, last) for f in range(first - 1, last + 2)))
     assert all(a == 0.6 or h == 0.0 for a, h in path), path
@@ -366,6 +386,43 @@ def test_slide_offset():
             assert 'would land after its propeller starts to turn' in str(e), e
         else:
             raise AssertionError('a slide landing after its spin-up starts must fail')
+    finally:
+        aircraft.SLIDE_OFFSETS.update(saved[0])
+        spin.OFFSETS.update(saved[1])
+        SCENES.clear()
+
+
+def test_cowl_offset_cap():
+    """The cowling caps each engine's offset: it must be shut by the move from D to E's last frame,
+    and the nose's seated too (COWL_SEAT_FRAMES counts only where COWL_SEAT does). At the cap the
+    scene builds; one frame past it, the build fails with the cowling's message."""
+    from engines import spin
+    s = scene()
+    de = next(m for m in s.moves if m['name'] == 'skin-engines')
+    caps = {}
+    for name in s.engines:
+        assert aircraft.SLIDE_OFFSETS[name] == 0, name
+        seat = aircraft.COWL_SEAT_FRAMES if aircraft.COWL_SEAT[name] > 0 else 0
+        caps[name] = de['last'] - aircraft.COWL_CLOSE - seat - slide_frames(s, name)[-1]
+    # With today's timing (the plan's #32 record): 3 for the nose, 5 for the wing engines.
+    assert caps == {'nose': 3, 'left': 5, 'right': 5}, caps
+    saved = dict(aircraft.SLIDE_OFFSETS), dict(spin.OFFSETS)
+    try:
+        SCENES.clear()
+        aircraft.SLIDE_OFFSETS.update(caps)
+        spin.OFFSETS.update(caps)
+        aircraft.build_scene(320, 1, need_faces=False)
+        for name in ('nose', 'left'):
+            SCENES.clear()
+            aircraft.SLIDE_OFFSETS.update(saved[0])
+            spin.OFFSETS.update(saved[1])
+            aircraft.SLIDE_OFFSETS[name] = spin.OFFSETS[name] = caps[name] + 1
+            try:
+                aircraft.build_scene(320, 1, need_faces=False)
+            except AssertionError as e:
+                assert f"the {name} engine's cowling would not be shut by E" in str(e), e
+            else:
+                raise AssertionError(f'the {name} engine one frame past its cap must fail')
     finally:
         aircraft.SLIDE_OFFSETS.update(saved[0])
         spin.OFFSETS.update(saved[1])
@@ -428,5 +485,5 @@ def test_cowl_meets_the_firewall():
 
 run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_full_size, test_checks,
      test_one_part_with_the_others_as_placeholders, test_landed_clear, test_cowls_come_down_open_and_shut,
-     test_landing_frame, test_lands_on_mount, test_slide_offset,
+     test_landing_frame, test_lands_on_mount, test_slide_offset, test_cowl_offset_cap,
      test_subjects, test_staining_behind_outlets, test_cowl_meets_the_firewall])

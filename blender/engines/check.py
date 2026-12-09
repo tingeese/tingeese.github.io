@@ -4,6 +4,7 @@ by the tests.
 joined(a, b): objects a and b touch, or nearly: a part meant to be fixed to another is.
 grounded(tyres): the tyres whose lowest point is off the ground (z 0) at the current frame.
 clear(objs, others, gap): the pairs, one of objs and one of others, closer than gap.
+overlap(a, b): the surfaces of objects a and b cross or touch.
 
 All read the objects as evaluated, with their modifiers, in world coordinates.
 """
@@ -36,6 +37,14 @@ def distance(a, b):
         return 0.0
     near = [t.find_nearest(p)[3] for t, pts in ((tb, pa), (ta, pb)) for p in pts]
     return min((d for d in near if d is not None), default=float('inf'))
+
+
+def overlap(a, b):
+    """Whether the surfaces of mesh objects a and b cross or touch anywhere (their faces' BVH trees
+    overlap), however near the rest of them are: where distance() gives 0."""
+    pa, fa = _evaluated(a)
+    pb, fb = _evaluated(b)
+    return bool(BVHTree.FromPolygons(pa, fa).overlap(BVHTree.FromPolygons(pb, fb)))
 
 
 def joined(a, b, tol=0.01):

@@ -738,7 +738,8 @@ def checks():
     wing's spar or the fuselage's longeron; what passes through each firewall is fixed to it and
     clear of the mount's tubes, and the rolled lip is on its fairing; each mount's face is in its
     mount face; nothing of the
-    airframe stands where an engine slides down onto its mount; each exhaust pipe and the gauges
+    airframe stands ahead of a mount face in its engine's way in (down ahead of the mount, then aft
+    onto it); each exhaust pipe and the gauges
     and their bracket clear their fairing; the nearer seated pilot sees each gauge's dial; and the
     nose's mount clears its engine's cowling and exhaust, if built."""
     obj = bpy.data.objects
