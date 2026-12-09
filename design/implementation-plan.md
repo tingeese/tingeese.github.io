@@ -1229,6 +1229,32 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   holds through the fade on the move from E to F). The apron's exposure is 0, as the runway's: 0.6
   and 0.3 overexposed the open concrete in stills. The camera's inside at E is the open air but
   for the hangar's shell.
+- **Issue 2's details (#81)** (approved, Robert, 2026-12-09; Claude's calls but where marked).
+  - **The sky becomes `MULTIPLE_SCATTERING`** (Robert, 2026-12-09), Blender 5's more accurate
+    model, in place of the single-scattering (Nishita) sky the 5.3 port kept. It lights every stop
+    after B, the aircraft included, so its strength and the places' exposures are set again from
+    stills, and the materials are judged under it.
+  - **The materials.** `common.py`'s concrete, brick and mortar, timber, paint, steel, corrugated
+    sheet, glass and grass are reworked with their call signatures kept, so the forty-odd
+    materials the places build from them change without edits to the places' modules. Each gets
+    variation at several scales; wear driven by the shape, from the Bevel and Ambient Occlusion
+    nodes (edges and corners worn, crevices dirty), and from where hands and feet go and water
+    runs and stands (streaks down walls from their tops and openings, darker and smoother where
+    it stands on floors); and dirt and stains. Textures are box-mapped, each projection built by
+    the script, so beams and thin parts show no stretched grain, and large surfaces break up
+    their repeat with noise at several scales. Blender 5's shader closures would do the same in
+    the node tree; built by script the trees stay simpler.
+  - **Relief.** Bump everywhere; true displacement only where a resting camera is close (the
+    workshop's floor and starboard wall at D, the apron near E, the runway under F), by adaptive
+    subdivision, no longer experimental since Blender 5.0. The places keep their geometry.
+  - **Glass keeps its transparent and glossy mix.** The Principled BSDF's Thin Wall (5.2) is the
+    truer pane, but Cycles passes the sun through a transmissive surface only with shadow
+    caustics, which are slow, so the sun through the port windows at D would be lost. Its dirt
+    and streaking are improved within the mix.
+  - **A test scene,** `blender/surroundings/swatches.py`, renders each material at the distance
+    and in the light its camera sees it, beside a close-up, into one contact sheet, for Robert to
+    judge material by material. Then stills of C to F, with the render time of each against the
+    budget of a few minutes a still.
 
 ## The engines, propellers and landing gear (#32)
 
