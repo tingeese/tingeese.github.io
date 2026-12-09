@@ -1266,6 +1266,8 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     and in the light its camera sees it, beside a close-up, into one contact sheet, for Robert to
     judge material by material. Then stills of C to F, with the render time of each against the
     budget of a few minutes a still.
+  - **The materials are approved** from the contact sheet (Robert, 2026-12-09), all of them
+    procedural: no scanned texture is used.
 
 ## The engines, propellers and landing gear (#32)
 
