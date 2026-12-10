@@ -27,6 +27,12 @@ test.beforeEach(async ({ page }) => {
 
 const drawn = (page) => page.evaluate(() => window.__frames);
 const forget = (page) => page.evaluate(() => (window.__frames = []));
+// Forgets as the page receives the next key, before it acts on it. During a move the player can draw
+// more frames between forget() and the key.
+const forgetAtKey = (page) =>
+  page.evaluate(() => {
+    window.addEventListener('keydown', () => (window.__frames = []), { capture: true, once: true });
+  });
 const frame = (page) => page.locator('.scene').getAttribute('data-frame');
 const expectStill = (page, id) => expect.poll(() => frame(page), { timeout: 5000 }).toMatch(still(id));
 const expectRest = (page, id) => expect.poll(() => frame(page), { timeout: 5000 }).toMatch(rest(id));
@@ -156,7 +162,7 @@ test.describe('without reduced motion', () => {
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await expect.poll(async () => numbers(await drawn(page), 'takeoff').length).toBeGreaterThan(1);
-    await forget(page);
+    await forgetAtKey(page);
     await page.keyboard.press('ArrowUp');
     await expectRest(page, 'complete');
     const names = await drawn(page);
