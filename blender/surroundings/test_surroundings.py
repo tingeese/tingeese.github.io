@@ -195,6 +195,42 @@ def test_the_hangar_is_behind_the_aircraft():
     assert hangar.Y1 + reach < tail, f"the hangar's shadow reaches {hangar.Y1 + reach:.1f}"
 
 
+def test_clear_of_aircraft():
+    """A thing may stand under the wing, inside the aircraft's overall box (#82), but not meet a part,
+    stand wholly inside one, or be in a propeller's disc."""
+    from types import SimpleNamespace
+    coll = aircraft.collection('clearance test')
+    made = []
+
+    def box(name, size, at):
+        made.append(aircraft.box(name, size, at, coll, None))
+        return made[-1]
+
+    parts = [check.solid(box('wing', (20, 3, 0.4), (0, 0, 3))), check.solid(box('fuselage', (2, 12, 2), (0, 0, 2))),
+             check.disc('propeller', [Vector((5 + math.cos(a), 2, 1.5 + math.sin(a)))
+                                      for a in (math.tau * i / 32 for i in range(32))])]
+
+    coming = [check.solid(box('engine coming down', (1, 1, 6), (-7, 4, 4.5)))]
+
+    def problems(size, at):
+        o = box('trestle', size, at)
+        bpy.context.view_layer.update()
+        return check.clear_of_aircraft({'workshop': SimpleNamespace(objects=[o])}, parts, coming)
+
+    try:
+        assert problems((1, 1, 1), (7, 0, 0.5)) == []  # under the wing
+        assert len(problems((1, 1, 3.5), (7, 0, 1.75))) == 1  # up into it
+        assert len(problems((0.2, 0.2, 0.2), (0, 0, 2))) == 1  # wholly inside the fuselage
+        assert len(problems((0.1, 0.5, 1.2), (5, 2, 0.6))) == 1  # in the propeller's disc
+        assert len(problems((1, 1, 2), (-7, 4, 1))) == 1  # in an engine's way down
+        assert problems((4, 0.1, 0.1), (-7, 4, 6)) == []  # the roof, which the engines come down through
+        assert problems((3, 3, 0.005), (0, 0, 0.0025)) == []  # flat on the floor
+    finally:
+        for o in made:
+            bpy.data.objects.remove(o)
+        bpy.data.collections.remove(coll)
+
+
 EYE_E, LENS_E = Vector((0.0, 18.52, 2.89)), 43.4  # camera E, as swatches.EYES has it
 
 
@@ -207,6 +243,13 @@ def named(place, prefix):
     found = [o for o in built()[place].objects if o.type == 'MESH' and o.name.startswith(prefix)]
     assert found, prefix
     return found
+
+
+EYE_D = Vector((-9.0, 2.96, 2.84))  # camera D, as aircraft.stops_shots() places it
+
+
+def shop(prefix):
+    return named('workshop', prefix)
 
 
 def test_the_chocks_meet_the_tyres():
@@ -233,13 +276,32 @@ def test_the_chocks_meet_the_tyres():
     assert len(sides) == 4, sides
 
 
+AT_THE_WHEELS = ('wheel chock', 'chock rope')  # the names, by their start, of what stands at the wheels
+
+
 def test_only_chocks_at_the_aircraft():
-    """Only the chocks may be inside the aircraft's bounding box: anything else there is a problem."""
-    box = [Vector((-11.9, -10.96, 0.0)), Vector((11.9, 5.0, 4.5))]
-    assert check.clear_of_aircraft({'apron': built()['apron']}, box) == []
-    stray = aircraft.box('stray', (1, 1, 1), (0, 0, 1), built()['apron'].coll, None)
+    """Only the chocks and their ropes stand within the aircraft's overall box, and they are clear of the
+    tyres by the build's own check, which a thing standing in a tyre fails."""
+    from engines import layout
+    place = built()['apron']
+    box = aircraft.box('overall box', (23.8, 15.96, 4.5), (0, -2.98, 2.25), place.coll, None)
+    wheels = []
+    x, y = layout.WHEELS
+    for side in (-1, 1):
+        wheels.append(common.tube('tyre', (side * x - 0.1, y, aircraft.WHEEL_R), (side * x + 0.1, y, aircraft.WHEEL_R), aircraft.WHEEL_R,
+                                  place.coll, None, segments=96))
+    made = [box, *wheels]
+    bpy.context.view_layer.update()
+    whole, tyres = check.solid(box), [check.solid(o) for o in wheels]
+    for o in made:
+        bpy.data.objects.remove(o)
+    assert check.clear_of_aircraft({'apron': place}, tyres) == []
+    near = [p for p in check.clear_of_aircraft({'apron': place}, [whole]) if not p.startswith(AT_THE_WHEELS)]
+    assert near == [], near
+    stray = aircraft.box('stray', (0.1, 0.1, 0.1), (x, y, aircraft.WHEEL_R), place.coll, None)
     try:
-        assert len(check.clear_of_aircraft({'apron': built()['apron']}, box)) == 1
+        bpy.context.view_layer.update()
+        assert len(check.clear_of_aircraft({'apron': place}, tyres)) == 1
     finally:
         bpy.data.objects.remove(stray)
 
@@ -259,7 +321,7 @@ def test_the_equipment_stands_in_view():
 def test_clear_ahead_of_the_propellers():
     """Nothing but the chocks stands on the apron from the wing forward: the engines run at E."""
     for o in built()['apron'].objects:
-        if o.type != 'MESH' or o.name.startswith(check.AT_THE_WHEELS):
+        if o.type != 'MESH' or o.name.startswith(AT_THE_WHEELS):
             continue
         lo, hi = check.bounds(o)
         if max(hi - lo) > check.LARGE or hi.z < 0.01:
@@ -289,6 +351,50 @@ def test_the_verge():
         on_apron = abs(p.x) < apron.HALF_W - 0.6 and hangar.Y1 + 1.2 < p.y < apron.Y_FAR - 0.6
         in_hangar = abs(p.x) < hangar.HALF_W + 0.1 and hangar.Y0 < p.y < hangar.Y1
         assert not on_apron and not in_hangar, tuple(p)
+
+
+def test_the_shop_is_at_work():
+    """The work stands where D sees the floor (#82): the near things low, under the fuselage in the
+    frame, and the tall ones beyond the nose. All of it stands on the floor."""
+    for prefix in ('shop toolbox', 'shop rivet crate', 'shop drip tray', 'shop oil can'):
+        for o in shop(prefix):
+            lo, hi = check.bounds(o)
+            assert -4.0 < lo.x and hi.x < 0.5 and -4.0 < lo.y and hi.y < 1.5, (o.name, lo, hi)
+            assert -0.001 <= lo.z and hi.z < 0.75, (o.name, lo.z, hi.z)
+    for prefix in ('shop trestle', 'shop stand'):
+        for o in shop(prefix):
+            lo, hi = check.bounds(o)
+            assert lo.x > 1.6 and lo.y > 3.8, (o.name, lo)  # clear of the nose's propeller, and left of the nose in the frame
+            assert lo.z >= -0.001, o.name
+
+
+def test_every_belt_drives_something():
+    """Each belt runs from a pulley on a line shaft down to a grinder's, and ends at it."""
+    feet = [check.bounds(o) for o in shop('shop grinder pulley')]
+    for o in shop('shop belt'):
+        pts = sorted((o.matrix_world @ v.co for v in o.data.vertices), key=lambda p: p.z)
+        assert pts[-1].z > 4.0, (o.name, pts[-1].z)
+        end = sum(pts[:4], Vector()) / 4
+        assert any(all(a[i] - 0.02 < end[i] < b[i] + 0.02 for i in range(3)) for a, b in feet), (o.name, end)
+
+
+def test_the_shop_lettering():
+    """Each piece of lettering has its own image, is its own size, and reads from camera D: its
+    first letter on the left, its top up."""
+    for name, plate in (('shop rivet crate lettering', 'rivet_crate'), ('shop tool stores sign', 'tool_stores'),
+                        ('shop notices heading', 'shop_notices'), ('shop chalk station', 'chalk_station')):
+        o, = shop(name)
+        image, = [n.image for n in o.active_material.node_tree.nodes if n.type == 'TEX_IMAGE']
+        assert os.path.basename(image.filepath) == f'{plate}.png', image.filepath
+        entry = common.plate(plate)
+        assert math.isclose(o.data.polygons[0].area, entry['w'] * entry['h'], rel_tol=0.01), name
+        at = {tuple(round(c) for c in l.uv): o.matrix_world @ o.data.vertices[o.data.loops[i].vertex_index].co
+              for i, l in enumerate(o.data.uv_layers.active.data)}
+        look = (at[0, 0] + at[1, 1]) / 2 - EYE_D
+        right = look.cross(Vector((0, 0, 1)))
+        up = right.cross(look)
+        assert (at[1, 0] - at[0, 0]).dot(right) > 0, f'{name} reads backwards'
+        assert (at[0, 1] - at[0, 0]).dot(up) > 0, f'{name} is upside down'
 
 
 def test_fades():
@@ -331,7 +437,8 @@ if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
          test_the_address, test_the_growth_stands_where_it_should, test_the_growth_is_instanced,
          test_the_tree_line, test_the_markers, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
-         test_the_hangar_is_behind_the_aircraft, test_the_chocks_meet_the_tyres, test_only_chocks_at_the_aircraft,
-         test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers, test_the_hangar_is_at_work,
-         test_the_verge, test_fades,
+         test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
+         test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
+         test_the_hangar_is_at_work, test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
+         test_the_shop_lettering, test_fades,
          test_the_sun, test_the_sky])

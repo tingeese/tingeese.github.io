@@ -4,7 +4,8 @@ from the sun, on steel trusses, girders and columns, with a concrete floor. Came
 forward wall (the closed timber doors and the windows either side) and the roof through the flight
 deck's glazing; camera D looks to starboard at the starboard wall and what stands along it:
 benches under the windows with vices and tools, a rack of sheet aluminium, a drill press, drums, crates,
-sawhorses and a chain hoist.
+sawhorses and a chain hoist. The work on the floor, the far wall's rack and signs and what runs
+overhead (#82) are in workshop_work.py.
 
 Every column stands clear of the aircraft and of the camera's path; check.py holds the camera to
 INSIDE and clear of every object while the workshop is shown.
@@ -16,7 +17,7 @@ import random
 from mathutils import Vector
 
 import aircraft
-from . import common
+from . import common, workshop_work
 
 HALF_W = 22.0  # the inside's half width, across X
 Y0, Y1 = -18.0, 26.0  # the inside's south and north walls
@@ -28,7 +29,14 @@ SILL, HEAD = 1.1, 4.7  # the windows' sill and head
 BENCH_X = HALF_W - 0.65  # the starboard benches' centre line, clear of the pilasters
 COLUMN_X = 15.0  # the columns' rows, either side, clear of the wing's tips (11.9 m)
 TRUSS_X = (-18.75, -11.25, -3.75, 3.75, 11.25, 18.75)  # the sawtooth trusses, across the span
+LAMP_X = TRUSS_X[1:-1]  # the lamps' rows, each along a truss
 GIRDER_DEPTH = 0.7  # the lattice girders along each valley
+
+# Where people walk: (from, to, width); and where oil has dripped: (x, y, radius, strength).
+WALKS = (((19.6, -16.0), (19.6, 24.0), 1.5), ((19.0, 7.6), (4.6, 7.4), 1.3), ((4.6, 7.4), (-1.6, 4.4), 1.1),
+         ((-1.6, 4.4), (-4.2, 1.0), 1.1), ((-4.2, 1.0), (-1.6, -5.5), 1.2), ((-1.6, 4.4), (-9.0, 9.0), 1.2))
+OILED = ((-2.2, 0.3, 0.8, 0.95), (0.6, 1.2, 0.45, 0.8), (-1.0, -0.9, 0.4, 0.7), (2.2, 4.2, 0.6, 0.85), (0.2, 4.9, 0.3, 0.7),
+         (6.6, 5.6, 0.9, 0.75), (-3.0, -1.2, 0.3, 0.6))
 
 # Inside the walls and below the girders, with a margin.
 INSIDE = (Vector((-HALF_W + 0.4, Y0 + 0.4, 0.2)), Vector((HALF_W - 0.4, Y1 - 0.4, EAVE - GIRDER_DEPTH - 0.2)))
@@ -194,7 +202,7 @@ def lamps(c, m, place):
     p = (Y1 - Y0) / TEETH
     for k in range(1, TEETH + 1):
         y = Y0 + p * k - p / 2
-        for x in (-11.25, -3.75, 3.75, 11.25):
+        for x in LAMP_X:
             z = EAVE - GIRDER_DEPTH - 0.6
             objs.append(common.beam('lamp rod', (x, y, EAVE + 0.2), (x, y, z + 0.05), 0.015, 0.015, c, m['iron'],
                                     up=Vector((0, 1, 0))))
@@ -238,8 +246,8 @@ def bench(c, m, y, rng, length=3.2):
 def props(c, m, rng):
     """What stands about the shop, mostly along the starboard wall, which D sees."""
     objs = []
-    # A bench under each window but those where the rack, the drill press and the drums stand.
-    for k in (0, 1, 2, 4, 5):
+    # A bench under each window but those where the racks, the drill press and the drums stand.
+    for k in (0, 1, 2, 4):
         objs += bench(c, m, window_y(k), rng)
     # A rack of sheet aluminium: sheets 2.4 m long on edge, leaning on the rail of a timber A-frame.
     ry, rx, rail = window_y(3), HALF_W - 0.9, 1.15
@@ -302,6 +310,12 @@ def props(c, m, rng):
     return objs
 
 
+def floor():
+    """The floor: worn along the benches, from them round the nose and down the port side under the wing, and
+    oiled where the work is (#82)."""
+    return common.concrete('workshop floor', (0.55, 0.54, 0.51), stains=0.55, joints=(4.4, 4.4, 0.012), walks=WALKS, oiled=OILED)
+
+
 def materials():
     return {
         'brick yz': common.brick('workshop brick', 'yz'),
@@ -312,7 +326,7 @@ def materials():
         'steel': common.steel('workshop steel', (0.24, 0.26, 0.25)),
         'door': common.timber('workshop doors', grain='Z', painted=(0.36, 0.42, 0.38)),
         'iron': common.paint('workshop iron', (0.10, 0.10, 0.10), rough=0.4, metallic=0.7),
-        'floor': common.concrete('workshop floor', (0.55, 0.54, 0.51), stains=0.55, joints=(4.4, 4.4, 0.012)),
+        'floor': floor(),
         'concrete plinth': common.concrete('workshop plinth', (0.6, 0.59, 0.56), stains=0.1),
         'enamel': common.paint('workshop lamp enamel', (0.18, 0.30, 0.22), rough=0.25),
         'bulb': common.lamp_glow('workshop bulb'),
@@ -338,6 +352,7 @@ def build(place):
     roof(c, m, place)
     lamps(c, m, place)
     props(c, m, rng)
+    workshop_work.build(place, m, random.Random(82), HALF_W, Y0, Y1, TEETH, EAVE, GIRDER_DEPTH, LAMP_X, window_y(5))
     # Portals in the window bands of the side and south walls, where the daylight comes in.
     for x, aim in ((-HALF_W + 0.3, (1, 0, 0)), (HALF_W - 0.3, (-1, 0, 0))):
         place.lamp(common.area_lamp('workshop window portal', (x, (Y0 + Y1) / 2, (SILL + HEAD) / 2),

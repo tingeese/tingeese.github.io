@@ -72,7 +72,7 @@ SWATCHES = [
     {'name': 'workshop floor', 'shape': 'slab', 'setting': 'workshop', 'key': 'floor', 'stop': 'D',
      'place': 'workshop', 'at': (0.0, 0.5, 0.0), 'normal': (0, 0, 1),
      'far': 9.8,  # 7.8 to 16.4 m, 17° to the floor
-     'make': lambda: common.concrete('workshop floor', (0.55, 0.54, 0.51), stains=0.55, joints=(4.4, 4.4, 0.012))},
+     'make': workshop.floor},
     {'name': 'workshop starboard brick', 'shape': 'wall', 'setting': 'workshop', 'key': 'brick yz', 'stop': 'D',
      'place': 'workshop', 'at': (22.0, 6.2, 5.3), 'normal': (-1, 0, 0),  # over a window
      'far': 31.4,  # 31.0 to 31.8 m, 81° to the wall

@@ -1285,6 +1285,32 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   - **Left for later:** the cross-fade from the workshop to the apron renders slowly since this
     issue (frame 131 at 960 px: 389 s, against 58 s before), cause not found; to be dealt with before
     the full render (#89; Robert, 2026-12-10).
+- **Issue 3's details (#82)** (the design approved, Robert, 2026-12-10, and the stills of C and D with
+  their lettering, Robert, 2026-12-10; Claude's calls but where marked).
+  - **The detail goes where the cameras see it.** Measured from the cameras: C sees the roof, the
+    trusses, the north lights and slivers of the side walls, and no bench or floor. At D the
+    fuselage hides the benches (0.02% of the frame), and the floor is 30% of it, a band beyond the
+    nose and a strip under the near wing. So the benches stay as they are, and the work is on the
+    floor, on the strip of far wall left of the nose, and overhead.
+  - **The floor:** worn along the ways people walk, oiled where the work is (`walks` and `oiled` of
+    `common.concrete()`), with chalk setting-out marks, swarf, rivets and offcuts, an air hose and a
+    lead lamp's cable. The wear and the oil are dull, not polished: D looks along the floor at the
+    windows, and their glare in a polished stain hides it.
+  - **Near D, low, so the fuselage stays in view:** an open toolbox, a crate of rivets, a drip tray and
+    an oil can. Beyond the nose: trestles with a fairing on them, and a wheeled work stand.
+  - **The far wall:** a parts rack under its sign in place of one bench, rib templates and a notice board.
+  - **Overhead:** the lamps' conduits, and line shafts with their pulleys, two of them belted
+    down to grinders. The forward shaft is placed for C, against the north lights between two of their bars.
+  - **Brick to brick and pane to pane** the walls and windows already vary, since #81.
+  - **The lettering** (approved, Robert, 2026-12-10), in Barlow Condensed: PELLOW & STRAKE / DURALUMIN
+    RIVETS on the crate, TOOL STORES on the wall, SHOP NOTICES on the board and STA. 4 in chalk. The
+    centreline sign approved with them is left out: Barlow Condensed has no such character, so the
+    centreline is a plain chalk line.
+  - **The clearance check** tests the aircraft's parts, its propellers' discs and the engines' way
+    down to their mounts, not one box round the whole aircraft, so things may stand under the wing.
+    The roof is not held clear of the engines' way down: the wing engines' cowlings start among the
+    trusses (frames 110 to 115), above the frame and still faint.
+  - **The code** is in `blender/surroundings/workshop_work.py`.
 - **Issue 4's details (#83)** (the design approved, Robert, 2026-12-10, and the stills but for the
   lettering; the placing and the numbers are Claude's calls).
   - **What E sees.** The camera is 2.89 m up and 18.5 m ahead of the aircraft's origin. Just behind
@@ -1296,8 +1322,8 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     across the front of the doors. The ground ahead of the propellers is left clear.
   - **The ground equipment** (`blender/surroundings/ground_equipment.py`) stands just behind the
     wing, clear of the engines in the view: a hand-drawn fuel bowser and drums to one side, steps, a
-    fire extinguisher cart and an oil cart to the other; and timber chocks at the main wheels, the
-    only objects of a place allowed inside the aircraft's bounding box (`check.AT_THE_WHEELS`).
+    fire extinguisher cart and an oil cart to the other; and timber chocks at the main wheels,
+    close to the tyres but not touching them.
   - **Inside,** a working hangar in its front 35 m: benches, trestles, an engine on a stand, a chain
     hoist on a gantry and tall staging, with some of the lamps lit. No second aircraft.
   - **Outside,** rust run down from the door girder's joints and bolts, more replaced sheets, and

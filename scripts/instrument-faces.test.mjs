@@ -127,6 +127,39 @@ test('the runway address reads HELLO@TINGEESE.DEV in Barlow Condensed, whole', a
   }
 });
 
+// The lettering in the workshop (#82): the wording Robert approved (2026-12-10), set in Barlow Condensed
+// on a clear ground, each line whole inside its image.
+test('the lettering in the workshop is the approved wording, whole', async () => {
+  const approved = {
+    rivet_crate: ['PELLOW &amp; STRAKE', 'DURALUMIN RIVETS'],
+    tool_stores: ['TOOL STORES'],
+    shop_notices: ['SHOP NOTICES'],
+    chalk_station: ['STA. 4'],
+  };
+  assert.deepEqual(list.placards.filter((p) => p.where === 'workshop').map((p) => p.id), Object.keys(approved));
+  const out = mkdtempSync(join(tmpdir(), 'faces-'));
+  try {
+    const manifest = await render(Object.keys(approved), out);
+    for (const [id, lines] of Object.entries(approved)) {
+      const svg = drawings[id]();
+      assert.deepEqual([...svg.matchAll(/>([^<>\n]+)<\/text>/g)].map((m) => m[1]), lines, id);
+      assert.match(svg, /font-family="Barlow Condensed"/);
+      assert.doesNotMatch(svg, /<rect/, 'no ground');
+      // No paint on the image's border, so nothing is cut off, and some inside it.
+      const [border, inside] = await decode(join(out, manifest.placards[id].file),
+        `const d = g.getImageData(0, 0, c.width, c.height).data; let b = 0; let n = 0;
+         for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+           if (d[(y * c.width + x) * 4 + 3] < 8) continue;
+           n++; if (x < 8 || y < 8 || x >= c.width - 8 || y >= c.height - 8) b++;
+         } return [b, n / (c.width * c.height)];`);
+      assert.equal(border, 0, `${id} is cut off`);
+      assert.ok(inside > 0.1, `${id} has little paint (${inside})`);
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test('no maker names', () => {
   for (const id of ids) {
     for (const part of parts(id)) {

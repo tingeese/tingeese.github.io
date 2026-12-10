@@ -145,6 +145,37 @@ def test_concrete_relief_and_chipped_joints():
             assert any(nd.type == 'BEVEL' for nd in m.node_tree.nodes), f'{m.name}: no Bevel node'
 
 
+def test_the_workshop_floor_is_worn_where_the_work_is():
+    """The floor is walked and oiled (#82) at the places given and not elsewhere, and both show: the
+    oil well below the bare floor's tone and the walked way below it, and neither shinier than the bare
+    floor. D looks along the floor at the windows, and their glare in a polished stain hides it."""
+    from surroundings import workshop
+    walked, oiled, tone, rough, shine = _read(workshop.floor, lambda m: (
+        m.node_tree.nodes['walked'].outputs[0], m.node_tree.nodes['oiled'].outputs[0],
+        _input(m, 'BSDF_PRINCIPLED', 'Base Color'), _input(m, 'BSDF_PRINCIPLED', 'Roughness'),
+        _input(m, 'BSDF_PRINCIPLED', 'Specular IOR Level')), _flat(-8.0, -8.0, 8.0, 8.0), (0.0, 1.0, 12.0, 12.0), 480)
+    x = -6.0 + 12.0 * (np.arange(480) + 0.5) / 480
+    y = -5.0 + 12.0 * (np.arange(480) + 0.5) / 480
+    xx, yy = np.meshgrid(x, y)
+
+    def off(a, b):
+        t = np.clip(((xx - a[0]) * (b[0] - a[0]) + (yy - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), 0, 1)
+        return np.hypot(xx - a[0] - t * (b[0] - a[0]), yy - a[1] - t * (b[1] - a[1]))
+    way = np.min([off(a, b) / (w / 2) for a, b, w in workshop.WALKS], axis=0)
+    spot = np.min([np.hypot(xx - cx, yy - cy) / r for cx, cy, r, _ in workshop.OILED], axis=0)
+    assert walked[way < 0.3].mean() > 0.7, walked[way < 0.3].mean()
+    assert walked[way > 2.5].mean() < 0.05, walked[way > 2.5].mean()
+    assert oiled[spot < 0.3].mean() > 0.4, oiled[spot < 0.3].mean()
+    assert oiled[spot > 2.5].mean() < 0.02, oiled[spot > 2.5].mean()
+    bare = np.median(tone[(way > 2.5) & (spot > 2.5)])
+    assert np.median(tone[(way < 0.5) & (spot > 2.5)]) < 0.7 * bare, (np.median(tone[(way < 0.5) & (spot > 2.5)]), bare)
+    assert np.median(tone[oiled > 0.5]) < 0.5 * bare, (np.median(tone[oiled > 0.5]), bare)
+    clean = (way > 2.5) & (spot > 2.5)
+    for worn in (walked > 0.7, oiled > 0.5):
+        assert np.median(rough[worn]) > np.median(rough[clean]) - 0.02, (np.median(rough[worn]), np.median(rough[clean]))
+        assert np.median(shine[worn]) < 0.8 * np.median(shine[clean]), (np.median(shine[worn]), np.median(shine[clean]))
+
+
 def _asphalt_calls():
     """Every call the places make to common.asphalt(), copied from their modules."""
     from surroundings import runway
@@ -587,7 +618,8 @@ def test_every_material_has_a_swatch():
 
 if __name__ == '__main__':
     run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
-         test_concrete_relief_and_chipped_joints, test_asphalt_builds_as_called,
+         test_concrete_relief_and_chipped_joints, test_the_workshop_floor_is_worn_where_the_work_is,
+         test_asphalt_builds_as_called,
          test_asphalt_stays_below_the_surface, test_puddles_lie_in_the_low_ground, test_asphalt_seams_wander,
          test_asphalt_meets_the_tyres, test_sample_reads_the_material, test_the_apron_is_worn_where_it_is_used,
          test_rust_runs_from_the_girder, test_pavement_is_asphalt, test_brick_builds_as_called,

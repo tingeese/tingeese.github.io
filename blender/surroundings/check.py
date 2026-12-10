@@ -5,11 +5,15 @@ INSIDE), and clear of every one of its smaller objects (their bounding boxes, wi
 no move passes through a wall, a roof, a column or a lamp while a place is shown.
 fit_windows(): each cross-fade moved earlier until the camera is inside both places on every frame
 of it.
-clear_of_aircraft(): no object of a place but its floors and walls reaches into the aircraft's
-bounding box, so nothing stands in the aircraft or hangs into it, but the chocks at its wheels (#83).
+clear_of_aircraft(): no object of a place but its floors and walls meets a part of the aircraft or
+is inside one, so things may stand under the wing (#82) but not in the aircraft, in a propeller's
+disc or in an engine's way down to its mount.
 """
 
+import math
+
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 import aircraft
 
@@ -17,7 +21,6 @@ from . import shown_at
 
 MARGIN = 0.25  # metres the camera keeps from any object's bounding box
 LARGE = 12.0  # objects longer than this (walls, roofs, girders, floors) are held off by INSIDE
-AT_THE_WHEELS = ('wheel chock', 'chock rope')  # the names, by their start, of what belongs inside the aircraft's bounding box
 
 
 def inside(spec, p):
@@ -72,18 +75,74 @@ def camera_clear(cam, places, windows, route_end, loops, frame_end):
     return problems
 
 
-def clear_of_aircraft(places, aircraft_pts):
-    """Problems, as strings: objects of a place, but its large ones, that reach into the aircraft's
-    bounding box, above its floor, but those AT_THE_WHEELS."""
-    lo = Vector([min(p[i] for p in aircraft_pts) for i in range(3)])
-    hi = Vector([max(p[i] for p in aircraft_pts) for i in range(3)])
+class Solid:
+    """A shape in world coordinates: its name, its box (lo, hi) and, made only if asked for, its
+    points and its faces' BVH tree. make() returns (points, faces)."""
+
+    def __init__(self, name, lo, hi, make):
+        self.name, self.lo, self.hi, self._make, self._built = name, lo, hi, make, None
+
+    def _build(self):
+        if self._built is None:
+            pts, faces = self._make()
+            self._built = pts, BVHTree.FromPolygons(pts, faces)
+        return self._built
+
+    def holds(self, p):
+        """Whether p is inside: this shape is met along every axis, both ways."""
+        tree = self._build()[1]
+        return all(tree.ray_cast(p, Vector(d))[0] is not None
+                   for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)))
+
+    def meets(self, other):
+        """Whether the two shapes' surfaces cross, or one is inside the other."""
+        if any(self.lo[i] > other.hi[i] or self.hi[i] < other.lo[i] for i in range(3)):
+            return False
+        (pa, ta), (pb, tb) = self._build(), other._build()
+        return bool(ta.overlap(tb)) or other.holds(pa[0]) or self.holds(pb[0])
+
+
+def solid(o):
+    """Mesh object o where it stands now, whatever moves it later."""
+    m, me = o.matrix_world.copy(), o.data
+    return Solid(o.name, *bounds(o), lambda: ([m @ v.co for v in me.vertices], [tuple(f.vertices) for f in me.polygons]))
+
+
+def disc(name, pts):
+    """The flat disc whose rim is pts: what a propeller's blades sweep."""
+    lo, hi = (Vector([f(p[i] for p in pts) for i in range(3)]) for f in (min, max))
+    return Solid(name, lo, hi, lambda: (pts, [tuple(range(len(pts)))]))
+
+
+STANDS = 1.0  # metres: an object that comes lower than this stands on the floor, not in the roof
+
+
+def clear_of_aircraft(places, parts, coming=()):
+    """Problems, as strings: objects of a place, but its large ones and what lies flat on its floor,
+    that meet one of parts, the aircraft's Solids, or, if they stand on the floor, one of coming, the
+    engines on their way down. The engines start among the roof's trusses, above the frame and
+    still faint (the wing engines' cowlings, frames 110 to 115), so the roof is not held clear of them."""
+    def extent(solids):
+        """The box round them all: most things are outside it, and need no more tests."""
+        return ([min((s.lo[i] for s in solids), default=math.inf) for i in range(3)],
+                [max((s.hi[i] for s in solids), default=-math.inf) for i in range(3)])
+
+    groups = [(parts, extent(parts), False), (coming, extent(coming), True)]
     problems = []
     for n, place in places.items():
-        for name, a, b in small_bounds(place):
-            if b.z <= 0.01 or name.startswith(AT_THE_WHEELS):
-                continue  # on or under the floor, or a chock
-            if all(a[i] < hi[i] and b[i] > lo[i] for i in range(3)):
-                problems.append(f'{name} ({n}) reaches into the aircraft\'s bounding box')
+        for o in place.objects:
+            if o.type != 'MESH' or not o.data.polygons:
+                continue
+            s = solid(o)
+            if max(s.hi - s.lo) > LARGE or s.hi.z <= 0.01:
+                continue
+            for solids, (lo, hi), standing in groups:
+                if standing and s.lo.z >= STANDS or any(s.lo[i] > hi[i] or s.hi[i] < lo[i] for i in range(3)):
+                    continue
+                hit = next((p.name for p in solids if p.meets(s)), None)
+                if hit:
+                    problems.append(f'{o.name} ({n}) is in the aircraft: {hit}')
+                    break
     return problems
 
 

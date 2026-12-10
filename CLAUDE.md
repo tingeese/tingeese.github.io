@@ -97,8 +97,8 @@ used only for development checks; the page has no runtime dependencies.
   three checks:
   - `npm run check:faces`: Node's test runner on `scripts/*.test.mjs`, which checks the instrument
     faces script (below): every instrument and placard in `instruments.json` has a drawing, a face
-    renders at 4096 px with alpha, the plate reads NC2021, the runway's address is whole, and no
-    face carries a maker's name.
+    renders at 4096 px with alpha, the plate reads NC2021, the runway's address is whole, the
+    workshop's lettering is the approved wording, and no face carries a maker's name.
   - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
   - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
     Firefox and WebKit. For each page it checks that axe passes in light and dark and with
@@ -235,7 +235,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   blender/engines/test_NAME.py`; each prints `ok <name>` per test and exits 1 on a failure. They are
   not part of `npm run check`: run them all, with the skin's, before a PR that touches `blender/`.
 - **The surroundings** (#33, the plan, The surroundings) are built by the modules in
-  `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D;
+  `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D,
+  with the work going on in it from `workshop_work.py` (#82);
   `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`, with the work in its front
   from `hangar_work.py`, the ground equipment and the chocks from `ground_equipment.py` and the grass along
   its edges from `verge.py` (#83); `runway`, at F and
@@ -246,9 +247,11 @@ before opening a PR and before each later push with new work, and say in the PR 
   value node `shown` in its materials. On every build `aircraft.py` fits the cross-fades to the
   camera path (a fade moves earlier if the camera would leave the place going before it ends) and
   stops with an error if the camera is outside a place that is shown or inside one of its objects,
-  or if anything in a place but the chocks reaches into the aircraft. The address is drawn by
-  `scripts/instrument-faces.mjs` (`address` in `instruments.json`) in Barlow Condensed, so a full
-  build needs `npm run faces` first, as for the registration. The film is rendered through AgX once
+  or if anything in a place meets a part of the aircraft, a propeller's disc or an engine's way down to
+  its mount. The address and the workshop's lettering are drawn by `scripts/instrument-faces.mjs`
+  (`address`, and the placards whose `where` is `workshop`, in `instruments.json`) in Barlow
+  Condensed, so a full build and the surroundings' tests need `npm run faces` first, as for the
+  registration. The film is rendered through AgX once
   the blueprint is gone, and through Standard before that, so the blueprint blue stays the page's
   `--paper`; the view transform can't be animated, so `aircraft.go_to()` sets it for each frame. The
   materials (#81, the plan, Finishing the surroundings) are procedural, with no image textures. The

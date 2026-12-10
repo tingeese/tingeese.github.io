@@ -433,21 +433,24 @@ def test_subjects():
     """E's subject for the safe box is the three engines and the discs their blades sweep: not the
     nacelles or the gear, which are the skin's."""
     s = scene()
+    s.sc.frame_set(s.stop_frame['engines'])
     label, pts = s.subjects['engines']
     want = []
     for unit in s.engines.values():
         want += aircraft.points([o for o in unit.parts if o.type == 'MESH' and o not in (unit.blades, unit.hub)])
-    discs = [p for unit in s.engines.values() for p in aircraft.prop_disc(unit.prop)]
-    assert len(discs) == 3 * 32
-    assert len(pts) == len(want) + len(discs), (len(pts), len(want), len(discs))
-    assert all((a - b).length < 1e-6 for a, b in zip(pts, want + discs))
-    # Each disc is the propeller's radius round its hub, across its axis.
-    for unit in s.engines.values():
+    assert len(pts) == len(want) + 3 * 32, (len(pts), len(want))
+    assert all((a - b).length < 1e-6 for a, b in zip(pts, want))
+    # Each disc is the propeller's radius round its hub, across its axis, with its points evenly round
+    # it. Where on the circle they start depends on how far the propeller has turned, so it isn't checked.
+    discs = pts[len(want):]
+    for i, unit in enumerate(s.engines.values()):
+        disc = discs[32 * i:32 * (i + 1)]
         hub = unit.prop.matrix_world.translation
         axis = unit.prop.matrix_world.to_3x3() @ Vector((0, 1, 0))
-        for p in aircraft.prop_disc(unit.prop):
+        for p, after in zip(disc, disc[1:] + disc[:1]):
             assert abs((p - hub).length - aircraft.PROP_R) < 1e-6
             assert abs((p - hub).dot(axis)) < 1e-6
+            assert abs((after - p).length - 2 * aircraft.PROP_R * math.sin(math.pi / 32)) < 1e-5
 
 
 def test_staining_behind_outlets():
