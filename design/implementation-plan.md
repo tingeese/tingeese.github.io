@@ -932,10 +932,13 @@ The nose and cab are reshaped from points measured on photographs of a real airc
     - **The centre post outside is an angle**, a flange 34 mm wide along each pane, not a flat
       strip across them. The post inside has its forward face folded back along the panes, so it
       stands in their crease and not through them.
-    - **The top of the windscreen's frame is one piece each side**: a plate over the header from
-      the centre post's angle out past the corner post to the overhang's end. The windscreen's
-      frame outside (that plate, the overhangs' strips and the centre angle) is bare metal, so
-      the band's blue ends at the corner posts.
+    - **The windscreen's frame outside is one piece each side**, with no break at the fuselage's
+      edge or at its corners: a plate round the whole pane, its overhang included, with its sill
+      along the pane's foot and its head over the header, each from the centre post's angle out
+      past the corner post to the overhang's end, and an upright down the overhang's outer edge.
+      It is bare metal, as the centre angle is, so the band's blue ends at the corner posts.
+    - The sill ledges are riveted down through their top. Their rivets were on a row a
+      centimetre clear of the ledge's edge and floated in the side windows.
     - **The band reaches the roof's eave over the side windows**, so the strip over them is
       painted whole. The side windows' head frame stands above the opening, not across it.
     - The corner posts' skin is smooth from the side windows' sill up; the ridges ran on across

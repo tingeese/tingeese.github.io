@@ -3428,8 +3428,10 @@ OVERHANG = 0.075
 # NC8407's photographs: not a flat strip across the panes): each flange's width along its pane, and
 # its thickness.
 CENTRE_ANGLE = (0.034, 0.006)
-SURROUND = (0.030, 0.008)  # the windscreen's surround outside: its strips' width, and their thickness over the glass
-HEADER_PLATE = 0.0025  # and the plate over the header, from the centre post to the overhang's end: its thickness
+# The windscreen's frame outside, one plate each side round the whole pane, its overhang included
+# (windscreen_frame()): the width of its upright at the overhang's outer edge, and its thickness.
+# Its head is the header's depth and its sill the sill frame's width inside.
+SURROUND = (0.030, 0.003)
 # The post between the two side windows, the sliding one forward and the fixed one aft: its y, from
 # NC8407's photographs (#76).
 SIDE_POST_Y = 2.617
@@ -3564,26 +3566,44 @@ def flight_deck_skin(coll, parent, fast, faces, skin):
     # painted grey, and riveted.
     grey = mats['grey_paint']
     lines = cockpit_frames()
-    spec = [  # (object, lines, profile, bend, rivets: (offsets across, pitch) on the inner face)
+    spec = [  # (object, lines, profile, bend, rivets: (offsets across on the inner face, or places as Rows takes them; pitch))
         ('flight deck header', 'header', box_section(HEADER_DEPTH, HEADER_BEAM), 0.01, ((-0.024, 0.024), RIVET_PITCH)),
         ('flight deck posts', 'posts', box_section(*POST), 0.01, ((0.0,), RIVET_PITCH)),
         ('flight deck window frames', 'windows', box_section(*WINDOW_FRAME), 0.01, None),
-        ('flight deck sill ledges', 'ledges', box_section(*LEDGE), 0.01, ((-0.02,), 0.08)),
+        # Riveted down through its top (and its underside: the two sides' are mirrored), not on a
+        # row a centimetre clear of its inboard edge, which floated in the side windows (#76).
+        ('flight deck sill ledges', 'ledges', box_section(*LEDGE), 0.01,
+         (((LEDGE[0] / 2, 0.045, 1, 0), (-LEDGE[0] / 2, 0.045, -1, 0)), 0.08)),
         ('flight deck roof frames', 'roof', box_section(*ROOF_MEMBER), 0.02, ((0.0,), RIVET_PITCH)),
         ('flight deck spine', 'spine', box_section(*SPINE), 0.01, ((-0.03, 0.03), RIVET_PITCH)),
         ('flight deck hatch frame', 'hatch', box_section(*ROOF_MEMBER), 0.05, ((0.0,), RIVET_PITCH)),
     ]
     metal = mats['frame_metal']
-    out.append(members('flight deck windscreen surround', lines['surround'], box_section(*SURROUND), coll, metal, parent))
-    out.append(members('flight deck windscreen surround top', lines['surround top'],
-                       box_section(HEADER_DEPTH, HEADER_PLATE), coll, metal, parent))
+    bm = bmesh.new()
+    pane_out = -windscreen_inwards()[0]
+    for sign in (1, -1):
+        for quad in windscreen_frame():
+            f = bm.faces.new([bm.verts.new(Vector((sign * p.x, p.y, p.z))) for p in quad])
+            f.normal_update()
+            if f.normal.dot(Vector((sign * pane_out.x, pane_out.y, pane_out.z))) < 0:
+                f.normal_flip()
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    fuselage.shade(bm)  # smooth across its mitres: the panes are a few millimetres off flat
+    me = bpy.data.meshes.new('flight deck windscreen surround')
+    bm.to_mesh(me)
+    bm.free()
+    frame = mesh_object('flight deck windscreen surround', me, coll, metal, parent)
+    plate = frame.modifiers.new('plate', 'SOLIDIFY')
+    plate.thickness, plate.offset = SURROUND[1], -1.0  # inwards, onto the glass: its normals face out
+    out.append(frame)
     out.append(members('flight deck windscreen surround centre', lines['surround centre'],
                        centre_angle(), coll, metal, parent, extend=0.003))
     out.append(members('flight deck centre post', lines['centre post'], centre_post(), coll, grey, parent, bend=0.01,
                        rivets=Rows(fast, [(0.0, POST[1], 0, 1)], pitch=RIVET_PITCH, size=SMALL_RIVET)))
     for name, key, profile, bend, rivets in spec:
         depth = profile[2][1]
-        rows = Rows(fast, [(u, depth, 0, 1) for u in rivets[0]], pitch=rivets[1], size=SMALL_RIVET) if rivets else None
+        places = [u if isinstance(u, tuple) else (u, depth, 0, 1) for u in rivets[0]] if rivets else None
+        rows = Rows(fast, places, pitch=rivets[1], size=SMALL_RIVET) if rivets else None
         out.append(members(name, lines[key], profile, coll, grey, parent, bend=bend, rivets=rows))
 
     # The canopy's windows are riveted round, inside.
@@ -3732,6 +3752,31 @@ def windscreen_overhang():
     return [foot(1), foot(1) + out, head(1) + out_head, head(1)]
 
 
+def windscreen_frame():
+    """The windscreen's frame outside, on the starboard pane, as three quads that share their
+    mitred corners, so it is one piece (Robert, 2026-12-10: the panes' overhangs are part of the
+    windscreen, not windows of their own; the top of its frame is one piece of metal, not broken
+    at the fuselage's edge; and nor is the rest of it): its sill along the pane's foot and its
+    head over the header, each from the centre post's angle out past the corner post to the
+    overhang's end, and the upright down the overhang's outer edge between them. The quads'
+    points are on its outer face, its thickness (SURROUND[1]) and a hair clear of the glass."""
+    foot, head, top = (windscreen_line(k) for k in ('foot', 'head', 'top'))
+    normal, _ = windscreen_inwards()
+
+    def ends(line):
+        along = (line(1) - line(0)).normalized()
+        return line(0) + along * CENTRE_ANGLE[0], line(1) + along * OVERHANG, along
+    f_in, f_out, f_along = ends(foot)
+    h_in, h_out, h_along = ends(head)
+    t_in, t_out, _ = ends(top)
+    up0, up1 = (head(0) - foot(0)).normalized(), (head(1) - foot(1)).normalized()
+    sill, upright = WINDOW_FRAME[0], SURROUND[0]
+    a, b = f_in + up0 * sill, f_out - f_along * upright + up1 * sill
+    c = h_out - h_along * upright
+    lift = -normal * (SURROUND[1] + 0.0005)
+    return [[p + lift for p in quad] for quad in ((f_in, f_out, b, a), (f_out, t_out, c, b), (t_out, t_in, h_in, c))]
+
+
 def spine_line():
     """The spine's underside along the roof's middle, from behind the header to the arch and on
     aft, as the hatch's middle bar, to its aft edge: points on it."""
@@ -3749,14 +3794,14 @@ def cockpit_frames():
     group, 'header', 'posts', 'windows' (the windscreen's sill, the side windows' heads and aft
     posts), 'ledges' (the sill ledges), 'roof' (the arch, the rails and the back member), 'spine',
     'hatch' (its sides and aft member), 'centre post' (the windscreen's, with its own section,
-    centre_post()), and outside 'surround', 'surround top' and 'surround centre'. The starboard
+    centre_post()), and outside 'surround centre'. The starboard
     side's are built and mirrored."""
     inset = FRAME_INSET
     foot, head = windscreen_line('foot'), windscreen_line('head')
     normal, centre_in = windscreen_inwards()
     up0, up1 = (head(0) - foot(0)).normalized(), (head(1) - foot(1)).normalized()
     out = {k: [] for k in ('header', 'posts', 'centre post', 'windows', 'ledges', 'roof', 'spine', 'hatch',
-                           'surround', 'surround top', 'surround centre')}
+                           'surround centre')}
 
     def mirror(p):
         return Vector((-p.x, p.y, p.z))
@@ -3840,25 +3885,12 @@ def cockpit_frames():
     run('hatch', hatch, roof_in)
     # The post between the two side windows, from sill to head.
     run('posts', [wall(SIDE_POST_Y, z) for z in (SIDE_WINDOW[1], (SIDE_WINDOW[1] + SIDE_WINDOW[2]) / 2, SIDE_WINDOW[2])], inboard)
-    # The windscreen's surround, outside, in bare metal (Robert, 2026-12-10: the panes' overhangs
-    # are part of the windscreen, not windows of their own, and the top of its frame is one piece
-    # of metal, not broken at the fuselage's edge): a plate over the header from the centre post's
-    # angle out past the corner post to the overhang's end, one piece each side, lying on the
-    # header's skin; under it, a strip down the overhang's outer edge and one along its foot,
-    # each lying on the glass and deep towards it; and an angle down the centre post, from the
-    # nose deck to the header's top, a flange along each pane (centre_angle()).
-    ear = windscreen_overhang()
-    out_ = (ear[1] - ear[0]).normalized()
-    proud = -normal * (SURROUND[1] / 2)
-    half_w = SURROUND[0] / 2
-    plate = -normal * HEADER_PLATE
-    run('surround top', [head(0) + (head(1) - head(0)).normalized() * CENTRE_ANGLE[0] + up0 * HEADER_DEPTH / 2 + plate,
-                         ear[2] + up1 * HEADER_DEPTH / 2 + plate], lambda p: p + normal)
-    run('surround', [ear[1] - out_ * half_w + proud, ear[2] - out_ * half_w + proud], lambda p: p + normal)
-    run('surround', [ear[0] + up1 * half_w + proud, ear[1] + up1 * half_w + proud], lambda p: p + normal)
+    # The angle down the centre post, outside, from the nose deck to the header's top, a flange
+    # along each pane (centre_angle()); the rest of the windscreen's frame outside is
+    # windscreen_frame().
     run('surround centre', [foot(0), head(0) + up0 * HEADER_DEPTH], lambda p: p + centre_in)
 
-    for key in ('header', 'posts', 'windows', 'ledges', 'surround', 'surround top'):
+    for key in ('header', 'posts', 'windows', 'ledges'):
         out[key] += [tuple(mirror(Vector(q)) for q in line) for line in out[key]]
     return out
 
