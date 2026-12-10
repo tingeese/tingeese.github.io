@@ -927,8 +927,9 @@ The nose and cab are reshaped from points measured on photographs of a real airc
       photographs show it is the windscreen's overhang, seen through the side window: it is the
       windscreen's height and blue outside. With both built, the overhang looked as if it stood
       inside the cab. The side windows stay open, with no glass, as since #30: the camera leaves
-      through one. (Claude, 2026-12-10, for Robert to confirm: it sets aside his choice of grey
-      sashes for #30, 2026-12-07, which followed the same reading of the photograph.)
+      through one. This sets aside the grey sashes chosen for #30 (Robert, 2026-12-07), which
+      followed the same reading of the photograph (Claude's call, approved by Robert,
+      2026-12-10).
     - **The centre post outside is an angle**, a flange 34 mm wide along each pane, not a flat
       strip across them. The post inside has its forward face folded back along the panes, so it
       stands in their crease and not through them.
@@ -936,7 +937,8 @@ The nose and cab are reshaped from points measured on photographs of a real airc
       edge or at its corners: a plate round the whole pane, its overhang included, with its sill
       along the pane's foot and its head over the header, each from the centre post's angle out
       past the corner post to the overhang's end, and an upright down the overhang's outer edge.
-      It is bare metal, as the centre angle is, so the band's blue ends at the corner posts.
+      It is bare metal, as the centre angle is, so the band's blue ends at the corner posts
+      (Claude's call, approved by Robert, 2026-12-10).
     - The sill ledges are riveted down through their top. Their rivets were on a row a
       centimetre clear of the ledge's edge and floated in the side windows.
     - **The band reaches the roof's eave over the side windows**, so the strip over them is
@@ -960,7 +962,7 @@ The nose and cab are reshaped from points measured on photographs of a real airc
     #76 too, unseen), the roof's arch ends at the rails, and the sill ledge ends beside the
     panel, with the pen on it aft of the corner post. `blender/reference/poking.py` lists what
     pokes through, along the members' lengths as well as at their ends.
-  - **Camera C** (Claude, 2026-12-10, for Robert's review): the eye at (0, 1.88, 2.70), 1.2 m
+  - **Camera C** (Claude's call, approved by Robert, 2026-12-10): the eye at (0, 1.88, 2.70), 1.2 m
     above the floor at a seated pilot's eye height and above the windscreen's foot, looking 9
     degrees down, 14 mm. It was 1.0 m above the floor, level with the windscreen's foot once the
     cab was reshaped, looking 5.6 degrees down. The interior photograph cannot place it: no one
