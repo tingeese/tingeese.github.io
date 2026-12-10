@@ -7,16 +7,99 @@ Each test prints 'ok <name>' as it passes; a failing test prints its traceback a
 (skin.testing.run()).
 """
 
+import math
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
+import numpy as np  # noqa: E402
 
 from surroundings import common  # noqa: E402
 from skin.testing import run  # noqa: E402
+
+
+def _read(make, pick, corners, window, px):
+    """The values of the sockets pick(material) gives, for the material make() makes, on a quad with
+    corners, flat or standing along X, as arrays (rows up, columns along X): window (centre along X,
+    centre along the other axis, width, height), in metres, px pixels across, one point to a
+    pixel. The quad is not displaced."""
+    import aircraft
+    sc = aircraft.reset(px, 1)
+    mat = make()
+    cx, cy, w, h = window
+    common.quad('read', corners, sc.collection, mat)
+    data = bpy.data.cameras.new('read')
+    data.type, data.ortho_scale = 'ORTHO', max(w, h)
+    cam = bpy.data.objects.new('read', data)
+    sc.collection.objects.link(cam)
+    standing = len({c[2] for c in corners}) > 1
+    cam.location = (cx, -5.0, cy) if standing else (cx, cy, 5.0)
+    cam.rotation_euler = (math.pi / 2 if standing else 0.0, 0.0, 0.0)
+    sc.camera = cam
+    sc.cycles.device, sc.cycles.use_denoising = 'CPU', False
+    sc.cycles.pixel_filter_type, sc.cycles.filter_width = 'BOX', 0.01
+    sc.render.resolution_x, sc.render.resolution_y = px, max(1, round(px * h / w))
+    sc.render.use_freestyle = False
+    sc.render.use_compositing = False
+    sc.view_settings.view_transform, sc.view_settings.exposure = 'Raw', 0.0
+    settings = sc.render.image_settings
+    settings.media_type = 'IMAGE'
+    settings.file_format, settings.color_depth = 'OPEN_EXR', '32'
+    nt = mat.node_tree
+    out = nt.nodes['Material Output']
+    for link in list(out.inputs['Displacement'].links):
+        nt.links.remove(link)
+    glow = nt.nodes.new('ShaderNodeEmission')
+    nt.links.new(glow.outputs[0], out.inputs['Surface'])
+    values = []
+    with tempfile.TemporaryDirectory() as tmp:
+        sc.render.filepath = os.path.join(tmp, 'read.exr')
+        for sock in pick(mat):
+            nt.links.new(sock, glow.inputs['Color'])
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(sc.render.filepath, check_existing=False)
+            img.colorspace_settings.name = 'Non-Color'
+            a = np.empty(len(img.pixels), dtype=np.float32)
+            img.pixels.foreach_get(a)
+            values.append(a.reshape(img.size[1], img.size[0], -1)[..., 0].copy())
+            bpy.data.images.remove(img)
+    return values
+
+
+def _flat(x0, y0, x1, y1):
+    return [(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)]
+
+
+def _standing(x0, z0, x1, z1):
+    return [(x0, 0.0, z0), (x1, 0.0, z0), (x1, 0.0, z1), (x0, 0.0, z1)]
+
+
+def _input(mat, kind, name):
+    """The socket linked to the input name of mat's node of type kind."""
+    return next(nd for nd in mat.node_tree.nodes if nd.type == kind).inputs[name].links[0].from_socket
+
+
+def _made(kind):
+    """The materials the workshop's and the hangar's materials() make with common's function kind."""
+    from surroundings import hangar, workshop
+    made, real = [], getattr(common, kind)
+
+    def record(*args, **kwargs):
+        made.append(real(*args, **kwargs))
+        return made[-1]
+
+    setattr(common, kind, record)
+    try:
+        for module in (workshop, hangar):
+            module.materials()
+    finally:
+        setattr(common, kind, real)
+    assert made, kind
+    return made
 
 
 def test_helpers_build():
@@ -43,13 +126,7 @@ def test_displace_sets_both():
 
 
 def _concrete_calls():
-    """Every call the places make to common.concrete(), copied from their modules."""
-    return [
-        common.concrete('workshop floor', (0.55, 0.54, 0.51), stains=0.55, joints=(4.4, 4.4, 0.012)),
-        common.concrete('workshop plinth', (0.6, 0.59, 0.56), stains=0.1),
-        common.concrete('hangar plinth', (0.6, 0.59, 0.56), stains=0.2),
-        common.concrete('hangar floor', (0.58, 0.57, 0.54), stains=0.6, joints=(6.0, 6.0, 0.015)),
-    ]
+    return _made('concrete')
 
 
 def test_concrete_builds_as_called():
@@ -100,6 +177,54 @@ def test_asphalt_stays_below_the_surface():
         assert clamp.type == 'MAP_RANGE' and clamp.clamp and clamp.inputs['To Max'].default_value <= 1.0, m.name
 
 
+def _asphalts():
+    """The apron's and the runway's asphalt: how each is made, its quad, and a window on it."""
+    from surroundings import runway
+    half = runway.WIDTH / 2
+    return [(lambda: common.asphalt('apron'), _flat(-45, -35.5, 45, 64), (0.0, 14.0, 88.0, 90.0)),
+            (lambda: common.asphalt('runway', tracks=runway.TRACKS), _flat(-half, runway.START, half, runway.END),
+             (0.0, 150.0, 28.0, 90.0))]
+
+
+def test_puddles_lie_in_the_low_ground():
+    """The asphalt's height falls towards the low spots that hold the water, the dry ground meets the
+    water at its edge, the water is level (but in the ruts, which it follows), and next to nothing is
+    cut off at the top."""
+    for make, corners, window in _asphalts():
+        height, low, wet = _read(make, lambda m: (
+            _input(m, 'DISPLACEMENT', 'Height').node.inputs['Value'].links[0].from_socket,
+            m.node_tree.nodes['low'].outputs[0], _input(m, 'BSDF_PRINCIPLED', 'Coat Weight')), corners, window, 300)
+        mm = height * common.ASPHALT_DEPTH * 1000
+        dry = wet < 0.01
+        high_ground, rim = np.median(mm[dry & (low < 0.45)]), np.median(mm[dry & (low > 0.61)])
+        x = window[0] + window[2] * ((np.arange(mm.shape[1]) + 0.5) / mm.shape[1] - 0.5)
+        pools = mm[(wet > 0.99) & (low > 0.64) & (np.abs(np.abs(x) - 2.8) > 1.5)]  # clear of the runway's ruts
+        assert pools.size > 50, pools.size
+        assert rim < high_ground - 1.0, f'the rim of the puddles {rim:.1f} mm, the high ground {high_ground:.1f} mm'
+        assert abs(rim - np.median(pools)) < 0.5, f'the rim {rim:.1f} mm, the water {np.median(pools):.1f} mm'
+        assert np.ptp(pools) < 0.1, f'the water varies by {np.ptp(pools):.2f} mm'
+        assert (height > 1.0).mean() < 0.001, (height > 1.0).mean()
+
+
+def test_asphalt_seams_wander():
+    """The seams between the strips wander by a few centimetres either side of a straight line."""
+    make, corners, _ = _asphalts()[0]
+    seam, = _read(make, lambda m: (m.node_tree.nodes['seam'].outputs[0],), corners,
+                  (common.ASPHALT_LANE - 0.4, 20.0, 0.4, 20.0), 80)
+    at = np.argmin(seam, axis=1) * 0.4 / 80
+    assert 0.03 < np.ptp(at) < 0.15, np.ptp(at)
+
+
+def test_asphalt_meets_the_tyres():
+    """The asphalt comes up to its top, level, under each tyre of the aircraft at rest. (Its top is at
+    the ground the tyres stand on: test_no_field_under_the_asphalt; and contacts() is where they are:
+    engines/test_gear.py.)"""
+    for make, corners, _ in _asphalts():
+        for x, y in common.contacts():
+            height, = _read(make, lambda m: (_input(m, 'DISPLACEMENT', 'Height'),), corners, (x, y, 0.16, 0.16), 16)
+            assert height.min() > 0.99, (x, y, height.min())
+
+
 def test_pavement_is_asphalt():
     """The apron and the runway are paved with asphalt (Robert, 2026-12-09), not concrete."""
     import aircraft
@@ -114,11 +239,7 @@ def test_pavement_is_asphalt():
 
 
 def _brick_calls():
-    """Every call the places make to common.brick(), copied from their modules."""
-    return [
-        common.brick('workshop brick', 'yz'),
-        common.brick('workshop brick across', 'xz'),
-    ]
+    return _made('brick')
 
 
 def test_brick_builds_as_called():
@@ -146,18 +267,7 @@ def test_brick_openings_match_the_workshop():
 
 
 def _timber_calls():
-    """Every call the places make to common.timber(), copied from their modules."""
-    return [
-        common.timber('workshop roof boards', grain='X', painted=(0.80, 0.79, 0.74)),
-        common.timber('workshop doors', grain='Z', painted=(0.36, 0.42, 0.38)),
-        common.timber('workshop bench', (0.45, 0.32, 0.19), grain='Y'),
-        common.timber('workshop tool handles', (0.55, 0.38, 0.22), grain='Z'),
-        common.timber('workshop crate', (0.62, 0.50, 0.33), grain='X'),
-        common.timber('hangar door', grain='Z', painted=(0.36, 0.42, 0.38)),
-        common.timber('hangar bench', (0.45, 0.32, 0.19), grain='X'),
-        common.timber('hangar tool handles', (0.55, 0.38, 0.22), grain='Z'),
-        common.timber('hangar crate', (0.62, 0.50, 0.33), grain='X'),
-    ]
+    return _made('timber')
 
 
 def test_timber_builds_as_called():
@@ -173,39 +283,21 @@ def test_painted_timber_wears_at_its_edges():
             assert any(nd.type == 'BEVEL' for nd in m.node_tree.nodes), f'{m.name}: no Bevel node'
 
 
+def test_grain_runs_unbroken_across_a_board():
+    """The rings of a board built as a piece of its own run on across it: they break only between the
+    boards drawn on one piece."""
+    rings, = _read(lambda: common.timber('board', grain='Z'), lambda m: (m.node_tree.nodes['rings'].outputs[0],),
+                   _standing(0.0855, 0.0, 0.2305, 5.2), (0.158, 2.0, 0.144, 0.002), 288)
+    steps = np.abs(np.diff(rings[0]))
+    assert 0 < steps.max() < 1.0, f'a step of {steps.max():.1f} rings in half a millimetre'
+
+
 def _paint_calls():
-    """Every call the places make to common.paint(), copied from their modules."""
-    return [
-        common.paint('workshop iron', (0.10, 0.10, 0.10), rough=0.4, metallic=0.7),
-        common.paint('workshop lamp enamel', (0.18, 0.30, 0.22), rough=0.25),
-        common.paint('workshop vice', (0.22, 0.28, 0.33), rough=0.45, wear=0.5, under=(0.4, 0.4, 0.4)),
-        common.paint('workshop toolbox', (0.48, 0.10, 0.07), rough=0.45, wear=0.6, under=(0.3, 0.3, 0.3)),
-        common.paint('workshop sheet aluminium', (0.78, 0.79, 0.80), rough=0.3, metallic=1.0),
-        common.paint('workshop red', (0.55, 0.10, 0.07), rough=0.5, wear=0.4),
-        common.paint('workshop machine', (0.20, 0.24, 0.22), rough=0.5, wear=0.35),
-        common.paint('workshop drum', (0.23, 0.27, 0.30), rough=0.5, wear=0.5, under=(0.3, 0.16, 0.08)),
-        common.paint('hangar flashing', (0.30, 0.33, 0.31), rough=0.5, metallic=0.4, wear=0.3,
-                     under=(0.32, 0.18, 0.10)),
-        common.paint('hangar tool board', (0.70, 0.68, 0.60), rough=0.8),
-        common.paint('hangar vice', (0.22, 0.28, 0.33), rough=0.45, wear=0.5, under=(0.4, 0.4, 0.4)),
-        common.paint('hangar toolbox', (0.48, 0.10, 0.07), rough=0.45, wear=0.6, under=(0.3, 0.3, 0.3)),
-        common.paint('hangar iron', (0.10, 0.10, 0.10), rough=0.4, metallic=0.7),
-        common.paint('hangar red', (0.58, 0.09, 0.06), rough=0.45, wear=0.3),
-        common.paint('hangar scaffold', (0.40, 0.42, 0.42), rough=0.4, metallic=0.6, wear=0.3),
-        common.paint('hangar drum', (0.23, 0.27, 0.30), rough=0.5, wear=0.5, under=(0.3, 0.16, 0.08)),
-        common.paint('hangar lamp enamel', (0.20, 0.22, 0.22), rough=0.3),
-        common.paint('tree line', (0.13, 0.18, 0.09), rough=0.9),  # runway.trees() (and apron's)
-    ]
+    return _made('paint') + [common.paint('tree line', (0.13, 0.18, 0.09), rough=0.9)]  # runway.trees() (and apron's)
 
 
 def _steel_calls():
-    """Every call the places make to common.steel(), copied from their modules."""
-    return [
-        common.steel('workshop sash', (0.17, 0.19, 0.18), rough=0.5, rust=0.25),
-        common.steel('workshop steel', (0.24, 0.26, 0.25)),
-        common.steel('hangar steel', (0.30, 0.32, 0.31)),
-        common.steel('hangar sash', (0.17, 0.19, 0.18), rough=0.5, rust=0.3),
-    ]
+    return _made('steel')
 
 
 def test_paint_builds_as_called():
@@ -233,13 +325,7 @@ def test_worn_paint_finds_edges_and_crevices():
 
 
 def _corrugated_calls():
-    """Every call the places make to common.corrugated(), copied from hangar.materials()."""
-    return [
-        common.corrugated('hangar roof sheet', (0.46, 0.47, 0.46), axis='X', rust=0.25, swizzle='xy'),
-        common.corrugated('hangar cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='yz'),
-        common.corrugated('hangar end cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='xz'),
-        common.corrugated('hangar door cladding', (0.40, 0.45, 0.43), axis='Z', rust=0.3, swizzle='xz'),
-    ]
+    return _made('corrugated')
 
 
 def test_corrugated_builds_as_called():
@@ -260,11 +346,24 @@ def test_corrugation_is_displaced():
         assert 0.012 <= disp.inputs['Scale'].default_value <= 0.025, m.name
 
 
+def test_each_fixing_has_one_run():
+    """The numbers that set a fixing's rust run change halfway between fixings, not on one."""
+    for axis in ('Z', 'X'):
+        corners, window = ((_standing(-2, 0, 2, 4), (0.0, 2.0, 1.0, 0.002)) if axis == 'Z'
+                           else (_flat(-2, -2, 2, 2), (1.0, 0.0, 0.002, 1.0)))
+        plane = 'xz' if axis == 'Z' else 'xy'
+        k, off = _read(lambda: common.corrugated('sheet', (0.4, 0.45, 0.43), axis=axis, swizzle=plane),
+                       lambda m: [m.node_tree.nodes[name].outputs[0] for name in ('fixing', 'from fixing')],
+                       corners, window, 1000 if axis == 'Z' else 2)
+        k, off = (k[0], off[0]) if axis == 'Z' else (k[:, 0], off[:, 0])
+        on_one = np.abs(off) < 0.05  # the fixings are 0.152 m apart
+        changes = np.flatnonzero(np.diff(k))
+        assert len(changes) > 4, len(changes)
+        assert not on_one[changes].any(), off[changes]
+
+
 def _glass_calls():
-    return [
-        common.glass('workshop glass', dirt=0.3),  # workshop.materials()
-        common.glass('hangar glass', dirt=0.35),  # hangar.materials()
-    ]
+    return _made('glass')
 
 
 def test_glass_builds_as_called():
@@ -301,6 +400,15 @@ def test_sash_glass_knows_its_panes():
         assert 'panes' in maps, f'{m.name}: does not read the panes'
 
 
+def test_glass_without_panes_has_runs():
+    """Glass with no 'panes' map (the hangar's skylights) has runs of dried rain too, long down the roof (X)."""
+    runs, = _read(lambda: common.glass('skylight', dirt=0.35), lambda m: (m.node_tree.nodes['runs'].outputs[0],),
+                  _flat(8, -110, 13, -36), (10.5, -70.0, 4.0, 4.0), 400)
+    assert 0.02 < runs.mean() < 0.4, runs.mean()
+    along, across = np.abs(np.diff(runs, axis=1)).mean(), np.abs(np.diff(runs, axis=0)).mean()
+    assert across > 4 * along, (along, across)
+
+
 def _grass_calls():
     return [
         common.grass('airfield grass'),  # runway.build()
@@ -310,13 +418,23 @@ def _grass_calls():
 
 def test_grass_builds_as_called():
     """Every call the places make returns a material, its surface linked, with no displacement (the
-    field is one quad thousands of metres across, never subdivided) and its relief as bump."""
+    field is eight faces thousands of metres across, round the pavement, never subdivided) and its relief as bump."""
     for m in _grass_calls():
         assert isinstance(m, bpy.types.Material), m
         nodes = m.node_tree.nodes
         assert nodes['Material Output'].inputs['Surface'].is_linked, m.name
         assert not nodes['Material Output'].inputs['Displacement'].is_linked, m.name
         assert any(nd.type == 'BUMP' for nd in nodes), f'{m.name}: no bump'
+
+
+def test_grass_blades_have_gaps():
+    """The dark gaps between the blades lie between them, not over the whole field, and leave its mean
+    tone as Robert approved it (2026-12-10), when the blades' factor was 0.48 all over."""
+    gap, shade = _read(lambda: common.grass('grass'), lambda m: [m.node_tree.nodes[name].outputs[0]
+                                                                for name in ('gap', 'blade shade')],
+                       _flat(-60, -60, 60, 60), (20.0, 3.0, 0.4, 0.4), 400)
+    assert (gap < 0.01).mean() > 0.1 and (gap > 0.5).mean() > 0.1 and gap.mean() < 0.7, gap.mean()
+    assert abs(shade.mean() - 0.48) < 0.01, shade.mean()
 
 
 def test_grass_verge_matches_the_runway():
@@ -384,7 +502,8 @@ def test_starboard_wall_has_no_buried_faces():
 
 def test_no_field_under_the_asphalt():
     """The asphalt displaces down to ASPHALT_DEPTH, below the field's level, so the field stops just
-    inside the asphalt's edges: grass under it would show through its ruts and cracks."""
+    inside the asphalt's edges: grass under it would show through its ruts and cracks. The asphalt's
+    top is at the ground the tyres stand on, z = 0, to about a millimetre."""
     import aircraft
     import surroundings
     aircraft.reset(320, 1)
@@ -392,6 +511,7 @@ def test_no_field_under_the_asphalt():
     for field, paved in (('apron field', 'apron asphalt'), ('ground', 'runway asphalt')):
         f, box = bpy.data.objects[field], bpy.data.objects[paved].bound_box
         x0, y0, x1, y1 = box[0][0], box[0][1], box[6][0], box[6][1]
+        assert -0.0015 <= box[6][2] <= 0.0, (paved, box[6][2])
         for x, y, inside in (((x0 + x1) / 2, (y0 + y1) / 2, True), (x0 + 0.5, y0 + 0.5, True), (x1 - 0.5, y1 - 0.5, True),
                              (x0 - 0.5, y0 + 1, False), (x1 + 0.5, y1 - 1, False), (x0 + 0.02, y0 + 1, False),
                              (x0 + 1, y0 - 0.5, False), (x1 - 1, y1 + 0.5, False)):
@@ -416,10 +536,13 @@ def test_every_material_has_a_swatch():
 if __name__ == '__main__':
     run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
          test_concrete_relief_and_chipped_joints, test_asphalt_builds_as_called,
-         test_asphalt_stays_below_the_surface, test_pavement_is_asphalt, test_brick_builds_as_called,
+         test_asphalt_stays_below_the_surface, test_puddles_lie_in_the_low_ground, test_asphalt_seams_wander,
+         test_asphalt_meets_the_tyres, test_pavement_is_asphalt, test_brick_builds_as_called,
          test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_timber_builds_as_called,
-         test_painted_timber_wears_at_its_edges, test_paint_builds_as_called, test_steel_builds_as_called,
+         test_painted_timber_wears_at_its_edges, test_grain_runs_unbroken_across_a_board,
+         test_paint_builds_as_called, test_steel_builds_as_called,
          test_worn_paint_finds_edges_and_crevices, test_corrugated_builds_as_called, test_corrugation_is_displaced,
+         test_each_fixing_has_one_run, test_glass_without_panes_has_runs, test_grass_blades_have_gaps,
          test_glass_builds_as_called, test_glass_stays_transparent_and_glossy, test_sash_glass_knows_its_panes,
          test_grass_builds_as_called, test_grass_verge_matches_the_runway,
          test_adaptive_only_where_close, test_starboard_wall_has_no_buried_faces, test_no_field_under_the_asphalt,

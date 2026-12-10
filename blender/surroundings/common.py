@@ -237,6 +237,11 @@ class Nodes:
     def link(self, a, b):
         self.nt.links.new(a, b)
 
+    def mark(self, name, sock):
+        """Names sock's node, for the tests to find it and read its value. Returns sock."""
+        sock.node.name = sock.node.label = name
+        return sock
+
     def math(self, op, a, b=0.0, c=None):
         node = self.nt.nodes.new('ShaderNodeMath')
         node.operation = op
@@ -653,7 +658,18 @@ ASPHALT_DEPTH = 0.03  # metres from the asphalt's top to the floor of its deepes
 ASPHALT_LANE = 3.3  # the width of the strips the asphalt was laid in, along Y, metres
 
 
-def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
+def contacts():
+    """Where the tyres of the aircraft at rest touch the ground, (x, y): the main wheels' and the
+    tailwheel's."""
+    from engines import layout  # it imports aircraft, which imports this package: read at call time
+    x, y = layout.WHEELS
+    tail_y, tail_z, _ = aircraft.TAILWHEEL  # in the level airframe, which is pitched about the main wheels' axle
+    back, up = tail_y - aircraft.WHEEL_Y, tail_z - aircraft.WHEEL_R
+    return [(-x, y), (x, y),
+            (0.0, aircraft.WHEEL_Y + back * math.cos(aircraft.PITCH) - up * math.sin(aircraft.PITCH))]
+
+
+def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     """Tar and asphalt pavement of the late 1920s, heavily worn (#81; Robert, 2026-12-09: the apron
     and the runway are cracked and patched asphalt, and wear is detail), built up in layers: the
     binder (rgb, the oxidised mastic between the stones, as sRGB) weathered grey-brown and dusty,
@@ -669,17 +685,20 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
     tracks (half spacing, half width) wears two tracks along Y either side of x = 0, where wheels
     run: rutted, the stones polished, streaked with tyre rubber, alligator-cracked, with oil
     dripped along the middle. Without them (the apron) the tyres have left arcs where aircraft
-    turned. scale scales the textures' sizes.
+    turned.
 
     Relief is one height, at most 1 at the top surface and displaced downwards only from there
     (midlevel 1, ASPHALT_DEPTH metres per unit), so nothing rises above z = 0, where the runway's
-    address is painted 3 mm above."""
+    address is painted 3 mm above. It comes up to the top under the tyres of the aircraft at rest
+    (contacts()), but not along the takeoff's roll, where they run about 14 mm above the
+    worn tracks, under a pixel from the camera 36 m up."""
     n = Nodes(name)
     n.m['kind'] = 'asphalt'
     M, vadd, vscale, clamp01, ramp = n.math, n.vadd, n.vscale, n.clamp01, n.ramp
-    pw = n.coords('Object')  # world metres: tracks, edges and widths are measured in it
-    x, y, _ = n._xyz(pw)
-    p = n.coords('Object', scale) if scale != 1.0 else pw
+    # World metres, flat: the colour is read on the displaced surface and the relief before it is
+    # displaced, so the height is left out for the two to agree.
+    x, y, _ = n._xyz(n.coords('Object'))
+    p = n._combine(x, y, 0.0)
     binder = lin(rgb)
 
     def add(a, b):
@@ -696,13 +715,13 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
         return add(a, mul(t, sub(b, a)))
 
     def noise_at(vec, s, off, detail=3.0, rough=0.55):
-        return n.noise(vadd(vec, off), s * scale, detail, rough)
+        return n.noise(vadd(vec, off), s, detail, rough)
 
     def warp(vec, s, amount, off=(0.0, 0.0, 0.0)):
         """vec moved by up to ±amount/2 metres in each axis, by noise of scale s."""
         nz = n.new('ShaderNodeTexNoise')
         n.link(vadd(vec, off), nz.inputs['Vector'])
-        nz.inputs['Scale'].default_value = s * scale
+        nz.inputs['Scale'].default_value = s
         nz.inputs['Detail'].default_value = 2.0
         return vadd(vec, vscale(vadd(nz.outputs['Color'], (-0.5, -0.5, -0.5)), amount))
 
@@ -711,7 +730,7 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
         v.voronoi_dimensions = '2D'  # the pavement is flat: in 3D its cells' walls would blur
         v.feature = feature
         n.link(vec, v.inputs['Vector'])
-        v.inputs['Scale'].default_value = s * scale
+        v.inputs['Scale'].default_value = s
         return v
 
     def band(dist, width, soft):
@@ -730,16 +749,20 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
     near_edge = ramp(edge_m, 4.0, 0.6)  # the outer few metres, cracked and weedy
 
     # The strips it was laid in, along Y, each its own tone and wear; their seams, and the day's
-    # joints across each strip where the laying stopped.
-    strip_u = M('DIVIDE', add(x, 0.4), ASPHALT_LANE)
+    # joints across each strip where the laying stopped, wandering a few centimetres either way.
+    def wander(off):
+        return add(mul(sub(noise_at(p, 0.35, off, 2.0, 0.5), 0.5), 0.12),
+                   mul(sub(noise_at(p, 3.0, off, 2.0, 0.5), 0.5), 0.02))
+
+    strip_u = M('DIVIDE', add(add(x, 0.4), wander((7.0, 7.0, 0.0))), ASPHALT_LANE)
     s_tone, s_wear, s_seed, _ = n.white(n._combine(M('FLOOR', strip_u), 0.0, 17.0))
-    seam_d = mul(sub(0.5, M('ABSOLUTE', sub(M('FRACT', strip_u), 0.5))), ASPHALT_LANE)
-    day_u = M('DIVIDE', add(y, mul(s_seed, 40.0)), 37.0)
+    seam_d = n.mark('seam', mul(sub(0.5, M('ABSOLUTE', sub(M('FRACT', strip_u), 0.5))), ASPHALT_LANE))
+    day_u = M('DIVIDE', add(add(y, wander((3.0, 12.0, 0.0))), mul(s_seed, 40.0)), 37.0)
     day_d = mul(sub(0.5, M('ABSOLUTE', sub(M('FRACT', day_u), 0.5))), 37.0)
 
     # Wear: where the binder has gone from the stones, in drifts at three sizes, by strip, and
     # more along the wheel tracks.
-    wear = ramp(n.fbm(vadd(p, (8.3, 1.7, 0.0)), (0.06 * scale, 0.3 * scale, 1.4 * scale), (1.0, 0.6, 0.35)), 0.4, 0.62)
+    wear = ramp(n.fbm(vadd(p, (8.3, 1.7, 0.0)), (0.06, 0.3, 1.4), (1.0, 0.6, 0.35)), 0.4, 0.62)
     wear = clamp01(add(wear, mul(sub(s_wear, 0.5), 0.35)))
     lane = None
     if tracks:
@@ -750,10 +773,10 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
     exposure = add(0.06, mul(wear, 0.5))
 
     # The binder: oxidised grey-brown on top, paler and dustier in drifts, darker by strip.
-    ox = ramp(n.fbm(vadd(p, (3.3, 9.1, 0.0)), (0.04 * scale, 0.22 * scale, 1.1 * scale), (1.0, 0.55, 0.3)), 0.38, 0.62)
+    ox = ramp(n.fbm(vadd(p, (3.3, 9.1, 0.0)), (0.04, 0.22, 1.1), (1.0, 0.55, 0.3)), 0.38, 0.62)
     lum = add(1.0, mul(ox, 1.3))
     lum = mul(lum, add(0.88, mul(s_tone, 0.24)))
-    mottle = n.fbm(vadd(p, (5.5, 2.2, 0.0)), (0.5 * scale, 2.0 * scale, 8.0 * scale), (1.0, 0.6, 0.4))
+    mottle = n.fbm(vadd(p, (5.5, 2.2, 0.0)), (0.5, 2.0, 8.0), (1.0, 0.6, 0.4))
     lum = mul(lum, add(0.75, mul(ramp(mottle, 0.3, 0.7), 0.5)))
     warm = tuple(c * k for c, k in zip(binder, (1.18, 1.0, 0.78)))
     binder_col = vscale(warm, lum)
@@ -785,8 +808,8 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
                 mul(band(M('ABSOLUTE', sq2_d), 0.003, 0.003), sq2_pick))
     # Patches poured in blobs from a bucket: tar, near black, dusted with grit in places, with a
     # thin stained halo where it ran.
-    blob_n = M('MAXIMUM', n.noise(warp(p, 0.8, 0.6, (1.0, 2.0, 0.0)), 0.22 * scale, 3.0, 0.55),
-               sub(n.noise(warp(p, 3.0, 0.15, (5.0, 1.0, 0.0)), 1.1 * scale, 3.0, 0.55), 0.03))
+    blob_n = M('MAXIMUM', n.noise(warp(p, 0.8, 0.6, (1.0, 2.0, 0.0)), 0.22, 3.0, 0.55),
+               sub(n.noise(warp(p, 3.0, 0.15, (5.0, 1.0, 0.0)), 1.1, 3.0, 0.55), 0.03))
     blob = ramp(blob_n, 0.695, 0.705)
     halo = sub(ramp(blob_n, 0.66, 0.695), blob)
     patch = M('MAXIMUM', square, blob)
@@ -838,10 +861,9 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
     # The patches are newer than all of them, so none crosses a patch but its own seam.
     width = add(0.002, mul(ramp(noise_at(p, 0.6, (1.0, 5.0, 0.0), 3.0, 0.6), 0.35, 0.8), 0.011))
     block = voronoi(warp(warp(p, 0.45, 0.6, (2.0, 0.0, 0.0)), 6.0, 0.025, (0.0, 4.0, 0.0)), 0.32, 'DISTANCE_TO_EDGE')
-    block_d = add(M('DIVIDE', block.outputs['Distance'], 0.32 * scale),
+    block_d = add(M('DIVIDE', block.outputs['Distance'], 0.32),
                   mul(ramp(noise_at(p, 0.45, (9.0, 2.0, 0.0)), 0.47, 0.37), 1.0))
-    seam_w = mul(sub(noise_at(p, 3.0, (7.0, 7.0, 0.0), 2.0, 0.5), 0.5), 0.05)  # the seams wander
-    seam_c = add(add(seam_d, M('ABSOLUTE', seam_w)), mul(ramp(noise_at(p, 0.3, (1.0, 8.0, 0.0)), 0.5, 0.38), 1.0))
+    seam_c = add(seam_d, mul(ramp(noise_at(p, 0.3, (1.0, 8.0, 0.0)), 0.5, 0.38), 1.0))
     day_c = add(day_d, mul(ramp(noise_at(p, 0.5, (6.0, 2.0, 0.0)), 0.45, 0.35), 1.0))
     t_u = M('DIVIDE', add(y, mul(sub(noise_at(p, 0.12, (2.0, 2.0, 5.0)), 0.5), 6.0)), 11.5)
     t_pick = n.white(n._combine(M('FLOOR', add(t_u, 0.5)), 3.0, 9.0))[3]
@@ -850,9 +872,10 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
                                mul(ramp(noise_at(p, 0.4, (3.0, 6.0, 0.0)), 0.42, 0.32), 1.0)))
     edge_crack = add(M('ABSOLUTE', sub(ragged, 0.9)), mul(ramp(noise_at(p, 0.5, (5.0, 5.0, 1.0)), 0.45, 0.35), 1.0))
     big_d = M('MINIMUM', M('MINIMUM', block_d, seam_c), M('MINIMUM', M('MINIMUM', day_c, trans_c), edge_crack))
-    allig = voronoi(warp(warp(p, 2.5, 0.08, (4.0, 4.0, 0.0)), 25.0, 0.006), 4.5, 'DISTANCE_TO_EDGE')
-    allig_d = M('DIVIDE', allig.outputs['Distance'], 4.5 * scale)
-    allig_cells = voronoi(warp(warp(p, 2.5, 0.08, (4.0, 4.0, 0.0)), 25.0, 0.006), 4.5)
+    allig_p = warp(warp(p, 2.5, 0.08, (4.0, 4.0, 0.0)), 25.0, 0.006)
+    allig = voronoi(allig_p, 4.5, 'DISTANCE_TO_EDGE')
+    allig_d = M('DIVIDE', allig.outputs['Distance'], 4.5)
+    allig_cells = voronoi(allig_p, 4.5)
     a_tone, a_tilt, _ = n._xyz(allig_cells.outputs['Color'])
     zone = M('MAXIMUM', ramp(noise_at(p, 0.1, (7.0, 3.0, 0.0), 3.0, 0.6), 0.54, 0.6), mul(near_edge, 0.8))
     if lane is not None:
@@ -885,7 +908,7 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
         rubber = mul(rubber, ramp(noise_at(p, 0.03, (9.0, 9.0, 0.0), 2.0, 0.5), 0.3, 0.6))
     else:
         turns = voronoi(warp(p, 0.05, 6.0, (1.0, 2.0, 3.0)), 0.04)
-        dist_t = M('DIVIDE', turns.outputs['Distance'], 0.04 * scale)
+        dist_t = M('DIVIDE', turns.outputs['Distance'], 0.04)
         r0 = add(6.0, mul(n._xyz(turns.outputs['Color'])[0], 6.0))
         arc = M('MAXIMUM', band(M('ABSOLUTE', sub(dist_t, r0)), 0.09, 0.05),
                 band(M('ABSOLUTE', sub(dist_t, add(r0, 2.6))), 0.09, 0.05))
@@ -896,11 +919,11 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
 
     # Oil: soaked in over years, in broad patches where aircraft stood, and in drips with their
     # halos; on the runway along the middle only, where the engine runs.
-    soak = ramp(noise_at(n.coords('Object', 0.1 * scale), 1.0, (5.1, 2.3, 0.0), 6.0, 0.65), 0.6, 0.8)
+    soak = ramp(noise_at(vscale(p, 0.1), 1.0, (5.1, 2.3, 0.0), 6.0, 0.65), 0.6, 0.8)
     drops = voronoi(warp(p, 3.0, 0.4), 0.9)
     drop_pick, drop_size, _ = n._xyz(drops.outputs['Color'])
     reach = add(0.05, mul(drop_size, 0.25))
-    drip = mul(clamp01(M('DIVIDE', sub(reach, M('DIVIDE', drops.outputs['Distance'], 0.9 * scale)), reach)),
+    drip = mul(clamp01(M('DIVIDE', sub(reach, M('DIVIDE', drops.outputs['Distance'], 0.9)), reach)),
                ramp(drop_pick, 0.16, 0.12))
     drip = M('POWER', drip, 0.6)
     if tracks:
@@ -946,23 +969,31 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
 
     # Water, standing in the low spots and the deepest ruts, with damp round it.
     level = 0.64
-    low = n.noise(pw, 0.08 / scale, 3.0, 0.5)
+    low = n.mark('low', n.noise(p, 0.08, 3.0, 0.5))
     damp = mul(ramp(low, level - 0.08, level), n.facing_up())
-    wet = n.pools(pw, 0.08 / scale, level)
+    wet = n.pools(p, 0.08, level)
     if lane is not None:
         rut_wet = mul(ramp(rut, 0.78, 0.86), ramp(noise_at(p, 0.12, (3.0, 7.0, 0.0), 2.0, 0.5), 0.56, 0.6))
         wet = M('MAXIMUM', wet, rut_wet)
         damp = M('MAXIMUM', damp, ramp(rut, 0.55, 0.7))
-    wet = mul(wet, sub(1.0, broken))
+    # Where the aircraft stands, the ground comes up to the top under each tyre, level across the
+    # tyre's contact and easing back into the relief over half a metre, so the tyres stand on it.
+    stand = 0.0
+    for cx, cy in contacts():
+        dx_t, dy_t = sub(x, cx), sub(y, cy)
+        pad = ramp(M('SQRT', add(mul(dx_t, dx_t), mul(dy_t, dy_t))), 0.65, 0.13)
+        pad.node.interpolation_type = 'SMOOTHSTEP'
+        stand = M('MAXIMUM', stand, pad)
+    wet = mul(wet, mul(sub(1.0, broken), sub(1.0, stand)))
     colour = vscale(colour, sub(1.0, mul(damp, 0.3)))
     rough = sub(rough, mul(damp, 0.25))
     colour = vscale(colour, sub(1.0, mul(wet, 0.3)))
 
     # The height: at most 1 (the top) and lower from there, in units of ASPHALT_DEPTH metres.
-    h = add(0.82, add(mul(stone, mul(sub(1.0, fresh), 0.1)), mul(small, 0.05)))  # stones stand proud, coated or not
+    h = add(0.76, add(mul(stone, mul(sub(1.0, fresh), 0.1)), mul(small, 0.05)))  # stones stand proud, coated or not
     h = add(h, mul(sub(sand, 0.5), 0.02))
     h = add(h, mul(mul(sub(a_tilt, 0.5), 0.08), zone))
-    h = add(h, mul(sub(low, 0.5), 0.6))  # the settlement that holds the water
+    h = add(h, mul(sub(0.5, low), 0.6))  # the settlement that holds the water
     h = add(h, mul(square, sub(mul(sq_age, 0.12), 0.04)))  # fresh patches proud, old ones sunk
     h = add(h, mul(blob, 0.08))
     h = sub(h, mul(rut, 0.6))
@@ -971,11 +1002,13 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), scale=1.0, tracks=None):
     h = sub(h, mul(broken, 0.5))
     h = sub(h, mul(chip, 0.4))
     h = lerp(mul(weed, 0.8), h, add(h, 0.25))
-    # Standing water is flat: the settlement and the ruts without their texture, filled to level.
-    still = add(0.84, mul(sub(0.5, M('MAXIMUM', low, level)), 0.6))
+    # Standing water is flat: the settlement and the ruts without their texture (0.78, the dry
+    # ground's middle), filled to the height of its edge.
+    still = add(0.78, mul(sub(0.5, M('MINIMUM', low, level)), 0.6))
     if lane is not None:
-        still = sub(still, mul(M('MINIMUM', rut, 0.7), 0.6))
+        still = sub(still, mul(M('MINIMUM', rut, 0.78), 0.6))
     h = lerp(wet, h, still)
+    h = lerp(stand, h, 1.0)
     n.displace(clamp01(h), ASPHALT_DEPTH, midlevel=1.0)
 
     bsdf = n.principled(colour, clamp01(rough))
@@ -1047,7 +1080,7 @@ def brick(name, swizzle, rgb=(0.50, 0.24, 0.17)):
     face = n.ramp(n.math('SUBTRACT', e, chip), 0.0, 0.0025)  # on its face, rounded at the arris
     broken = clamp01(n.math('SUBTRACT', n.ramp(e, 0.0, 0.0025), face))  # where it was chipped
 
-    # The brick's tone: each its own (±12 %) and a fire-flash across its length where it stood in
+    # The brick's tone: each its own (±18 %) and a fire-flash across its length where it stood in
     # the kiln; mottled within, with sand and dark iron specks.
     lum = n.math('ADD', 1.0, n.math('MULTIPLY', n.math('SUBTRACT', r_tone, 0.5), 0.36))
     lum = n.math('ADD', lum, n.math('MULTIPLY', n.math('MULTIPLY', n.math('SUBTRACT', fu, 0.5),
@@ -1295,7 +1328,11 @@ def timber(name, rgb=(0.42, 0.29, 0.17), grain='X', painted=None):
     # flat-sawn (arches, the rings' distance growing as x squared), some rift- or quarter-sawn
     # (straight stripes, growing as x); 2.5 to 7 mm apart, warped along the grain at three sizes,
     # so the arches peak and wander.
-    x = add(mul(sub(fu, 0.5), TIMBER_BOARD), mul(sub(r_seed, 0.5), 0.1))
+    # On a board built as a piece of its own, x swings to and fro across the same width instead of
+    # starting again at each board drawn, so the rings never break within it.
+    swing = M('SINE', add(mul(u, math.pi), mul(r_seed, 2 * math.pi)))
+    x = mul(add(mul(boards, sub(fu, 0.5)), mul(sub(1.0, boards), mul(swing, 0.5))), TIMBER_BOARD)
+    x = add(x, mul(sub(r_seed, 0.5), 0.1))
     pith = add(0.08, mul(r_late, 0.25))
     phi = mul(ramp(r_ang, 0.55, 1.0), math.pi / 2)  # 0 flat-sawn to 90° quarter-sawn
     radial = add(mul(M('COSINE', phi), M('DIVIDE', mul(x, x), mul(pith, 2.0))), mul(M('SINE', phi), x))
@@ -1315,7 +1352,7 @@ def timber(name, rgb=(0.42, 0.29, 0.17), grain='X', painted=None):
     halo = mul(ramp(k_dist, mul(k_rad, 3.5), k_rad), is_knot)
     radial = add(radial, mul(mul(halo, halo), 0.012))
 
-    rings = M('DIVIDE', radial, ring_w)
+    rings = n.mark('rings', M('DIVIDE', radial, ring_w))
     ring = M('FRACT', rings)
     rr_w, rr_d, _, _ = n.white(n._combine(M('FLOOR', rings), mul(r_seed, 31.0), 5.0))  # each year its own
     late = ramp(ring, add(0.42, mul(rr_w, 0.4)), 0.94)  # the latewood: dark and hard, ending sharply
@@ -1777,7 +1814,8 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
     # The fixings: rows through the lap and at the mid rail, every second corrugation, in the
     # troughs on a wall and on the crests on a roof.
     phase = pitch * (0.75 if wall else 0.25)
-    fa = sub(M('FLOORED_MODULO', sub(across, phase), 2 * pitch), pitch)  # across from the nearest column
+    # Across from the nearest column of fixings, which are in the middles of cells of two pitches.
+    fa = n.mark('from fixing', sub(M('FLOORED_MODULO', sub(across, phase), 2 * pitch), pitch))
     rows = (0.06, length / 2)
     fd = M('MINIMUM', M('ABSOLUTE', sub(d, rows[0])), M('ABSOLUTE', sub(d, rows[1])))
     fdist = M('SQRT', add(mul(fa, fa), mul(fd, fd)))
@@ -1788,7 +1826,7 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
                                  mul(M('GREATER_THAN', d, rows[1]), length + rows[0] - rows[1])))
     fix_top = add(mul(j, length), row_above)
     # Each fixing its own: whether it runs at all (the more the higher rust), and how far.
-    k = M('FLOOR', M('DIVIDE', sub(add(across, pitch), phase), 2 * pitch))
+    k = n.mark('fixing', M('FLOOR', M('DIVIDE', sub(across, phase), 2 * pitch)))
     f_runs, f_len, _, _ = n.white(n._combine(k, fix_top, add(seed, 0.5)))
     fix_runs = mul(ramp(n.streaks(n._combine(mul(across, 0.4), seed, u), fix_top, 1000.0), 0.0, 0.45), column)
     fix_runs = mul(fix_runs, ramp(f_runs, 0.62 - 0.6 * rust, 0.64 - 0.6 * rust))
@@ -1995,13 +2033,15 @@ def glass(name, dirt=0.25, tint=(0.88, 0.92, 0.90)):
     rim = ramp(M('MINIMUM', ea, eb), 0.03, 0.0)  # against the bars and the putty
     grime = mul(clamp01(add(add(mul(foot, 0.75), mul(corner, 1.1)), add(mul(rim, 0.4), mul(tide, 0.35)))), has)
     # Rain runs down from the bar above, each its own length, dried to a pale mineral trace.
-    stretched = n._combine(x, y, mul(z, 0.05))
+    # On glass with no panes, which lies along the roof's arch, they run the whole way down it, along X.
+    rx = mul(x, add(0.05, mul(has, 0.95)))
+    stretched = n._combine(rx, y, mul(z, 0.05))
     runs = ramp(n.noise(vadd(stretched, pane), 40.0, 3.0, 0.5), 0.52, 0.72)
-    runs = mul(runs, ramp(n.noise(n._combine(mul(x, 3.0), mul(y, 3.0), mul(r_runs, 9.0)), 2.0, 2.0, 0.5),
+    runs = mul(runs, ramp(n.noise(n._combine(mul(rx, 3.0), mul(y, 3.0), mul(r_runs, 9.0)), 2.0, 2.0, 0.5),
                           0.48, 0.62))
     reach_down = add(0.25, mul(n.noise(n._combine(mul(x, 9.0), mul(y, 9.0), mul(r_tone, 7.0)), 1.0, 2.0, 0.5), 1.1))
-    fall = sub(1.0, b)  # how far down from the pane's top
-    runs = mul(runs, ramp(sub(fall, reach_down), 0.0, -0.25))
+    fall = mul(sub(1.0, b), has)  # how far down from the pane's top
+    runs = n.mark('runs', mul(runs, ramp(sub(fall, reach_down), 0.0, -0.25)))
     spots = voronoi(pp, 140.0)
     spots = mul(ramp(spots.outputs['Distance'], 0.32, 0.12), ramp(n.noise(pp, 3.0, 2.0, 0.5), 0.45, 0.65))
     film = add(add(mul(dust, 0.16), mul(fine, 0.08)), add(mul(runs, 0.22), mul(spots, 0.14)))
@@ -2059,7 +2099,7 @@ GRASS_LANE_X = 41.0  # a cart track round the field, along Y, on the east side
 GRASS_BLADE = 130.0  # the blades' Voronoi scale: tufts of blades about 8 mm across, seen end on
 
 
-def grass(name, scale=1.0):
+def grass(name):
     """A mown airfield of the late 1920s, kept by gang mowers and grazed by nothing but aircraft
     (#81; Robert, 2026-12-09: as photo-real as the cameras allow, and wear is detail). Seen at F
     from 45 to 50 m, so the variation from 1 to 20 m is what counts; it is built up in layers:
@@ -2071,18 +2111,17 @@ def grass(name, scale=1.0):
     next dark, faint and wandering; along the runway's edges a scruffy unmown margin, gone to seed,
     and a verge worn thin and down to the earth in places, worst where aircraft turn on and off at
     the ends of the tracks worn across the field to it; and a cart track round the field. Relief is
-    bump only (the field is one quad, never subdivided): the blades, the clumps and a gentle
+    bump only (the field is eight faces round the pavement, never subdivided): the blades, the clumps and a gentle
     undulation of the ground.
 
     The runway's edges and the tracks are in the world's frame (GRASS_RUNWAY, GRASS_TRACKS), so the
     apron's field, the same plane under another name, has the same verges where the two places
-    cross-fade. scale scales the textures' sizes."""
+    cross-fade."""
     n = Nodes(name)
     n.m['kind'] = 'grass'
     M, vadd, vscale, clamp01, ramp = n.math, n.vadd, n.vscale, n.clamp01, n.ramp
-    pw = n.coords('Object')  # world metres: the runway's edges and the tracks are placed in it
-    x, y, _ = n._xyz(pw)
-    p = n.coords('Object', scale) if scale != 1.0 else pw
+    p = n.coords('Object')  # world metres: the runway's edges and the tracks are placed in it
+    x, y, _ = n._xyz(p)
 
     def add(a, b):
         return M('ADD', a, b)
@@ -2097,7 +2136,7 @@ def grass(name, scale=1.0):
         return add(a, mul(t, sub(b, a)))
 
     def noise_at(vec, s, off, detail=3.0, rough=0.55):
-        return n.noise(vadd(vec, off), s * scale, detail, rough)
+        return n.noise(vadd(vec, off), s, detail, rough)
 
     def centred(sock, k):
         """sock (0..1, centred on 0.5) as ±k/2."""
@@ -2107,7 +2146,7 @@ def grass(name, scale=1.0):
         """vec moved by up to ±amount/2 metres in each axis, by noise of scale s."""
         nz = n.new('ShaderNodeTexNoise')
         n.link(vadd(vec, off), nz.inputs['Vector'])
-        nz.inputs['Scale'].default_value = s * scale
+        nz.inputs['Scale'].default_value = s
         nz.inputs['Detail'].default_value = 2.0
         return vadd(vec, vscale(vadd(nz.outputs['Color'], (-0.5, -0.5, -0.5)), amount))
 
@@ -2119,9 +2158,9 @@ def grass(name, scale=1.0):
         v = n.new('ShaderNodeTexVoronoi')
         v.voronoi_dimensions = '2D'
         n.link(vadd(vec, off), v.inputs['Vector'])
-        v.inputs['Scale'].default_value = s * scale
+        v.inputs['Scale'].default_value = s
         pick, size, own = n._xyz(v.outputs['Color'])
-        dist = M('DIVIDE', v.outputs['Distance'], s * scale)  # in metres
+        dist = M('DIVIDE', v.outputs['Distance'], s)  # in metres
         dist = add(dist, centred(noise_at(vec, 2.0 / ragged if ragged else 1.0, off, 3.0, 0.6), ragged))
         r = add(r_lo, mul(size, r_hi - r_lo))
         inside = ramp(sub(dist, r), soft, -soft)
@@ -2155,17 +2194,18 @@ def grass(name, scale=1.0):
     bl = n.new('ShaderNodeTexVoronoi')
     bl.voronoi_dimensions = '2D'
     n.link(warp(p, 25.0, 0.012, (3.0, 3.0, 0.0)), bl.inputs['Vector'])
-    bl.inputs['Scale'].default_value = GRASS_BLADE * scale
+    bl.inputs['Scale'].default_value = GRASS_BLADE
     bl_tone, _, _ = n._xyz(bl.outputs['Color'])
-    gap = ramp(mul(bl.outputs['Distance'], GRASS_BLADE * scale), 0.25, 0.75)
-    lum = mul(lum, mul(add(0.8, add(mul(bl_tone, 0.3), mul(blade, 0.2))), sub(1.08, mul(M('POWER', gap, 2.0), 0.6))))
+    gap = n.mark('gap', ramp(bl.outputs['Distance'], 0.25, 0.75))  # the distance is in cells, not metres
+    shade = n.mark('blade shade', sub(0.558, mul(M('POWER', gap, 2.0), 0.31)))  # 0.48 on average
+    lum = mul(lum, mul(add(0.8, add(mul(bl_tone, 0.3), mul(blade, 0.2))), shade))
     seed_head = ramp(tip, 0.66, 0.74)  # pale tips of blades the mower missed
     colour = n.mix(mul(seed_head, 0.35), colour, lin((0.58, 0.55, 0.38)))
 
     # The mowers' stripes along Y: one swathe brushed away from the camera (lighter, a little
     # yellower), the next towards it (darker), each its own strength, the lines wandering.
-    sx = add(x, centred(noise_at(pw, 0.02, (1.0, 9.0, 0.0), 2.0, 0.5), 3.0))
-    sx = add(sx, centred(noise_at(pw, 0.4, (7.0, 3.0, 0.0), 2.0, 0.5), 0.5))
+    sx = add(x, centred(noise_at(p, 0.02, (1.0, 9.0, 0.0), 2.0, 0.5), 3.0))
+    sx = add(sx, centred(noise_at(p, 0.4, (7.0, 3.0, 0.0), 2.0, 0.5), 0.5))
     u = M('DIVIDE', sx, GRASS_SWATHE)
     _, _, _, s_own = n.white(n._combine(M('FLOOR', u), 0.0, 41.0))
     way = ramp(M('SINE', mul(u, math.pi)), -0.25, 0.25)  # 1 on the light swathes, 0 on the dark
@@ -2176,15 +2216,15 @@ def grass(name, scale=1.0):
     out = sub(M('ABSOLUTE', x), half)
     along = mul(ramp(y, y0 - 40.0, y0), ramp(y, y1 + 40.0, y1))
     along = mul(along, ramp(out, -2.0, -0.5))  # none under the asphalt, where no one sees it (but a swatch would)
-    rag = add(out, add(centred(noise_at(pw, 0.35, (2.0, 5.0, 0.0), 3.0, 0.6), 1.4),
-                       centred(noise_at(pw, 3.0, (8.0, 1.0, 0.0), 3.0, 0.6), 0.5)))
+    rag = add(out, add(centred(noise_at(p, 0.35, (2.0, 5.0, 0.0), 3.0, 0.6), 1.4),
+                       centred(noise_at(p, 3.0, (8.0, 1.0, 0.0), 3.0, 0.6), 0.5)))
     # Left long where the mowers stay clear of the edge: from a hand's width to over 2 m, as the
     # driver kept his line, and patchy in its thickness.
-    reach = add(0.5, mul(ramp(n.noise(n._combine(mul(y, 0.04 * scale), mul(x, 0.002 * scale), 5.0), 1.0, 3.0, 0.6),
+    reach = add(0.5, mul(ramp(n.noise(n._combine(mul(y, 0.04), mul(x, 0.002), 5.0), 1.0, 3.0, 0.6),
                               0.3, 0.7), 2.0))
     margin = mul(ramp(rag, reach, 0.3), along)
-    margin = mul(margin, add(0.55, mul(ramp(noise_at(pw, 0.25, (6.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.6), 0.45)))
-    clusters = ramp(n.noise(n._combine(mul(y, 0.025 * scale), mul(x, 0.005 * scale), 3.0), 1.0, 3.0, 0.55), 0.4, 0.7)
+    margin = mul(margin, add(0.55, mul(ramp(noise_at(p, 0.25, (6.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.6), 0.45)))
+    clusters = ramp(n.noise(n._combine(mul(y, 0.025), mul(x, 0.005), 3.0), 1.0, 3.0, 0.55), 0.4, 0.7)
     verge = mul(mul(ramp(rag, 6.0, 0.5), along), add(0.15, mul(clusters, 0.55)))
 
     # The tracks worn out across the field, each joining the edge where aircraft turn on and off:
@@ -2197,11 +2237,11 @@ def grass(name, scale=1.0):
         dx, dy = sub(x, jx), sub(y, jy)
         ahead = add(mul(dx, math.cos(a)), mul(dy, math.sin(a)))  # metres along the track from the join
         side = sub(mul(dy, math.cos(a)), mul(dx, math.sin(a)))
-        side = add(side, centred(noise_at(pw, 0.012, (jx, jy, 1.0), 2.0, 0.5), 30.0))
-        side = add(side, centred(noise_at(pw, 0.15, (jy, jx, 2.0), 2.0, 0.5), 1.0))
+        side = add(side, centred(noise_at(p, 0.012, (jx, jy, 1.0), 2.0, 0.5), 30.0))
+        side = add(side, centred(noise_at(p, 0.15, (jy, jx, 2.0), 2.0, 0.5), 1.0))
         wheels = ramp(M('ABSOLUTE', sub(M('ABSOLUTE', side), 2.8)), 1.7, 0.3)
         skid = mul(ramp(M('ABSOLUTE', side), 0.8, 0.1), 0.35)
-        patchy = add(0.55, mul(ramp(n.noise(n._combine(mul(ahead, 0.08 * scale), mul(side, 0.3 * scale), jy), 1.0, 3.0,
+        patchy = add(0.55, mul(ramp(n.noise(n._combine(mul(ahead, 0.08), mul(side, 0.3), jy), 1.0, 3.0,
                                             0.6), 0.3, 0.7), 0.45))
         track = mul(mul(M('MAXIMUM', wheels, skid), patchy), ramp(ahead, -1.0, 2.0))
         # The fan, spread along the edge, where aircraft swing round on to the asphalt.
@@ -2209,7 +2249,7 @@ def grass(name, scale=1.0):
         fan = mul(ramp(M('SQRT', add(mul(dx, dx), mul(fy, fy))), 14.0, 2.0), 0.85)
         worn = M('MAXIMUM', worn, M('MAXIMUM', mul(track, 0.5), fan))
         trodden = M('MAXIMUM', trodden, track)
-    lane = ramp(M('ABSOLUTE', sub(M('ABSOLUTE', sub(add(x, centred(noise_at(pw, 0.01, (4.0, 4.0, 4.0)), 24.0)),
+    lane = ramp(M('ABSOLUTE', sub(M('ABSOLUTE', sub(add(x, centred(noise_at(p, 0.01, (4.0, 4.0, 4.0)), 24.0)),
                                                    GRASS_LANE_X)), 0.75)), 0.45, 0.1)
     worn = M('MAXIMUM', worn, mul(lane, 0.5))
     trodden = M('MAXIMUM', trodden, lane)
@@ -2260,7 +2300,7 @@ def grass(name, scale=1.0):
     ground = n.bump(swell, 1.0, 0.35)
     h = add(mul(clump, 0.5), mul(blade, 0.35))
     h = add(h, mul(tip, 0.15))
-    h = sub(h, mul(gap, 0.4))
+    h = sub(h, mul(gap, 0.1))
     h = mul(h, sub(1.0, mul(bare, 0.7)))
     h = add(h, mul(margin, mul(tuss, 1.0)))
     h = add(h, mul(thistle, 0.6))

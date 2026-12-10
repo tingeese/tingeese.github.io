@@ -20,7 +20,8 @@ hangar.py's floor, roof, arches, walls, ends, outside and lamps, on apron.py's a
 with the place's materials, so the sun and the sky come in through its windows and doors as they
 do at the stop, and its lamps are lit. The swatch's material takes its key in the place's materials, so it has its real shape
 and place too. Outside (the apron, the runway, the grass) the swatch is a slab of ground under the
-open sky.
+open sky. Nothing is subdivided (common.adaptive()), so the workshop floor, the brick, the apron and
+the runway show their relief as bump only, without the film's real relief.
 
 Options (after the `--`):
     --only A,B      render only these swatches (their names, as in SWATCHES), and a sheet of them
@@ -173,7 +174,7 @@ def build_hangar(place, m):
     common.quad('apron field', [(-3000, -3000, -0.02), (3000, -3000, -0.02), (3000, 3000, -0.02),
                                 (-3000, 3000, -0.02)], c, common.grass('apron grass'))
     y0 = hangar.Y1 + 0.5
-    aircraft.box('apron asphalt', (2 * apron.HALF_W, apron.Y_FAR - y0, 0.2), (0, (y0 + apron.Y_FAR) / 2, -0.105), c,
+    aircraft.box('apron asphalt', (2 * apron.HALF_W, apron.Y_FAR - y0, 0.2), (0, (y0 + apron.Y_FAR) / 2, -0.101), c,
                  common.asphalt('apron asphalt', (0.18, 0.175, 0.165)))
     aircraft.box('hangar floor', (2 * hangar.HALF_W + 1.0, hangar.Y1 - hangar.Y0 + 1.0, 0.2),
                  (0, (hangar.Y0 + hangar.Y1) / 2, -0.1), c, m['floor'])

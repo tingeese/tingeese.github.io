@@ -44,7 +44,9 @@ def build(place):
     c = place.coll
     y0 = hangar.Y1 + 0.5  # from the hangar's floor, which runs out under the doors
     common.field('apron field', -HALF_W, y0, HALF_W, Y_FAR, c, common.grass('apron grass'))
-    common.adaptive(aircraft.box('apron asphalt', (2 * HALF_W, Y_FAR - y0, 0.2), (0, (y0 + Y_FAR) / 2, -0.105), c,
+    # Its top is 1 mm below the ground the tyres stand on, so it and the runway's, at 0, don't
+    # coincide where the two cross-fade.
+    common.adaptive(aircraft.box('apron asphalt', (2 * HALF_W, Y_FAR - y0, 0.2), (0, (y0 + Y_FAR) / 2, -0.101), c,
                                  common.asphalt('apron asphalt', (0.18, 0.175, 0.165))))
     hangar.build(place)
     runway.trees(c, random.Random(33), 'apron tree line')

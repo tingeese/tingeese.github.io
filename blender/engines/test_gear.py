@@ -101,6 +101,20 @@ def test_tailwheel_on_ground():
     assert abs(low) <= 0.005, low
 
 
+def test_asphalt_knows_the_contacts():
+    """The asphalt comes up to meet the tyres (surroundings.common.contacts()) where they touch the ground."""
+    from surroundings import common
+    scene()
+    tyres = [bpy.data.objects[name] for name in ('gear_left_tyre', 'gear_right_tyre', 'tailwheel')]
+    for o in tyres:
+        pts = check._evaluated(o)[0]
+        z = min(p.z for p in pts)
+        low = [p for p in pts if p.z < z + 0.002]
+        x, y = (sum((min(p[a] for p in low), max(p[a] for p in low))) / 2 for a in (0, 1))
+        off = min(((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 for cx, cy in common.contacts())
+        assert off < 0.05, (o.name, x, y, common.contacts())
+
+
 def test_wheels_under_engines():
     s = scene()
     to_airframe = s.att.matrix_world.inverted()
@@ -398,6 +412,7 @@ def test_loops_start_at_their_stills():
     s.sc.frame_set(s.stop_frame['skin'])
 
 
-run([test_joined, test_grounded, test_tailwheel_on_ground, test_wheels_under_engines, test_checks, test_fairing,
+run([test_joined, test_grounded, test_tailwheel_on_ground, test_asphalt_knows_the_contacts,
+     test_wheels_under_engines, test_checks, test_fairing,
      test_loops_planted, test_loops_joined, test_loops_checks, test_loops_seamless, test_loops_hold_through_shutter,
      test_rest_outside_loops, test_loops_start_at_their_stills])
