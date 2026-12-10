@@ -34,7 +34,7 @@ const forgetAtKey = (page) =>
     window.addEventListener('keydown', () => (window.__frames = []), { capture: true, once: true });
   });
 const frame = (page) => page.locator('.scene').getAttribute('data-frame');
-const expectStill = (page, id) => expect.poll(() => frame(page), { timeout: 5000 }).toMatch(still(id));
+const expectStill = (page, id, timeout = 5000) => expect.poll(() => frame(page), { timeout }).toMatch(still(id));
 const expectRest = (page, id) => expect.poll(() => frame(page), { timeout: 5000 }).toMatch(rest(id));
 
 // The frame numbers drawn from one move, in the order drawn.
@@ -136,7 +136,8 @@ test.describe('without reduced motion', () => {
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
-    await expectStill(page, 'systems');
+    // Two moves, one after the other: in CI's WebKit, which draws few frames a second, they take about 5 s.
+    await expectStill(page, 'systems', 10000);
     const names = await drawn(page);
     expect(numbers(names, 'drawing-structure').length).toBeGreaterThan(0);
     expect(numbers(names, 'structure-systems').length).toBeGreaterThan(0);
