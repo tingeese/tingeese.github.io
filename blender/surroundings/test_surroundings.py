@@ -10,6 +10,7 @@ aircraft.py (check.camera_clear()), not here.
 import math
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
@@ -410,6 +411,58 @@ def test_fades():
     assert surroundings.shown_at((5, 9, None, None), 500) == 1.0
 
 
+def _seen(shown, px=48, samples=1):
+    """What a camera sees of a white, glowing sheet with a place's fade (surroundings.fade()) at shown, against
+    black: the pixels' values, px by px, at samples a pixel, not denoised."""
+    sc = aircraft.reset(px, samples)
+    mat = bpy.data.materials.new('sheet')
+    nt = mat.node_tree
+    nt.nodes.clear()
+    glow = nt.nodes.new('ShaderNodeEmission')
+    nt.links.new(glow.outputs[0], nt.nodes.new('ShaderNodeOutputMaterial').inputs['Surface'])
+    surroundings.fade(mat).default_value = shown
+    common.quad('sheet', [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], sc.collection, mat)
+    sc.world = bpy.data.worlds.new('black')
+    sc.world.node_tree.nodes['Background'].inputs['Color'].default_value = (0, 0, 0, 1)
+    data = bpy.data.cameras.new('seen')
+    data.type, data.ortho_scale = 'ORTHO', 1.0
+    cam = bpy.data.objects.new('seen', data)
+    cam.location = (0, 0, 5)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    sc.cycles.device, sc.cycles.use_denoising, sc.cycles.use_adaptive_sampling = 'CPU', False, False
+    sc.render.resolution_x = sc.render.resolution_y = px
+    sc.render.use_freestyle = sc.render.use_compositing = False
+    sc.view_settings.view_transform, sc.view_settings.exposure = 'Raw', 0.0
+    settings = sc.render.image_settings
+    settings.media_type = 'IMAGE'
+    settings.file_format, settings.color_depth = 'OPEN_EXR', '32'
+    with tempfile.TemporaryDirectory() as tmp:
+        sc.render.filepath = os.path.join(tmp, 'seen.exr')
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(sc.render.filepath, check_existing=False)
+        img.colorspace_settings.name = 'Non-Color'
+        a = np.empty(len(img.pixels), dtype=np.float32)
+        img.pixels.foreach_get(a)
+        bpy.data.images.remove(img)
+    return a.reshape(px, px, -1)[..., 0]
+
+
+def test_a_fade_is_all_or_nothing_at_each_hit():
+    """While a place is part shown, each ray that meets one of its surfaces finds it there or not there,
+    never part clear (#89): at one sample a pixel, every pixel is the surface or what is behind it, and
+    the share that are the surface is 'shown'. Over many samples that is the same picture as a part-clear
+    surface. Shown whole it is all there, and not shown, all clear."""
+    for shown in (0.3, 0.67):
+        once = _seen(shown)
+        assert np.all((once < 0.01) | (once > 0.99)), f'part-clear pixels at {shown}'
+        assert abs(once.mean() - shown) < 0.04, (shown, once.mean())  # 2304 pixels: within four standard errors
+        many = _seen(shown, px=16, samples=256)
+        assert np.all(np.abs(many - shown) < 0.15), (shown, many.min(), many.max())
+    assert np.all(_seen(1.0) > 0.99)
+    assert np.all(_seen(0.0) < 0.01)
+
+
 def test_the_sun():
     """The sun is 38 degrees up, from the south-west quarter, so on the runway the aircraft's shadow
     falls ahead of it (+Y) and to its right (+X)."""
@@ -440,5 +493,5 @@ if __name__ == '__main__':
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
          test_the_hangar_is_at_work, test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
-         test_the_shop_lettering, test_fades,
+         test_the_shop_lettering, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
          test_the_sun, test_the_sky])

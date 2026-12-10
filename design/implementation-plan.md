@@ -1128,6 +1128,10 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   climbs through open air, so that fade is back at the middle of the move. The E loop shows the
   apron. A place is rendered only while it is shown. The film's exposure follows the places, since the inside of a
   building is darker than the open runway; it stays at 0 at A and B.
+  Since #89 a part-shown surface is not part clear to every ray: each ray that meets it finds it all
+  there or all clear, in the share `shown` (`surroundings.fade()`), which is the same picture over a
+  pixel's samples and far quicker to render (Finishing the surroundings, The cross-fades' render
+  time).
 - **The camera stays inside a place while it is shown.** `surroundings.check` reads the baked
   camera path and fails the build if the camera is outside the inside of any place shown at that
   frame, so no move passes through a wall or a roof as it fades. The apron's inside is the open
@@ -1284,7 +1288,7 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     white until frame 70, light grey (about 225 of 255) from there until the engines land.
   - **Left for later:** the cross-fade from the workshop to the apron renders slowly since this
     issue (frame 131 at 960 px: 389 s, against 58 s before), cause not found; to be dealt with before
-    the full render (#89; Robert, 2026-12-10).
+    the full render (#89; Robert, 2026-12-10). Dealt with in #89: The cross-fades' render time, below.
 - **Issue 3's details (#82)** (the design approved, Robert, 2026-12-10, and the stills of C and D with
   their lettering, Robert, 2026-12-10; Claude's calls but where marked).
   - **The detail goes where the cameras see it.** Measured from the cameras: C sees the roof, the
@@ -1359,6 +1363,39 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     the cross-fade from 68 s to about 350 s at 960 px and 24 samples; opaque, it is 80 s.
   - **The stills of F and the takeoff's rest over the address are approved** (Robert, 2026-12-10), with the
     horizon on the move from E to F.
+- **The cross-fades' render time (#89)** (Claude, 2026-12-10; the frames are for Robert to review).
+  - **The cause** is the part-clear surfaces themselves, not two places seen through each other.
+    Cycles runs a part-clear surface's whole material for every ray that crosses it, and again at
+    every such surface a shadow ray crosses, only to let most of them through; a ray then goes on to
+    the next surface and does the same. Solid, a path pays for one material at each bounce; part
+    clear, for several, and the materials of #81 are heavy. Measured on frame 131 (workshop
+    33% shown, apron 67%; 960 px, 64 samples, Blender 5.3.1 on an Apple M5, of which 43 s is
+    preparing the scene and the lines): 303 s as it was; 66 s with both places held solid; 283 s
+    with the workshop alone, 106 s with the apron alone; 181 s with every material a plain grey.
+    Ruled out: the chipped edges and crevices, which trace rays inside the material (Bevel and
+    Ambient Occlusion nodes; 281 s without them), and, in the issue, the relief, the motion blur
+    and the drawn lines.
+  - **The fix: a part-shown surface is all there or all clear to each ray** (`surroundings.fade()`).
+    Each ray that meets the surface takes a random number of its own (white noise of where it hits)
+    and finds the surface there if the number is under `shown`. A ray let through skips the
+    material: Cycles jumps over the unused side of a Mix Shader whose factor is 0 or 1, as the
+    times bear out. Over a
+    pixel's samples it is the same picture, since a share `shown` of the rays stop at the surface
+    either way; the cost is a little more noise before denoising. At 0 and at 1 the factor folds to
+    a constant, so a place at rest renders as it did: frame 121, 59 s against 61 s, the same image
+    (mean difference 0.01 of 255, the same as two renders of one build).
+  - **Measured** (as above; old fade, new fade): frame 64, the blueprint to the workshop, 208 and
+    89 s; 127, 251 and 113 s; 131, 303 and 126 s; 134, 351 and 102 s; 170, the apron to the runway,
+    174 and 90 s. The frames' means agree within 0.2 of 255; 0.2 to 7% of pixels differ by more
+    than 8 of 255, on fine detail (the roof trusses, the engines), where the two renders' noise was
+    denoised differently. A frame at rest takes about 60 s, so a fade's frames still take up to
+    twice that.
+  - **Not done:** on shadow rays, a plain shader standing in for each opaque material would take
+    frame 131 from 126 to 106 s with no change at all to the image (measured), but every material
+    with clear parts of its own (the glass, the lettering, the chalk, the runway's paint) must be
+    left out of it, and one missed would lose its clear shadow at rest too. Not worth that for 20 s
+    a frame on some 32 frames. The build groups' fades (`aircraft.fading()`) are as they were: the
+    issue is the places' materials.
 
 ## The engines, propellers and landing gear (#32)
 
@@ -1838,6 +1875,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #82 | Detail in the workshop at C and D | Claude, Robert reviews | #81 |
 | #83 | Detail on the apron and in the hangar at E | Claude, Robert reviews | #81 |
 | #84 | Detail on the runway at F and the takeoff | Claude, Robert reviews | #81 |
+| #89 | Speed up the cross-fade from the workshop to the apron | Claude, Robert reviews any visible change | #81 |
 
 ### M5. Render and release
 
