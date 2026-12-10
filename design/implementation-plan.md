@@ -1088,8 +1088,9 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   materials, within the rule on AI art.
 - **Decided** (Robert, 2026-12-09):
   - **The era: the late 1920s.** A brick workshop with a sawtooth roof, steel-sash windows,
-    benches and tools; a steel-arched hangar with sliding doors; a concrete runway with expansion
-    joints, as Ford Airport in Dearborn had from 1928.
+    benches and tools; a steel-arched hangar with sliding doors; a runway (concrete with expansion
+    joints in #33; asphalt since #81, below). The places are of the period in flavour, not any one historic airfield (Robert,
+    2026-12-09).
   - **The painted address is the address alone,** HELLO@TINGEESE.DEV, as the safe box's row for the
     takeoff assumes. "Get in touch" is in the page's HTML beside it.
   - **Its type is Barlow Condensed,** the frame lettering's face, from `site/fonts/`, in white
@@ -1113,8 +1114,8 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   the hangar stands 25 m behind the tail, the doors facing it across the apron, so at E the sun
   is behind the aircraft and its front is in shade, lit by the sky. The hangar's shadow ends about
   5 m short of the tail. A and B keep their grey world and the
-  blockout's sun unchanged: the sun moves and the world becomes the sky (Blender's Nishita sky)
-  only as the workshop fades in.
+  blockout's sun unchanged: the sun moves and the world becomes the sky (Blender's Nishita sky;
+  since #81 its multiple-scattering one) only as the workshop fades in.
 - **The fades** (Claude's call): each place's materials get a value node `shown`, 0 clear and 1 as
   it is, as the build groups' `built`; its lamps fade with it. The blueprint blue fades to the
   workshop over 8 frames centred where the blockout cut; the workshop to the hangar and the
@@ -1229,6 +1230,61 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   holds through the fade on the move from E to F). The apron's exposure is 0, as the runway's: 0.6
   and 0.3 overexposed the open concrete in stills. The camera's inside at E is the open air but
   for the hangar's shell.
+- **Issue 2's details (#81)** (approved, Robert, 2026-12-09; Claude's calls but where marked).
+  - **The sky becomes `MULTIPLE_SCATTERING`** (Robert, 2026-12-09), Blender 5's more accurate
+    model, in place of the single-scattering (Nishita) sky the 5.3 port kept. It lights every stop
+    after B, the aircraft included, so its strength and the places' exposures are set again from
+    stills, and the materials are judged under it.
+  - **AgX from the workshop on** (Robert, 2026-12-09). The film's view transform becomes AgX
+    after B, where the blueprint gives way to the workshop: Standard rendered sunlit concrete flat
+    and blue-white, clipping where a camera rolls off. A and B keep Standard, so the blueprint blue
+    stays the page's `--paper` exactly. The exposures are set again under AgX from stills.
+  - **More wear, not less** (Robert, 2026-12-09): wear is detail, and detail makes a surface
+    interesting, so the runway and the apron are worn as much as the floors.
+  - **The apron and the runway are asphalt** (Robert, 2026-12-09), cracked and patched, not
+    concrete: a new material, `asphalt`, in `common.py`. They keep their geometry. The address
+    is white paint on the dark asphalt. Concrete stays in the workshop's and the hangar's floors
+    and the plinths.
+  - **The materials.** `common.py`'s concrete, brick and mortar, timber, paint, steel, corrugated
+    sheet, glass and grass are reworked with their call signatures kept, so the forty-odd
+    materials the places build from them change without edits to the places' modules. Each gets
+    variation at several scales; wear driven by the shape, from the Bevel and Ambient Occlusion
+    nodes (edges and corners worn, crevices dirty), and from where hands and feet go and water
+    runs and stands (streaks down walls from their tops and openings, darker and smoother where
+    it stands on floors); and dirt and stains. Textures are box-mapped, each projection built by
+    the script, so beams and thin parts show no stretched grain, and large surfaces break up
+    their repeat with noise at several scales. Blender 5's shader closures would do the same in
+    the node tree; built by script the trees stay simpler.
+  - **Relief.** Bump everywhere; true displacement only where a resting camera is close (the
+    workshop's floor and starboard wall at D, the apron near E, the runway under F), by adaptive
+    subdivision, no longer experimental since Blender 5.0. The places keep their geometry.
+    As built: each of these surfaces is first cut into 1 m faces, since Blender's cap on
+    subdivision counts from the mesh's own faces; the grass is open under the asphalt, or it would
+    show through the ruts; and the faces buried between the starboard wall's pieces are taken out,
+    or the pieces would draw apart. The gain is clearest on the apron at E, small on the floor at D
+    and slight on the runway; the wall at D, about 30 m off, shows none. The ground at E is slightly
+    darker for it (3 to 4 levels of 255).
+  - **Glass keeps its transparent and glossy mix.** The Principled BSDF's Thin Wall (5.2) is the
+    truer pane, but Cycles passes the sun through a transmissive surface only with shadow
+    caustics, which are slow, so the sun through the port windows at D would be lost. Its dirt
+    and streaking are improved within the mix.
+  - **A test scene,** `blender/surroundings/swatches.py`, renders each material at the distance
+    and in the light its camera sees it, beside a close-up, into one contact sheet, for Robert to
+    judge material by material. Then stills of C to F, with the render time of each against the
+    budget of a few minutes a still.
+  - **The materials are approved** from the contact sheet (Robert, 2026-12-09), all of them
+    procedural: no scanned texture is used.
+  - **As built.** The sky's strength is 0.18 (0.22 under the old sky); the exposures under AgX are
+    1.8 stops in the workshop and 0.2 at the apron and the runway. The view changes to AgX at frame
+    70, when the blueprint has faded, not at the cut after B: the blueprint blue is still on screen
+    until then, and AgX would shift it. A still at 1280 px and 64 samples takes 78 s at D, 56 s at E,
+    45 s at F and 51 s at the takeoff (71, 46, 41 and 44 s without the relief), with up to 12.3 GiB of
+    memory; E at 2560 px takes 84 s and 14.7 GiB.
+  - **The stills of every stop are approved** (Robert, 2026-12-10), and the drawn lines under AgX:
+    white until frame 70, light grey (about 225 of 255) from there until the engines land.
+  - **Left for later:** the cross-fade from the workshop to the apron renders slowly since this
+    issue (frame 131 at 960 px: 389 s, against 58 s before), cause not found; to be dealt with before
+    the full render (#89; Robert, 2026-12-10).
 
 ## The engines, propellers and landing gear (#32)
 

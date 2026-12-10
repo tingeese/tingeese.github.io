@@ -1,13 +1,13 @@
-"""The apron (#80), at E: the aircraft stands on a concrete apron in front of the hangar, the
+"""The apron (#80), at E: the aircraft stands on an asphalt apron in front of the hangar, the
 hangar's open doors behind it (Robert, 2026-12-09, #78). Engines are not run in a hangar, and they
 start at E. The aircraft does not move: the hangar (hangar.py) stands south of it, its open north
 end facing the tail across the apron, and camera E, in front of the aircraft looking aft, sees the
 aircraft against the open doors and the hangar's dark inside.
 
-The place is the apron, cast in slabs from the hangar's doors out past the aircraft's nose, the
-mown field round it, the same low tree line as the runway's at the field's edge (so the horizon
-holds as the apron gives way to the runway on the move from E to F), and the hangar, inside and
-out.
+The place is the apron, cracked and patched asphalt (common.asphalt(); Robert, 2026-12-09, #81),
+from the hangar's doors out past the aircraft's nose, the mown field round it, the same low tree
+line as the runway's at the field's edge (so the horizon holds as the apron gives way to the
+runway on the move from E to F), and the hangar, inside and out.
 
 check.py holds the camera to INSIDE while the apron is shown: above the field, and either clear of
 the hangar's shell or inside the hangar.
@@ -42,10 +42,11 @@ def INSIDE(p):
 
 def build(place):
     c = place.coll
-    common.quad('apron field', [(-3000, -3000, -0.02), (3000, -3000, -0.02), (3000, 3000, -0.02),
-                                (-3000, 3000, -0.02)], c, common.grass('apron grass'))
     y0 = hangar.Y1 + 0.5  # from the hangar's floor, which runs out under the doors
-    aircraft.box('apron concrete', (2 * HALF_W, Y_FAR - y0, 0.2), (0, (y0 + Y_FAR) / 2, -0.105), c,
-                 common.concrete('apron concrete', (0.64, 0.63, 0.59), stains=0.45, joints=(7.5, 7.5, 0.02)))
+    common.field('apron field', -HALF_W, y0, HALF_W, Y_FAR, c, common.grass('apron grass'))
+    # Its top is 1 mm below the ground the tyres stand on, so it and the runway's, at 0, don't
+    # coincide where the two cross-fade.
+    common.adaptive(aircraft.box('apron asphalt', (2 * HALF_W, Y_FAR - y0, 0.2), (0, (y0 + Y_FAR) / 2, -0.101), c,
+                                 common.asphalt('apron asphalt', (0.18, 0.175, 0.165))))
     hangar.build(place)
     runway.trees(c, random.Random(33), 'apron tree line')
