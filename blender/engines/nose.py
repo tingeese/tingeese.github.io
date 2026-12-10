@@ -35,6 +35,10 @@ from .radial import Part
 
 FIREWALL_T = 0.0015  # the firewall's sheet
 FIREWALL_FRONT = FIREWALL_Y + aircraft.DECK_FRAME[0] / 2 + FIREWALL_T  # its front face: the mount's pads stand on it
+# The firewall's edge inside the frame's outside (#76): its front face is ahead of the frame, where
+# the nose engine's cowling, closing in from the nose's taller top to its accessory ring, has come
+# inwards.
+FIREWALL_IN = 0.010
 EDGE_RIVETS = 0.035  # the ring of rivets inside the firewall's edge, over the frame
 TANK = (0.07, 0.22, 2.31)  # the oil tank's radius, half length across and the height of its axis
 LINE_R = 0.008  # the oil and fuel lines' radius
@@ -44,8 +48,9 @@ GROMMET_Z = 2.16  # the leads' grommet's height in the firewall, over the magnet
 
 
 def outline():
-    """The firewall's outline, (x, z) round from the floor's port corner: the frame's outside."""
-    ring, _ = aircraft.inset_ring(FIREWALL_Y, aircraft.frame_gap(FIREWALL_Y))
+    """The firewall's outline, (x, z) round from the floor's port corner: FIREWALL_IN inside the
+    frame's outside."""
+    ring, _ = aircraft.inset_ring(FIREWALL_Y, aircraft.frame_gap(FIREWALL_Y) + FIREWALL_IN)
     out = []
     for p in ring:
         if not out or (Vector((p.x, p.z)) - Vector(out[-1])).length > 1e-6:
@@ -83,7 +88,7 @@ def firewall(eng):
     poly = outline()
     _prism(p, 'metal', poly, FIREWALL_FRONT - FIREWALL_T, FIREWALL_FRONT)
     o = eng.add(p.object('nose_firewall', eng.mats, eng.airframe, eng.parent), 'airframe', drawn=True)
-    ring, _ = aircraft.inset_ring(FIREWALL_Y, aircraft.frame_gap(FIREWALL_Y) + EDGE_RIVETS)
+    ring, _ = aircraft.inset_ring(FIREWALL_Y, aircraft.frame_gap(FIREWALL_Y) + FIREWALL_IN + EDGE_RIVETS)
     line = [Vector((q.x, FIREWALL_FRONT, q.z)) for q in ring]
     from skin.common import length, resample
     pads = [Vector((x, FIREWALL_FRONT, z)) for x, z in feet()]

@@ -32,8 +32,8 @@ BULKHEAD_Y = frame_ys()[2] - FRAME_STEP / 3
 # photograph, a raised centre section and the lower shoulders either side within it. The lower
 # row of fuel-pressure gauges sits on a lower section below the board, behind the left wheel, at
 # v below 0. The panel is a quarter of a metre ahead of the wheels.
-PANEL_Y = 2.98
-PANEL_Z = 2.11
+PANEL_Y = 3.05
+PANEL_Z = 2.236
 PANEL_W = 1.23
 PANEL_H = 0.38
 
@@ -48,17 +48,17 @@ def PANEL_UV(u, v):  # noqa: N802  a constant's name, as the layout's others
 # 755 and 1255, y 870 in the photograph, and 320 pixels across, which puts them 1.02 m ahead of
 # the eye.
 WHEEL_D = 0.42
-WHEEL_C = Vector((0.33, 2.735, 2.19))
+WHEEL_C = Vector((0.33, 2.805, 2.316))
 
 # The columns' floor bearings, (±x, y), as WHEEL_C: where the columns meet the floor at the foot
 # of the photograph, x 735. The columns lean in a little to the wheels' hubs.
-COLUMN_FOOT = (0.36, 2.72)
+COLUMN_FOOT = (0.36, 2.79)
 
 # The pedestal on the centreline: (y_front, y_back, width, top_z). From the panel's foot back to
 # its aft face, which meets the floor at the foot of the photograph; the width is the switch box's,
 # x 900 to 1110 in the photograph. Below the switch box the pedestal's body is narrower, about
 # 0.10 m, in the photograph.
-PEDESTAL = (PANEL_Y, 2.66, 0.26, PANEL_Z)
+PEDESTAL = (PANEL_Y, 2.73, 0.26, PANEL_Z)
 
 # The seats, port and starboard: (x, y_front, y_back, cushion_z, back_top_z), x being the seat's
 # centre and cushion_z the cushion's top. Low seats: the cushions' front edges are at y 1340 to
@@ -66,12 +66,12 @@ PEDESTAL = (PANEL_Y, 2.66, 0.26, PANEL_Z)
 # are low enough to stay out of camera C's view, which is just behind and above them, and the deck
 # is about a metre from the seat backs to the panel.
 SEAT_W = 0.48
-SEAT = [(-0.39, 2.41, 1.96, 1.83, 2.25), (0.39, 2.41, 1.96, 1.83, 2.25)]
+SEAT = [(-0.39, 2.48, 2.03, 1.956, 2.376), (0.39, 2.48, 2.03, 1.956, 2.376)]
 
 # The rudder pedals: ((x pairs, port and starboard pilot), y, z), each pedal plate's centre. The
 # plates are at x 670 to 730 and 825 to 925, y 1070 to 1240 in the photograph, straddling the port
 # column, under the panel.
-PEDALS = (((-0.48, -0.20), (0.20, 0.48)), 2.91, 1.67)
+PEDALS = (((-0.48, -0.20), (0.20, 0.48)), 2.98, 1.67)
 
 # The windscreen's sill on the centreline, (y, z): the foot of the centre post, where the nose
 # deck meets the panes, about at the eye's height. The centre post rises nearly upright to the
@@ -112,7 +112,10 @@ SILL_LEDGE = (aircraft.SIDE_WINDOW[1],
 # inner surface along the top of the side, where the nose deck meets it, and along the sill
 # ledge's top, from the windscreen's sill aft to the wheels' plane, as points (x, y, z) at the same
 # ys; and the sill ledge's front end, the point of its top at the wall's inner surface.
-_cheek_ys = (WINDSCREEN_SILL[0], 3.30, 3.15, PANEL_Y, 2.85, WHEEL_C.y)
+# All forward of the corner posts (#76): aft of them the top of the side is the side windows' head,
+# and the wheels are now beside the posts, not ahead of them.
+_cheek_ys = (WINDSCREEN_SILL[0], 3.40, 3.22, PANEL_Y, POSTS[1] + 0.02, POSTS[1] + 0.004)
+assert all(a > b for a, b in zip(_cheek_ys, _cheek_ys[1:]))
 
 
 def _inner(y, z):
@@ -133,15 +136,19 @@ CHEEK = ([_inner(y, _top_of_side(y)) for y in _cheek_ys],
 # clears the panes closing in on the post.
 COMPASS_OFF = 0.08
 _centre_in = windscreen_inwards()[1]
-_z = 2.80
+_z = 2.78
 _post = windscreen_line('foot')(0).lerp(windscreen_line('head')(0),
                                        (_z - WINDSCREEN_SILL[1]) / (WINDSCREEN_HEAD[1] - WINDSCREEN_SILL[1]))
 COMPASS_C = Vector((0.0, _post.y + _centre_in.y * (FRAME_INSET + POST[1] + COMPASS_OFF), _z))
 
-# Camera C: on the centreline, just behind and above the seat backs, about where a seated pilot's
-# head is, 1.0 m above the floor and 1.0 m behind the wheels, looking a little down at the panel
-# (5.6 degrees below the airframe's level, as the photograph's horizon puts it), with the
-# photograph's very wide lens: 104 degrees across.
-EYE_C = Vector((0.0, 1.74, 2.50))
-LOOK_C = Vector((0.0, 2.984, 2.378))
+# Camera C: on the centreline, just behind and above the seat backs, at a seated pilot's eye
+# height, 1.2 m above the floor and 0.9 m behind the wheels, looking 9 degrees below the
+# airframe's level, over the glare shield at the panel, with a very wide lens: 104 degrees across.
+# Re-framed for the cab's new shape (#76, Claude, 2026-12-10): the eye is above the windscreen's
+# foot (2.63), where a pilot's is, so the view is out through the panes and down onto the panel.
+# The interior photograph cannot place it: no one lens puts the windscreen's and the side windows'
+# corners where it has them (blender/reference/frame_c.py: 3 to 6 % of its width off at best),
+# so it is not a plain perspective picture.
+EYE_C = Vector((0.0, 1.88, 2.70))
+LOOK_C = Vector((0.0, 3.105, 2.506))
 LENS_C = 14.0

@@ -49,7 +49,7 @@ RED, STEEL, POLISHED, BLACK, GREY = range(5)  # slots, in the order of mats()
 # camera C (about halfway from the header to the arch: a ring of its size any further forward
 # would have to hang above the roof to fall there), and how far below the spine's underside its
 # middle hangs, on its bracket. The ring is RING_W across and RING_D fore and aft, of RING_R tube.
-RING_Y = 2.78
+RING_Y = 3.30
 RING_DROP = 0.05
 RING_W, RING_D, RING_R = 0.15, 0.052, 0.0055
 CABLE_R = 0.0017

@@ -163,8 +163,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   model and camera path). Beyond the skin's and the engines' tests (below), there is no automated
   check for it: read its safe-box report and look at the stills. `-- --check-split` is the one test
   it runs on itself: it renders A and B at 64 samples with the drawn fuselage whole and split at the
-  flight deck, and fails if their lines differ, line pixels in one drawing with none of the other's
-  beside them (#30; it compares the lines alone, since the rendered images vary a little from run to
+  flight deck, the hidden lines unbroken (#76), and fails if their lines differ, line pixels in one
+  drawing with none of the other's beside them (#30; it compares the lines alone, since the rendered images vary a little from run to
   run, #32).
 - **The flight deck** (#30, the plan, The flight deck) is built by the modules in
   `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
@@ -269,6 +269,22 @@ before opening a PR and before each later push with new work, and say in the PR 
   `test_materials.py` (the materials and the relief), each with `$BLENDER -b --factory-startup
   --python-exit-code 1 --python blender/surroundings/test_NAME.py`; they are not part of `npm run
   check`: run them with the skin's before a PR that touches `blender/`.
+- **The cab and nose are fitted to photographs** (#76, the plan, The cab and nose, fitted to
+  photographs). `scripts/landmarks/` is a page for clicking named landmarks on reference photos:
+  `node scripts/landmarks/server.mjs`, then http://localhost:8040. It reads the photos from the
+  git-ignored `renders/issue-76/photos/` and saves the clicks to
+  `blender/reference/canopy-points.json`. `blender/reference/solve_canopy.py`, run with Blender's
+  Python (it needs numpy, not Blender), solves the cameras and the landmarks into
+  `canopy-fit.json`. `blender/reference/overlay.py` renders a saved build
+  (`npm run blockout -- --no-render --save --out DIR`) from those cameras, to lay over the
+  photos, and from plain views (`--view`, with `--samples N` as built, in Cycles); its docstring
+  lists the options. Check a change to the
+  nose or cab against the overlays, not by eye. Three more scripts read a saved build:
+  `poking.py` lists the flight deck's parts that poke out through its skin, which no test
+  covers (`STRUCTURE=1` in the environment adds the structure); `near_camera.py MOVE` lists what the camera passes close to on a move, for a re-framed
+  stop; and `frame_c.py` (no build needed) fits camera C to the interior photo's clicks, to show
+  that no lens does. `blender/reference/study.py` is the plain surface through the landmarks
+  that was shown before the rebuild.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills

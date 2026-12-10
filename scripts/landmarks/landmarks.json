@@ -1,0 +1,716 @@
+{
+ "note": "The landmarks clicked on reference photos of NC8407 for issue #76, and the photos. side: 'c' is on the centreline and is clicked once; 'pair' is clicked for each side that shows. scope: where it can be seen from ('ext', 'int' or 'both'). guide: a pixel in a guide photo, [photo, x, y], showing a starboard or centre example.",
+ "groups": [
+  {
+   "name": "Windscreen",
+   "points": [
+    {
+     "id": "ws_foot",
+     "side": "c",
+     "scope": "both",
+     "label": "Windscreen centre post, foot",
+     "help": "Where the centre post between the two windscreen panes meets the nose deck: the bottom of the glass on the centreline.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1552,
+      372
+     ]
+    },
+    {
+     "id": "ws_head",
+     "side": "c",
+     "scope": "both",
+     "label": "Windscreen centre post, head",
+     "help": "The top of the glass on the centreline, where the centre post meets the header.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1528,
+      228
+     ]
+    },
+    {
+     "id": "ws_lo",
+     "side": "pair",
+     "scope": "both",
+     "label": "Windscreen glass, lower outer corner",
+     "help": "The bottom outer corner of this side's windscreen glass. The windscreen carries on outboard past the side windows: click the glass's own corner, wherever it is.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1035,
+      447
+     ]
+    },
+    {
+     "id": "ws_hi",
+     "side": "pair",
+     "scope": "both",
+     "label": "Windscreen glass, upper outer corner",
+     "help": "The top outer corner of this side's windscreen glass, wherever it is.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1000,
+      296
+     ]
+    },
+    {
+     "id": "ws_tip_lo",
+     "side": "pair",
+     "scope": "both",
+     "label": "Windscreen overhang, outer edge, bottom",
+     "help": "The windscreen's frame sticks out past the side of the cab, like a wing mirror. Click the bottom of its outermost edge.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1028,
+      462
+     ]
+    },
+    {
+     "id": "ws_tip_hi",
+     "side": "pair",
+     "scope": "both",
+     "label": "Windscreen overhang, outer edge, top",
+     "help": "The top of the overhanging frame's outermost edge.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      935,
+      290
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Side windows",
+   "points": [
+    {
+     "id": "sf_lo_f",
+     "side": "pair",
+     "scope": "both",
+     "label": "Forward (sliding) side window, lower forward corner",
+     "help": "The opening in the cab's side, not the sliding pane and not the windscreen's overhang: its bottom forward corner, where the side wall meets the windscreen.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1005,
+      547
+     ]
+    },
+    {
+     "id": "sf_hi_f",
+     "side": "pair",
+     "scope": "both",
+     "label": "Forward (sliding) side window, upper forward corner",
+     "help": "The opening's top forward corner, where the side wall meets the windscreen.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      928,
+      316
+     ]
+    },
+    {
+     "id": "sf_lo_a",
+     "side": "pair",
+     "scope": "both",
+     "label": "Forward (sliding) side window, lower aft corner",
+     "help": "The opening's bottom corner at the post between the two side windows.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      780,
+      600
+     ]
+    },
+    {
+     "id": "sf_hi_a",
+     "side": "pair",
+     "scope": "both",
+     "label": "Forward (sliding) side window, upper aft corner",
+     "help": "The opening's top corner at the post between the two side windows.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      745,
+      360
+     ]
+    },
+    {
+     "id": "sa_lo_f",
+     "side": "pair",
+     "scope": "both",
+     "label": "Aft side window, lower forward corner",
+     "help": "The fixed aft pane's bottom corner at the post between the two side windows.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      740,
+      618
+     ]
+    },
+    {
+     "id": "sa_hi_f",
+     "side": "pair",
+     "scope": "both",
+     "label": "Aft side window, upper forward corner",
+     "help": "The fixed aft pane's top corner at the post between the two side windows.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      712,
+      372
+     ]
+    },
+    {
+     "id": "sa_lo_k",
+     "side": "pair",
+     "scope": "both",
+     "label": "Aft side window, bend in the bottom edge",
+     "help": "The fixed aft pane's bottom edge is not straight: it runs level from the aft corner, then bends upward toward the post. Click the bend.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      485,
+      682
+     ]
+    },
+    {
+     "id": "sa_lo_a",
+     "side": "pair",
+     "scope": "both",
+     "label": "Aft side window, lower aft corner",
+     "help": "The fixed aft pane's rearmost bottom corner, where the level part of the bottom edge meets the aft edge. If it is rounded, click where the two edges would meet.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      258,
+      686
+     ]
+    },
+    {
+     "id": "sa_hi_a",
+     "side": "pair",
+     "scope": "both",
+     "label": "Aft side window, upper aft corner",
+     "help": "The fixed aft pane's rearmost top corner: where the top edge, sloping down from the post, turns down into the aft edge. If it is rounded, click where the two edges would meet.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      240,
+      512
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Roof",
+   "points": [
+    {
+     "id": "rf_fo",
+     "side": "pair",
+     "scope": "both",
+     "label": "Large roof pane, forward outer corner",
+     "help": "The large roof pane above the side windows (not the hatch on the centreline): its forward corner nearest the side of the aircraft.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1000,
+      250
+     ]
+    },
+    {
+     "id": "rf_fi",
+     "side": "pair",
+     "scope": "both",
+     "label": "Large roof pane, forward inner corner",
+     "help": "Its forward corner nearest the centreline.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1050,
+      198
+     ]
+    },
+    {
+     "id": "rf_ai",
+     "side": "pair",
+     "scope": "both",
+     "label": "Large roof pane, aft inner corner",
+     "help": "Its aft corner nearest the centreline.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      705,
+      185
+     ]
+    },
+    {
+     "id": "rf_ao",
+     "side": "pair",
+     "scope": "both",
+     "label": "Large roof pane, aft outer corner",
+     "help": "Its aft corner nearest the side of the aircraft.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      672,
+      282
+     ]
+    },
+    {
+     "id": "roof_wing",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Cab roof meets the wing, at the side",
+     "help": "Where the edge between the cab's blue roof and its blue side runs into the corrugated wing.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      215,
+      150
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Nose",
+   "points": [
+    {
+     "id": "ring_top",
+     "side": "c",
+     "scope": "ext",
+     "label": "Nose skin's front edge, top",
+     "help": "The front edge of the blue nose skin, behind the engine, at its highest point (12 o'clock).",
+     "guide": [
+      "ext-stbd-close.jpg",
+      2010,
+      395
+     ]
+    },
+    {
+     "id": "ring_bottom",
+     "side": "c",
+     "scope": "ext",
+     "label": "Nose skin's front edge, bottom",
+     "help": "The same edge at its lowest point (6 o'clock).",
+     "guide": null
+    },
+    {
+     "id": "ring_side",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Nose skin's front edge, at propeller height",
+     "help": "The same edge on this side, level with the propeller hub (3 or 9 o'clock).",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1830,
+      760
+     ]
+    },
+    {
+     "id": "cap",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Yellow filler cap, centre",
+     "help": "The yellow cap on the side of the nose, if this side has one.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1640,
+      543
+     ]
+    },
+    {
+     "id": "badge",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Ford oval badge, centre",
+     "help": "The centre of the oval maker's badge on the corrugated panel below the side windows.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1150,
+      775
+     ]
+    },
+    {
+     "id": "panel_top",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Corrugated side panel, top forward end",
+     "help": "Where the straight top edge of the silver corrugated panel ends and its rounded front begins.",
+     "guide": [
+      "ext-stbd-close.jpg",
+      1190,
+      545
+     ]
+    },
+    {
+     "id": "belly_front",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Corrugated belly, forward corner",
+     "help": "The forward corner, on this side, of the corrugated sheet under the nose, where it meets the smooth blue nose skin.",
+     "guide": null
+    }
+   ]
+  },
+  {
+   "name": "Fixed points (for scale and camera position)",
+   "points": [
+    {
+     "id": "hub",
+     "side": "c",
+     "scope": "ext",
+     "label": "Nose propeller hub, centre of its front",
+     "help": "The centre of the nose propeller's hub, on its front face.",
+     "guide": null
+    },
+    {
+     "id": "eng_hub",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Wing engine's propeller hub, centre of its front",
+     "help": "The centre of this side's wing engine's propeller hub.",
+     "guide": null
+    },
+    {
+     "id": "wheel",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Main wheel, centre of the hub",
+     "help": "The centre of this side's main wheel, on the face you can see.",
+     "guide": null
+    },
+    {
+     "id": "cw_fu",
+     "side": "pair",
+     "scope": "ext",
+     "label": "First cabin window, upper forward corner",
+     "help": "The glass of the first cabin window behind the cockpit: its top forward corner.",
+     "guide": null
+    },
+    {
+     "id": "cw_fl",
+     "side": "pair",
+     "scope": "ext",
+     "label": "First cabin window, lower forward corner",
+     "help": "Its bottom forward corner.",
+     "guide": null
+    }
+   ]
+  },
+  {
+   "name": "Whole aircraft",
+   "points": [
+    {
+     "id": "wing_tip",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Wing tip, outermost point",
+     "help": "The point of this wing's tip furthest from the fuselage.",
+     "guide": null
+    },
+    {
+     "id": "wing_le_root",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Wing leading edge at the fuselage",
+     "help": "Where this wing's leading edge meets the side of the fuselage or cab. From below, where the leading edge's line crosses the fuselage's side.",
+     "guide": null
+    },
+    {
+     "id": "wing_te_root",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Wing trailing edge at the fuselage",
+     "help": "Where this wing's trailing edge meets the side of the fuselage.",
+     "guide": null
+    },
+    {
+     "id": "cwl_la",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Last cabin window, lower aft corner",
+     "help": "The rearmost cabin window in the row on this side (not the door's window): its glass's bottom aft corner.",
+     "guide": null
+    },
+    {
+     "id": "cwl_ua",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Last cabin window, upper aft corner",
+     "help": "Its top aft corner.",
+     "guide": null
+    },
+    {
+     "id": "stab_tip",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Tailplane tip, outermost point",
+     "help": "The point of this side's tailplane (the fixed part, not the elevator's horn if it stands out) furthest from the fuselage.",
+     "guide": null
+    },
+    {
+     "id": "fin_top",
+     "side": "c",
+     "scope": "ext",
+     "label": "Top of the fin and rudder, highest point",
+     "help": "The highest point of the vertical tail.",
+     "guide": null
+    },
+    {
+     "id": "rudder_te",
+     "side": "c",
+     "scope": "ext",
+     "label": "Rudder, rearmost point",
+     "help": "The point of the rudder's trailing edge furthest aft. Skip it (N) if the rudder is clearly turned to one side.",
+     "guide": null
+    },
+    {
+     "id": "rudder_foot",
+     "side": "c",
+     "scope": "ext",
+     "label": "Rudder, bottom of the trailing edge",
+     "help": "The bottom corner of the rudder's trailing edge.",
+     "guide": null
+    },
+    {
+     "id": "tailwheel",
+     "side": "c",
+     "scope": "ext",
+     "label": "Tailwheel, centre of the hub",
+     "help": "The centre of the tailwheel.",
+     "guide": null
+    },
+    {
+     "id": "wheel_ground",
+     "side": "pair",
+     "scope": "ext",
+     "label": "Main wheel, where the tyre meets the ground",
+     "help": "The middle of this main tyre's contact with the ground. Skip it (N) in flight.",
+     "guide": null
+    }
+   ]
+  }
+ ],
+ "photos": [
+  {
+   "file": "ext-stbd-close.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard side, close",
+   "only": [
+    "Windscreen",
+    "Side windows",
+    "Roof",
+    "Nose",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "int-md1-cockpit.jpg",
+   "near": null,
+   "view": "int",
+   "title": "Inside, looking forward (port is on the left)"
+  },
+  {
+   "file": "ext-stbd-taxi.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard side, taxiing"
+  },
+  {
+   "file": "ext-port-eaa-close.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Port front, low and close",
+   "only": [
+    "Windscreen",
+    "Side windows",
+    "Roof",
+    "Nose",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "ext-port-low-flight.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Port side, low, in flight"
+  },
+  {
+   "file": "ext-stbd-snf-nose.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard front quarter",
+   "only": [
+    "Windscreen",
+    "Side windows",
+    "Roof",
+    "Nose",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "ext-stbd-snf-front.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard front quarter, wider"
+  },
+  {
+   "file": "ext-stbd-md10-nose.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard, nose from under the wing",
+   "only": [
+    "Windscreen",
+    "Side windows",
+    "Roof",
+    "Nose",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "ext-port-forest.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Port front quarter, wide lens"
+  },
+  {
+   "file": "ext-port-side-2023.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Port side, taking off"
+  },
+  {
+   "file": "ext-stbd-forest.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard front quarter, wide lens (optional)"
+  },
+  {
+   "file": "ext-stbd-ramp.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard front quarter, on the ramp (optional)",
+   "only": [
+    "Windscreen",
+    "Side windows",
+    "Roof",
+    "Nose",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "ext-port-hangar.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Port, under the nose (optional)",
+   "only": [
+    "Windscreen",
+    "Side windows",
+    "Roof",
+    "Nose",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "ext-stbd-hangar.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Starboard, under the nose (optional)",
+   "only": [
+    "Windscreen",
+    "Side windows",
+    "Roof",
+    "Nose",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "whole-port-takeoff.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Whole aircraft: port side, taking off",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "whole-port-side.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Whole aircraft: port side",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "whole-port-hangar.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Whole aircraft: port side, in the hangar",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "whole-port-front.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Whole aircraft: port front quarter",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "whole-port-rear.jpg",
+   "near": "P",
+   "view": "ext",
+   "title": "Whole aircraft: port rear quarter",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "whole-stbd-rear.jpg",
+   "near": "S",
+   "view": "ext",
+   "title": "Whole aircraft: starboard rear quarter",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ]
+  },
+  {
+   "file": "whole-rear.jpg",
+   "near": null,
+   "view": "ext",
+   "title": "Whole aircraft: from behind",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ],
+   "sides": {
+    "P": "on the left of the picture",
+    "S": "on the right of the picture"
+   }
+  },
+  {
+   "file": "whole-under-a.jpg",
+   "near": null,
+   "view": "ext",
+   "title": "Whole aircraft: from below, 1",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ],
+   "sides": {
+    "P": "the wing with NC8407 underneath",
+    "S": "the wing with RIDES underneath"
+   }
+  },
+  {
+   "file": "whole-under-b.jpg",
+   "near": null,
+   "view": "ext",
+   "title": "Whole aircraft: from below, 2",
+   "only": [
+    "Whole aircraft",
+    "Fixed points (for scale and camera position)"
+   ],
+   "sides": {
+    "P": "the wing with NC8407 underneath",
+    "S": "the wing with RIDES underneath"
+   }
+  }
+ ]
+}

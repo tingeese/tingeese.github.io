@@ -18,7 +18,7 @@ from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import aircraft  # noqa: E402
-from skin import check  # noqa: E402
+from skin import check, wing  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 NAMES = ('skin wing', 'skin tailplane', 'skin elevator_left', 'skin elevator_right', 'skin fin', 'skin rudder')
@@ -121,9 +121,10 @@ def test_leading_edge_and_tips_smooth():
 
 def test_the_fairing_closes_the_wing_root():
     """The wing-root fairing is smooth sheet in the skin metal, with its rivets and its stand-in
-    in the drawing, and it closes the wedge between the flight deck's roof and the wing's
-    underside: from each of the wing's fittings on the fuselage, a ray out to either side or
-    forward meets the skin, where without the fairing it would leave the aircraft."""
+    in the drawing. Since #76 the flight deck's roof climbs to the wing's leading edge and runs
+    just inside its underside aft of it, so there is no wedge between them for the fairing to
+    close, as there was: the wing's fittings on the fuselage are under the roof, and from each a
+    ray out to either side or up meets the skin."""
     s = scene()
     f = bpy.data.objects['skin wing fairing']
     assert f.name in bpy.data.collections['corrugated skin'].objects
@@ -146,16 +147,17 @@ def test_the_fairing_closes_the_wing_root():
         return BVHTree.FromPolygons(pts, faces)
     skins_now = [o for o in bpy.data.collections['corrugated skin'].all_objects if o.type == 'MESH']
     deck = [o for o in bpy.data.collections['flight deck corrugated'].objects if o.type == 'MESH']
-    closed, open_ = tree(skins_now + deck), tree([o for o in skins_now if o is not f] + deck)
+    closed = tree(skins_now + deck)
     fittings = bpy.data.objects['wing_fuselage_fittings'].data.vertices
-    ahead = [v.co for v in fittings if v.co.y > 1.62]  # the fittings in the wedge, ahead of the cabin roof
+    ahead = [v.co for v in fittings if v.co.y > 1.62]  # the fittings ahead of the cabin roof, under the flight deck's
     assert ahead
-    escaped = 0
     for p in ahead:
-        for d in (Vector((-1, 0, 0)), Vector((1, 0, 0)), Vector((0, 1, 0))):
+        for d in (Vector((-1, 0, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))):
             assert closed.ray_cast(p, d)[0] is not None, (tuple(p), tuple(d))
-            escaped += open_.ray_cast(p, d)[0] is None
-    assert escaped, 'the fittings were in the open without the fairing'
+    # No wedge: under the wing the roof's middle is within 2 cm of the wing's underside.
+    for y in (aircraft.WING_LE - 0.02, 2.0, 1.92):
+        under = wing._wing_under(0.0, y)
+        assert 0 < under - aircraft.roof_z(0.0, y) < 0.02, (y, under, aircraft.roof_z(0.0, y))
 
 
 run([test_built_with_the_skin_metal, test_size, test_inside_the_standins, test_structure_inside,

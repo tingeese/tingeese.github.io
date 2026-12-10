@@ -39,8 +39,11 @@ SOOT_X = 3.41  # the wing engines' pipes' ends, across: the wing's staining is c
 BAND_ROUGH = 0.45  # the band's satin paint, the page's blueprint blue (aircraft.PAPER)
 LETTER_ROUGH = 0.50  # the registration's black satin paint
 BAND_MARGIN = (0.06, 0.06)  # the band below the cabin windows' foot and above their head
-DECK_BAND = (0.06, 0.04)  # and below and above the flight deck's side windows
-STEP = 0.25  # the band's step up to the flight deck's side windows, along y, centred on BULKHEAD_Y
+# And below and above the flight deck's side windows: up to the roof's eave, so the strip over
+# the windows is painted whole (Robert, 2026-12-10).
+DECK_BAND = (0.06, aircraft.HEADER_DEPTH)
+DECK_EDGE = 0.004  # ahead of the corner posts the band stops this far under the nose deck's edge
+STEP = 0.25  # the band's step up to the flight deck's side windows, along y, forward from BULKHEAD_Y
 CUT_AHEAD = 0.02  # the band's 45-degree end: its top corner this far ahead of the corner posts
 BAND_TAIL = -9.0  # where the band ends aft, in a point
 # Aft of the cabin the band sweeps up into a narrow line under the side's shoulder, which leaves
@@ -77,9 +80,16 @@ def band_edges():
     head = max(w.z1 for w in windows) + BAND_MARGIN[1]
     deck_foot = aircraft.SIDE_WINDOW[1] - DECK_BAND[0]
     deck_head = aircraft.SIDE_WINDOW[2] + DECK_BAND[1]
-    a, b = BULKHEAD_Y - STEP / 2, BULKHEAD_Y + STEP / 2
+    # The step up to the cab's windows starts at the bulkhead (#76): they are higher than they
+    # were, and a step centred on it would lift the band's foot into the cabin's first window.
+    a, b = BULKHEAD_Y, BULKHEAD_Y + STEP
     low = [(BAND_TAIL, TAIL_POINT), (SWEEP[2], SWEEP[1]), (SWEEP[0], foot), (a, foot), (b, deck_foot)]
     high = [(BAND_TAIL, TAIL_POINT), (SWEEP[0], head), (a, head), (b, deck_head)]
+    # Ahead of the corner posts the band keeps to the side, under the nose deck's edge (#76): the
+    # deck beside the windscreen is at the band's height, and was painted in triangles by its cut.
+    post = aircraft.POSTS[1]
+    high += [(post, deck_head)] + [(y, aircraft.cockpit_section(y)[0][2] - DECK_EDGE)
+                                   for y in (post + 0.004, post + 0.15, post + 0.30, post + 0.45, aircraft.WINDSCREEN_SILL[0])]
     cut = aircraft.POSTS[1] + CUT_AHEAD + deck_head  # top corner at y POSTS[1] + CUT_AHEAD
     return low, high, cut
 
@@ -187,14 +197,15 @@ def _image(n, file, colour, need_faces):
     return node
 
 
-def _metal(name, inside_rgb=None, need_faces=True):
+def _metal(name, inside_rgb=None, need_faces=True, band=True):
     """The skin's metal and its livery, as material name (plan, "The metal"): Alclad, a little
     brighter and smoother than the structure's duralumin, each sheet's tone and roughness a little
     its own (a cell noise at the sheets' size, PANEL), a faint rolling grain along the ridges (every
     ridge runs fore and aft, so along y), light wear (dull patches; fingerprints round the cabin
     door and its step; exhaust staining behind the wing engines on the wing's underside and behind
     the nose engine on the nose's lower sides), the blue band and the registration, painted on the
-    outside only. With inside_rgb, the inside of the sheet is that satin paint instead.
+    outside only. With inside_rgb, the inside of the sheet is that satin paint instead. Without
+    band, the band is left off: the windscreen's frame is bare metal to its ends (#76).
     need_faces makes a missing registration image an error (_image())."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*ALCLAD, 1)
@@ -277,11 +288,12 @@ def _metal(name, inside_rgb=None, need_faces=True):
     outside = n.math('GREATER_THAN', facing, 0.05)
 
     band_node = n.new('ShaderNodeGroup', ((0, pos),), node_tree=band_group())
-    paint = n.math('MULTIPLY', band_node.outputs['Band'], outside)
-    colour = n.mix(colour, srgb(aircraft.PAPER), paint)
-    rough = n.mix(rough, BAND_ROUGH, paint)
-    metallic = n.mix(metallic, 0.0, paint)
-    anisotropic = n.mix(anisotropic, 0.0, paint)
+    if band:
+        paint = n.math('MULTIPLY', band_node.outputs['Band'], outside)
+        colour = n.mix(colour, srgb(aircraft.PAPER), paint)
+        rough = n.mix(rough, BAND_ROUGH, paint)
+        metallic = n.mix(metallic, 0.0, paint)
+        anisotropic = n.mix(anisotropic, 0.0, paint)
 
     reg = n.new('ShaderNodeGroup', ((0, pos),), node_tree=registration_group())
     ink = _image(n, 'registration.png', True, need_faces)
@@ -326,10 +338,16 @@ def deck_skin(need_faces=True):
     return _metal('skin deck metal', inside_rgb=aircraft.deck_paint(), need_faces=need_faces)
 
 
+def frame_metal(need_faces=True):
+    """The windscreen's frame outside (#76): the skin's metal without the band, so the header is
+    one bare piece out to the ends of the panes' overhangs, which stand in the band's height."""
+    return _metal('skin frame metal', need_faces=need_faces, band=False)
+
+
 def glass():
     """The panes (plan, "The glass"): window glass, Principled with transmission 1 and IOR 1.52 on
     a pane of two faces (marked by glazing.THICK, as the cabin windows' are), so it refracts as a
-    real pane does. A pane of a single face (the flight deck's windscreen, sashes and roof panes,
+    real pane does. A pane of a single face (the flight deck's windscreen and roof panes,
     #30) would bend every ray through it for good, so there the transmission's IOR is 1 and a coat
     at 1.52 gives its surface glass's reflection. Faintly green, more so at grazing angles, as
     glass is through more of its thickness, and a little grey through it, as old plate glass is.
@@ -390,14 +408,14 @@ def window_frame():
     return m
 
 
-MAKERS = {'skin': skin, 'deck_skin': deck_skin, 'glass': glass, 'window_frame': window_frame}
-NAMES = {'skin': 'skin metal', 'deck_skin': 'skin deck metal', 'glass': 'skin glass',
+MAKERS = {'skin': skin, 'deck_skin': deck_skin, 'frame_metal': frame_metal, 'glass': glass, 'window_frame': window_frame}
+NAMES = {'skin': 'skin metal', 'deck_skin': 'skin deck metal', 'frame_metal': 'skin frame metal', 'glass': 'skin glass',
          'window_frame': 'skin window frame'}
 
 
 def make(need_faces=True):
     """The skin's materials by key, each made once: later calls in the same scene return the same
     materials. need_faces makes a missing registration image an error, as for a full build."""
-    faces = {'skin', 'deck_skin'}
+    faces = {'skin', 'deck_skin', 'frame_metal'}
     return {key: bpy.data.materials.get(NAMES[key]) or (MAKERS[key](need_faces) if key in faces else MAKERS[key]())
             for key in MAKERS}

@@ -1,0 +1,178 @@
+{
+ "ext-stbd-close.jpg": {
+  "size": [
+   3072,
+   2304
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "int-md1-cockpit.jpg": {
+  "size": [
+   3840,
+   2721
+  ],
+  "near": null,
+  "view": "int"
+ },
+ "ext-stbd-taxi.jpg": {
+  "size": [
+   1600,
+   1068
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "ext-port-eaa-close.jpg": {
+  "size": [
+   1280,
+   853
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "ext-port-low-flight.jpg": {
+  "size": [
+   1600,
+   1068
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "ext-stbd-snf-nose.jpg": {
+  "size": [
+   1200,
+   803
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "ext-stbd-snf-front.jpg": {
+  "size": [
+   1500,
+   1004
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "ext-port-forest.jpg": {
+  "size": [
+   3840,
+   2560
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "ext-port-side-2023.jpg": {
+  "size": [
+   3840,
+   2560
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "ext-stbd-forest.jpg": {
+  "size": [
+   3840,
+   2560
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "ext-stbd-ramp.jpg": {
+  "size": [
+   3072,
+   2304
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "ext-port-hangar.jpg": {
+  "size": [
+   4032,
+   3024
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "ext-stbd-hangar.jpg": {
+  "size": [
+   4032,
+   3024
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "whole-port-takeoff.jpg": {
+  "size": [
+   1600,
+   1068
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "whole-port-side.jpg": {
+  "size": [
+   1200,
+   803
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "whole-port-hangar.jpg": {
+  "size": [
+   3840,
+   2410
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "whole-port-front.jpg": {
+  "size": [
+   1600,
+   1067
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "whole-port-rear.jpg": {
+  "size": [
+   1500,
+   1004
+  ],
+  "near": "P",
+  "view": "ext"
+ },
+ "whole-stbd-rear.jpg": {
+  "size": [
+   1200,
+   803
+  ],
+  "near": "S",
+  "view": "ext"
+ },
+ "whole-rear.jpg": {
+  "size": [
+   1200,
+   803
+  ],
+  "near": null,
+  "view": "ext"
+ },
+ "whole-under-a.jpg": {
+  "size": [
+   3072,
+   2304
+  ],
+  "near": null,
+  "view": "ext"
+ },
+ "whole-under-b.jpg": {
+  "size": [
+   3072,
+   2304
+  ],
+  "near": null,
+  "view": "ext"
+ }
+}

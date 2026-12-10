@@ -475,7 +475,11 @@ def hood(deck, fast):
     y = PANEL_Y + BOARD_T  # the sheet's aft face
     # the hood's aft edge, under the nose deck where the arch's top meets it
     x_top = -(CENTRE_X - ARCH_TOP_IN)
-    z_top = roof(y, x_top) - SHEET_T - 0.004
+    # Under the nose deck where the panel is ahead of the panes, as it was before #76. Since then
+    # the windscreen's corners are beside the panel and the panel stands inside its V, in the
+    # cab: there the hood starts just under the height of the panes' foot, and runs forward
+    # between the panes to the sill, as a glare shield does.
+    z_top = min(roof(y, x_top) - SHEET_T - 0.004, SILL[1] - 0.02)
     edge = arch(y, z_top)
     for x, z in board_outline(top=False):  # the board's ends stand clear inside the arch
         if x < 0 and PANEL_Z + z >= edge[0].z:
@@ -576,6 +580,21 @@ def cheeks(deck, fast, edge, y_sheet):
     nearest = [min(range(len(grid[r])), key=lambda i: (grid[r][i] - p).length) for r, p in enumerate(rib_line)]
     normals = [normal_at(r, i) for r, i in enumerate(nearest)]
     line = [p + n * SHEET_T * 0.2 for p, n in zip(rib_line, normals)]
+
+    def fits(k):
+        """Whether the rib's width at point k is inside the wall's inner face."""
+        t = (line[min(k + 1, len(line) - 1)] - line[max(k - 1, 0)]).normalized()
+        s = t.cross(normals[k]).normalized() * RIB[0] / 2
+        return all(-q.x < aircraft.wall_x(q.y, q.z) - aircraft.INSIDE_DRAWN - aircraft.SKIN_THICK
+                   for q in (line[k] + s, line[k] - s))
+    # Where the rib's width does not fit inside the wall it stands in from the cheek until it does
+    # (#76): by the corner post its outer edge stood through the skin, which is smooth there now
+    # and no longer hid it.
+    for k in range(len(line)):
+        for _ in range(12):
+            if fits(k):
+                break
+            line[k] = line[k] + Vector((0.001, 0.0, 0.0))  # the port side: inboard is +x
     rivets, walked = [(line[0] + normals[0] * RIB[1], normals[0])], 0.0
     for k in range(1, len(line)):
         walked += (line[k] - line[k - 1]).length
