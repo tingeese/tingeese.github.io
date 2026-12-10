@@ -85,7 +85,8 @@ def build(parts=None):
         place.inside = module.INSIDE
         mats = {s.material for o in place.objects if o.type == 'MESH' for s in o.material_slots if s.material}
         for m in mats:
-            socket = aircraft.fading(m)
+            own = m.node_tree.nodes.get('shown')  # one that fades in its own way (treeline.foliage())
+            socket = own.outputs[0] if own else aircraft.fading(m)
             node = socket.node
             node.name = node.label = 'shown'
             place.sockets.append(socket)

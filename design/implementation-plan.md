@@ -1285,6 +1285,30 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   - **Left for later:** the cross-fade from the workshop to the apron renders slowly since this
     issue (frame 131 at 960 px: 389 s, against 58 s before), cause not found; to be dealt with before
     the full render (#89; Robert, 2026-12-10).
+- **Issue 5's details (#84)** (approved, Robert, 2026-12-10; Claude's calls but where marked).
+  - **The slabs are asphalt now** (#81), so the issue's slab edges, joints and patched slabs become
+    the asphalt's crumbled edges, its cracks and seals, and its patches. `common.asphalt()` gains
+    `aged`, which only the runway uses: cracks that wander and fork instead of running in drawn
+    lines, more alligator cracking, more patches and filled trenches, more rubber and oil. The
+    apron's asphalt is unchanged (#83).
+  - **Growth as geometry** (`blender/surroundings/growth.py`): mown grass near the edges thinning to
+    the painted grass by 15 m out, the margin's long grass, weeds in the cracks, and rubble along
+    the crumbled edges. At 35 to 60 m a blade is narrower than a pixel, so it is built as clumps,
+    instanced, and only over the ground seen from F, along the takeoff and on the return. Grass over
+    the whole field was ruled out: memory for ground nobody sees.
+  - **The plants stand where the materials paint them.** `scatter.sample()` copies the nodes behind a
+    value in the ground's material into geometry nodes and reads it at points, so a weed is in the
+    crack the asphalt draws and a clump has the colour of the grass under it.
+  - **Field markers with no words** (Robert, 2026-12-10): pairs of whitewashed boards leant together
+    in the grass, every 30 m along both edges, none level with the address.
+  - **The horizon is the apron's.** On the move from E to F it is in frame only for frames 149 to 158,
+    before the runway is shown. #33's trees were never seen: each was scaled about the world's origin,
+    not its own centre, which put them kilometres off, past the camera's far clip. A hedge, trees and
+    woods, hazed by distance (`treeline.py`), replace them at the apron and the runway alike.
+    They fade into the haze with their place, not by turning clear: half clear, they took frame 166 of
+    the cross-fade from 68 s to about 350 s at 960 px and 24 samples; opaque, it is 80 s.
+  - **The stills of F and the takeoff's rest over the address are approved** (Robert, 2026-12-10), with the
+    horizon on the move from E to F.
 
 ## The engines, propellers and landing gear (#32)
 
