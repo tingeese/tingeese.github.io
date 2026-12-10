@@ -240,16 +240,25 @@ before opening a PR and before each later push with new work, and say in the PR 
   the takeoff, with the painted address), each with a `build(place)` and an `INSIDE` (the space
   the camera may be in while the place is shown), and
   the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
-  them, puts the Nishita sky and one sun in after B, and fades each place in and out through a
+  them, puts the multiple-scattering sky and one sun in after B, and fades each place in and out through a
   value node `shown` in its materials. On every build `aircraft.py` fits the cross-fades to the
   camera path (a fade moves earlier if the camera would leave the place going before it ends) and
   stops with an error if the camera is outside a place that is shown or inside one of its objects,
   or if anything in a place reaches into the aircraft. The address is drawn by
   `scripts/instrument-faces.mjs` (`address` in `instruments.json`) in Barlow Condensed, so a full
-  build needs `npm run faces` first, as for the registration. Its tests run headless with
-  `$BLENDER -b --factory-startup --python-exit-code 1 --python
-  blender/surroundings/test_surroundings.py`; they are not part of `npm run check`: run them with
-  the skin's before a PR that touches `blender/`.
+  build needs `npm run faces` first, as for the registration. The film is rendered through AgX once
+  the blueprint is gone, and through Standard before that, so the blueprint blue stays the page's
+  `--paper`; the view transform can't be animated, so `aircraft.go_to()` sets it for each frame. The
+  materials (#81, the plan, Finishing the surroundings) are procedural, with no image textures. The
+  surfaces a resting camera is close to have real relief, cut finer by Cycles as it renders
+  (`common.adaptive()`); every other surface has bump only. `blender/surroundings/swatches.py` renders each
+  material at its stop's distance and light, beside a close-up, into a contact sheet, for judging a
+  change to one: `$BLENDER -b --factory-startup --python blender/surroundings/swatches.py --
+  --only "runway asphalt" --out DIR`. Its docstring lists the options. The tests run headless, in
+  two files, `test_surroundings.py` (the places and the sky) and
+  `test_materials.py` (the materials and the relief), each with `$BLENDER -b --factory-startup
+  --python-exit-code 1 --python blender/surroundings/test_NAME.py`; they are not part of `npm run
+  check`: run them with the skin's before a PR that touches `blender/`.
 - **GPU work needs a local machine.** Issues labelled `needs-gpu` need Blender with a GPU. If you
   are on a machine without one, say so at the start and do only the parts that don't render.
 - **Show stills before a full render.** A full render takes long enough that Robert reviews stills

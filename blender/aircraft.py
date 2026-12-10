@@ -52,8 +52,10 @@ the plan's "The skin (#31)".
 The surroundings (issue #33): the workshop at C and D, the apron in front of the hangar at E
 (#80) and the runway at F and the takeoff, with the address painted on it, built by the modules in
 blender/surroundings/ (one per place) and faded from one to the next on the moves between them;
-one sun and the multiple-scattering sky light them after B. The design is in the plan's "The surroundings
-(#33)".
+one sun and the multiple-scattering sky light them after B, seen through AgX from the frame the
+blueprint is gone (FILM_VIEW). Their materials are procedural (#81), with real relief where a
+resting camera is close. The design is in the plan's "The surroundings (#33)" and "Finishing the
+surroundings (#78)".
 
 The engines, propellers and landing gear (issue #32): built by the modules in blender/engines/
 (one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine

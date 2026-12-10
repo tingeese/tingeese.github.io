@@ -1258,6 +1258,12 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   - **Relief.** Bump everywhere; true displacement only where a resting camera is close (the
     workshop's floor and starboard wall at D, the apron near E, the runway under F), by adaptive
     subdivision, no longer experimental since Blender 5.0. The places keep their geometry.
+    As built: each of these surfaces is first cut into 1 m faces, since Blender's cap on
+    subdivision counts from the mesh's own faces; the grass is open under the asphalt, or it would
+    show through the ruts; and the faces buried between the starboard wall's pieces are taken out,
+    or the pieces would draw apart. The gain is clearest on the apron at E, small on the floor at D
+    and slight on the runway; the wall at D, about 30 m off, shows none. The ground at E is slightly
+    darker for it (3 to 4 levels of 255).
   - **Glass keeps its transparent and glossy mix.** The Principled BSDF's Thin Wall (5.2) is the
     truer pane, but Cycles passes the sun through a transmissive surface only with shadow
     caustics, which are slow, so the sun through the port windows at D would be lost. Its dirt
@@ -1268,6 +1274,13 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     budget of a few minutes a still.
   - **The materials are approved** from the contact sheet (Robert, 2026-12-09), all of them
     procedural: no scanned texture is used.
+  - **As built.** The sky's strength is 0.18 (0.22 under the old sky); the exposures under AgX are
+    1.8 stops in the workshop and 0.2 at the apron and the runway. The view changes to AgX at frame
+    70, when the blueprint has faded, not at the cut after B: the blueprint blue is still on screen
+    until then, and AgX would shift it. A still at 1280 px and 64 samples takes 78 s at D, 56 s at E,
+    45 s at F and 51 s at the takeoff (71, 46, 41 and 44 s without the relief), with up to 12.3 GiB of
+    memory; E at 2560 px takes 84 s and 14.7 GiB.
+  - **The stills of every stop are approved** (Robert, 2026-12-10).
 
 ## The engines, propellers and landing gear (#32)
 
