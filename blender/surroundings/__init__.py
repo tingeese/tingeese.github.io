@@ -9,8 +9,8 @@ it. They share the shapes and materials in common.py. The design is in
 design/implementation-plan.md, "The surroundings (#33)" and "Finishing the surroundings (#78)".
 
 aircraft.py builds them (build()), lights them (sky(), SUN) and fades them in and out
-(animate()): every material of a place has a value node 'shown', 0 clear and 1 as it is, and its
-lamps fade with it. A place is rendered only while it is shown.
+(animate()): every material of a place has a value node 'shown', 0 clear and 1 as it is (fade()), and
+its lamps fade with it. A place is rendered only while it is shown.
 """
 
 import importlib
@@ -86,12 +86,52 @@ def build(parts=None):
         mats = {s.material for o in place.objects if o.type == 'MESH' for s in o.material_slots if s.material}
         for m in mats:
             own = m.node_tree.nodes.get('shown')  # one that fades in its own way (treeline.foliage())
-            socket = own.outputs[0] if own else aircraft.fading(m)
+            socket = own.outputs[0] if own else fade(m)
             node = socket.node
             node.name = node.label = 'shown'
             place.sockets.append(socket)
         places[name] = place
     return places
+
+
+def fade(m):
+    """Gives material m a place's fade and returns its socket, 0 clear and 1 as it is.
+
+    Part shown, each ray that meets the surface finds it all there or all clear, in the share shown,
+    by a random number of its own (white noise of where it hits, which no two samples share): over a
+    pixel's samples the same picture as a surface part clear to every ray, which is what
+    aircraft.fading() makes. A part-clear surface runs its whole material for every ray that crosses
+    it, shadow rays included, only to let most of them through; here a ray let through skips the
+    material (Cycles jumps a Mix Shader's unused side). That is what made the cross-fades slow once
+    the materials were detailed (#89).
+
+    At 0 and at 1 the white noise is multiplied by 0, so Cycles folds the factor to a constant and
+    the mix away: a place shown whole renders as if it had no fade at all, as it did before."""
+    socket = aircraft.fading(m)
+    nt = m.node_tree
+    mix = socket.links[0].to_node
+
+    def math(op, a, b):
+        node = nt.nodes.new('ShaderNodeMath')
+        node.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, bpy.types.NodeSocket):
+                nt.links.new(v, node.inputs[i])
+            else:
+                node.inputs[i].default_value = v
+        return node.outputs[0]
+
+    # 1 while part shown, 0 at rest: a constant on any one frame.
+    part = math('GREATER_THAN', math('MULTIPLY', socket, math('SUBTRACT', 1.0, socket)), 0.0)
+    noise = nt.nodes.new('ShaderNodeTexWhiteNoise')
+    noise.noise_dimensions = '3D'
+    nt.links.new(nt.nodes.new('ShaderNodeNewGeometry').outputs['Position'], noise.inputs['Vector'])
+    # The ray's number, 0 to 1, while part shown; a half at rest, which is under 1 and not under 0.
+    level = math('ADD', math('MULTIPLY', noise.outputs['Value'], part), math('MULTIPLY', math('SUBTRACT', 1.0, part), 0.5))
+    there = math('LESS_THAN', level, socket)
+    there.node.name = there.node.label = 'there'
+    nt.links.new(there, mix.inputs['Fac'])
+    return socket
 
 
 # --- Light -----------------------------------------------------------------------------------------

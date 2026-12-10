@@ -244,7 +244,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   the camera may be in while the place is shown), and
   the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
   them, puts the multiple-scattering sky and one sun in after B, and fades each place in and out through a
-  value node `shown` in its materials. On every build `aircraft.py` fits the cross-fades to the
+  value node `shown` in its materials (`fade()`: part shown, each ray finds a surface all there or all
+  clear, which renders far quicker than part-clear surfaces, #89). On every build `aircraft.py` fits the cross-fades to the
   camera path (a fade moves earlier if the camera would leave the place going before it ends) and
   stops with an error if the camera is outside a place that is shown or inside one of its objects,
   or if anything in a place meets a part of the aircraft, a propeller's disc or an engine's way down to
