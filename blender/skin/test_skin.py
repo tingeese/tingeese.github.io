@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 import bpy  # noqa: E402
 
 import aircraft  # noqa: E402
+import surroundings  # noqa: E402
 from skin import common  # noqa: E402
 from skin.testing import run  # noqa: E402
 
@@ -183,7 +184,7 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
 def test_view_transform_by_stop():
     """Standard at A, B and on the move between them, so the blueprint blue is the page's --paper;
     AgX from the frame the blueprint is gone, at C to F, the takeoff and the loops; go_to() sets it,
-    whichever frame came before."""
+    whichever frame came before. The exposure is each place's own under AgX."""
     s = scene()
     sc = s.sc
     ab = next(m for m in s.moves if m['name'] == 'drawing-structure')
@@ -205,6 +206,18 @@ def test_view_transform_by_stop():
             assert gone, (f, blueprint.default_value)
     aircraft.go_to(sc, sc['film_from'] - 1)
     assert blueprint.default_value > 0.0
+    # The exposure: the workshop's under Standard at most until the switch, then each place's own.
+    ex = surroundings.EXPOSURE
+    places = {'systems': 'workshop', 'skin': 'workshop', 'engines': 'apron', 'complete': 'runway', 'contact': 'runway'}
+    want = {sc['film_from']: ex['workshop']} | {s.stop_frame[stop]: ex[place] for stop, place in places.items()}
+    want |= {f: ex[places[lp['stop']]] for lp in s.loops for f in (lp['first'], lp['last'])}
+    takeoff = next(m for m in s.moves if m['name'] == 'takeoff')
+    want |= {f: ex['runway'] for f in range(takeoff['first'], takeoff['last'] + 1)}
+    for f, v in want.items():
+        aircraft.go_to(sc, f)
+        assert abs(sc.view_settings.exposure - v) < 1e-4, (f, sc.view_settings.exposure, v)
+    aircraft.go_to(sc, sc['film_from'] - 1)
+    assert 0.0 < sc.view_settings.exposure <= surroundings.WORKSHOP_STANDARD + 1e-6, sc.view_settings.exposure
     # A --save'd .blend's text block does the same on every frame change, once it has run.
     handlers = bpy.app.handlers.frame_change_pre
     exec(aircraft.FILM_VIEW_SCRIPT, {})

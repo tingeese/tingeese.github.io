@@ -4351,9 +4351,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # blue for most of its length, and through AgX it would no longer be the page's --paper; nor
     # in the fade, which would shift the blue still seen. Here the frame is all workshop and
     # aircraft; the exposure steps from surroundings.WORKSHOP_STANDARD to the workshop's EXPOSURE
-    # with it, so the frame's mean holds (75.8 and 75.4 of 255 at 69 and 70), and the switch shows
+    # with it, so the frame's mean holds (71.4 and 69.7 of 255 at 69 and 70), and the switch shows
     # as the sky in the windows turning from blown cyan-white to a soft blue-grey, in a fast move
-    # (Claude, 2026-12-09, from frames 68 to 71).
+    # (Claude, 2026-12-09, from frames 68 to 71), and in the drawn lines, which AgX also takes:
+    # white (255) until the switch, then light grey, about 226 at the workshop's exposure, falling
+    # towards 195 at the apron's, until the engines have landed (sc['lines_until'], about frame 133).
     sc['film_from'] = windows['workshop'][1] + 1
     problems = surroundings_check.camera_clear(cam, groups, windows, route_end, loop_places, sc.frame_end)
     problems += surroundings_check.clear_of_aircraft(groups, aircraft_pts)

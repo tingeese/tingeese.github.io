@@ -1114,8 +1114,8 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   the hangar stands 25 m behind the tail, the doors facing it across the apron, so at E the sun
   is behind the aircraft and its front is in shade, lit by the sky. The hangar's shadow ends about
   5 m short of the tail. A and B keep their grey world and the
-  blockout's sun unchanged: the sun moves and the world becomes the sky (Blender's Nishita sky)
-  only as the workshop fades in.
+  blockout's sun unchanged: the sun moves and the world becomes the sky (Blender's Nishita sky;
+  since #81 its multiple-scattering one) only as the workshop fades in.
 - **The fades** (Claude's call): each place's materials get a value node `shown`, 0 clear and 1 as
   it is, as the build groups' `built`; its lamps fade with it. The blueprint blue fades to the
   workshop over 8 frames centred where the blockout cut; the workshop to the hangar and the
