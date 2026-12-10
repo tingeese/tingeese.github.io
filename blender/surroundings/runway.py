@@ -35,9 +35,7 @@ INSIDE = (Vector((-1500.0, -1500.0, 0.3)), Vector((1500.0, 2000.0, 600.0)))
 def address_plate():
     """The address's entry in instruments.json: its width and height in metres, in its own
     proportions."""
-    import json
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'flight_deck', 'instruments.json')) as fh:
-        return next(p for p in json.load(fh)['placards'] if p['id'] == 'address')
+    return common.plate('address')
 
 
 def address_image():

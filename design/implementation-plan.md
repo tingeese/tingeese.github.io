@@ -1285,6 +1285,30 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   - **Left for later:** the cross-fade from the workshop to the apron renders slowly since this
     issue (frame 131 at 960 px: 389 s, against 58 s before), cause not found; to be dealt with before
     the full render (#89; Robert, 2026-12-10).
+- **Issue 4's details (#83)** (the design approved, Robert, 2026-12-10, and the stills but for the
+  lettering; the placing and the numbers are Claude's calls).
+  - **What E sees.** The camera is 2.89 m up and 18.5 m ahead of the aircraft's origin. Just behind
+    the aircraft the wing hides everything from about 2 m to 4 m up, and at the doors from about
+    1.6 m to 4.8 m; at the doors the frame is 23 m wide either side of the middle. So what is to be seen stands low and
+    close, or tall, and the door leaves, the side walls and the verge show only on the moves.
+  - **The apron stays asphalt** (Robert, 2026-12-09, #81), so it has no slabs: its bays have
+    tar-sealed joints, with oil under the three engines, spilt fuel by the bowser, and a drain
+    across the front of the doors. The ground ahead of the propellers is left clear.
+  - **The ground equipment** (`blender/surroundings/ground_equipment.py`) stands just behind the
+    wing, clear of the engines in the view: a hand-drawn fuel bowser and drums to one side, steps, a
+    fire extinguisher cart and an oil cart to the other; and timber chocks at the main wheels, the
+    only objects of a place allowed inside the aircraft's bounding box (`check.AT_THE_WHEELS`).
+  - **Inside,** a working hangar in its front 35 m: benches, trestles, an engine on a stand, a chain
+    hoist on a gantry and tall staging, with some of the lamps lit. No second aircraft.
+  - **Outside,** rust run down from the door girder's joints and bolts, more replaced sheets, and
+    lamps over the doors.
+  - **The verge** (`blender/surroundings/verge.py`): grass and weeds as geometry along the apron's edges
+    and the hangar's foot, kept light.
+  - **No lettering at E** (Robert, 2026-12-10). CORVANE on the bowser and the drums and NO SMOKING on the
+    door girder were approved as wording, rendered, and dropped from the stills: too distracting, and
+    they added nothing. The bowser, the drums and the girder are plain.
+  - **Why this way.** Props in a module of their own and wear as layers on the existing materials.
+    Wear alone would leave the hangar empty; props alone would look too clean.
 - **Issue 5's details (#84)** (approved, Robert, 2026-12-10; Claude's calls but where marked).
   - **The slabs are asphalt now** (#81), so the issue's slab edges, joints and patched slabs become
     the asphalt's crumbled edges, its cracks and seals, and its patches. `common.asphalt()` gains

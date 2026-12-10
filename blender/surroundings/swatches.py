@@ -44,7 +44,7 @@ from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
 import surroundings  # noqa: E402
-from surroundings import apron, common, hangar, runway, workshop  # noqa: E402
+from surroundings import apron, common, ground_equipment, hangar, runway, workshop  # noqa: E402
 
 # Each stop's camera in the world (eye, lens in mm), as a `npm run blockout -- --no-render --save`
 # build has them at the stop's frame (aircraft.stops_shots(), with the airframe's attitude).
@@ -108,8 +108,8 @@ SWATCHES = [
     {'name': 'hangar door cladding', 'shape': 'wall', 'setting': 'hangar', 'key': 'cladding door', 'stop': 'E',
      'place': 'apron', 'at': (8.0, -34.61, 12.9), 'normal': (0, 1, 0),  # the door girder's cladding
      'far': 55.2,  # 54.2 to 57.6 m, 73° to the sheet
-     'make': lambda: common.corrugated('hangar door cladding', (0.40, 0.45, 0.43), axis='Z', rust=0.3,
-                                       swizzle='xz')},
+     'make': lambda: common.corrugated('hangar door cladding', (0.40, 0.45, 0.43), axis='Z', rust=0.3, swizzle='xz', renewed=0.12,
+                                       bled=(hangar.GIRDER_JOINT, hangar.DOOR_TOP + hangar.DOOR_GIRDER, 2.6))},
     {'name': 'hangar roof sheet', 'shape': 'sheet', 'setting': 'hangar', 'key': 'roof', 'stop': 'E',
      'place': 'apron', 'at': (-27.6, -69.3, 11.658), 'normal': (0.440, 0, -0.898),  # its underside, between purlins
      'far': 94.8,  # 76.1 to 121.9 m, 12° to the sheet, seen from under it through the doors
@@ -121,7 +121,7 @@ SWATCHES = [
     {'name': 'apron asphalt', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'E',
      'place': 'apron', 'at': (6.0, 4.0, 0.0), 'normal': (0, 0, 1),
      'far': 15.8,  # 10.8 to 35.0 m, 11° to the apron
-     'make': lambda: common.asphalt('apron asphalt', (0.18, 0.175, 0.165))},
+     'make': lambda: common.asphalt('apron asphalt', (0.18, 0.175, 0.165), **ground_equipment.WEAR)},
     {'name': 'runway asphalt', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'F',
      'place': 'runway', 'at': (-7.6, -4.09, 0.0), 'normal': (0, 0, 1),
      'far': 42.8,  # 39.0 to 53.4 m, 57° to the runway
@@ -175,7 +175,7 @@ def build_hangar(place, m):
                                 (-3000, 3000, -0.02)], c, common.grass('apron grass'))
     y0 = hangar.Y1 + 0.5
     aircraft.box('apron asphalt', (2 * apron.HALF_W, apron.Y_FAR - y0, 0.2), (0, (y0 + apron.Y_FAR) / 2, -0.101), c,
-                 common.asphalt('apron asphalt', (0.18, 0.175, 0.165)))
+                 common.asphalt('apron asphalt', (0.18, 0.175, 0.165), **ground_equipment.WEAR))
     aircraft.box('hangar floor', (2 * hangar.HALF_W + 1.0, hangar.Y1 - hangar.Y0 + 1.0, 0.2),
                  (0, (hangar.Y0 + hangar.Y1) / 2, -0.1), c, m['floor'])
     hangar.roof(c, m, place)

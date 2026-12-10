@@ -236,7 +236,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   not part of `npm run check`: run them all, with the skin's, before a PR that touches `blender/`.
 - **The surroundings** (#33, the plan, The surroundings) are built by the modules in
   `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D;
-  `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`; `runway`, at F and
+  `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`, with the work in its front
+  from `hangar_work.py`, the ground equipment and the chocks from `ground_equipment.py` and the grass along
+  its edges from `verge.py` (#83); `runway`, at F and
   the takeoff, with the painted address), each with a `build(place)` and an `INSIDE` (the space
   the camera may be in while the place is shown), and
   the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
@@ -244,7 +246,7 @@ before opening a PR and before each later push with new work, and say in the PR 
   value node `shown` in its materials. On every build `aircraft.py` fits the cross-fades to the
   camera path (a fade moves earlier if the camera would leave the place going before it ends) and
   stops with an error if the camera is outside a place that is shown or inside one of its objects,
-  or if anything in a place reaches into the aircraft. The address is drawn by
+  or if anything in a place but the chocks reaches into the aircraft. The address is drawn by
   `scripts/instrument-faces.mjs` (`address` in `instruments.json`) in Barlow Condensed, so a full
   build needs `npm run faces` first, as for the registration. The film is rendered through AgX once
   the blueprint is gone, and through Standard before that, so the blueprint blue stays the page's
