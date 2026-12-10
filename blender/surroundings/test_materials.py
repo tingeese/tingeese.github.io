@@ -245,6 +245,38 @@ def test_sample_reads_the_material():
             assert np.median(off) < 1e-2 and (off < 0.05).mean() > 0.95, (name, np.median(off), (off < 0.05).mean())
 
 
+def test_the_apron_is_worn_where_it_is_used():
+    """The apron's oil lies under each engine (#83), its joints are tarred, and the ground still meets
+    the tyres."""
+    from surroundings import ground_equipment
+    make, corners = (lambda: common.asphalt('apron', **ground_equipment.WEAR)), _flat(-45, -35.5, 45, 64)
+    for x, y, r, _ in ground_equipment.WEAR['oiled']:
+        oil, = _read(make, lambda m: (m.node_tree.nodes['oil'].outputs[0],), corners, (x, y, 2 * r, 2 * r), 60)
+        assert oil[20:40, 20:40].mean() > 0.6, (x, y, oil[20:40, 20:40].mean())
+    bay = ground_equipment.WEAR['bays'][0]
+    tar, = _read(make, lambda m: (m.node_tree.nodes['joints'].outputs[0],), corners, (bay / 2, 12.0, 0.5, 6.0), 50)
+    assert tar.max(axis=1).mean() > 0.9, 'the joint is broken'
+    for x, y in common.contacts():
+        height, = _read(make, lambda m: (_input(m, 'DISPLACEMENT', 'Height'),), corners, (x, y, 0.16, 0.16), 16)
+        assert height.min() > 0.99, (x, y, height.min())
+
+
+def test_rust_runs_from_the_girder():
+    """Rust runs down the door girder's cladding from its joints (#83), and not between them."""
+    from surroundings import hangar
+    top, joint = hangar.DOOR_TOP + hangar.DOOR_GIRDER, hangar.GIRDER_JOINT
+    corners = _standing(-30, hangar.DOOR_TOP, 30, top)
+
+    def bled(x):
+        a, = _read(lambda: hangar.materials()['cladding door'], lambda m: (m.node_tree.nodes['bled'].outputs[0],), corners,
+                   (x, top - 0.6, 0.6, 1.0), 60)
+        return a.mean()
+
+    for k in (-2, 1, 3):
+        assert bled(k * joint) > 0.3, (k, bled(k * joint))
+        assert bled((k + 0.5) * joint) < 0.2, (k, bled((k + 0.5) * joint))
+
+
 def test_pavement_is_asphalt():
     """The apron and the runway are paved with asphalt (Robert, 2026-12-09), not concrete."""
     import aircraft
@@ -557,7 +589,8 @@ if __name__ == '__main__':
     run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
          test_concrete_relief_and_chipped_joints, test_asphalt_builds_as_called,
          test_asphalt_stays_below_the_surface, test_puddles_lie_in_the_low_ground, test_asphalt_seams_wander,
-         test_asphalt_meets_the_tyres, test_sample_reads_the_material, test_pavement_is_asphalt, test_brick_builds_as_called,
+         test_asphalt_meets_the_tyres, test_sample_reads_the_material, test_the_apron_is_worn_where_it_is_used,
+         test_rust_runs_from_the_girder, test_pavement_is_asphalt, test_brick_builds_as_called,
          test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_timber_builds_as_called,
          test_painted_timber_wears_at_its_edges, test_grain_runs_unbroken_across_a_board,
          test_paint_builds_as_called, test_steel_builds_as_called,

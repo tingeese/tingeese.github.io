@@ -6,7 +6,7 @@ no move passes through a wall, a roof, a column or a lamp while a place is shown
 fit_windows(): each cross-fade moved earlier until the camera is inside both places on every frame
 of it.
 clear_of_aircraft(): no object of a place but its floors and walls reaches into the aircraft's
-bounding box, so nothing stands in the aircraft or hangs into it.
+bounding box, so nothing stands in the aircraft or hangs into it, but the chocks at its wheels (#83).
 """
 
 from mathutils import Vector
@@ -17,6 +17,7 @@ from . import shown_at
 
 MARGIN = 0.25  # metres the camera keeps from any object's bounding box
 LARGE = 12.0  # objects longer than this (walls, roofs, girders, floors) are held off by INSIDE
+AT_THE_WHEELS = ('wheel chock', 'chock rope')  # the names, by their start, of what belongs inside the aircraft's bounding box
 
 
 def inside(spec, p):
@@ -73,14 +74,14 @@ def camera_clear(cam, places, windows, route_end, loops, frame_end):
 
 def clear_of_aircraft(places, aircraft_pts):
     """Problems, as strings: objects of a place, but its large ones, that reach into the aircraft's
-    bounding box, above its floor."""
+    bounding box, above its floor, but those AT_THE_WHEELS."""
     lo = Vector([min(p[i] for p in aircraft_pts) for i in range(3)])
     hi = Vector([max(p[i] for p in aircraft_pts) for i in range(3)])
     problems = []
     for n, place in places.items():
         for name, a, b in small_bounds(place):
-            if b.z <= 0.01:
-                continue  # on or under the floor
+            if b.z <= 0.01 or name.startswith(AT_THE_WHEELS):
+                continue  # on or under the floor, or a chock
             if all(a[i] < hi[i] and b[i] > lo[i] for i in range(3)):
                 problems.append(f'{name} ({n}) reaches into the aircraft\'s bounding box')
     return problems

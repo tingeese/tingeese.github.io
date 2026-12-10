@@ -10,7 +10,9 @@ of the aircraft looking aft, sees the aircraft against the open doors and the ha
 Its outside is built as far as the views at E and the moves either side show it: the north façade
 with the clad door girder, the door leaves run back on their tracks, the gable's verge, and the
 side walls' gutters and downpipes. Inside, the south end wall and what stands against it: a long
-bench, a rolling work platform, a ladder, fire buckets, drums, crates and a hand cart.
+bench, a rolling work platform, a ladder, fire buckets, drums, crates and a hand cart. The work in its
+front, which E sees, is hangar_work.py's (#83), with the lamps over it lit. Outside, rust runs down
+from the door girder's joints, and lamps stand over the doors.
 
 INSIDE is the space under the arches and inside the walls, which apron.INSIDE uses to keep the
 camera out of the hangar's shell.
@@ -39,6 +41,8 @@ RIB_DEPTH = 0.9
 CLERESTORY = (5.0, 7.3)  # the side walls' window band
 DOOR_TOP = 12.0  # the door girder's underside
 DOOR_GIRDER = 2.0  # its depth
+LIT = 25.0  # the lamps within this of the doors are on for the work under them
+GIRDER_JOINT = 6.0  # the door girder's joints, either side of the middle
 DOOR_STACK = 8.0  # the width of each stack of door leaves, run back against the side walls
 SKYLIGHTS = ((8.0, 13.0), (-13.0, -8.0))  # strips of the roof glazed, across X
 RADIUS = (HALF_W ** 2 + (CROWN - SPRING) ** 2) / (2 * (CROWN - SPRING))
@@ -217,6 +221,26 @@ def outside(c, m):
     front = Y1 + 0.3 + 0.25 * 3 + 0.25
     objs.append(aircraft.box('hangar girder cladding', (2 * HALF_W + 0.5, 0.08, DOOR_GIRDER + 0.25),
                              (0, front, DOOR_TOP + (DOOR_GIRDER - 0.25) / 2), c, m['cladding door']))
+    # The plates over the girder's joints, with their bolts, which rust runs down from (materials()).
+    face = front + 0.04
+    plates = []
+    for k in range(-5, 6):
+        x = k * GIRDER_JOINT
+        plates.append(aircraft.box('hangar girder plates', (0.26, 0.02, 1.9), (x, face + 0.02, DOOR_TOP + 0.95), c, m['flashing']))
+        for dx in (-0.08, 0.08):
+            for j in range(7):
+                z = DOOR_TOP + 0.15 + 0.265 * j
+                plates.append(common.tube('hangar girder plates', (x + dx, face + 0.02, z), (x + dx, face + 0.05, z), 0.022, c,
+                                          m['flashing'], 6))
+    objs.append(common.join('hangar girder plates', plates))
+    # The lamps over the doors, on swan necks from the capping; unlit by day.
+    necks, shades = [], []
+    for x in (-21.0, -12.6, -4.2, 4.2, 12.6, 21.0):
+        z = DOOR_TOP + DOOR_GIRDER + 0.05
+        necks.append(common.pipe('hangar door lamps', ((x, front - 0.1, z), (x, front - 0.1, z + 0.45), (x, front + 0.1, z + 0.68),
+                                                       (x, front + 0.65, z + 0.68), (x, front + 0.85, z + 0.5)), 0.025, c, m['iron']))
+        shades.append(common.cone('hangar door lamp shades', (x, front + 0.85, z + 0.55), 0.07, 0.30, 0.26, c, m['enamel']))
+    objs += [common.join('hangar door lamps', necks), common.join('hangar door lamp shades', shades)]
     objs.append(aircraft.box('hangar girder capping', (2 * HALF_W + 0.6, front - Y1 + 0.2, 0.06),
                              (0, (front + Y1) / 2, DOOR_TOP + DOOR_GIRDER + 0.03), c, m['flashing']))
     # A steel track under each line of leaves, let into the floor.
@@ -314,7 +338,8 @@ def props(c, m, rng):
 
 
 def lamps(c, m, place):
-    """Wide reflector lamps hanging from every other arch."""
+    """Wide reflector lamps hanging from every other arch; those over the work in the front (#83) are lit
+    brighter, their bulbs low enough in the reflectors for E to see."""
     objs = []
     for k in range(1, RIBS - 1, 2):
         y = Y0 + (Y1 - Y0) * k / (RIBS - 1)
@@ -323,8 +348,10 @@ def lamps(c, m, place):
             z = 10.0
             objs.append(common.beam('lamp rod', (x, y, top), (x, y, z), 0.02, 0.02, c, m['iron'], up=Vector((0, 1, 0))))
             objs.append(common.cone('lamp reflector', (x, y, z), 0.08, 0.45, 0.3, c, m['enamel']))
-            objs.append(common.sphere('lamp bulb', (x, y, z - 0.2), 0.06, c, m['bulb']))
-            place.lamp(common.point_lamp('hangar lamp', (x, y, z - 0.2), 200.0, c, radius=0.08))
+            lit = y > Y1 - LIT
+            drop, watts = (0.36, 1200.0) if lit else (0.2, 200.0)
+            objs.append(common.sphere('lamp bulb', (x, y, z - drop), 0.09 if lit else 0.06, c, m['bulb']))
+            place.lamp(common.point_lamp('hangar lamp', (x, y, z - drop), watts, c, radius=0.08))
     return objs
 
 
@@ -332,8 +359,10 @@ def materials():
     return {
         'roof': common.corrugated('hangar roof sheet', (0.46, 0.47, 0.46), axis='X', rust=0.25, swizzle='xy'),
         'cladding yz': common.corrugated('hangar cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='yz'),
-        'cladding xz': common.corrugated('hangar end cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='xz'),
-        'cladding door': common.corrugated('hangar door cladding', (0.40, 0.45, 0.43), axis='Z', rust=0.3, swizzle='xz'),
+        'cladding xz': common.corrugated('hangar end cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='xz',
+                                          renewed=0.14, bled=(3.0, 16.6, 2.4)),
+        'cladding door': common.corrugated('hangar door cladding', (0.40, 0.45, 0.43), axis='Z', rust=0.3, swizzle='xz',
+                                            renewed=0.12, bled=(GIRDER_JOINT, DOOR_TOP + DOOR_GIRDER, 2.6)),
         'plinth': common.concrete('hangar plinth', (0.6, 0.59, 0.56), stains=0.2),
         'floor': common.concrete('hangar floor', (0.58, 0.57, 0.54), stains=0.6, joints=(6.0, 6.0, 0.015)),
         'steel': common.steel('hangar steel', (0.30, 0.32, 0.31)),
@@ -354,6 +383,7 @@ def materials():
         'crate': common.timber('hangar crate', (0.62, 0.50, 0.33), grain='X'),
         'enamel': common.paint('hangar lamp enamel', (0.20, 0.22, 0.22), rough=0.3),
         'bulb': common.lamp_glow('hangar bulb'),
+        'gantry': common.paint('hangar gantry', (0.55, 0.42, 0.13), rough=0.45, wear=0.4, under=(0.32, 0.16, 0.09)),
     }
 
 
@@ -368,4 +398,6 @@ def build(place):
     ends(c, m, place)
     outside(c, m)
     props(c, m, rng)
+    from . import hangar_work  # here, not at the top: it reads this module's dimensions
+    hangar_work.build(c, m, random.Random(83))
     lamps(c, m, place)

@@ -6,11 +6,13 @@ Units are metres, in the world's frame: the aircraft stands at the origin, nose 
 span along X, Z up. Every place is built round it.
 """
 
+import json
 import math
+import os
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import aircraft
 
@@ -179,6 +181,53 @@ def adaptive(obj, dicing=1.0, max_level=8):
     m.adaptive_pixel_size = dicing
     bpy.context.scene.cycles.max_subdivisions = max_level
     return m
+
+
+def tube(name, a, b, radius, coll, mat, segments=12):
+    """A round bar or a cylinder from a to b, smooth round its side."""
+    a, b = Vector(a), Vector(b)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=(b - a).length)
+    turn = (b - a).to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ turn, verts=bm.verts)
+    for f in bm.faces:
+        f.smooth = len(f.verts) == 4
+    return _object(name, bm, coll, mat)
+
+
+def pipe(name, pts, radius, coll, mat, segments=8):
+    """A round pipe, hose or rope through pts, its bends filled with balls: one object."""
+    pts = [Vector(p) for p in pts]
+    out = [tube(name, a, b, radius, coll, mat, segments) for a, b in zip(pts, pts[1:])]
+    out += [sphere(name, p, radius, coll, mat) for p in pts[1:-1]]
+    return join(name, out)
+
+
+def ring(name, centre, axis, radius, thick, coll, mat, segments=32, sides=8):
+    """A ring of round section (a tyre, a wheel's rim, a coil of hose) about axis."""
+    turn = Vector(axis).to_track_quat('Z', 'Y').to_matrix()
+    bm = bmesh.new()
+    rows = []
+    for i in range(segments):
+        t = 2 * math.pi * i / segments
+        out = Vector((math.cos(t), math.sin(t), 0))
+        rows.append([bm.verts.new(Vector(centre) + turn @ (out * (radius + thick * math.cos(u)) + Vector((0, 0, thick * math.sin(u)))))
+                     for u in (2 * math.pi * j / sides for j in range(sides))])
+    for i in range(segments):
+        for j in range(sides):
+            a, b = rows[i], rows[(i + 1) % segments]
+            bm.faces.new((a[j], b[j], b[(j + 1) % sides], a[(j + 1) % sides])).smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _object(name, bm, coll, mat)
+
+
+def moved(objs, at, turn=0.0):
+    """Moves objs, built round the origin, to at, turned about Z by turn radians: in their meshes, so
+    their coordinates stay the world's, which the materials read. Returns objs."""
+    m = Matrix.Translation(Vector(at)) @ Matrix.Rotation(turn, 4, 'Z')
+    for o in objs:
+        o.data.transform(m)
+    return objs
 
 
 def join(name, objs):
@@ -669,7 +718,7 @@ def contacts():
             (0.0, aircraft.WHEEL_Y + back * math.cos(aircraft.PITCH) - up * math.sin(aircraft.PITCH))]
 
 
-def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None, aged=False):
+def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None, aged=False, bays=None, oiled=(), spilt=()):
     """Tar and asphalt pavement of the late 1920s, heavily worn (#81; Robert, 2026-12-09: the apron
     and the runway are cracked and patched asphalt, and wear is detail), built up in layers: the
     binder (rgb, the oxidised mastic between the stones, as sRGB) weathered grey-brown and dusty,
@@ -691,6 +740,10 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None, aged=False):
     broken ground does, not in drawn lines, fewer of them sealed and the seals worn grey; more of it
     alligatored; more patches, and trenches cut along it and filled; rubber smeared along the middle
     where wheels touch down, and more oil; and more weeds, where growth.py stands real ones.
+
+    bays (across X, along Y) lays it in bays that size, about x = 0 and y = 0, the joints between them
+    sealed with tar (#83). oiled and spilt are places [(x, y, radius, strength)] where engines have
+    dripped oil and where fuel has been spilt, which takes the binder off and leaves a pale edge.
 
     Relief is one height, at most 1 at the top surface and displaced downwards only from there
     (midlevel 1, ASPHALT_DEPTH metres per unit), so nothing rises above z = 0, where the runway's
@@ -918,6 +971,15 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None, aged=False):
     seal_w = add(0.02, mul(ramp(noise_at(p, 2.5, (8.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.75), 0.045))
     seal = mul(band(M('MINIMUM', big_d, add(M('ABSOLUTE', sq1_d), sub(1.0, sq1_pick))), seal_w, 0.006), seal_zone)
     seal = mul(seal, ramp(noise_at(p, 12.0, (1.0, 3.0, 0.0), 3.0, 0.6), 0.25, 0.35))  # broken where it flaked
+    if bays:
+        # The joints between the bays, half a bay off the middle, straighter than a crack and poured wider.
+        def joint(v, size, off):
+            at = M('DIVIDE', add(v, mul(sub(noise_at(p, 1.5, off, 2.0, 0.5), 0.5), 0.03)), size)
+            return mul(sub(0.5, M('ABSOLUTE', sub(M('FRACT', at), 0.5))), size)
+
+        bay_d = M('MINIMUM', joint(add(x, bays[0] / 2), bays[0], (3.0, 1.0, 4.0)),
+                  joint(add(y, bays[1] / 2), bays[1], (1.0, 6.0, 4.0)))
+        seal = n.mark('joints', M('MAXIMUM', seal, band(bay_d, mul(seal_w, 0.9), 0.006)))
     seal_col = n.mix(ramp(noise_at(p, 2.0, (3.0, 3.0, 0.0)), 0.45, 0.8), tuple(c * 0.35 for c in binder),
                      tuple(c * 0.7 for c in binder))
     if aged:  # dusted and worn to the pavement's own grey in places
@@ -965,8 +1027,27 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None, aged=False):
         drip = mul(drip, ramp(M('ABSOLUTE', x), 3.5, 1.0))
         soak = mul(soak, ramp(M('ABSOLUTE', x), 6.0, 1.5))
     oil = M('MAXIMUM', mul(soak, 0.45), mul(drip, 0.85))
+
+    def spot(at, off):
+        """1 at a place (x, y, radius, strength)'s middle, 0 at its ragged edge."""
+        cx, cy, r, _ = at
+        ddx, ddy = sub(x, cx), sub(y, cy)
+        d = M('DIVIDE', M('SQRT', add(mul(ddx, ddx), mul(ddy, ddy))), r)
+        return sub(1.0, add(d, mul(sub(noise_at(p, 2.2 / r, off, 5.0, 0.65), 0.5), 1.3)))
+
+    for at in oiled:  # a dark middle, spattered out to its edge
+        s = spot(at, (at[0], 4.0, 2.0))
+        spatter = mul(ramp(s, -0.25, 0.3), ramp(noise_at(p, 14.0, (at[0], 1.0, 7.0), 3.0, 0.6), 0.55, 0.62))
+        oil = M('MAXIMUM', oil, mul(M('MAXIMUM', ramp(s, 0.05, 0.5), mul(spatter, 0.8)), at[3]))
+        colour = vscale(colour, sub(1.0, mul(ramp(s, 0.0, 0.6), 0.5 * at[3])))  # years of it, soaked in
+    if oiled:
+        n.mark('oil', oil)
     colour = n.mix(oil, colour, tuple(c * 0.3 for c in binder))
     rough = sub(rough, mul(oil, 0.35))
+    for at in spilt:
+        s = spot(at, (at[0], 9.0, 5.0))
+        colour = vscale(colour, sub(1.0, mul(ramp(s, 0.0, 0.2), 0.3 * at[3])))
+        colour = n.mix(mul(band(M('ABSOLUTE', s), 0.02, 0.06), 0.35 * at[3]), colour, lin((0.46, 0.44, 0.40)))
 
     # Seals and open cracks over all: tar, and the cracks' dark depths, with dirt in them.
     colour = n.mix(seal, colour, seal_col)
@@ -1777,7 +1858,7 @@ CORRUGATED_DEPTH = 0.019  # m, crest to trough of a 3-inch corrugation: the Disp
 CORRUGATED_EAVES = 8.3  # m: the top of the hangar's side walls, under the gutters (hangar.SPRING + 0.3)
 
 
-def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=None):
+def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=None, renewed=0.07, bled=None):
     """Galvanised corrugated iron, painted, of the late 1920s, years out in the weather (#81).
 
     The corrugation is one height, a sine of pitch across the sheet, its ridges running along axis
@@ -1791,7 +1872,11 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
     on the crests; a north face stays damp, greener and dirtier. Dirt collects in the troughs and
     runs down from the laps; the paint fails in patches to the dull zinc and then to rust, the more
     the higher rust, and the rust runs down below it. On the side walls ('yz') wet runs come down
-    from the gutters; at the foot of a wall, splash-back from the ground, dark and wet."""
+    from the gutters; at the foot of a wall, splash-back from the ground, dark and wet.
+
+    renewed is the share of sheets replaced since. bled (spacing, top, length) runs rust down a wall
+    from the steel behind or on it (#83): from the height top, every spacing metres about 0, over length
+    metres."""
     from surroundings import TO_SUN  # the package imports this module: read at call time
 
     n = Nodes(name)
@@ -1839,7 +1924,7 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
     ia = M('DIVIDE', add(across, add(mul(sub(jx, 0.5), 0.06), wobble)), CORRUGATED_SHEET[0])
     i = M('FLOOR', ia)
     r_tone, r_hue, r_rust, r_new = n.white(n._combine(i, j, seed))
-    fresh = ramp(r_new, 0.93, 0.935)  # a sheet replaced since: its paint newer
+    fresh = ramp(r_new, 1.0 - renewed, 1.005 - renewed)  # a sheet replaced since: its paint newer
     worst = mul(ramp(r_rust, 0.8, 0.95), sub(1.0, fresh))  # a sheet rusting worse than the rest
     pp = vadd(p, vscale(n._combine(seed, mul(seed, 0.7), 0.0), 13.0))
     sv = n._combine(across, seed, u)  # for streaks(): across, the wall's seed, and up (the height)
@@ -1931,6 +2016,17 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
     stain = add(mul(fix_runs, 1.2), mul(lap_runs, 0.8))
     stain = add(stain, mul(mul(clamp01(above), runs), 0.7))
     stain = mul(clamp01(stain), mul(min(1.0, 0.45 + rust), sub(1.0, to_rust)))
+    if bled:
+        # Each joint's own: how wide it bleeds and how far down. Runs about 10 cm wide, which E can see.
+        spacing, top, reach = bled
+        at = M('ROUND', M('DIVIDE', across, spacing))
+        b_wide, b_long, _, _ = n.white(n._combine(at, seed, 8.8))
+        off = M('ABSOLUTE', sub(across, mul(at, spacing)))
+        spread = ramp(off, add(0.45, mul(b_wide, 0.8)), 0.12)
+        streak = ramp(n.noise(n._combine(across, seed, mul(u, 0.05)), 7.0, 3.0, 0.6), 0.36, 0.58)
+        fall = ramp(sub(top, u), mul(add(0.4, mul(b_long, 0.6)), reach), 0.0)
+        bleed = mul(mul(spread, add(0.25, mul(streak, 0.75))), mul(M('POWER', fall, 0.7), M('LESS_THAN', u, top)))
+        stain = M('MAXIMUM', stain, n.mark('bled', clamp01(mul(bleed, 1.3))))
     colour = n.mix(mul(stain, 0.7), colour, lin((0.36, 0.21, 0.11)))
 
     # Water: wet runs down from the gutters (the side walls); splash-back at the foot of a wall.
@@ -2350,6 +2446,13 @@ def grass(name):
     bsdf = n.principled(colour, clamp01(rough), fine.outputs['Normal'])
     bsdf.inputs['Specular IOR Level'].default_value = 0.35  # leaves scatter more than they reflect
     return n.finish(bsdf)
+
+
+def plate(name):
+    """The entry of the lettering called name in instruments.json: its width and height in metres and
+    its wording."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'flight_deck', 'instruments.json')) as fh:
+        return next(p for p in json.load(fh)['placards'] if p['id'] == name)
 
 
 def lamp_glow(name, watts=40.0, rgb=(1.0, 0.82, 0.58)):

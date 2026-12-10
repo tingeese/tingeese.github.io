@@ -30,6 +30,7 @@ def built():
     if not PLACES:
         aircraft.reset(320, 1)
         PLACES.update(surroundings.build())
+        bpy.context.view_layer.update()  # the turned objects' matrices, which check.bounds() reads
     return PLACES
 
 
@@ -194,6 +195,102 @@ def test_the_hangar_is_behind_the_aircraft():
     assert hangar.Y1 + reach < tail, f"the hangar's shadow reaches {hangar.Y1 + reach:.1f}"
 
 
+EYE_E, LENS_E = Vector((0.0, 18.52, 2.89)), 43.4  # camera E, as swatches.EYES has it
+
+
+def e_view(p):
+    """Where camera E sees p, as a share of the frame's half width from its middle."""
+    return (p.x - EYE_E.x) / (EYE_E.y - p.y) * LENS_E / (aircraft.SENSOR / 2)
+
+
+def named(place, prefix):
+    found = [o for o in built()[place].objects if o.type == 'MESH' and o.name.startswith(prefix)]
+    assert found, prefix
+    return found
+
+
+def test_the_chocks_meet_the_tyres():
+    """A chock ahead of and behind each main wheel (#83), on the ground, close to its tyre and not in it."""
+    from engines import layout
+    x, y = layout.WHEELS
+    chocks = named('apron', 'wheel chock')
+    assert len(chocks) == 4, len(chocks)
+    sides = set()
+    for o in chocks:
+        pts = [o.matrix_world @ v.co for v in o.data.vertices]
+        side, end = math.copysign(1, pts[0].x), math.copysign(1, pts[0].y - y)
+        sides.add((side, end))
+        assert min(p.z for p in pts) >= -0.001
+        assert min(p.x * side for p in pts) < x < max(p.x * side for p in pts)
+        # The wedge's face is flat, so sample it between its corners.
+        gaps = []
+        for e in o.data.edges:
+            a, b = (pts[i] for i in e.vertices)
+            for k in range(11):
+                q = a.lerp(b, k / 10)
+                gaps.append(math.hypot(q.y - y, q.z - aircraft.WHEEL_R) - aircraft.WHEEL_R)
+        assert 0 < min(gaps) < 0.03, min(gaps)
+    assert len(sides) == 4, sides
+
+
+def test_only_chocks_at_the_aircraft():
+    """Only the chocks may be inside the aircraft's bounding box: anything else there is a problem."""
+    box = [Vector((-11.9, -10.96, 0.0)), Vector((11.9, 5.0, 4.5))]
+    assert check.clear_of_aircraft({'apron': built()['apron']}, box) == []
+    stray = aircraft.box('stray', (1, 1, 1), (0, 0, 1), built()['apron'].coll, None)
+    try:
+        assert len(check.clear_of_aircraft({'apron': built()['apron']}, box)) == 1
+    finally:
+        bpy.data.objects.remove(stray)
+
+
+def test_the_equipment_stands_in_view():
+    """The bowser and the drums to one side and the steps and carts to the other, behind the wing,
+    in E's frame and outboard of the wing engines in it (their cowls reach 0.58 of the half width)."""
+    for prefix, side in (('fuel bowser', -1), ('oil drum', -1), ('steps', 1), ('extinguisher cart', 1), ('oil cart', 1)):
+        for o in named('apron', prefix):
+            lo, hi = check.bounds(o)
+            assert hi.y < -11.0, f'{o.name} under the wing'
+            for x in (lo.x, hi.x):
+                for y in (lo.y, hi.y):
+                    assert 0.575 < side * e_view(Vector((x, y, 0))) < 1.0, (o.name, e_view(Vector((x, y, 0))))
+
+
+def test_clear_ahead_of_the_propellers():
+    """Nothing but the chocks stands on the apron from the wing forward: the engines run at E."""
+    for o in built()['apron'].objects:
+        if o.type != 'MESH' or o.name.startswith(check.AT_THE_WHEELS):
+            continue
+        lo, hi = check.bounds(o)
+        if max(hi - lo) > check.LARGE or hi.z < 0.01:
+            continue
+        assert hi.y < -11.0 or lo.y > apron.Y_FAR or abs(lo.x) > apron.HALF_W, o.name
+
+
+def test_the_hangar_is_at_work():
+    """The work inside is in the hangar's front 35 m, inside its walls, where E can see it."""
+    objs = [o for o in built()['apron'].objects if o.name.startswith('work ')]
+    assert len(objs) >= 8, len(objs)
+    for o in objs:
+        lo, hi = check.bounds(o)
+        assert hangar.Y1 - 35.0 < lo.y and hi.y < hangar.Y1 - 0.5, o.name
+        assert abs(lo.x) < hangar.HALF_W - 1 and abs(hi.x) < hangar.HALF_W - 1, o.name
+        assert lo.z > -0.001 and hi.z < hangar.arch(max(abs(lo.x), abs(hi.x)), hangar.RIB_DEPTH + 0.3), o.name
+    assert max(check.bounds(o)[1].z for o in objs) > 6.0, 'nothing stands above the wing in the view'
+
+
+def test_the_verge():
+    """Grass along the apron's edges and the hangar's foot, none of it on the apron or in the hangar."""
+    o, = named('apron', 'apron verge')
+    assert len(o.data.polygons) < 150_000, len(o.data.polygons)
+    roots = [v.co for v in o.data.vertices if v.co.z < 0.0]
+    assert roots
+    for p in roots:
+        on_apron = abs(p.x) < apron.HALF_W - 0.6 and hangar.Y1 + 1.2 < p.y < apron.Y_FAR - 0.6
+        in_hangar = abs(p.x) < hangar.HALF_W + 0.1 and hangar.Y0 < p.y < hangar.Y1
+        assert not on_apron and not in_hangar, tuple(p)
+
+
 def test_fades():
     """A place's 'shown' rises from 0 to 1 over its fade in, holds, and falls back over its fade out;
     one fading out and the next fading in add up to 1 at every frame of the cross-fade."""
@@ -234,5 +331,7 @@ if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
          test_the_address, test_the_growth_stands_where_it_should, test_the_growth_is_instanced,
          test_the_tree_line, test_the_markers, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
-         test_the_hangar_is_behind_the_aircraft, test_fades,
+         test_the_hangar_is_behind_the_aircraft, test_the_chocks_meet_the_tyres, test_only_chocks_at_the_aircraft,
+         test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers, test_the_hangar_is_at_work,
+         test_the_verge, test_fades,
          test_the_sun, test_the_sky])
