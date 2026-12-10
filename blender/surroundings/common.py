@@ -507,7 +507,7 @@ def lin(rgb):
     return aircraft.srgb(rgb)
 
 
-def concrete(name, rgb=(0.62, 0.61, 0.58), stains=0.35, joints=None):
+def concrete(name, rgb=(0.62, 0.61, 0.58), stains=0.35, joints=None, walks=(), oiled=()):
     """Poured concrete of the late 1920s, built up in layers (#81): each slab (or each object, without
     joints) its own tone, mottled within; aggregate at three sizes and air-void pits; a steel-trowel
     finish, dusty where feet seldom go; hairline cracks; oil, soaked in and in drips; dirt along the
@@ -516,7 +516,12 @@ def concrete(name, rgb=(0.62, 0.61, 0.58), stains=0.35, joints=None):
     displaced and bumped (DISPLACE). It is the buildings' concrete: the pavement outside is asphalt().
 
     joints (along x, along y, width) cuts it into slabs with tarred joints of that width, their
-    arrises chipped, as are the object's own edges."""
+    arrises chipped, as are the object's own edges.
+
+    walks [((x, y), (x, y), width)] are the ways people take across a floor (#82): the dust gone, the
+    surface darkened by boots, scuffed along the way. oiled [(x, y, radius, strength)] are places
+    where oil has dripped and been trodden in. Both are dull: seen along the floor against the windows, as
+    D sees them, a polished stain shines as bright as the concrete round it and is lost."""
     n = Nodes(name)
     p = n.coords('Object')  # world metres: the joints and heights are measured in it
     x, y, z = n._xyz(p)
@@ -628,6 +633,36 @@ def concrete(name, rgb=(0.62, 0.61, 0.58), stains=0.35, joints=None):
     colour = n.mix(n.math('MULTIPLY', drip, 0.8), colour, (0.035, 0.031, 0.026))
     rough = n.math('SUBTRACT', rough, n.math('MULTIPLY', n.math('MAXIMUM', drip, n.math('MULTIPLY', soak, stains)), 0.3))
 
+    dull = 0.0
+    if walks:
+        ragged = n.math('MULTIPLY', n.math('SUBTRACT', n.fbm(p, (0.6, 2.5, 11.0), (1.0, 0.6, 0.35)), 0.5), 1.3)
+        walked = 0.0
+        for (ax, ay), (bx, by), width in walks:
+            long = math.hypot(bx - ax, by - ay)
+            ux, uy = (bx - ax) / long, (by - ay) / long
+            dx, dy = n.math('SUBTRACT', x, ax), n.math('SUBTRACT', y, ay)
+            s = n.math('ADD', n.math('MULTIPLY', dx, ux), n.math('MULTIPLY', dy, uy))
+            over = n.math('SUBTRACT', s, n.math('MINIMUM', n.math('MAXIMUM', s, 0.0), long))  # past either end
+            off = n.math('SUBTRACT', n.math('MULTIPLY', dy, ux), n.math('MULTIPLY', dx, uy))
+            d = n.math('SQRT', n.math('ADD', n.math('MULTIPLY', off, off), n.math('MULTIPLY', over, over)))
+            walked = n.math('MAXIMUM', walked, n.ramp(n.math('ADD', n.math('DIVIDE', d, width / 2), ragged), 1.25, 0.35))
+        n.mark('walked', walked)
+        scuff = n.ramp(n.noise(vadd(p, (4.4, 8.8, 0.0)), 7.0, 5.0, 0.7), 0.45, 0.7)
+        worn_to = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', walked, n.math('ADD', 0.34, n.math('MULTIPLY', scuff, 0.2))))
+        colour = vscale(colour, worn_to)
+        dull = n.math('MULTIPLY', walked, 0.6)
+    if oiled:
+        spilt = 0.0
+        for cx, cy, r, strength in oiled:
+            dx, dy = n.math('SUBTRACT', x, cx), n.math('SUBTRACT', y, cy)
+            d = n.math('DIVIDE', n.math('SQRT', n.math('ADD', n.math('MULTIPLY', dx, dx), n.math('MULTIPLY', dy, dy))), r)
+            d = n.math('ADD', d, n.math('MULTIPLY', n.math('SUBTRACT', n.noise(vadd(p, (cx, cy, 2.0)), 2.2 / r, 5.0, 0.65), 0.5), 1.3))
+            spots = n.math('MULTIPLY', n.ramp(d, 1.5, 0.7), n.ramp(n.noise(vadd(p, (cy, cx, 5.0)), 16.0, 3.0, 0.6), 0.56, 0.63))
+            spilt = n.math('MAXIMUM', spilt, n.math('MULTIPLY', n.math('MAXIMUM', n.ramp(d, 1.0, 0.45), n.math('MULTIPLY', spots, 0.8)), strength))
+        n.mark('oiled', spilt)
+        colour = n.mix(n.math('MULTIPLY', spilt, 0.85), colour, (0.035, 0.031, 0.026))
+        dull = n.math('MAXIMUM', dull, spilt)
+
     # Dirt along the floor's edges, at the walls, from the object's own bounds: within 2.5 % of its
     # length and width of a side.
     if joints:
@@ -697,7 +732,10 @@ def concrete(name, rgb=(0.62, 0.61, 0.58), stains=0.35, joints=None):
     h = n.math('SUBTRACT', h, n.math('MULTIPLY', chip, 1.2))
     n.displace(h, DISPLACE)
 
-    return n.finish(n.principled(colour, clamp01(rough)))
+    bsdf = n.principled(colour, clamp01(rough))
+    if walks or oiled:
+        n.link(n.math('SUBTRACT', 0.5, n.math('MULTIPLY', dull, 0.4)), bsdf.inputs['Specular IOR Level'])
+    return n.finish(bsdf)
 
 
 DISPLACE = 0.004  # concrete's relief, metres per unit of its height
@@ -2453,6 +2491,34 @@ def plate(name):
     its wording."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'flight_deck', 'instruments.json')) as fh:
         return next(p for p in json.load(fh)['placards'] if p['id'] == name)
+
+
+def lettering(name, image, wear=0.4):
+    """Signwriter's paint (#82) from the image scripts/instrument-faces.mjs draws, over the UVs: opaque where
+    its alpha is, clear elsewhere, chalked, dirtied and flaked, the more the higher wear.
+    A full build needs the image (npm run faces)."""
+    import flight_deck
+    path = os.path.join(os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES), f'{image}.png')
+    if not os.path.exists(path):
+        raise RuntimeError(f'no {path}: draw the lettering first (npm run faces)')
+    n = Nodes(name)
+    img = n.new('ShaderNodeTexImage')
+    img.image = bpy.data.images.load(path, check_existing=True)
+    img.extension, img.interpolation = 'CLIP', 'Cubic'
+    n.link(n.new('ShaderNodeTexCoord').outputs['UV'], img.inputs['Vector'])
+    p = n.coords('Object')
+    flake = n.ramp(n.noise(p, 9.0, 8.0, 0.7), 0.28 + 0.14 * wear, 0.32 + 0.14 * wear)
+    x, y, z = n._xyz(p)
+    runs = n.ramp(n.noise(n._combine(x, y, n.math('MULTIPLY', z, 0.06)), 7.0, 3.0, 0.55), 0.4, 0.7)
+    thin = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', runs, 0.5 * wear))
+    cover = n.math('MULTIPLY', img.outputs['Alpha'], n.math('MULTIPLY', flake, thin))
+    grime = n.math('MULTIPLY', n.ramp(n.noise(p, 1.7, 5.0, 0.6), 0.35, 0.75), 0.6 * wear)
+    colour = n.mix(grime, img.outputs['Color'], lin((0.42, 0.39, 0.33)))
+    mix = n.new('ShaderNodeMixShader')
+    n.link(cover, mix.inputs['Fac'])
+    n.link(n.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[1])
+    n.link(n.principled(colour, 0.6).outputs[0], mix.inputs[2])
+    return n.finish(mix)
 
 
 def lamp_glow(name, watts=40.0, rgb=(1.0, 0.82, 0.58)):

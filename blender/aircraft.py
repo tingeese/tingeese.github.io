@@ -4358,7 +4358,17 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # towards 195 at the apron's, until the engines have landed (sc['lines_until'], about frame 133).
     sc['film_from'] = windows['workshop'][1] + 1
     problems = surroundings_check.camera_clear(cam, groups, windows, route_end, loop_places, sc.frame_end)
-    problems += surroundings_check.clear_of_aircraft(groups, aircraft_pts)
+    # The aircraft at rest, its propellers' discs, and the engines and cowlings on their way down.
+    sc.frame_set(stop_frame['engines'])
+    solids = [surroundings_check.solid(o) for o in aircraft_objs if o.data.polygons]
+    solids += [surroundings_check.disc(f'{name} propeller', prop_disc(u.prop)) for name, u in engines.items()]
+    coming = []
+    for f in range(de['first'], de['last'] + 1):
+        sc.frame_set(f)
+        coming += [surroundings_check.solid(o) for o in eng_objs]
+        coming += [surroundings_check.disc(f'{name} propeller, frame {f}', prop_disc(u.prop)) for name, u in engines.items()]
+    sc.frame_set(1)
+    problems += surroundings_check.clear_of_aircraft(groups, solids, coming)
     if problems:
         raise RuntimeError('the surroundings (#33):\n  ' + '\n  '.join(problems[:40]))
 

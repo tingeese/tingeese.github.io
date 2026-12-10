@@ -1,8 +1,8 @@
 // Draws the flight deck's printed artwork (#30): the instrument faces, their needles, the attitude
 // indicator's ball, the placards and the registration plate; and the registration painted on the
-// skin (#31), and the address painted on the runway (#33). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
+// skin (#31), the address painted on the runway (#33) and the workshop's lettering (#82). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
 // by Playwright's Chromium into the git-ignored renders/faces/, with masks for the Blender materials
-// and faces.json, which lists every file. The registration and the address have a colour image and a paint mask only.
+// and faces.json, which lists every file. The registration, the address and the workshop's lettering have a colour image and a paint mask only.
 //
 // Usage: npm run faces                      renders everything into renders/faces/
 //        npm run faces -- --sheet FILE      also writes a contact sheet of the faces at rest
@@ -632,25 +632,42 @@ const PLACARD_STYLE = {
   // the runway; here it is drawn in its own proportions, its capitals 72% of the height so the @'s
   // tail clears the foot.
   address: { ground: null, ink: '#f1f0ea', capHeight: 0.72, weight: 600, spacing: 0.05, family: 'Barlow Condensed' },
+  // The lettering in the workshop (#82; approved, Robert, 2026-12-10): ink on the rivet crate, paint on the
+  // wall over the parts rack and on the notice board, and chalk on the floor. capHeight is each
+  // line's, as a share of the height.
+  rivet_crate: { ground: null, ink: '#1d1a17', capHeight: [0.32, 0.26], weight: 600, spacing: 0.04, family: 'Barlow Condensed' },
+  tool_stores: { ground: null, ink: '#e8e4d8', capHeight: 0.75, weight: 600, spacing: 0.08, family: 'Barlow Condensed' },
+  shop_notices: { ground: null, ink: '#ece4cc', capHeight: 0.7, weight: 600, spacing: 0.08, family: 'Barlow Condensed' },
+  chalk_station: { ground: null, ink: '#e9e8e2', capHeight: 0.75, weight: 500, spacing: 0.06, family: 'Barlow Condensed' },
 };
 
 // Barlow's capitals, as a share of the font size (its capHeight, 700 of 1000 units); Barlow
 // Condensed's are the same.
 const BARLOW_CAPS = 0.7;
 
-// Paint on the skin (the registration): the letters alone on a clear ground, in the colour; white on
-// black in the paint mask. Set with the baseline placed so the capitals fill the height less the
-// style's margin, centred; the letter spacing after the last letter is made up so they sit centred.
+// Paint on a surface (the registration, the address, the workshop's lettering): the letters alone on a
+// clear ground, in the colour; white on black in the paint mask. One line, or several parted by
+// newlines, each with its own capHeight, with equal gaps between them and half as much above and
+// below. Each is set with its baseline placed by its capitals, centred; the letter spacing after the
+// last letter is made up so they sit centred.
 function paintSvg(p, st, layer) {
   const W = f(p.w * 1000);
   const H = f(p.h * 1000);
   const [pw, ph] = placardPixels(p, layer === 'color' ? SIZE : MASK);
-  const caps = H * st.capHeight;
-  const size = caps / BARLOW_CAPS;
+  const lines = p.text.split('\n');
+  const caps = [st.capHeight].flat().map((c) => c * H);
+  if (caps.length !== lines.length) throw new Error(`${p.id}: ${lines.length} lines and ${caps.length} cap heights`);
+  const gap = (H - caps.reduce((a, b) => a + b, 0)) / lines.length;
   const fill = layer === 'color' ? st.ink : '#fff';
+  let y = -gap / 2;
+  const set = lines.map((line, i) => {
+    y += gap + caps[i];
+    const size = caps[i] / BARLOW_CAPS;
+    return `<text x="${f(W / 2 + (size * st.spacing) / 2)}" y="${f(y)}" font-family="${st.family}" font-size="${f(size)}"` +
+      ` font-weight="${st.weight}" letter-spacing="${st.spacing}em" text-anchor="middle" fill="${fill}">${esc(line)}</text>`;
+  });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${pw}" height="${ph}">
-  <text x="${f(W / 2 + (size * st.spacing) / 2)}" y="${f((H + caps) / 2)}" font-family="${st.family}" font-size="${f(size)}"` +
-    ` font-weight="${st.weight}" letter-spacing="${st.spacing}em" text-anchor="middle" fill="${fill}">${esc(p.text)}</text>
+  ${set.join('\n  ')}
 </svg>`;
 }
 
