@@ -15,11 +15,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
+import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
 import surroundings  # noqa: E402
-from surroundings import apron, check, hangar, runway, workshop  # noqa: E402
+from surroundings import apron, check, common, hangar, runway, workshop  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 PLACES = {}
@@ -73,6 +74,80 @@ def test_the_address():
     assert 0 < lo.z < 0.01, 'just above the asphalt'
     images = [n.image for n in msg.active_material.node_tree.nodes if n.type == 'TEX_IMAGE']
     assert images and images[0].size[0] == 4096
+
+
+def _points(name):
+    """The points of a scattered object (scatter.instances()), (n, 3), and their sizes."""
+    me = bpy.data.objects[name].data
+    co, size = np.empty(len(me.vertices) * 3, dtype=np.float32), np.empty(len(me.vertices), dtype=np.float32)
+    me.vertices.foreach_get('co', co)
+    me.attributes['size'].data.foreach_get('value', size)
+    return co.reshape(-1, 3), size
+
+
+def test_the_growth_stands_where_it_should():
+    """The runway's grass, weeds and rubble (#84) cover the ground in view at F and the address; the
+    mown grass is off the asphalt, and nothing is on the paint, and no weed is where wheels run."""
+    built()
+    half = runway.WIDTH / 2
+    for name in ('mown grass', 'long grass', 'crack weeds', 'edge rubble'):
+        p, size = _points(name)
+        assert len(p) > 1000, (name, len(p))
+        assert size.min() > 0, name
+        for y0, y1 in ((-15, 17), (137, 170)):  # the ground in view at F, and over the address
+            assert ((p[:, 1] > y0) & (p[:, 1] < y1)).sum() > 50, (name, y0)
+    assert np.abs(_points('mown grass')[0][:, 0]).min() > half - 0.1
+    lo, hi = check.bounds(bpy.data.objects['message'])
+    for name in ('crack weeds', 'edge rubble', 'long grass'):
+        p = _points(name)[0]
+        on = (p[:, 0] > lo.x) & (p[:, 0] < hi.x) & (p[:, 1] > lo.y) & (p[:, 1] < hi.y)
+        assert not on.any(), f'{name}: {on.sum()} on the address'
+    x = _points('crack weeds')[0][:, 0]
+    for wheel, _ in common.contacts():  # all along the takeoff, not only at rest
+        assert np.abs(x - wheel).min() > 0.35, wheel
+
+
+def test_the_growth_is_instanced():
+    """Every point of the growth and the tree line carries an instance, of its own size."""
+    built()
+    bpy.context.view_layer.update()
+    count = {}
+    for i in bpy.context.evaluated_depsgraph_get().object_instances:
+        if i.is_instance:
+            count[i.parent.original.name] = count.get(i.parent.original.name, 0) + 1
+    for name in ('mown grass', 'long grass', 'crack weeds', 'edge rubble', 'tree line', 'apron tree line'):
+        assert count.get(name) == len(bpy.data.objects[name].data.vertices), (name, count.get(name))
+
+
+def test_the_tree_line():
+    """The tree line is round the field, the same at the apron and the runway, where the camera sees
+    it: beyond the hangar and the runway's ends, and nearer than the camera's far clip (1200 m) to the
+    south, where the move from E to F looks."""
+    built()
+    a, b = _points('apron tree line')[0], _points('tree line')[0]
+    assert a.shape == b.shape and np.allclose(a, b)
+    nodes = bpy.data.materials['apron tree line'].node_tree.nodes  # it fades into the haze: no half-clear leaves
+    assert 'shown' in nodes and not any(nd.type == 'BSDF_TRANSPARENT' for nd in nodes)
+    assert b[:, 1].min() < runway.START - 50 and b[:, 1].max() > runway.END + 50
+    far = np.hypot(b[:, 0], b[:, 1] - 18.0)
+    assert far.min() > 250
+    south = b[:, 1] < -100
+    assert south.sum() > 300 and far[south].max() < 1150, far[south].max()
+
+
+def test_the_markers():
+    """The marker boards stand in the grass along both edges, clear of the wings, in view at F and by
+    the address but not level with it."""
+    built()
+    at = [check.bounds(o) for o in bpy.data.objects if o.name.startswith('field marker')]
+    assert len(at) >= 10
+    plate = [check.bounds(bpy.data.objects['message'])]
+    for lo, hi in at:
+        assert min(abs(lo.x), abs(hi.x)) > runway.WIDTH / 2 + 0.5
+        assert -0.1 < lo.z < 0 < hi.z < 0.5
+        assert hi.y < plate[0][0].y - 1 or lo.y > plate[0][1].y + 1
+    for y0, y1 in ((-15, 17), (137, 170)):
+        assert {lo.x > 0 for lo, hi in at if y0 < lo.y and hi.y < y1} == {True, False}
 
 
 def test_columns_clear_of_the_wing():
@@ -157,6 +232,7 @@ def test_the_sky():
 
 if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
-         test_the_address, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
+         test_the_address, test_the_growth_stands_where_it_should, test_the_growth_is_instanced,
+         test_the_tree_line, test_the_markers, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_fades,
          test_the_sun, test_the_sky])

@@ -150,7 +150,7 @@ def _asphalt_calls():
     from surroundings import runway
     return [
         common.asphalt('apron asphalt', (0.18, 0.175, 0.165)),
-        common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=runway.TRACKS),
+        common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=runway.TRACKS, aged=True),
     ]
 
 
@@ -182,7 +182,7 @@ def _asphalts():
     from surroundings import runway
     half = runway.WIDTH / 2
     return [(lambda: common.asphalt('apron'), _flat(-45, -35.5, 45, 64), (0.0, 14.0, 88.0, 90.0)),
-            (lambda: common.asphalt('runway', tracks=runway.TRACKS), _flat(-half, runway.START, half, runway.END),
+            (lambda: common.asphalt('runway', tracks=runway.TRACKS, aged=True), _flat(-half, runway.START, half, runway.END),
              (0.0, 150.0, 28.0, 90.0))]
 
 
@@ -223,6 +223,26 @@ def test_asphalt_meets_the_tyres():
         for x, y in common.contacts():
             height, = _read(make, lambda m: (_input(m, 'DISPLACEMENT', 'Height'),), corners, (x, y, 0.16, 0.16), 16)
             assert height.min() > 0.99, (x, y, height.min())
+
+
+def test_sample_reads_the_material():
+    """scatter.sample() gives what the renderer draws: the asphalt's ragged edge and weeds and the
+    grass's margin at points along the runway's edge, against a render of the same nodes."""
+    from surroundings import runway, scatter
+    half, px = runway.WIDTH / 2, 64
+    length = runway.END - runway.START
+    for make, corners, names, box, (cx, cy) in (
+            (lambda: common.asphalt('runway', tracks=runway.TRACKS, aged=True), _flat(-half, runway.START, half, runway.END),
+             ('ragged', 'weed'), ((-half, runway.START, 0.0), (runway.WIDTH, length, 1.0)), (half - 2.0, 10.0)),
+            (lambda: common.grass('grass'), _flat(half, runway.START, half + 30, runway.END),
+             ('margin',), ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)), (half + 2.0, 10.0))):
+        drawn = _read(make, lambda m: [m.node_tree.nodes[name].outputs[0] for name in names], corners, (cx, cy, 3.0, 3.0), px)
+        at = (np.arange(px) + 0.5) / px * 3.0 - 1.5
+        xs, ys = np.meshgrid(cx + at, cy + at)
+        got = scatter.sample(make(), names, np.column_stack([xs.ravel(), ys.ravel()]), box)
+        for name, want in zip(names, drawn):
+            off = np.abs(got[name].reshape(px, px) - want)
+            assert np.median(off) < 1e-2 and (off < 0.05).mean() > 0.95, (name, np.median(off), (off < 0.05).mean())
 
 
 def test_pavement_is_asphalt():
@@ -293,7 +313,7 @@ def test_grain_runs_unbroken_across_a_board():
 
 
 def _paint_calls():
-    return _made('paint') + [common.paint('tree line', (0.13, 0.18, 0.09), rough=0.9)]  # runway.trees() (and apron's)
+    return _made('paint') + [common.paint('tree line', (0.13, 0.18, 0.09), rough=0.9)]  # a matte one, with no wear
 
 
 def _steel_calls():
@@ -537,7 +557,7 @@ if __name__ == '__main__':
     run([test_helpers_build, test_displace_sets_both, test_concrete_builds_as_called,
          test_concrete_relief_and_chipped_joints, test_asphalt_builds_as_called,
          test_asphalt_stays_below_the_surface, test_puddles_lie_in_the_low_ground, test_asphalt_seams_wander,
-         test_asphalt_meets_the_tyres, test_pavement_is_asphalt, test_brick_builds_as_called,
+         test_asphalt_meets_the_tyres, test_sample_reads_the_material, test_pavement_is_asphalt, test_brick_builds_as_called,
          test_brick_mortar_recessed, test_brick_openings_match_the_workshop, test_timber_builds_as_called,
          test_painted_timber_wears_at_its_edges, test_grain_runs_unbroken_across_a_board,
          test_paint_builds_as_called, test_steel_builds_as_called,

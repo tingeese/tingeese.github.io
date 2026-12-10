@@ -669,7 +669,7 @@ def contacts():
             (0.0, aircraft.WHEEL_Y + back * math.cos(aircraft.PITCH) - up * math.sin(aircraft.PITCH))]
 
 
-def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
+def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None, aged=False):
     """Tar and asphalt pavement of the late 1920s, heavily worn (#81; Robert, 2026-12-09: the apron
     and the runway are cracked and patched asphalt, and wear is detail), built up in layers: the
     binder (rgb, the oxidised mastic between the stones, as sRGB) weathered grey-brown and dusty,
@@ -686,6 +686,11 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     run: rutted, the stones polished, streaked with tyre rubber, alligator-cracked, with oil
     dripped along the middle. Without them (the apron) the tyres have left arcs where aircraft
     turned.
+
+    aged (the runway, #84) is the same pavement some winters older: its cracks wander and fork as
+    broken ground does, not in drawn lines, fewer of them sealed and the seals worn grey; more of it
+    alligatored; more patches, and trenches cut along it and filled; rubber smeared along the middle
+    where wheels touch down, and more oil; and more weeds, where growth.py stands real ones.
 
     Relief is one height, at most 1 at the top surface and displaced downwards only from there
     (midlevel 1, ASPHALT_DEPTH metres per unit), so nothing rises above z = 0, where the runway's
@@ -746,6 +751,7 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     edge_m = M('MINIMUM', mul(M('MINIMUM', gx, sub(1.0, gx)), dx), mul(M('MINIMUM', gy, sub(1.0, gy)), dy))
     ragged = add(edge_m, add(mul(sub(noise_at(p, 0.7, (4.1, 0.3, 0.0), 4.0, 0.6), 0.5), 2.2),
                              mul(sub(noise_at(p, 6.0, (2.0, 7.0, 0.0), 3.0, 0.6), 0.5), 0.4)))
+    n.mark('ragged', ragged)
     near_edge = ramp(edge_m, 4.0, 0.6)  # the outer few metres, cracked and weedy
 
     # The strips it was laid in, along Y, each its own tone and wear; their seams, and the day's
@@ -753,6 +759,10 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     def wander(off):
         return add(mul(sub(noise_at(p, 0.35, off, 2.0, 0.5), 0.5), 0.12),
                    mul(sub(noise_at(p, 3.0, off, 2.0, 0.5), 0.5), 0.02))
+
+    def stray(off):
+        """How far an aged crack strays from the joint it follows: up to about 0.2 m either way."""
+        return add(mul(sub(noise_at(p, 0.8, off, 3.0, 0.6), 0.5), 0.7), mul(sub(noise_at(p, 5.0, off, 3.0, 0.65), 0.5), 0.16))
 
     strip_u = M('DIVIDE', add(add(x, 0.4), wander((7.0, 7.0, 0.0))), ASPHALT_LANE)
     s_tone, s_wear, s_seed, _ = n.white(n._combine(M('FLOOR', strip_u), 0.0, 17.0))
@@ -798,10 +808,13 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
         pick = ramp(r_pick, density + 0.001, density)
         return mul(clamp01(M('DIVIDE', d, 0.004)), pick), d, pick, M('FRACT', mul(r_pick, 13.7))
 
-    sq1, sq1_d, sq1_pick, sq1_age = square_patches(5.3, 3.7, (0.0, 0.0), 0.05, 3.0)
-    sq2, sq2_d, sq2_pick, sq2_age = square_patches(2.3, 1.7, (0.7, 1.1), 0.025, 5.0)
+    sq1, sq1_d, sq1_pick, sq1_age = square_patches(5.3, 3.7, (0.0, 0.0), 0.10 if aged else 0.05, 3.0)
+    sq2, sq2_d, sq2_pick, sq2_age = square_patches(2.3, 1.7, (0.7, 1.1), 0.06 if aged else 0.025, 5.0)
     square = M('MAXIMUM', sq1, sq2)
     sq_age = lerp(sq2, sq1_age, sq2_age)
+    if aged:  # trenches, cut along the runway and filled
+        sq3, _, _, sq3_age = square_patches(1.3, 17.0, (0.2, 6.0), 0.05, 11.0)
+        square, sq_age = M('MAXIMUM', square, sq3), lerp(sq3, sq_age, sq3_age)
     fresh_sq = mul(square, ramp(sq_age, 0.55, 0.6))
     # The cut seam round each patch, where the old and the new part.
     seam_sq = M('MAXIMUM', mul(band(M('ABSOLUTE', sq1_d), 0.004, 0.003), sq1_pick),
@@ -860,12 +873,25 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     # about 22 cm) where the pavement is fatigued: the wheel tracks, drifts, the outer metres.
     # The patches are newer than all of them, so none crosses a patch but its own seam.
     width = add(0.002, mul(ramp(noise_at(p, 0.6, (1.0, 5.0, 0.0), 3.0, 0.6), 0.35, 0.8), 0.011))
-    block = voronoi(warp(warp(p, 0.45, 0.6, (2.0, 0.0, 0.0)), 6.0, 0.025, (0.0, 4.0, 0.0)), 0.32, 'DISTANCE_TO_EDGE')
+    if aged:
+        block_p = warp(warp(warp(p, 0.4, 1.8, (2.0, 0.0, 0.0)), 1.7, 0.5, (5.0, 4.0, 0.0)), 7.0, 0.12, (0.0, 4.0, 0.0))
+    else:
+        block_p = warp(warp(p, 0.45, 0.6, (2.0, 0.0, 0.0)), 6.0, 0.025, (0.0, 4.0, 0.0))
+    block = voronoi(block_p, 0.32, 'DISTANCE_TO_EDGE')
+    if aged:  # opened by the frost: up to 35 mm, their edges broken away
+        width = add(mul(width, 2.2), mul(ramp(noise_at(p, 9.0, (2.0, 6.0, 0.0), 3.0, 0.65), 0.5, 0.75), 0.012))
     block_d = add(M('DIVIDE', block.outputs['Distance'], 0.32),
                   mul(ramp(noise_at(p, 0.45, (9.0, 2.0, 0.0)), 0.47, 0.37), 1.0))
-    seam_c = add(seam_d, mul(ramp(noise_at(p, 0.3, (1.0, 8.0, 0.0)), 0.5, 0.38), 1.0))
+    crack_d = seam_d
+    if aged:
+        crack_u = add(strip_u, M('DIVIDE', stray((4.0, 2.0, 0.0)), ASPHALT_LANE))
+        crack_d = mul(sub(0.5, M('ABSOLUTE', sub(M('FRACT', crack_u), 0.5))), ASPHALT_LANE)
+    seam_c = add(crack_d, mul(ramp(noise_at(p, 0.3, (1.0, 8.0, 0.0)), 0.5, 0.38), 1.0))
     day_c = add(day_d, mul(ramp(noise_at(p, 0.5, (6.0, 2.0, 0.0)), 0.45, 0.35), 1.0))
-    t_u = M('DIVIDE', add(y, mul(sub(noise_at(p, 0.12, (2.0, 2.0, 5.0)), 0.5), 6.0)), 11.5)
+    t_y = add(y, mul(sub(noise_at(p, 0.12, (2.0, 2.0, 5.0)), 0.5), 6.0))
+    if aged:
+        t_y = add(t_y, stray((8.0, 5.0, 0.0)))
+    t_u = M('DIVIDE', t_y, 11.5)
     t_pick = n.white(n._combine(M('FLOOR', add(t_u, 0.5)), 3.0, 9.0))[3]
     trans_d = mul(M('ABSOLUTE', sub(t_u, M('ROUND', t_u))), 11.5)
     trans_c = add(trans_d, add(mul(ramp(t_pick, 0.5, 0.45), 1.0),
@@ -877,21 +903,25 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     allig_d = M('DIVIDE', allig.outputs['Distance'], 4.5)
     allig_cells = voronoi(allig_p, 4.5)
     a_tone, a_tilt, _ = n._xyz(allig_cells.outputs['Color'])
-    zone = M('MAXIMUM', ramp(noise_at(p, 0.1, (7.0, 3.0, 0.0), 3.0, 0.6), 0.54, 0.6), mul(near_edge, 0.8))
+    worst = (0.49, 0.58) if aged else (0.54, 0.6)
+    zone = M('MAXIMUM', ramp(noise_at(p, 0.1, (7.0, 3.0, 0.0), 3.0, 0.6), *worst), mul(near_edge, 0.8))
     if lane is not None:
         zone = M('MAXIMUM', zone, mul(lane, ramp(noise_at(p, 0.25, (1.0, 1.0, 2.0)), 0.38, 0.5)))
     zone = mul(zone, sub(1.0, patch))
     open_big = mul(band(big_d, width, 0.002), sub(1.0, patch))
-    open_a = mul(mul(band(allig_d, mul(width, 0.35), 0.0015), zone), ramp(noise_at(p, 5.0, (8.0, 8.0, 0.0)), 0.3, 0.42))
+    open_a = mul(mul(band(allig_d, mul(width, 0.4 if aged else 0.35), 0.0015), zone), ramp(noise_at(p, 5.0, (8.0, 8.0, 0.0)), 0.3, 0.42))
 
     # Sealed with tar in many places, in ragged bands 3 to 8 cm wide that fill the crack; worn
     # thin and grey where the wheels run.
-    seal_zone = mul(ramp(noise_at(p, 0.15, (2.0, 9.0, 0.0), 2.0, 0.5), 0.42, 0.52), sub(1.0, patch))
+    sealed = (0.48, 0.55) if aged else (0.42, 0.52)
+    seal_zone = mul(ramp(noise_at(p, 0.15, (2.0, 9.0, 0.0), 2.0, 0.5), *sealed), sub(1.0, patch))
     seal_w = add(0.02, mul(ramp(noise_at(p, 2.5, (8.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.75), 0.045))
     seal = mul(band(M('MINIMUM', big_d, add(M('ABSOLUTE', sq1_d), sub(1.0, sq1_pick))), seal_w, 0.006), seal_zone)
     seal = mul(seal, ramp(noise_at(p, 12.0, (1.0, 3.0, 0.0), 3.0, 0.6), 0.25, 0.35))  # broken where it flaked
     seal_col = n.mix(ramp(noise_at(p, 2.0, (3.0, 3.0, 0.0)), 0.45, 0.8), tuple(c * 0.35 for c in binder),
                      tuple(c * 0.7 for c in binder))
+    if aged:  # dusted and worn to the pavement's own grey in places
+        seal_col = n.mix(mul(ramp(noise_at(p, 0.9, (5.0, 7.0, 0.0), 4.0, 0.6), 0.4, 0.7), 0.6), seal_col, binder_col)
     if lane is not None:
         seal_col = n.mix(mul(lane, 0.5), seal_col, tuple(c * 1.5 for c in binder))
     seal_c = M('MAXIMUM', mul(seam_sq, sub(1.0, seal_zone)), mul(open_big, sub(1.0, seal_zone)))
@@ -906,6 +936,11 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
         runs = n._combine(mul(x, 3.0), mul(y, 0.05), 0.0)
         rubber = mul(lane, ramp(n.noise(runs, 3.0, 4.0, 0.6), 0.42, 0.7))
         rubber = mul(rubber, ramp(noise_at(p, 0.03, (9.0, 9.0, 0.0), 2.0, 0.5), 0.3, 0.6))
+        if aged:  # single marks a tyre wide, where wheels touched down off the tracks
+            marks = n._combine(mul(add(x, mul(noise_at(p, 0.03, (3.0, 1.0, 0.0), 1.0), 4.0)), 2.2), mul(y, 0.035), 4.0)
+            marks = ramp(n.noise(marks, 2.0, 3.0, 0.5), 0.58, 0.7)
+            marks = mul(marks, ramp(M('ABSOLUTE', x), 7.5, 2.5))
+            rubber = clamp01(add(mul(rubber, 1.3), mul(marks, 0.9)))
     else:
         turns = voronoi(warp(p, 0.05, 6.0, (1.0, 2.0, 3.0)), 0.04)
         dist_t = M('DIVIDE', turns.outputs['Distance'], 0.04)
@@ -924,7 +959,7 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     drop_pick, drop_size, _ = n._xyz(drops.outputs['Color'])
     reach = add(0.05, mul(drop_size, 0.25))
     drip = mul(clamp01(M('DIVIDE', sub(reach, M('DIVIDE', drops.outputs['Distance'], 0.9)), reach)),
-               ramp(drop_pick, 0.16, 0.12))
+               ramp(drop_pick, *((0.34, 0.3) if aged else (0.16, 0.12))))
     drip = M('POWER', drip, 0.6)
     if tracks:
         drip = mul(drip, ramp(M('ABSOLUTE', x), 3.5, 1.0))
@@ -940,10 +975,11 @@ def asphalt(name, rgb=(0.17, 0.17, 0.16), tracks=None):
     rough = lerp(opened, rough, 0.95)
 
     # Weeds and grass in the wide open cracks, most in the outer metres, in tufts.
-    weedy = mul(mul(band(big_d, mul(width, 3.0), 0.01), ramp(width, 0.006, 0.011)), sub(1.0, seal_zone))
-    weedy = mul(weedy, add(0.15, near_edge))
+    weedy = mul(mul(band(big_d, mul(width, 1.5 if aged else 3.0), 0.01), ramp(width, *((0.010, 0.022) if aged else (0.006, 0.011)))),
+                sub(1.0, seal_zone))
+    weedy = mul(weedy, add(0.4 if aged else 0.15, near_edge))
     tuft = ramp(noise_at(p, 7.0, (2.0, 4.0, 0.0), 4.0, 0.65), 0.45, 0.58)
-    weed = clamp01(mul(weedy, mul(tuft, 1.5)))
+    weed = n.mark('weed', clamp01(mul(weedy, mul(tuft, 1.5))))
     weed_col = n.mix(ramp(noise_at(p, 25.0, (1.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.75), lin((0.20, 0.28, 0.09)),
                      lin((0.43, 0.42, 0.20)))
     colour = n.mix(weed, colour, weed_col)
@@ -2223,7 +2259,7 @@ def grass(name):
     reach = add(0.5, mul(ramp(n.noise(n._combine(mul(y, 0.04), mul(x, 0.002), 5.0), 1.0, 3.0, 0.6),
                               0.3, 0.7), 2.0))
     margin = mul(ramp(rag, reach, 0.3), along)
-    margin = mul(margin, add(0.55, mul(ramp(noise_at(p, 0.25, (6.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.6), 0.45)))
+    margin = n.mark('margin', mul(margin, add(0.55, mul(ramp(noise_at(p, 0.25, (6.0, 1.0, 0.0), 3.0, 0.6), 0.3, 0.6), 0.45))))
     clusters = ramp(n.noise(n._combine(mul(y, 0.025), mul(x, 0.005), 3.0), 1.0, 3.0, 0.55), 0.4, 0.7)
     verge = mul(mul(ramp(rag, 6.0, 0.5), along), add(0.15, mul(clusters, 0.55)))
 
@@ -2257,7 +2293,7 @@ def grass(name):
     breakup = add(worn, centred(add(mul(clump, 0.5), mul(noise_at(p, 0.6, (6.0, 6.0, 0.0), 4.0, 0.6), 0.5)), 1.1))
     breakup = add(breakup, centred(blade, 0.3))  # crisp at the blades' size, not smoky
     thin = ramp(breakup, 0.4, 0.62)
-    bare = ramp(breakup, 0.7, 0.85)
+    bare = n.mark('bare', ramp(breakup, 0.7, 0.85))
 
     # Clover in darker, bluer clumps, most in the lusher ground; thistles; molehills.
     # Clover spreads in colonies: its clumps gathered where a broad noise allows, most in the lusher ground.
@@ -2290,7 +2326,7 @@ def grass(name):
     long_col = n.mix(mul(seed_head, 0.6), long_col, lin((0.64, 0.60, 0.44)))
     colour = n.mix(mul(margin, add(0.55, mul(tuss, 0.4))), colour, long_col)  # bare earth shows between the tussocks
     colour = n.mix(mul(spill, 0.3), colour, earth)
-    colour = n.mix(mole, colour, vscale(lin((0.30, 0.25, 0.18)), add(0.8, mul(mole_own, 0.3))))
+    colour = n.mark('ground colour', n.mix(mole, colour, vscale(lin((0.30, 0.25, 0.18)), add(0.8, mul(mole_own, 0.3)))))
 
     rough = add(0.82, mul(margin, 0.1))
     rough = lerp(bare, rough, 0.95)

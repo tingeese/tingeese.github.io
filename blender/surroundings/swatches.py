@@ -125,7 +125,7 @@ SWATCHES = [
     {'name': 'runway asphalt', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'F',
      'place': 'runway', 'at': (-7.6, -4.09, 0.0), 'normal': (0, 0, 1),
      'far': 42.8,  # 39.0 to 53.4 m, 57° to the runway
-     'make': lambda: common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=runway.TRACKS)},
+     'make': lambda: common.asphalt('runway asphalt', (0.17, 0.17, 0.16), tracks=runway.TRACKS, aged=True)},
     {'name': 'airfield grass', 'shape': 'slab', 'setting': 'open', 'key': None, 'stop': 'F',
      'place': 'runway', 'at': (-17.09, 4.5, 0.0), 'normal': (0, 0, 1),
      'far': 50.2,  # 43.2 to 57.5 m, 46° to the ground

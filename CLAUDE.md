@@ -251,7 +251,11 @@ before opening a PR and before each later push with new work, and say in the PR 
   `--paper`; the view transform can't be animated, so `aircraft.go_to()` sets it for each frame. The
   materials (#81, the plan, Finishing the surroundings) are procedural, with no image textures. The
   surfaces a resting camera is close to have real relief, cut finer by Cycles as it renders
-  (`common.adaptive()`); every other surface has bump only. `blender/surroundings/swatches.py` renders each
+  (`common.adaptive()`); every other surface has bump only. The
+  runway's grass, weeds and rubble (#84) are instances: `growth.py` places them by reading the ground's
+  own materials (`scatter.sample()`, from nodes named with `Nodes.mark()`); `treeline.py` is the hedge and trees at
+  the field's edge, the same at the apron and the runway, which fades into the haze with its place:
+  thousands of half-clear leaves render very slowly. `blender/surroundings/swatches.py` renders each
   material at its stop's distance and light, beside a close-up, into a contact sheet, for judging a
   change to one: `$BLENDER -b --factory-startup --python blender/surroundings/swatches.py --
   --only "runway asphalt" --out DIR`. Its docstring lists the options. The tests run headless, in
