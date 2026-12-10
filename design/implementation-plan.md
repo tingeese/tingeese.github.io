@@ -1280,7 +1280,11 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     until then, and AgX would shift it. A still at 1280 px and 64 samples takes 78 s at D, 56 s at E,
     45 s at F and 51 s at the takeoff (71, 46, 41 and 44 s without the relief), with up to 12.3 GiB of
     memory; E at 2560 px takes 84 s and 14.7 GiB.
-  - **The stills of every stop are approved** (Robert, 2026-12-10).
+  - **The stills of every stop are approved** (Robert, 2026-12-10), and the drawn lines under AgX:
+    white until frame 70, light grey (about 225 of 255) from there until the engines land.
+  - **Left for later:** the cross-fade from the workshop to the apron renders slowly since this
+    issue (frame 131 at 960 px: 389 s, against 58 s before), cause not found; to be dealt with before
+    the full render (#89; Robert, 2026-12-10).
 
 ## The engines, propellers and landing gear (#32)
 
