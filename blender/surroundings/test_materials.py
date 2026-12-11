@@ -557,6 +557,27 @@ def test_adaptive_only_where_close():
     assert all(o.bound_box[0][0] > 0 for n, o in bpy.data.objects.items() if n.startswith(wall))
 
 
+def test_dicing_follows_the_frames_width():
+    """The relief is cut to faces a pixel across up to common.DICED_AT wide, and to the faces that
+    width has in any wider frame: at 2560 px a pixel across was four times the faces, and the apron
+    was left out of the render (#35). dice() sets it when the width changes, and adaptive() as a
+    surface is built."""
+    import aircraft
+    import surroundings
+    sc = aircraft.reset(320, 1)
+    surroundings.build()
+    relief = [m for o in bpy.data.objects for m in o.modifiers if m.type == 'SUBSURF' and m.use_adaptive_subdivision]
+    assert relief and all(m.adaptive_pixel_size == 1.0 for m in relief)
+    for width, pixels in ((2560, 2.0), (1920, 1.5), (1440, 1.125), (1280, 1.0), (960, 1.0)):
+        sc.render.resolution_x = width
+        common.dice(sc)
+        assert all(abs(m.adaptive_pixel_size - pixels) < 1e-6 for m in relief), (width, relief[0].adaptive_pixel_size)
+    # A surface built in a wide frame is cut for it from the start.
+    sc = aircraft.reset(2560, 1)
+    box = aircraft.box('relief', (2, 2, 0.2), (0, 0, 0), sc.collection, common.asphalt('relief'))
+    assert abs(common.adaptive(box).adaptive_pixel_size - 2.0) < 1e-6
+
+
 def test_starboard_wall_has_no_buried_faces():
     """Where the starboard wall's pieces meet, neither has a face against the other: displaced, the
     two would draw apart and open a slit through the wall. Its sills and reveals stay."""
@@ -630,5 +651,6 @@ if __name__ == '__main__':
          test_each_fixing_has_one_run, test_glass_without_panes_has_runs, test_grass_blades_have_gaps,
          test_glass_builds_as_called, test_glass_stays_transparent_and_glossy, test_sash_glass_knows_its_panes,
          test_grass_builds_as_called, test_grass_verge_matches_the_runway,
-         test_adaptive_only_where_close, test_starboard_wall_has_no_buried_faces, test_no_field_under_the_asphalt,
+         test_adaptive_only_where_close, test_dicing_follows_the_frames_width, test_starboard_wall_has_no_buried_faces,
+         test_no_field_under_the_asphalt,
          test_every_material_has_a_swatch])

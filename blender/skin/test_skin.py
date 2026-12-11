@@ -181,6 +181,28 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
     assert not find(main.layer_collection, 'skin stand-ins').exclude
 
 
+def test_no_frame_is_rendered_in_tiles():
+    """Cycles' tile is larger than any frame the script will render. A frame larger than the tile is
+    rendered in tiles, and a tiled frame of two view layers, as single mode renders from the move
+    into D, is not denoised: the still at D at 2560 px was all noise (#35)."""
+    sc = scene('single').sc
+    assert sc.cycles.tile_size == aircraft.TILE and aircraft.TILE > 2 * 2560
+    argv = sys.argv[:]
+    try:
+        for flag in ('--width', '--move-width'):
+            sys.argv[:] = ['blender', '--', flag, str(aircraft.TILE)]
+            assert getattr(aircraft.args(), flag[2:].replace('-', '_')) == aircraft.TILE
+            sys.argv[:] = ['blender', '--', flag, str(aircraft.TILE + 1)]
+            try:
+                aircraft.args()
+            except SystemExit as stop:
+                assert stop.code == 2, stop.code
+            else:
+                raise AssertionError(f'{flag} {aircraft.TILE + 1} was taken')
+    finally:
+        sys.argv[:] = argv
+
+
 def test_view_transform_by_stop():
     """Standard at A, B and on the move between them, so the blueprint blue is the page's --paper;
     AgX from the frame the blueprint is gone, at C to F, the takeoff and the loops; go_to() sets it,
@@ -235,4 +257,5 @@ run([test_profile, test_cabin_windows,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
-     test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen, test_view_transform_by_stop])
+     test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,
+     test_no_frame_is_rendered_in_tiles, test_view_transform_by_stop])

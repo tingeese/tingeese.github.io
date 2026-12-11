@@ -142,6 +142,7 @@ if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
 ASPECT = 1.44
 SENSOR = 36.0  # horizontal sensor width in mm; the lens and the frame width follow from it
 FRAME = (1440, 1000)  # frame coordinates used by the overlays in site/index.html
+TILE = 8192  # pixels: Cycles' tile size, larger than any frame so that none is tiled (reset())
 SAFE = (1.2 / ASPECT, 0.8)  # the 3:2 safe box, as fractions of the frame's width and height
 
 # --- The aircraft: published 5-AT-B sizes and blockout guesses --------------------------------------
@@ -284,6 +285,9 @@ def args():
     p.add_argument('--lines', choices=('composite', 'single'), default='composite')
     p.add_argument('--check-split', action='store_true')
     a = p.parse_args(argv)
+    for name in ('width', 'move_width'):
+        if getattr(a, name) > TILE:
+            p.error(f'--{name.replace("_", "-")} goes up to {TILE}: a wider frame is rendered in tiles, which are not denoised')
     a.out = os.path.abspath(a.out)
     a.stops = [s for s in a.stops.split(',') if s]
     unknown = set(a.stops) - set(STOPS)
@@ -714,6 +718,10 @@ def reset(width, samples):
     # flight deck, not yet built and so clear (#30), passes its hundreds of small parts and screws:
     # one that runs out of bounces stops dark, as specks on the blueprint.
     sc.cycles.transparent_max_bounces = 128
+    # Cycles renders a frame larger than its tile size in tiles, and a tiled frame of two view layers
+    # comes out with neither denoised, the lines layer's denoising being off: the still at D at 2560
+    # px was all noise (#35). So no frame is tiled: the tile is larger than any (write_frames()).
+    sc.cycles.tile_size = TILE
     prefs = bpy.context.preferences.addons['cycles'].preferences
     for kind in ('METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
         try:
@@ -4843,6 +4851,7 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
     there.
     """
     from engines import spin
+    from surroundings import common as surroundings_common
     out = os.path.join(a.out, 'masters')
     os.makedirs(out, exist_ok=True)
     settings = sc.render.image_settings
@@ -4891,6 +4900,7 @@ def write_frames(sc, a, stop_frame, fr, loop_ranges):
         sc.render.resolution_x = width
         sc.render.resolution_y = round(width / ASPECT / 2) * 2
         line_scale(sc)
+        surroundings_common.dice(sc)  # the relief's faces, by the frame's width
 
     def render(frame, *path):
         master = os.path.join(out, *path)
