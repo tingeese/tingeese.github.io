@@ -1,4 +1,4 @@
-"""Builds the aircraft with one of the skin's parts and renders it at stop D (#31).
+"""Builds the aircraft with one of the skin's parts and renders it at stop D (#31), or at another stop.
 
     blender -b --factory-startup --python blender/skin/preview.py -- --part NAME [options]
 
@@ -6,7 +6,9 @@
 
 The scene is built as the aircraft script builds it (aircraft.build_scene()), with only the named
 part of the skin, and set to stop D: the skin built, the engines still drawn in lines. It renders
-OUT/<part>-D.png from camera D and OUT/<part>-close.png from the part's close-up (CLOSE). It
+OUT/<part>-D.png from camera D and OUT/<part>-close.png from the part's close-up (CLOSE). With
+--stop it is set to that stop instead, as F for the wing's top in the sun, and the files are named
+for it (OUT/<part>-F.png, OUT/<close>-close-F.png). It
 builds without the instrument faces, leaving the panel's instruments plain if they are missing.
 
 Options (after the `--`):
@@ -17,6 +19,7 @@ Options (after the `--`):
                     'clearance: ok' and 'covered: ok' or the failing objects, and exits 1 if
                     either fails
     --close NAME    the close-up to render, from CLOSE (default: the part's)
+    --stop NAME     the stop to render at, one of aircraft.STOPS (default skin, which is D)
     --out DIR       where to write (default renders/issue-31/preview, git-ignored)
     --width N       render width in pixels; the height follows the 1.44:1 frame (default 640)
     --samples N     Cycles samples per pixel, denoised (default 16)
@@ -55,6 +58,9 @@ CLOSE = {
     'canopy_high': ((-3.6, 7.2, 5.0), (0.0, 2.7, 2.6), 50.0),
     'windscreen': ((-2.3, 5.6, 3.75), (0.05, 3.1, 2.75), 55.0),  # the windscreen, its overhang and the roof's panes, close
     'overhang': ((-2.7, 4.3, 3.05), (-0.66, 3.0, 2.70), 70.0),  # the port pane's overhang and the band's end, close
+    # The ailerons (#106): the wing's top is in the sun at F (--stop complete).
+    'aileron': ((-9.3, -2.9, 5.9), (-8.0, -0.8, 3.3), 40.0),  # the port aileron, from above and behind
+    'cove': ((-8.6, -1.5, 4.3), (-8.18, -0.70, 3.33), 50.0),  # its gap and nose at a hinge, close
 }
 
 
@@ -64,6 +70,7 @@ def args():
     p.add_argument('--part', required=True, choices=(*PARTS, 'all'))
     p.add_argument('--check', action='store_true')
     p.add_argument('--close', choices=tuple(CLOSE))
+    p.add_argument('--stop', choices=tuple(aircraft.STOPS), default='skin')
     p.add_argument('--out', default=os.path.join(HERE, '..', '..', 'renders', 'issue-31', 'preview'))
     p.add_argument('--width', type=int, default=640)
     p.add_argument('--samples', type=int, default=16)
@@ -84,7 +91,8 @@ def main():
     scene = aircraft.build_scene(a.width, a.samples, skin_parts=None if a.part == 'all' else [a.part],
                                  need_faces=False)
     sc = scene.sc
-    aircraft.go_to(sc, scene.stop_frame['skin'])
+    aircraft.go_to(sc, scene.stop_frame[a.stop])
+    letter = 'ABCDEFG'[aircraft.STOPS.index(a.stop)]
     coll = bpy.data.collections
     skins = [o for o in coll['corrugated skin'].all_objects if o.type == 'MESH']
     rivets = [o for o in coll['skin fasteners'].all_objects if o.type == 'MESH']
@@ -100,7 +108,7 @@ def main():
             failed |= bool(bad)
 
     os.makedirs(a.out, exist_ok=True)
-    render(sc, scene.cam, os.path.join(a.out, f'{a.part}-D.png'))
+    render(sc, scene.cam, os.path.join(a.out, f'{a.part}-{letter}.png'))
     eye, target, lens = CLOSE[a.close or a.part]
     m = scene.att.matrix_world
     data = bpy.data.cameras.new('close')
@@ -113,7 +121,7 @@ def main():
     close.rotation_mode = 'QUATERNION'
     close.location = m @ Vector(eye)
     close.rotation_quaternion = aircraft.look(m @ Vector(eye), m @ Vector(target))
-    render(sc, close, os.path.join(a.out, f'{a.close or a.part}-close.png'))
+    render(sc, close, os.path.join(a.out, f'{a.close or a.part}-close{"" if a.stop == "skin" else "-" + letter}.png'))
     sys.exit(1 if failed else 0)
 
 
