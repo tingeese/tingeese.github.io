@@ -50,6 +50,11 @@ CLOSE = {
     'window': ((-1.55, 0.95, 2.5), (-0.74, 0.37, 2.40), 40.0),  # the 4th port window, from forward
     'fairing': ((-2.2, 4.6, 3.9), (-0.5, 1.8, 3.0), 30.0),  # the wing-root fairing, from in front and above
     'nose': ((-1.8, 5.6, 3.3), (-0.2, 3.6, 2.4), 30.0),  # the nose deck and the windscreen, from in front
+    # The cab and the nose (#76): from the port forward quarter, as D but further forward, and from above.
+    'canopy': ((-5.6, 8.6, 2.75), (0.0, 2.9, 2.4), 50.0),
+    'canopy_high': ((-3.6, 7.2, 5.0), (0.0, 2.7, 2.6), 50.0),
+    'windscreen': ((-2.3, 5.6, 3.75), (0.05, 3.1, 2.75), 55.0),  # the windscreen, its overhang and the roof's panes, close
+    'overhang': ((-2.7, 4.3, 3.05), (-0.66, 3.0, 2.70), 70.0),  # the port pane's overhang and the band's end, close
 }
 
 

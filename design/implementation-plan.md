@@ -870,6 +870,116 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   deck good enough for this pass. A later detail pass will refine it further against the
   photograph; it is not yet an issue.
 
+## The cab and nose, fitted to photographs (#76)
+
+The nose and cab are reshaped from points measured on photographs of a real aircraft, not by eye.
+
+- **The method** (Robert, 2026-12-10): find photographs of one aircraft from many angles; click the
+  same landmarks on each (window corners, the windscreen's posts, the nose skin's edge, the hubs,
+  the wheels, the wing tips, the tail); solve every photo's camera and every landmark's place
+  together; and lay the model over the photographs from the solved cameras to check it.
+- **The aircraft** is EAA's 4-AT-E NC8407, in 23 photographs from Wikimedia Commons. They are kept
+  out of git, in `renders/issue-76/photos/`, with their sources and licences in `sources.json`.
+  Robert clicked the points (2026-12-10) with the page in `scripts/landmarks/`; they are in
+  `blender/reference/canopy-points.json`.
+- **The solve** is `blender/reference/solve_canopy.py`, and its result `canopy-fit.json`. The
+  aircraft is taken to be symmetrical. Size and level come from the 4-AT-E's published span and
+  length (74 ft, 49 ft 10 in) and from taking the cabin windows' line as level, not from the
+  model. Each photo's clicks are within about 0.1 to 0.65 % of its width of the solution.
+- **What the model takes from it** (Claude, 2026-12-10): the cab's and nose's lengths and heights
+  as measured, and their half widths made 1.12 times wider, so they meet this fuselage's sides:
+  NC8407 is a 4-AT-E, narrower than this 5-AT-sized model (Robert, 2026-12-10: "I think I'll want
+  to widen"). The engines, the gear and everything aft of the bulkhead behind the seats stay.
+  - The windscreen: its foot on the centreline at y 3.58, z 2.63, its head at z 2.86, its corners
+    at y 2.985; it was y 3.42, z 2.50 to 2.93, with corners at y 2.465.
+  - The side windows: z 2.50 to 2.83 from y 1.90 to the corner posts; they were z 2.31 to 2.71.
+  - The roof is one curve across, a quarter ellipse each side from the eave to the middle, and its
+    middle is one convex curve in profile from the centre post's top to the wing's leading edge
+    (Robert, 2026-12-10, on the first render: "a single curve from the windscreen and side-window
+    edges up to the crown"). Aft of the leading edge it runs just inside the wing's underside.
+    Its glazing ends at y 2.575. It was flat at the wing's underside.
+  - The fuselage's top has 16 segments across, for the roof's curve; the cabin's and the rear
+    fuselage's arch keeps the shape its 10 gave it.
+  - The windscreen's panes carry on 7.5 cm past the cab's sides, in their own planes (Robert,
+    2026-12-10, from the photographs: "like wing mirrors"). A post stands between the two side
+    windows at y 2.617.
+  - The sections from the corner posts to the firewall narrow and lower to the nose; the nose
+    deck's crown is half as wide as #32's, since the deck is now 0.12 m long.
+  - The flight deck's parts move up 0.126 m and forward 0.07 m to suit; the floor stays. The
+    panel now stands inside the windscreen's V, in the cab, not under the nose deck ahead of the
+    panes: its hood starts just under the panes' foot and runs forward between them to the sill,
+    and its cheeks stay forward of the corner posts.
+  - The split check (`--check-split`) draws the hidden lines unbroken: the split moved one line's
+    dashes by half a dash, which is no line at the split but failed the one-pixel test.
+  - After Robert's review of the first stills (2026-12-10): the roof's forward panes start just
+    behind the header; the panes' overhangs are part of the windscreen, with one strip round
+    their outer edge and foot; the centre post stands upright (its head at y 3.576); and the band
+    keeps to the side ahead of the corner posts, off the nose deck.
+  - After his review of the second stills (2026-12-10):
+    - **The roof is the skin's sheet with a window cut through it for each pane**, as NC8407's
+      is, not glass over a grey sheet: that left gaps of bare glass round the sheet and its rough
+      edges showing as another material. The six windows are cut in the skin's own facets
+      (`roof_panes()`), in the drawn fuselage as in the finished one, each with its own pane; the
+      sheet is grey inside, as the rest of the flight deck's skin is, and riveted round the
+      windows there.
+    - **The side windows' sashes are gone.** #30 read a narrow framed pane in each side window's
+      forward top corner, in the interior photograph, as a sash standing open. The exterior
+      photographs show it is the windscreen's overhang, seen through the side window: it is the
+      windscreen's height and blue outside. With both built, the overhang looked as if it stood
+      inside the cab. The side windows stay open, with no glass, as since #30: the camera leaves
+      through one. This sets aside the grey sashes chosen for #30 (Robert, 2026-12-07), which
+      followed the same reading of the photograph (Claude's call, approved by Robert,
+      2026-12-10).
+    - **The centre post outside is an angle**, a flange 34 mm wide along each pane, not a flat
+      strip across them. The post inside has its forward face folded back along the panes, so it
+      stands in their crease and not through them.
+    - **The windscreen's frame outside is one piece each side**, with no break at the fuselage's
+      edge or at its corners: a plate round the whole pane, its overhang included, with its sill
+      along the pane's foot and its head over the header, each from the centre post's angle out
+      past the corner post to the overhang's end, and an upright down the overhang's outer edge.
+      It is bare metal, as the centre angle is, so the band's blue ends at the corner posts
+      (Claude's call, approved by Robert, 2026-12-10).
+    - The sill ledges are riveted down through their top. Their rivets were on a row a
+      centimetre clear of the ledge's edge and floated in the side windows.
+    - **The band reaches the roof's eave over the side windows**, so the strip over them is
+      painted whole. The side windows' head frame stands above the opening, not across it.
+    - The corner posts' skin is smooth from the side windows' sill up; the ridges ran on across
+      them to the windscreen's edge.
+  - **Causes found in that review**, each of which an earlier fix had only covered:
+    - At the windscreen's foot the ring was the nose deck's, so the skin and the glass ran from
+      the deck's crown up to the post's head, a sliver standing ahead of the post; and no ring
+      fell on the header's top at the centre, so the header was cut off slanting there. The ring
+      at the foot is now the windscreen's, and one falls on the header's top.
+    - The roof's frames were placed on the roof's ideal curve, and the arch faces the seats, not
+      the roof, so they stood through the skin as built. They are placed under the sheet as
+      built, by the width of their own faces (`under_roof()`); the spine starts where the roof is
+      as wide as it is.
+    - Members along the wall and the nose deck's edge ran straight from point to point and cut
+      through the skin between them: the side windows' head, the sill ledges and the top
+      longerons ahead of the corner posts now follow them.
+  - The flight deck's parts that poked through the reshaped skin are set inside it: the deck
+    frames' gusset plates are narrower than the cabin's (they reached through the skin before
+    #76 too, unseen), the roof's arch ends at the rails, and the sill ledge ends beside the
+    panel, with the pen on it aft of the corner post. `blender/reference/poking.py` lists what
+    pokes through, along the members' lengths as well as at their ends.
+  - **Camera C** (Claude's call, approved by Robert, 2026-12-10): the eye at (0, 1.88, 2.70), 1.2 m
+    above the floor at a seated pilot's eye height and above the windscreen's foot, looking 9
+    degrees down, 14 mm. It was 1.0 m above the floor, level with the windscreen's foot once the
+    cab was reshaped, looking 5.6 degrees down. The interior photograph cannot place it: no one
+    lens puts the model's windscreen and side-window corners where the photograph has them
+    (`blender/reference/frame_c.py`: 3 to 6 % of its width off at best, against 0.3 % for the
+    exterior photographs), so it is not a plain perspective picture, and #30's fit of the
+    glazing to it through camera C is why the cab was the wrong shape. The push in passes
+    through the doorway 12 cm from its edge and 8 cm under the stabilizer crank; the move out
+    leaves through the port aft side window (`blender/reference/near_camera.py`).
+- **Not yet done.** The aft side window's rising sill; the nose skin running on to y 4.0 (it still
+  ends at the firewall, y 3.70, where the engine's cowling takes over) and smooth sheet ahead of
+  the corrugated panel's curved edge; the roof's frames and panes, which are #30's layout moved,
+  not fitted (the one interior photo's camera did not solve); the seats' height, which may
+  want raising with the eye (a pilot's head shows mid-window in the photographs); the sheet
+  pattern on the cab's roof, which the skin's material takes for wing above z 3.04; and glass in
+  the side windows, which would need the move out of C to leave another way.
+
 ## The skin (#31)
 
 Written by Claude for issue #31 (2026-12-08), from a design conversation with Robert; the choices

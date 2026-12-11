@@ -728,13 +728,14 @@ def pen(deck):
               (0, 1, 0), CHROME, segments=12)
     m.prism([(-0.0017, r - 0.0004), (0.0017, r - 0.0004), (0.0017, r + 0.0016), (-0.0017, r + 0.0016)],
             (o.y + 0.0085, o.y + 0.0135), CHROME)
-    # pushed in and left on the sill ledge, against the skin, its cap end tucked in behind the left
-    # corner post where the post comes down to the sill (the post hides it from camera C), its
-    # point forward along the ledge, a little turned out and rolled. Where the ledge's top is comes
+    # pushed in and left on the sill ledge, against the skin, its cap end against the left corner
+    # post where the post comes down to the sill, its point aft along the ledge, a little turned
+    # out and rolled. (Before #76 it lay forward of the post; the ledge now ends beside the panel,
+    # just ahead of the post.) Where the ledge's top is comes
     # from rays cast down onto it at the pen's two ends, so it follows the ledge.
     post, _, (post_w, _) = CORNER_POST
-    rear_y = post.y + post_w / 2 + 0.0015
-    tip_y = rear_y + 2 * h * math.cos(PEN_YAW)
+    rear_y = post.y - post_w / 2 - 0.0015
+    tip_y = rear_y - 2 * h * math.cos(PEN_YAW)
     rear_x = wall_x(rear_y, SILL_LEDGE[0] + r, r + 0.0015)
     tip_x = rear_x + 2 * h * math.sin(PEN_YAW)
     hits = [ledge(rear_x, rear_y), ledge(tip_x, tip_y)]

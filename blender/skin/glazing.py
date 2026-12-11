@@ -1,5 +1,5 @@
 """The glazing (#31): the cabin windows' panes and pressed frames. The glass itself, which the
-flight deck's windscreen, side-window sashes and roof panes share, is materials.glass().
+flight deck's windscreen and roof panes share, is materials.glass().
 
 Each cabin window (common.cabin_windows()) is a rounded rectangle cut in the skin by the fuselage
 (fuselage.py). Round it (Claude's call):

@@ -301,11 +301,16 @@ def test_flight_deck_sheet_is_corrugated_only_under_the_side_windows():
         assert max(outs) - min(outs) > 0.8 * common.DEPTH, outs
         # The nose deck ahead of the windscreen, back from the firewall (#32), and the flight deck's
         # roof: smooth, a millimetre in.
-        for p in (Vector((0.0, 3.6, 1.9)), Vector((0.1, 3.66, 1.9)), Vector((0.0, 2.0, 2.5))):
+        for p in (Vector((0.0, 3.6, 1.9)), Vector((0.1, 3.66, 1.9)), Vector((0.0, 2.3, 2.5))):
             assert abs(out(p, Vector((0, 0, 1))) + aircraft.INSIDE_DRAWN) < 3e-4, p
         # Round the windscreen: smooth within 6 cm of its foot.
-        foot = aircraft.windscreen_at('foot', 2.8)
-        p = Vector((0.0, 2.8, foot.z - 0.04))
+        # Measured at one of the skin's rings, a station (#76): between rings the nose's sides
+        # narrow and lean, the drawn skin's faces there are twisted quads, and the finely cut
+        # sheet lies up to a millimetre off their two triangles. Below the top of the side, where
+        # the nose deck meets it under the pane's foot.
+        y = 3.30
+        assert y in [s[0] for s in aircraft.FUSELAGE]
+        p = Vector((0.0, y, aircraft.cockpit_section(y)[0][2] - 0.02))
         assert abs(out(p, Vector((-1, 0, 0))) + aircraft.INSIDE_DRAWN) < 3e-4
         assert BULKHEAD_Y < 2.2
     finally:

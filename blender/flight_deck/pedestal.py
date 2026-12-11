@@ -48,9 +48,9 @@ SCREW = 0.0055  # a screw head's diameter
 # forward to the quadrant, where it slopes again.
 Y_AFT = PEDESTAL[1]
 Y_FRONT = PEDESTAL[0] - 0.005
-SLOPE_FOOT = (Y_AFT, 1.70)
-SLOPE_HEAD = (Y_AFT + 0.10, 1.98)
-Q_FOOT = (Y_AFT + 0.10, 1.96)
+SLOPE_FOOT = (Y_AFT, 1.826)
+SLOPE_HEAD = (Y_AFT + 0.10, 2.106)
+Q_FOOT = (Y_AFT + 0.10, 2.086)
 Q_SHOULDER = (Y_AFT + 0.18, PEDESTAL[3] - 0.02)  # the quadrant's top starts here, 2 cm under the panel's foot
 Q_TOP = PEDESTAL[3] - 0.02
 
@@ -214,7 +214,7 @@ def body(deck):
     """The grey body: the narrow box from the floor to the quadrant, in pieces around the cross
     tube's slot, the quadrant and the base flange."""
     m = Mesh()
-    top = (Y_FRONT, 2.00)
+    top = (Y_FRONT, 2.126)
     profile = [(Y_AFT, FLOOR_Z), (Y_FRONT, FLOOR_Z), top, SLOPE_HEAD, SLOPE_FOOT, (Y_AFT, SLOPE_FOOT[1])]
     y0, y1, z0, z1 = SLOT
     below = _clip(profile, lambda p: z0 - p[1])
@@ -279,7 +279,7 @@ def throttle_placard(deck):
 # The switch box's face: tilted back to face the pilot, standing proud of the body's sloping aft
 # face and overlapping the quadrant's foot, as in the photograph.
 BOX_TILT = math.radians(35)
-BOX_C = Vector((0.0, 2.72, 1.93))
+BOX_C = Vector((0.0, 2.79, 2.056))
 BOX_U = Vector((1, 0, 0))
 BOX_V = Vector((0, math.sin(BOX_TILT), math.cos(BOX_TILT)))
 BOX_N = Vector((0, -math.cos(BOX_TILT), math.sin(BOX_TILT)))

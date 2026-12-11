@@ -223,6 +223,10 @@ class _Side:
         # Over the side windows' head (the strip up to the roof's rail), smooth.
         f *= 1 - (smooth((z - aircraft.SIDE_WINDOW[2] + FLAT) / FLAT)
                   * smooth((y - aircraft.SIDE_WINDOW[0] + FLAT) / FLAT))
+        # And over the corner posts, from the side windows' sill up, as NC8407's are (#76): the
+        # ridges ran on across them to the windscreen's edge, which showed as a wavy post.
+        f *= 1 - (smooth((z - aircraft.SIDE_WINDOW[1] + FLAT) / FLAT)
+                  * smooth((y - aircraft.POSTS[0] + FLAT) / FLAT))
         return f
 
     def on_edge(self, y, z):
@@ -422,6 +426,11 @@ def _upper(bm, piece, seams):
             if j == starboard:
                 loop += [bm.verts.new(p) for p in _mids(seams, (1, 'top', i), ascending=True)]
             bm.faces.new(loop)
+    # The roof, skinned, with the canopy's windows cut through it (#76, aircraft.roof_panes()).
+    points, roof, _ = aircraft.roof_panes()
+    vs = [bm.verts.new(p) for p in points]
+    for tri in roof:
+        bm.faces.new([vs[k] for k in tri])
 
 
 def _cap(bm, y):
