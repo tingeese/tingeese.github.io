@@ -2215,8 +2215,8 @@ not yet seen in a render, it says so.
   a move is shown as that move played in the page at a small size. When all eighteen are merged,
   the sweep is rendered again for a second review, at the review's size; that render is #100's
   own, and #38's follows it.
-- **What is Robert's to choose,** each from stills unless marked: the figures lettered at A and B
-  (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106); how far the skin's
+- **What is Robert's to choose,** each from stills unless marked: which published figures are
+  lettered at A and B (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106); how far the skin's
   finish goes, and whether the cowlings follow (#112); the brightness of the light at C (#110);
   the wing number's size, and whether it is also under the port wing (#114); the haze's strength
   (#115); whether the smoke stays (#116); the depth of field at C, D and E (#118). If a retimed
@@ -2380,10 +2380,16 @@ Proposed.
 - **The numbers come from the build.** `timeline.json` gains the dimension lines' points and the
   ground line, a small tracked file holds them, and a check compares the page's SVG with it.
   They were copied by hand three times and the ground line was missed each time.
-- **Robert's: which figures are lettered.** The model is 15.50 m long and stands 3.53 m to the
-  wing's top; the 5-AT-B is published at 15.32 m and 3.86 m (12 ft 8 in, though 13 ft 8 in also
-  appears in listings). The span agrees, 23.72 m. Claude's recommendation is the published
-  figures, with the difference recorded here.
+- **The published figures are lettered, not the model's** (Robert, 2026-12-11). The model is
+  15.50 m long and stands 3.53 m to the wing's top, and the lines are drawn to the model, so a
+  line is a little longer or shorter than its figure says. That is within "realism first": the
+  model aims to look real at the cameras (Robert, 2026-12-07). The build prints what is drawn
+  beside what is lettered.
+- **Robert's to confirm: which published figures.** The sources do not agree. The span is
+  77 ft 10 in, 23.72 m, in all of them. Listings of the type give a length of 50 ft 3 in,
+  15.32 m, and a height of 12 ft 8 in, 3.86 m, the figures this plan has used since #12. The
+  Smithsonian's record of its own 5-AT-B, NC9683, gives 49 ft 10 in, 15.19 m, and 13 ft 8 in,
+  4.17 m (Claude's search, 2026-12-11).
 
 ### The skin's finish (#112)
 
