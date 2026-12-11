@@ -30,6 +30,11 @@ BENCH_X = HALF_W - 0.65  # the starboard benches' centre line, clear of the pila
 COLUMN_X = 15.0  # the columns' rows, either side, clear of the wing's tips (11.9 m)
 TRUSS_X = (-18.75, -11.25, -3.75, 3.75, 11.25, 18.75)  # the sawtooth trusses, across the span
 LAMP_X = TRUSS_X[1:-1]  # the lamps' rows, each along a truss
+# The lamps the camera does not see, each by its row and its tooth from the south: the one over the
+# port engine, which the move from D to E comes up 7 m under. It came into the frame as the
+# workshop began to fade and was gone with it 12 frames later (Robert, 2026-12-11, #100). Its
+# light, its shade's shadow and its shine in the metal stay.
+UNSEEN = ((LAMP_X[1], 3),)
 GIRDER_DEPTH = 0.7  # the lattice girders along each valley
 
 # Where people walk: (from, to, width); and where oil has dripped: (x, y, radius, strength).
@@ -197,17 +202,22 @@ def roof(c, m, place):
 
 
 def lamps(c, m, place):
-    """Pendant lamps on drop rods from the girders: enamelled shades over bare bulbs."""
+    """Pendant lamps on drop rods from the girders: enamelled shades over bare bulbs. The camera
+    does not see those in UNSEEN, which light the shop as the others do."""
     objs = []
     p = (Y1 - Y0) / TEETH
     for k in range(1, TEETH + 1):
         y = Y0 + p * k - p / 2
         for x in LAMP_X:
             z = EAVE - GIRDER_DEPTH - 0.6
-            objs.append(common.beam('lamp rod', (x, y, EAVE + 0.2), (x, y, z + 0.05), 0.015, 0.015, c, m['iron'],
-                                    up=Vector((0, 1, 0))))
-            objs.append(common.cone('lamp shade', (x, y, z + 0.05), 0.06, 0.24, 0.22, c, m['enamel']))
-            objs.append(common.sphere('lamp bulb', (x, y, z - 0.14), 0.045, c, m['bulb']))
+            fitting = [common.beam('lamp rod', (x, y, EAVE + 0.2), (x, y, z + 0.05), 0.015, 0.015, c, m['iron'],
+                                   up=Vector((0, 1, 0))),
+                       common.cone('lamp shade', (x, y, z + 0.05), 0.06, 0.24, 0.22, c, m['enamel']),
+                       common.sphere('lamp bulb', (x, y, z - 0.14), 0.045, c, m['bulb'])]
+            if (x, k) in UNSEEN:
+                for o in fitting:
+                    o.visible_camera = False  # every other ray still meets it
+            objs += fitting
             place.lamp(common.point_lamp('workshop lamp', (x, y, z - 0.14), 60.0, c, radius=0.05))
     return objs
 

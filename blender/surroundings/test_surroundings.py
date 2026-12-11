@@ -357,6 +357,32 @@ def test_the_hangar_is_at_work():
     assert max(check.bounds(o)[1].z for o in objs) > 6.0, 'nothing stands above the wing in the view'
 
 
+def test_the_lamp_the_camera_comes_up_under_is_unseen():
+    """On the move from D to E the camera comes up under one pendant lamp, 7 m off, over the port
+    engine, which is in the frame only while the workshop fades (#100; Robert, 2026-12-11): the camera
+    does not see its rod, shade or bulb, and nothing else about them changes, so they still cast
+    their shadows and shine in the metal, and its light is as strong as every other lamp's. Every
+    other lamp is seen."""
+    place = built()['workshop']
+    here = Vector((-3.75, 4.0))
+    for prefix in ('lamp rod', 'lamp shade', 'lamp bulb'):
+        unseen = []
+        for o in shop(prefix):
+            lo, hi = check.bounds(o)
+            if ((lo + hi).xy / 2 - here).length < 0.01:
+                unseen.append(o)
+                assert not o.visible_camera, o.name
+                assert o.visible_shadow and o.visible_diffuse and o.visible_glossy and o.visible_transmission, o.name
+                assert not o.hide_render, o.name
+            else:
+                assert o.visible_camera, o.name
+        assert len(unseen) == 1, (prefix, len(unseen))
+    lights = [(o, watts) for o, watts in place.lamps if o.name.startswith('workshop lamp')]
+    assert len(lights) == workshop.TEETH * len(workshop.LAMP_X), len(lights)
+    assert {watts for _, watts in lights} == {60.0}
+    assert sum((o.location.xy - here).length < 0.01 for o, _ in lights) == 1
+
+
 def test_the_verge():
     """Grass along the apron's edges and the hangar's foot, none of it on the apron or in the hangar."""
     o, = named('apron', 'apron verge')
@@ -537,6 +563,6 @@ if __name__ == '__main__':
          test_the_tree_line, test_the_markers, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
-         test_the_hangar_is_at_work, test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
+         test_the_hangar_is_at_work, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
          test_the_shop_lettering, test_the_mark_on_the_gable, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
          test_the_sun, test_the_sky])
