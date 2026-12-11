@@ -111,7 +111,7 @@ camera's framing against it.
   | D. Skin | The mark on the nose (the goose and the name), whole (#34) |
   | E. Engines | All three engines and propeller discs |
   | F. Complete | The whole aircraft, clear of the band of blue at the box's edge |
-  | Takeoff | The painted address, whole, with a margin |
+  | Takeoff | The painted message, GET IN TOUCH! above the address, whole, with a margin |
 
   During a camera move the subject passes through the safe box at its start and end; in between
   it may cross the margin.
@@ -1209,8 +1209,9 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
     benches and tools; a steel-arched hangar with sliding doors; a runway (concrete with expansion
     joints in #33; asphalt since #81, below). The places are of the period in flavour, not any one historic airfield (Robert,
     2026-12-09).
-  - **The painted address is the address alone,** HELLO@TINGEESE.DEV, as the safe box's row for the
-    takeoff assumes. "Get in touch" is in the page's HTML beside it.
+  - **The painted message is two lines,** GET IN TOUCH! above the address, HELLO@TINGEESE.DEV
+    (Robert, 2026-12-11, #107, from his review in #100; until then the address alone, Robert,
+    2026-12-09). The stop's heading and the address's link are still HTML beside it.
   - **Its type is Barlow Condensed,** the frame lettering's face, from `site/fonts/`, in white
     runway paint.
 - **What each camera sees, which sets the detail** (Claude, from the cameras):
@@ -1254,9 +1255,11 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   camera path and fails the build if the camera is outside the inside of any place shown at that
   frame, so no move passes through a wall or a roof as it fades. The apron's inside is the open
   air above the field, but for the hangar's shell, where the camera must be inside the hangar.
-- **The address** is drawn by `scripts/instrument-faces.mjs` with the registration, as paint on a
-  clear ground with a mask (its entry `address` in `instruments.json`), and laid on the runway as a
-  decal 150 m down it (MESSAGE_Y). It is stretched along the runway by 1/sin of the resting
+- **The address and the words above it** are drawn by `scripts/instrument-faces.mjs` with the
+  registration, as paint on a clear ground with a mask: one image of two lines (its entry
+  `address` in `instruments.json`, the lines parted by a newline; #107), laid on the runway as a
+  decal with its middle 150 m down it (MESSAGE_Y) and its upper line the further down the
+  runway, which is above from the camera. It is stretched along the runway by 1/sin of the resting
   camera's angle down onto it, so the letters read in their own proportions from there, as real
   runway markings are stretched for the pilot's eye. The paint is worn along the wheel tracks.
   The object keeps the name `message`, which the safe-box report frames.
@@ -1480,7 +1483,8 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     They fade into the haze with their place, not by turning clear: half clear, they took frame 166 of
     the cross-fade from 68 s to about 350 s at 960 px and 24 samples; opaque, it is 80 s.
   - **The stills of F and the takeoff's rest over the address are approved** (Robert, 2026-12-10), with the
-    horizon on the move from E to F.
+    horizon on the move from E to F. The takeoff's rest has since gained GET IN TOUCH! above the
+    address (#107) and is his to review again.
 - **The cross-fades' render time (#89)** (Claude, 2026-12-10; the frames are for Robert to review).
   - **The cause** is the part-clear surfaces themselves, not two places seen through each other.
     Cycles runs a part-clear surface's whole material for every ray that crosses it, and again at
@@ -2315,11 +2319,22 @@ plan.
 
 ### GET IN TOUCH! on the runway (#107)
 
-Proposed. The painted message becomes two lines of the same letter height, GET IN TOUCH! over
-the address, in one image on the same plate, centred where the address was so the camera does
-not move. The words are Robert's, from his note. This replaces "the runway carries the address
-alone" (Robert, 2026-12-09; The surroundings, #33). The page's text alternative for the contact
-scene follows; the stop's heading and copy are his to write as before.
+Built. The painted message is two lines, GET IN TOUCH! over the address, in one image on the
+same plate, centred where the address was, so the camera does not move (Robert, 2026-12-11; the
+words are his, from his note). This replaces "the runway carries the address alone" (Robert,
+2026-12-09; The surroundings, #33).
+
+- **Both lines have the same letter height,** the 1.73 m capitals the address had alone, with
+  0.97 m between them (Claude's call; Robert approved the contact still, 2026-12-11). The plate
+  is 26 m by 5.4 m; it was 2.4 m tall.
+- **At rest the message's box is [163, 396, 1277, 616]** of the 1440 × 1000 frame, inside the
+  safe box with 43 px at each side; it was [180, 452, 1260, 550].
+- **On the takeoff the address comes into the frame first,** at about route frame 248, and GET
+  IN TOUCH! after it: above on the screen is further down the runway.
+- **The page's text alternative for the contact scene names both lines.** It is placeholder,
+  and the stop's heading and copy are Robert's to write as before.
+- **To render again in the next sweep:** the contact still, the takeoff from about its frame
+  057 and the first frames of the return.
 
 ### The fuselage's skin on at C (#108)
 

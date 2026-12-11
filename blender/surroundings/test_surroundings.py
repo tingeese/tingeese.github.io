@@ -62,13 +62,15 @@ def test_no_material_shared_between_places():
 
 
 def test_the_address():
-    """The painted address is 150 m down the runway, across it, its image loaded, stretched so it
-    reads in its own proportions from the takeoff's resting camera."""
+    """The painted message, GET IN TOUCH! above the address (Robert, 2026-12-11, #100), is 150 m
+    down the runway, across it, its image loaded, stretched so it reads in its own proportions from
+    the takeoff's resting camera, the words above the address further down the runway, and all of
+    it inside the safe box from there."""
     built()
     msg = bpy.data.objects['message']
     lo, hi = check.bounds(msg)
     plate = runway.address_plate()
-    assert plate['text'] == 'HELLO@TINGEESE.DEV'
+    assert plate['text'] == 'GET IN TOUCH!\nHELLO@TINGEESE.DEV'
     assert math.isclose(hi.x - lo.x, plate['w'], abs_tol=1e-4)
     assert math.isclose((hi.y - lo.y) * math.sin(runway.REST_ANGLE), plate['h'], abs_tol=1e-4)
     assert math.isclose((lo.y + hi.y) / 2, aircraft.MESSAGE_Y, abs_tol=1e-4)
@@ -76,6 +78,19 @@ def test_the_address():
     assert 0 < lo.z < 0.01, 'just above the asphalt'
     images = [n.image for n in msg.active_material.node_tree.nodes if n.type == 'TEX_IMAGE']
     assert images and images[0].size[0] == 4096
+    assert math.isclose(images[0].size[0] / images[0].size[1], plate['w'] / plate['h'], rel_tol=2e-3)
+    # The image's top line is the far one: from the camera, behind the aircraft, that is above.
+    uv = msg.data.uv_layers[0].data
+    for loop in msg.data.loops:
+        far = msg.data.vertices[loop.vertex_index].co.y > aircraft.MESSAGE_Y
+        assert uv[loop.index].uv.y == (1.0 if far else 0.0)
+    # From the resting camera every corner is inside the safe box, as the build's report checks.
+    shot = aircraft.stops_shots(aircraft.Matrix.Identity(4), [Vector((-12, -11, 0)), Vector((12, 5, 4.5))])[0]['contact']
+    k = shot.lens / (aircraft.SENSOR / 2)
+    for corner in msg.data.vertices:
+        v = shot.rot.inverted() @ (msg.matrix_world @ corner.co - shot.pos)
+        x, y = v.x / -v.z * k, v.y / -v.z * k * aircraft.ASPECT
+        assert abs(x) < aircraft.SAFE[0] and abs(y) < aircraft.SAFE[1], (x, y)
 
 
 def _points(name):

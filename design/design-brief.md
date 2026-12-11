@@ -155,11 +155,12 @@ Robert writes the real copy.
   (Robert, 2026-12-06, issue #27); #35 measures it.
 - **Rendering:** needs a local machine with a GPU.
 - **Words in the renders:** the page's own words are HTML. In the renders, the words that
-  matter are the mark (the goose and "Tin Geese") on the nose and on the hangar, and the address on
-  the runway.
+  matter are the mark (the goose and "Tin Geese") on the nose and on the hangar, and GET IN
+  TOUCH! above the address on the runway (Robert, 2026-12-11, #107).
   Besides these, text goes wherever the real object would carry it, such as instrument dials,
   placards and the registration, since realism is the goal (Robert, 2026-12-07, issue #30). The
-  address is also an HTML link, and a change of address means rendering the takeoff frames again.
+  address is also an HTML link, and a change to either painted line means rendering the takeoff
+  frames again.
 - **Realism first:** the model aims to look real at the cameras. Historic accuracy is secondary:
   where a restored aircraft looks better than the original fit, the model may follow it (Robert,
   2026-12-07, issue #30).

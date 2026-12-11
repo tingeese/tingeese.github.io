@@ -97,7 +97,8 @@ used only for development checks and for making the frames; the page has no runt
   three checks:
   - `npm run check:faces`: Node's test runner on `scripts/*.test.mjs`. It checks the instrument
     faces script (below): every instrument and placard in `instruments.json` has a drawing, a face
-    renders at 4096 px with alpha, the plate reads NC2021, the runway's address is whole, the
+    renders at 4096 px with alpha, the plate reads NC2021, the runway reads GET IN TOUCH! above
+    its address, both lines whole, the
     workshop's lettering is the approved wording, the mark (#34) is the published goose with TIN
     GEESE in Josefin Sans, and no face carries a maker's name. It also checks the frame encoder
     (below) against small sets of masters it makes: the tiers chosen, every tier of every frame at
@@ -269,7 +270,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`, with the work in its front
   from `hangar_work.py`, the ground equipment and the chocks from `ground_equipment.py` and the grass along
   its edges from `verge.py` (#83); `runway`, at F and
-  the takeoff, with the painted address), each with a `build(place)` and an `INSIDE` (the space
+  the takeoff, with GET IN TOUCH! and the address painted on it), each with a `build(place)` and
+  an `INSIDE` (the space
   the camera may be in while the place is shown), and
   the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
   them, puts the multiple-scattering sky and one sun in after B, and fades each place in and out through a
@@ -278,8 +280,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   camera path (a fade moves earlier if the camera would leave the place going before it ends) and
   stops with an error if the camera is outside a place that is shown or inside one of its objects,
   or if anything in a place meets a part of the aircraft, a propeller's disc or an engine's way down to
-  its mount. The address and the workshop's lettering are drawn by `scripts/instrument-faces.mjs`
-  (`address`, and the placards whose `where` is `workshop`, in `instruments.json`) in Barlow
+  its mount. The runway's two lines and the workshop's lettering are drawn by
+  `scripts/instrument-faces.mjs` (`address`, which holds both lines, and the placards whose
+  `where` is `workshop`, in `instruments.json`) in Barlow
   Condensed, so a full build and the surroundings' tests need `npm run faces` first, as for the
   registration. The film is rendered through AgX once
   the blueprint is gone, and through Standard before that, so the blueprint blue stays the page's

@@ -30,8 +30,9 @@ From the brief and `CLAUDE.md`:
   the two pieces of work the company can name today.
 - Each stage says what the client receives at that stage.
 - Statements about terms, prices or what the client owns are Robert's decisions.
-- All text is HTML except "Tin Geese" on the fuselage and the address on the runway, which are
-  rendered. A change to the runway address means rendering the takeoff frames again.
+- All text is HTML except "Tin Geese" on the fuselage and the two lines painted on the runway,
+  GET IN TOUCH! and the address, which are rendered. A change to either line means rendering the
+  takeoff frames again.
 - Length: each stage's text sits in the right column beside the scene, on one screen with the
   revision table and the title block. The placeholders run 40 to 65 words for the body and one
   line for what the client receives; staying near that keeps each stop on one screen at desktop
@@ -64,7 +65,8 @@ Robert's name as plain text, not a link (#20), sheet number and revision letter.
 **Decided** (Robert, 2026-12-06):
 
 - The one-line description, below.
-- The contact address is hello@tingeese.dev. The runway paints the same address.
+- The contact address is hello@tingeese.dev. The runway paints the same address, under the words
+  GET IN TOUCH! (Robert, 2026-12-11, #107).
 - The name after "Drawn by" reads "R. Chambers".
 - "R. Chambers" is plain text, not a link, until Robert revisits it (#20).
 
@@ -285,16 +287,18 @@ the camera at every stop.
 
 ## Takeoff: get in touch
 
-**Brief:** contact. The camera comes to rest on the address painted on the runway. The address is
-also an HTML link.
+**Brief:** contact. The camera comes to rest on two lines painted on the runway: GET IN TOUCH!
+and, under it, the address. The address is also an HTML link.
 
-**Decided** (Robert, 2026-12-09):
+**Decided** (Robert, 2026-12-11, #107; before that the address alone, Robert, 2026-12-09):
 
-- The runway paints the address alone, HELLO@TINGEESE.DEV, in Barlow Condensed (#33). It is
-  rendered into the takeoff frames, so a change to it means rendering them again.
+- The runway paints GET IN TOUCH! above the address, HELLO@TINGEESE.DEV, in Barlow Condensed
+  (#33). Both are rendered into the takeoff frames, so a change to either means rendering them
+  again.
 
 **To confirm:**
 
+- The heading here and the paint now say the same words; whether the heading changes.
 - What the visitor is asked to send.
 
 **Placeholder:**
