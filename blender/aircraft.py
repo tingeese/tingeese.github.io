@@ -1356,7 +1356,15 @@ def fuselage_mesh(part='all'):
     and open at the nose, where the firewall closes it (#32). part 'forward' is the skin ahead of
     the bulkhead behind the flight deck (BULKHEAD_Y) and 'aft' the rest; the ring where they meet
     is a Freestyle edge mark on both, so the drawing, which leaves edge marks out, draws no line at
-    the split (#30)."""
+    the split (#30).
+
+    The windscreen's centre post is drawn (Robert, 2026-12-11, issue #100): a strip down the
+    panes' crease from the nose deck to the header, as wide along each pane as the flange of the
+    angle the finished post carries outside (CENTRE_ANGLE), so the drawing has the outline the
+    finished windscreen has there. Without it the crease is an edge with no faces, which Freestyle
+    does not draw, and the two panes' openings were one, with no post at A, at B or on the moves
+    until the finished flight deck faded in. Its ends lie along the nose deck's and the header's
+    own borders and are Freestyle edge marks, so those lines are drawn once."""
     from flight_deck.layout import BULKHEAD_Y
     ys, grid, ats = fuselage_grid()
     bm = bmesh.new()
@@ -1379,13 +1387,23 @@ def fuselage_mesh(part='all'):
     if part != 'forward':
         bm.faces.new(list(reversed(rings[-1])))
     marks = set()
+    if part != 'aft':  # the windscreen's centre post: a strip of each pane beside their crease
+        # The crease's ends are the rings' own points at the post's foot and head.
+        crease = [rings[i][ats[i]['top starboard'] + k] for i, k in ((ys.index(WINDSCREEN_SILL[0]), 0),
+                                                                     (ys.index(WINDSCREEN_HEAD[0]), 1))]
+        lines = [windscreen_line(kind) for kind in ('foot', 'head')]
+        for side in (1, -1):
+            edge = [line(0) + (line(1) - line(0)).normalized() * CENTRE_ANGLE[0] for line in lines]
+            edge = [bm.verts.new((side * p.x, p.y, p.z)) for p in edge]
+            bm.faces.new((crease[0], edge[0], edge[1], crease[1]))
+            marks |= {frozenset((_key(a.co), _key(b.co))) for a, b in zip(crease, edge)}
     if part != 'all':
         # The cut's edges, where the whole skin has faces both sides: where it has a face on one
         # side only, as at the front of the cabin roof's opening, the edge is a border and drawn.
         ring = grid[cut]
         both = [j for j in range(n) if not skin_open(j, (ys[cut - 1] + ys[cut]) / 2, ats[cut - 1])
                 and not skin_open(j, (ys[cut] + ys[cut + 1]) / 2, ats[cut])]
-        marks = {frozenset((_key(ring[j]), _key(ring[(j + 1) % n]))) for j in both}
+        marks |= {frozenset((_key(ring[j]), _key(ring[(j + 1) % n]))) for j in both}
     bm.verts.ensure_lookup_table()
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     # Where the flight deck's top narrows to its middle, points of a ring fall together: one
