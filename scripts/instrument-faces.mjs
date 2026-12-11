@@ -1,8 +1,9 @@
 // Draws the flight deck's printed artwork (#30): the instrument faces, their needles, the attitude
 // indicator's ball, the placards and the registration plate; and the registration painted on the
-// skin (#31), the address painted on the runway (#33) and the workshop's lettering (#82). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
+// skin (#31), the address painted on the runway (#33), the workshop's lettering (#82) and the mark on
+// the nose and the hangar (#34: the goose and the name). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
 // by Playwright's Chromium into the git-ignored renders/faces/, with masks for the Blender materials
-// and faces.json, which lists every file. The registration, the address and the workshop's lettering have a colour image and a paint mask only.
+// and faces.json, which lists every file. The registration, the address, the workshop's lettering and the mark have a colour image and a paint mask only.
 //
 // Usage: npm run faces                      renders everything into renders/faces/
 //        npm run faces -- --sheet FILE      also writes a contact sheet of the faces at rest
@@ -28,6 +29,7 @@ const LIST = JSON.parse(readFileSync(join(ROOT, 'blender', 'flight_deck', 'instr
 const OUT = join(ROOT, 'renders', 'faces');
 const FONT_DIR = join(ROOT, 'site', 'fonts', 'barlow-condensed');
 const BARLOW_FILE = join(ROOT, 'site', 'fonts', 'barlow', 'Barlow-600.woff2');
+const JOSEFIN_FILE = join(ROOT, 'site', 'fonts', 'josefin-sans', 'JosefinSans-wght.ttf');
 // The panel's width, from layout.py, to place the engine headers over their columns.
 const PANEL_W = (() => {
   const layout = readFileSync(join(ROOT, 'blender', 'flight_deck', 'layout.py'), 'utf8');
@@ -639,6 +641,11 @@ const PLACARD_STYLE = {
   tool_stores: { ground: null, ink: '#e8e4d8', capHeight: 0.75, weight: 600, spacing: 0.08, family: 'Barlow Condensed' },
   shop_notices: { ground: null, ink: '#ece4cc', capHeight: 0.7, weight: 600, spacing: 0.08, family: 'Barlow Condensed' },
   chalk_station: { ground: null, ink: '#e9e8e2', capHeight: 0.75, weight: 500, spacing: 0.06, family: 'Barlow Condensed' },
+  // The mark (#34), below: on the nose's port side, mirrored on its starboard side so the goose
+  // flies forward on both, and along the roof's curve on the hangar's gable.
+  mark_nose: { ground: null, mark: 'line' },
+  mark_nose_starboard: { ground: null, mark: 'line', mirrored: true },
+  mark_hangar: { ground: null, mark: 'arc' },
 };
 
 // Barlow's capitals, as a share of the font size (its capHeight, 700 of 1000 units); Barlow
@@ -668,6 +675,109 @@ function paintSvg(p, st, layer) {
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${pw}" height="${ph}">
   ${set.join('\n  ')}
+</svg>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The mark (#34): the goose and the name, painted on the nose's sides and on the hangar's gable.
+// Robert chose it (2026-12-11) from the options in design/mark-options.html: TIN GEESE in Josefin
+// Sans SemiBold, openly spaced, the name and the goose in the band's blue, with a yellow block
+// shade; the goose ahead of the name on the nose, and between the words on the hangar. The goose
+// is Andy Wilson's outline (blender/brand/, CC0), scaled, placed and mirrored but not redrawn. The
+// letters are the typeface's own, and the shade is the same shapes again, stepped down and to the
+// right. The sizes here are in capitals' heights.
+
+export const MARK = {
+  ink: '#1c3f7d', // the band's blue: the page's --paper
+  shade: '#f5d76e', // the page's --pencil
+  spacing: 0.06, // between the letters, in ems
+  goose: 2.25, // the goose's height
+  ahead: 0.5, // from the goose to the name, on one line
+  between: 0.45, // from the goose to the word either side of it
+  depth: 0.12, // how far the shade reaches, down and to the right
+  steps: 12, // the copies that fill it
+  margin: 0.15, // left clear round the paint in the image
+};
+// Josefin Sans SemiBold as Chromium sets it, in ems: its capitals' height, and how far each piece
+// of the name runs without letter spacing. The test measures them again.
+export const JOSEFIN = { caps: 0.7282, 'TIN GEESE': 5.3754, TIN: 1.744, GEESE: 3.3118 };
+// The goose's outline, and its box in the file's 1536 by 880 (the test measures it again). The
+// file's first path is the bird; its second is a stray dot from the tracing, left out.
+export const GOOSE = {
+  d: readFileSync(join(ROOT, 'blender', 'brand', 'goose.svg'), 'utf8').match(/<path d="([^"]+)"/)[1].replace(/\s+/g, ' '),
+  x: 0.19, y: 0.29, w: 1535.8, h: 759.44,
+};
+
+// The mark in its image, W by H millimetres: { k, art }, where k is a capital's height in
+// millimetres and art(fill) is the goose and the name in one colour.
+function markLayout(p, st, W, H) {
+  const size = 1 / JOSEFIN.caps; // the font size
+  const run = (s) => (JOSEFIN[s] + MARK.spacing * (s.length - 1)) * size;
+  const gh = MARK.goose;
+  const gw = (gh * GOOSE.w) / GOOSE.h;
+  // The goose with its box's top left at (x, y), in millimetres: mirrored, it flies to the right.
+  const goose = (k, x, y, mirrored, turn = '') => (fill) => {
+    const s = (gw * k) / GOOSE.w;
+    const place = mirrored
+      ? `translate(${f(x + gw * k + GOOSE.x * s)} ${f(y - GOOSE.y * s)}) scale(${-s} ${s})`
+      : `translate(${f(x - GOOSE.x * s)} ${f(y - GOOSE.y * s)}) scale(${s})`;
+    return `<path class="goose" transform="${turn}${place} translate(0 880) scale(.1 -.1)" d="${GOOSE.d}" fill="${fill}"/>`;
+  };
+  const font = (k) => `font-family="Josefin Sans" font-weight="600" font-size="${f(size * k)}" letter-spacing="${MARK.spacing}em"`;
+  if (st.mark === 'line') {
+    // One line: the goose ahead of the name, its foot on the baseline. The mark fills the image,
+    // less the margin, with room for the shade.
+    const name = run(p.text);
+    const w = gw + MARK.ahead + name;
+    const k = Math.min(W / (w + MARK.depth + 2 * MARK.margin), H / (gh + MARK.depth + 2 * MARK.margin));
+    const x0 = (W - (w + MARK.depth) * k) / 2;
+    const y0 = (H - (gh + MARK.depth) * k) / 2;
+    const bird = goose(k, st.mirrored ? x0 + (name + MARK.ahead) * k : x0, y0, st.mirrored);
+    const tx = st.mirrored ? x0 : x0 + (gw + MARK.ahead) * k;
+    const word = (fill) => `<text x="${f(tx)}" y="${f(y0 + gh * k)}" ${font(k)} textLength="${f(name * k)}" lengthAdjust="spacing" fill="${fill}">${esc(p.text)}</text>`;
+    return { k, art: (fill) => bird(fill) + word(fill) };
+  }
+  // Along an arc (the hangar's gable, whose roof it follows): the goose at the crown, its foot on
+  // the baseline, and a word either side on the same curve. The placard gives the capitals'
+  // height (cap), the baseline's radius, and the baseline's depth below the image's top at the
+  // crown, in metres; the whole is turned so its two ends are level.
+  const [a, b] = p.text.split(' ');
+  const k = p.cap * 1000;
+  const R = p.radius * 1000;
+  const cx = W / 2;
+  const cy = p.baseline * 1000 + R;
+  const ag = ((gw / 2 + MARK.between) * k) / R;
+  const wa = run(a) * k;
+  const wb = run(b) * k;
+  const turn = (wa - wb) / (2 * R);
+  const arcText = (id, s, w, mid) => {
+    const h = w / (2 * R) + 0.02;
+    const pt = (t) => `${f(cx + R * Math.sin(t))} ${f(cy - R * Math.cos(t))}`;
+    const path = `<path id="${id}" d="M${pt(mid - h)} A${R} ${R} 0 0 1 ${pt(mid + h)}" fill="none"/>`;
+    const start = h * R + (MARK.spacing * size * k) / 2; // the last letter's spacing made up, so it is centred
+    return [path, (fill) => `<text ${font(k)} fill="${fill}"><textPath href="#${id}" startOffset="${f(start)}" text-anchor="middle">${esc(s)}</textPath></text>`];
+  };
+  const [pa, ta] = arcText(`${p.id}-a`, a, wa, -(ag + wa / (2 * R)) + turn);
+  const [pb, tb] = arcText(`${p.id}-b`, b, wb, ag + wb / (2 * R) + turn);
+  const bird = goose(k, cx - (gw * k) / 2, cy - R - gh * k, false, `rotate(${((turn * 180) / Math.PI).toFixed(4)} ${f(cx)} ${f(cy)}) `);
+  return { k, defs: pa + pb, art: (fill) => ta(fill) + bird(fill) + tb(fill) };
+}
+
+// The mark's image: the shade's copies and then the goose and the name over them, on a clear
+// ground; white on black in the paint mask.
+function markSvg(p, st, layer) {
+  const W = f(p.w * 1000);
+  const H = f(p.h * 1000);
+  const [pw, ph] = placardPixels(p, layer === 'color' ? SIZE : MASK);
+  const { k, art, defs = '' } = markLayout(p, st, W, H);
+  const [ink, shade] = layer === 'color' ? [MARK.ink, MARK.shade] : ['#fff', '#fff'];
+  const d = MARK.depth * k;
+  const steps = Array.from({ length: MARK.steps }, (_, i) => (d * (MARK.steps - i)) / MARK.steps)
+    .map((t) => `<g transform="translate(${f(t)} ${f(t)})">${art(shade)}</g>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${pw}" height="${ph}">
+  <defs>${defs}</defs>
+  <g class="shade">${steps.join('')}</g>
+  <g class="ink">${art(ink)}</g>
 </svg>`;
 }
 
@@ -703,6 +813,7 @@ function placardArt(p, st, W, H) {
 function placardSvg(p, layer) {
   const st = PLACARD_STYLE[p.id];
   if (!st) throw new Error(`no style for the placard ${p.id}`);
+  if (st.mark) return markSvg(p, st, layer);
   if (st.ground === null) return paintSvg(p, st, layer);
   const W = f(p.w * 1000);
   const H = f(p.h * 1000);
@@ -755,15 +866,17 @@ export function parts(id) {
 // ---------------------------------------------------------------------------------------------
 // Rendering
 
-// The fonts, from site/fonts/: Barlow Condensed for the flight deck's print, and Barlow SemiBold for
-// the registration on the skin (#31).
+// The fonts, from site/fonts/: Barlow Condensed for the flight deck's print, Barlow SemiBold for
+// the registration on the skin (#31), and Josefin Sans, the wordmark's face, for the mark (#34).
 const face = (family, file, w) => {
   const data = readFileSync(file).toString('base64');
   return `@font-face{font-family:'${family}';font-weight:${w};src:url(data:font/woff2;base64,${data}) format('woff2')}`;
 };
 const fontFaces = [500, 600].map((w) => face('Barlow Condensed', join(FONT_DIR, `BarlowCondensed-${w}.woff2`), w)).join('') +
-  face('Barlow', BARLOW_FILE, 600);
-const FONTS = ['500 40px "Barlow Condensed"', '600 40px "Barlow Condensed"', '600 40px "Barlow"'];
+  face('Barlow', BARLOW_FILE, 600) +
+  `@font-face{font-family:'Josefin Sans';font-weight:100 700;src:url(data:font/ttf;base64,${readFileSync(JOSEFIN_FILE).toString('base64')}) format('truetype')}`;
+export const FONT_CSS = fontFaces;
+const FONTS = ['500 40px "Barlow Condensed"', '600 40px "Barlow Condensed"', '600 40px "Barlow"', '600 40px "Josefin Sans"'];
 
 async function shoot(page, svg, file, width, height, transparent) {
   await page.setViewportSize({ width, height });
@@ -772,7 +885,7 @@ async function shoot(page, svg, file, width, height, transparent) {
     const got = await Promise.all(fonts.map((s) => document.fonts.load(s)));
     return got.every((g) => g.length > 0);
   }, FONTS);
-  if (!loaded) throw new Error('Barlow Condensed or Barlow did not load');
+  if (!loaded) throw new Error('Barlow Condensed, Barlow or Josefin Sans did not load');
   await page.screenshot({ path: file, omitBackground: transparent, type: 'png' });
 }
 

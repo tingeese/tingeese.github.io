@@ -398,6 +398,36 @@ def test_the_shop_lettering():
         assert (at[0, 1] - at[0, 0]).dot(up) > 0, f'{name} is upside down'
 
 
+def test_the_mark_on_the_gable():
+    """The mark (#34) is paint in the north gable's cladding and nowhere else on the hangar. The
+    name's baseline is an arc about the roof's own centre, so it runs parallel to the roof; and its
+    paint, read from its mask, lies on the gable: under the roof's edge by SIGN_CLEAR at every
+    point along it, and above SIGN_FOOT, clear of the lamps over the doors."""
+    objs = {o.name: o for o in built()['apron'].objects}
+    mat = objs['hangar north gable'].active_material
+    image, = [n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE']
+    assert os.path.basename(image.filepath) == 'mark_hangar.png', image.filepath
+    assert 'sign' in mat.node_tree.nodes
+    for name in ('hangar south wall', 'hangar girder cladding'):
+        assert not [n for n in objs[name].active_material.node_tree.nodes if n.type == 'TEX_IMAGE'], name
+    x, top, w, h = hangar.sign_box()
+    entry = common.plate('mark_hangar')
+    assert x == 0.0 and (w, h) == (entry['w'], entry['h'])
+    baseline = top - entry['baseline']  # at the crown
+    assert math.isclose(hangar.RADIUS - entry['radius'], hangar.CROWN - baseline, abs_tol=1e-6), 'parallel to the roof'
+    mask = bpy.data.images.load(common.faces_image('mark_hangar-paint', 'the mark'), check_existing=True)
+    mw, mh = mask.size
+    paint = np.array(mask.pixels[:]).reshape(mh, mw, 4)[:, :, 0] > 0.5  # rows from the foot up
+    cols = np.flatnonzero(paint.any(axis=0))
+    assert cols[-1] - cols[0] > 0.9 * mw, 'the mark fills its image from side to side'
+    for j in cols[::8]:
+        rows = np.flatnonzero(paint[:, j])
+        xw = x + (0.5 - (j + 0.5) / mw) * w  # read from the north, the image's left is toward +X
+        low, high = (top - h + (i + 0.5) / mh * h for i in (rows[0], rows[-1]))
+        assert high < hangar.arch(xw) - hangar.SIGN_CLEAR, (xw, high, hangar.arch(xw))
+        assert low > hangar.SIGN_FOOT, (xw, low)
+
+
 def test_fades():
     """A place's 'shown' rises from 0 to 1 over its fade in, holds, and falls back over its fade out;
     one fading out and the next fading in add up to 1 at every frame of the cross-fade."""
@@ -493,5 +523,5 @@ if __name__ == '__main__':
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
          test_the_hangar_is_at_work, test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
-         test_the_shop_lettering, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
+         test_the_shop_lettering, test_the_mark_on_the_gable, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
          test_the_sun, test_the_sky])

@@ -47,6 +47,11 @@ DOOR_STACK = 8.0  # the width of each stack of door leaves, run back against the
 SKYLIGHTS = ((8.0, 13.0), (-13.0, -8.0))  # strips of the roof glazed, across X
 RADIUS = (HALF_W ** 2 + (CROWN - SPRING) ** 2) / (2 * (CROWN - SPRING))
 CENTRE_Z = CROWN - RADIUS
+# The mark painted on the north gable (#34; plan, "The mark"): the goose between the two words of
+# the name, on a curve of the roof's own. Its paint stays this far under the roof's edge, and above
+# the necks of the lamps over the doors.
+SIGN_CLEAR = 0.4
+SIGN_FOOT = DOOR_TOP + DOOR_GIRDER + 0.75
 
 
 def arch(x, inset=0.0):
@@ -141,6 +146,15 @@ def side_walls(c, m, place):
     return objs
 
 
+def sign_box():
+    """The mark's image on the north gable: (x of its middle, z of its top edge, width, height), from
+    its entry in instruments.json. It is set at the height where the name's baseline, an arc of the
+    entry's radius, has the roof's own centre, so the name runs parallel to the roof."""
+    p = common.plate('mark_hangar')
+    baseline = CENTRE_Z + p['radius']  # the baseline's height at the crown
+    return 0.0, baseline + p['baseline'], p['w'], p['h']
+
+
 def end_cladding(name, y, c, mat, holes, z_from=0.0):
     """Corrugated cladding across the end at y, from z_from up to the arch, in strips a metre wide,
     leaving out the holes [(x0, x1, z0, z1)]."""
@@ -191,7 +205,7 @@ def ends(c, m, place):
                                  up=Vector((0, 1, 0))))
     objs.append(common.join('hangar end framing', girts))
     # The north end: the door girder, the cladding over it, the leaves run back to the sides.
-    objs.append(end_cladding('hangar north gable', Y1 + 0.05, c, m['cladding xz'], [], z_from=DOOR_TOP + DOOR_GIRDER))
+    objs.append(end_cladding('hangar north gable', Y1 + 0.05, c, m['cladding gable'], [], z_from=DOOR_TOP + DOOR_GIRDER))
     members = [common.beam('door girder chord', (-HALF_W, Y1, z), (HALF_W, Y1, z), 0.3, 0.25, c, m['steel'])
                for z in (DOOR_TOP + 0.12, DOOR_TOP + DOOR_GIRDER - 0.12)]
     for i in range(34):
@@ -361,6 +375,9 @@ def materials():
         'cladding yz': common.corrugated('hangar cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='yz'),
         'cladding xz': common.corrugated('hangar end cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='xz',
                                           renewed=0.14, bled=(3.0, 16.6, 2.4)),
+        # The north gable's, with the mark painted on it (#34).
+        'cladding gable': common.corrugated('hangar gable cladding', (0.52, 0.54, 0.53), axis='Z', rust=0.2, swizzle='xz',
+                                             renewed=0.14, bled=(3.0, 16.6, 2.4), sign=('mark_hangar', *sign_box())),
         'cladding door': common.corrugated('hangar door cladding', (0.40, 0.45, 0.43), axis='Z', rust=0.3, swizzle='xz',
                                             renewed=0.12, bled=(GIRDER_JOINT, DOOR_TOP + DOOR_GIRDER, 2.6)),
         'plinth': common.concrete('hangar plinth', (0.6, 0.59, 0.56), stains=0.2),

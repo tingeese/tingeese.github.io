@@ -1,4 +1,5 @@
-"""The skin's materials (#31): the outside metal with the blue band and the registration (skin()),
+"""The skin's materials (#31): the outside metal with the blue band, the registration and the mark
+on the nose (#34) (skin()),
 the flight deck's skin, the same outside and #30's grey paint inside (deck_skin()), the glass of
 every pane (glass()) and the cabin windows' pressed frames (window_frame()). One function per key,
 so each can be worked on alone; make() builds them once per scene and returns them by key. The
@@ -54,6 +55,12 @@ TAIL_POINT = 2.72  # the point's height
 REGISTRATION = (-6.2, 0.28)  # its centre along y, and how far its centre is below the band's foot
 # there; its width and height are its placard's in flight_deck/instruments.json, which the faces
 # script draws it from (one source)
+# The mark on the nose (#34; plan, "The mark"): the goose and the name, on both sides, under the side
+# windows and the windscreen, from behind the firewall aft. Its centre along y and its height; its
+# width and height are its placard's in flight_deck/instruments.json, as the registration's are.
+MARK = (2.76, 1.94)
+MARK_ROUGH = 0.45  # its satin paint, as the band's
+MARK_SOOT = 0.7  # how much of the nose's exhaust staining lies over it, of what lies on the metal
 # The fuselage's middle height along it, (y, z), from which the paint tells the outside from the
 # inside of the sheet.
 MIDDLE = [(-9.8, 2.73), (-8.0, 2.57), (-5.6, 2.37), (-3.4, 2.20), (1.6, 2.15), (4.0, 2.09)]
@@ -102,12 +109,23 @@ def band(x, y, z):
 
 def registration_box():
     """The registration's place on each side: (y, z) of its centre, its width and height."""
-    import json  # here, not at the top: only this reads the placards
     y, below = REGISTRATION
+    return (y, piecewise(band_edges()[0], y) - below, *_placard('registration'))
+
+
+def _placard(name):
+    """The width and height, in metres, of the paint called name in flight_deck/instruments.json,
+    which the faces script draws it from (one source)."""
+    import json  # here, not at the top: only this reads the placards
     with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                            'flight_deck', 'instruments.json')) as fh:
-        plate = next(p for p in json.load(fh)['placards'] if p['id'] == 'registration')
-    return y, piecewise(band_edges()[0], y) - below, plate['w'], plate['h']
+        plate = next(p for p in json.load(fh)['placards'] if p['id'] == name)
+    return plate['w'], plate['h']
+
+
+def mark_box():
+    """The mark's place on each side of the nose: (y, z) of its centre, its width and height."""
+    return (*MARK, *_placard('mark_nose'))
 
 
 def piecewise_node(n, y, points):
@@ -160,12 +178,25 @@ def registration_group():
     along x onto both sides, and 'Inside', 1 on its box on the fuselage. The image reads left to
     right seen from either side, never mirrored: u runs aft on the port side, forward on the
     starboard. Made once."""
-    ng = bpy.data.node_groups.get('livery registration')
+    return _side_group('livery registration', registration_box)
+
+
+def mark_group():
+    """The node group 'livery mark' (#34): as the registration's, for the mark's box on the nose.
+    Each side has its own image, the starboard's with the goose mirrored at the name's other end,
+    so the goose flies forward ahead of the name on both. Made once."""
+    return _side_group('livery mark', mark_box)
+
+
+def _side_group(name, box):
+    """A node group that projects an image along x onto both sides of the fuselage, over box():
+    'Vector' and 'Inside', as registration_group() describes. Made once."""
+    ng = bpy.data.node_groups.get(name)
     if ng:
         return ng
-    ng, n, gin, gout = _group('livery registration', [('Position', 'Vector')],
+    ng, n, gin, gout = _group(name, [('Position', 'Vector')],
                               [('Vector', 'Vector'), ('Inside', 'Float')])
-    yc, zc, w, h = registration_box()
+    yc, zc, w, h = box()
     xyz = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Position']),))
     x, y, z = xyz.outputs
     u = n.math('ADD', 0.5, n.math('MULTIPLY', n.math('SIGN', x), n.math('DIVIDE', n.math('SUBTRACT', y, yc), w)))
@@ -188,8 +219,8 @@ def _image(n, file, colour, need_faces):
     path = os.path.join(os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES), file)
     if not os.path.exists(path):
         if need_faces:
-            raise RuntimeError(f'no {path}: draw the registration first (npm run faces)')
-        print(f'skin: no {path}, so no registration (npm run faces)')
+            raise RuntimeError(f'no {path}: draw the registration and the mark first (npm run faces)')
+        print(f'skin: no {path}, so the skin is not painted with it (npm run faces)')
         return None
     node = n.new('ShaderNodeTexImage', extension='CLIP', interpolation='Cubic')
     node.image = bpy.data.images.load(path, check_existing=True)
@@ -203,10 +234,11 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
     its own (a cell noise at the sheets' size, PANEL), a faint rolling grain along the ridges (every
     ridge runs fore and aft, so along y), light wear (dull patches; fingerprints round the cabin
     door and its step; exhaust staining behind the wing engines on the wing's underside and behind
-    the nose engine on the nose's lower sides), the blue band and the registration, painted on the
-    outside only. With inside_rgb, the inside of the sheet is that satin paint instead. Without
-    band, the band is left off: the windscreen's frame is bare metal to its ends (#76).
-    need_faces makes a missing registration image an error (_image())."""
+    the nose engine on the nose's lower sides), the blue band, the registration and the mark on the
+    nose (#34), painted on the outside only. With inside_rgb, the inside of the sheet is that satin
+    paint instead. Without band, the band is left off: the windscreen's frame is bare metal to its
+    ends (#76).
+    need_faces makes a missing registration or mark image an error (_image())."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*ALCLAD, 1)
     nt = m.node_tree
@@ -306,6 +338,24 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
         rough = n.mix(rough, LETTER_ROUGH, letters)
         metallic = n.mix(metallic, 0.0, letters)
         anisotropic = n.mix(anisotropic, 0.0, letters)
+
+    # The mark on the nose (#34): each side's own image, the exhaust's staining over its paint.
+    mark = n.new('ShaderNodeGroup', ((0, pos),), node_tree=mark_group())
+    sides = [(_image(n, f'{name}.png', True, need_faces), _image(n, f'{name}-paint.png', False, need_faces))
+             for name in ('mark_nose', 'mark_nose_starboard')]
+    if all(ink and mask for ink, mask in sides):
+        for ink, mask in sides:
+            n.put(ink.inputs['Vector'], mark.outputs['Vector'])
+            n.put(mask.inputs['Vector'], mark.outputs['Vector'])
+        starboard = n.math('GREATER_THAN', x, 0.0)
+        ink = n.mix(sides[0][0].outputs['Color'], sides[1][0].outputs['Color'], starboard)
+        mask = n.mix(sides[0][1].outputs['Color'], sides[1][1].outputs['Color'], starboard)
+        painted = n.math('MULTIPLY', n.math('MULTIPLY', mask, mark.outputs['Inside']), outside)
+        stained = n.math('MULTIPLY', soot, MARK_SOOT)
+        colour = n.mix(colour, n.mix(ink, SOOT, stained), painted)
+        rough = n.mix(rough, n.mix(MARK_ROUGH, 0.55, stained), painted)
+        metallic = n.mix(metallic, 0.0, painted)
+        anisotropic = n.mix(anisotropic, 0.0, painted)
 
     if inside_rgb is not None:  # the flight deck's paint inside (#30's grey)
         inner = n.math('SUBTRACT', 1.0, outside)

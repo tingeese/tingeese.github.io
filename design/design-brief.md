@@ -58,7 +58,9 @@ the later stages are the build.
 - **Revision table:** one row per stage plus the takeoff. It is the navigation, and the current row
   is highlighted.
 - **Logo:** a wordmark for version 1, set in Josefin Sans (Robert, 2026-12-06). The current goose
-  logo is AI-generated and is retired.
+  logo is AI-generated and is retired. In the renders the wordmark is painted with a goose, a
+  person's drawing, as one mark (Robert, 2026-12-11, issue #34; see Production). The title block
+  keeps the wordmark alone: #34 does not change the page.
 
 ## Stops
 
@@ -67,7 +69,7 @@ the later stages are the build.
 | A. Drawing | Plan view, from directly above | Lines only | Analysis and strategy |
 | B. Structure | Side elevation. The camera drops and twists from A | Frames and truss built, in rendered material. Everything else still lines | Architecture: data model, backend |
 | C. Systems | Inside the flight deck, facing the instruments. The camera pushes in | Controls and instruments built, and the flight deck finished round them, with its skin and glass (Robert, 2026-12-07, issue #30). The rest of the skin still lines | Integrations, automated decisions |
-| D. Skin | The camera slides out of the side and pans back to face the forward fuselage | Corrugated skin on. "Tin Geese" lettering and nose art. Engines still lines | Interface: design, accessibility |
+| D. Skin | The camera slides out of the side and pans back to face the forward fuselage | Corrugated skin on, with the mark (the goose and "Tin Geese") painted on the nose. Engines still lines | Interface: design, accessibility |
 | E. Engines | The camera swings round to the front, facing aft | Engines slide down into place and the propellers spin up | Hosting, deployment |
 | F. Complete | Plan view, from a little behind the tail | Finished aircraft on the runway | Handover, support |
 | Takeoff | The camera pans to follow the roll, falls behind, and stops on the painted message as the aircraft leaves the frame | Rolling, then gone | Contact |
@@ -153,7 +155,8 @@ Robert writes the real copy.
   (Robert, 2026-12-06, issue #27); #35 measures it.
 - **Rendering:** needs a local machine with a GPU.
 - **Words in the renders:** the page's own words are HTML. In the renders, the words that
-  matter are "Tin Geese" on the fuselage, the wordmark as nose art and the address on the runway.
+  matter are the mark (the goose and "Tin Geese") on the nose and on the hangar, and the address on
+  the runway.
   Besides these, text goes wherever the real object would carry it, such as instrument dials,
   placards and the registration, since realism is the goal (Robert, 2026-12-07, issue #30). The
   address is also an HTML link, and a change of address means rendering the takeoff frames again.
@@ -162,8 +165,15 @@ Robert writes the real copy.
   2026-12-07, issue #30).
 - **Markings:** an invented registration and livery. No real airline's markings, no surviving
   aircraft's registration, no Ford logo.
-- **Nose art:** the wordmark, painted on the nose. Whoever draws the wordmark (item 9) draws the
-  nose art; there is no separate illustration (Robert, 2026-12-06, issue #17).
+- **Nose art: the mark,** painted on the nose and above the hangar's doors (Robert, 2026-12-11,
+  issue #34). The mark is a goose with the name. The goose is Andy Wilson's silhouette of a Canada
+  goose in flight, from PhyloPic, released CC0: a person's drawing, used as published
+  (`blender/brand/`). The name is TIN GEESE in capitals in the wordmark's face, Josefin Sans
+  SemiBold, openly spaced. Both are in the band's blue with a yellow block shade. On the nose the
+  goose flies ahead of the name; on the hangar it flies between the two words. Robert chose these
+  from options Claude set in `design/mark-options.html`. This replaces the earlier decision that
+  the nose art is the wordmark alone, with no separate illustration (Robert, 2026-12-06, issue
+  #17), and there is no other "Tin Geese" lettering on the fuselage.
 - **Hosting:** a static site of plain files, with the frames in a Cloudflare R2 bucket and not in
   the git repository (Robert, 2026-12-06).
 
@@ -197,12 +207,14 @@ Robert writes the real copy.
    Geese" set in Josefin Sans SemiBold; the frame lettering is Barlow Condensed and the body text
    Barlow (Robert, 2026-12-06). Claude set typeset options for Robert to choose from, in
    `design/wordmark-options.html`; the chosen wordmark is also the nose art. The font files and
-   their licences are in `site/fonts/`.
+   their licences are in `site/fonts/`. Since #34 the nose art is the wordmark with a goose: see
+   Production, Nose art (Robert, 2026-12-11).
 10. ~~Choose the static site tooling and the bucket.~~ Decided: plain static files with no site
     generator, Node only for development checks, deployed to the `gh-pages` branch; frames in
     Cloudflare R2 behind a subdomain, versioned by folder (Robert, 2026-12-06). See the plan.
 11. ~~Decide who draws the nose art.~~ Decided: the nose art is the wordmark, so it is drawn with
-    the wordmark under item 9 (Robert, 2026-12-06). See Production.
+    the wordmark under item 9 (Robert, 2026-12-06). See Production. Since #34 it also has a goose,
+    a person's drawing that Robert chose (2026-12-11).
 12. ~~Set the link target for "drawn by" once the portfolio site exists.~~ Decided: "drawn by"
     is plain text with no link. Robert will revisit this when it needs to be a link
     (Robert, 2026-12-06). See Page structure.

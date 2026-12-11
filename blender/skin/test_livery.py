@@ -1,5 +1,5 @@
-"""Tests of the skin's livery (#31): the blue band and the registration, as the skin's material
-paints them (materials.py), read from the shader's own node groups.
+"""Tests of the skin's livery (#31): the blue band, the registration and the mark on the nose
+(#34), as the skin's material paints them (materials.py), read from the shader's own node groups.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/skin/test_livery.py
 
@@ -86,13 +86,76 @@ def test_the_band_matches_its_description():
                 assert band_at(p) == materials.band(*p), p
 
 
-def test_the_band_clears_the_brand():
-    """No paint at the nose art's and the lettering's places (#34), at any of their vertices."""
+def test_the_mark_is_on_the_nose_clear_of_the_band():
+    """The mark's box (#34) is on the nose's flat side, on both sides: behind the firewall, below
+    the side windows and clear of the band, and between the floor's corner and the side's top along
+    its whole length. The object that frames it for D's safe box covers that box."""
+    yc, zc, w, h = materials.mark_box()
+    assert yc + w / 2 < aircraft.FUSELAGE[0][0], 'behind the firewall'
+    assert zc + h / 2 < aircraft.SIDE_WINDOW[1], 'below the side windows'
+    for i in range(25):
+        y = yc - w / 2 + w * i / 24
+        for z in (zc - h / 2, zc, zc + h / 2):
+            assert band_at((-0.5, y, z)) == 0 and band_at((0.5, y, z)) == 0, (y, z)
+        _, _, bottom, top, _ = (f(y) for f in aircraft._fus)
+        assert bottom + aircraft.CHAMFER < zc - h / 2 and zc + h / 2 < top, (y, bottom, top)
     scene()
-    for name in ('nose_art', 'lettering'):
-        o = bpy.data.objects[name]
-        for v in o.data.vertices:
-            assert band_at(v.co) == 0, (name, tuple(v.co))
+    ys = [v.co.y for v in bpy.data.objects['nose mark'].data.vertices]
+    zs = [v.co.z for v in bpy.data.objects['nose mark'].data.vertices]
+    assert abs(min(ys) - (yc - w / 2)) < 1e-6 and abs(max(ys) - (yc + w / 2)) < 1e-6
+    assert abs(min(zs) - (zc - h / 2)) < 1e-6 and abs(max(zs) - (zc + h / 2)) < 1e-6
+    assert all(v.co.x < 0 for v in bpy.data.objects['nose mark'].data.vertices), 'on the port side'
+
+
+def test_the_mark_reads_left_to_right_on_both_sides():
+    """As the registration: each side's image is laid left to right as seen from that side, its
+    left end forward on the port side and aft on the starboard, and its top up."""
+    group = materials.mark_group()
+    yc, zc, w, h = materials.mark_box()
+    port_fwd = evaluate(group, 'Vector', (-0.5, yc + w / 4, zc))
+    port_aft = evaluate(group, 'Vector', (-0.5, yc - w / 4, zc))
+    stbd_fwd = evaluate(group, 'Vector', (0.5, yc + w / 4, zc))
+    stbd_aft = evaluate(group, 'Vector', (0.5, yc - w / 4, zc))
+    assert port_fwd.x < 0.5 < port_aft.x
+    assert stbd_aft.x < 0.5 < stbd_fwd.x
+    assert evaluate(group, 'Vector', (-0.5, yc, zc + h / 4)).y > 0.5 > evaluate(group, 'Vector', (-0.5, yc, zc - h / 4)).y
+    assert evaluate(group, 'Inside', (-0.5, yc, zc)) == 1 and evaluate(group, 'Inside', (0.5, yc, zc)) == 1
+    assert evaluate(group, 'Inside', (-0.5, yc, zc + h)) == 0
+    assert evaluate(group, 'Inside', (-0.5, yc + w, zc)) == 0
+    assert evaluate(group, 'Inside', (-aircraft.ENGINE_X, yc, zc)) == 0, 'only on the fuselage'
+
+
+def test_the_mark_is_each_sides_own_image():
+    """The metal paints the mark from two images and their masks, the port side's and the
+    starboard's, which the faces script draws with the goose flying forward on each."""
+    import tempfile
+    names = ['registration', 'mark_nose', 'mark_nose_starboard']
+    old = os.environ.get('PANEL_FACES')
+    with tempfile.TemporaryDirectory() as faces:
+        for name in names:
+            for file in (f'{name}.png', f'{name}-paint.png'):
+                img = bpy.data.images.new(file, 8, 2, alpha=True)
+                img.filepath_raw, img.file_format = os.path.join(faces, file), 'PNG'
+                img.save()
+                bpy.data.images.remove(img)
+        os.environ['PANEL_FACES'] = faces
+        try:
+            m = materials._metal('test mark metal')
+            used = sorted(os.path.basename(n.image.filepath) for n in m.node_tree.nodes if n.type == 'TEX_IMAGE')
+            assert used == sorted(f'{name}{part}.png' for name in names for part in ('', '-paint')), used
+            assert any(n.type == 'GROUP' and n.node_tree.name == 'livery mark' for n in m.node_tree.nodes)
+            os.remove(os.path.join(faces, 'mark_nose_starboard.png'))
+            try:
+                materials._metal('test mark metal 2')
+            except RuntimeError as e:
+                assert 'mark_nose_starboard.png' in str(e), e
+            else:
+                raise AssertionError('no error for a missing mark')
+        finally:
+            if old is None:
+                del os.environ['PANEL_FACES']
+            else:
+                os.environ['PANEL_FACES'] = old
 
 
 def test_the_band_runs_through_the_cabin_windows():
@@ -209,7 +272,9 @@ def test_a_missing_registration_fails_a_full_build():
 
 run([
     test_the_band_matches_its_description,
-    test_the_band_clears_the_brand,
+    test_the_mark_is_on_the_nose_clear_of_the_band,
+    test_the_mark_reads_left_to_right_on_both_sides,
+    test_the_mark_is_each_sides_own_image,
     test_the_band_runs_through_the_cabin_windows,
     test_the_band_runs_through_the_side_windows,
     test_the_band_is_only_on_the_fuselage,

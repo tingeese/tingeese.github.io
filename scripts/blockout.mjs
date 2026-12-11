@@ -2,7 +2,8 @@
 // it builds the blockout model and the camera path and renders a still at every stop into the
 // git-ignored renders/blockout/. Blender is $BLENDER, or the macOS app in /Applications. It first
 // draws the instrument faces (scripts/instrument-faces.mjs) when renders/faces/faces.json is
-// missing or older than that script, blender/flight_deck/instruments.json, layout.py or the fonts.
+// missing or older than that script, blender/flight_deck/instruments.json, layout.py, the fonts or
+// the mark's goose (blender/brand/goose.svg).
 //
 // Usage: npm run blockout [-- --stops drawing,structure] [-- --save]   (see blender/aircraft.py)
 
@@ -24,6 +25,8 @@ const sources = [
   resolve(root, 'blender', 'flight_deck', 'layout.py'), // the panel's width places the engine headers
   ...[500, 600].map((w) => resolve(root, 'site', 'fonts', 'barlow-condensed', `BarlowCondensed-${w}.woff2`)),
   resolve(root, 'site', 'fonts', 'barlow', 'Barlow-600.woff2'), // the registration on the skin (#31)
+  resolve(root, 'site', 'fonts', 'josefin-sans', 'JosefinSans-wght.ttf'), // the mark's name (#34)
+  resolve(root, 'blender', 'brand', 'goose.svg'), // and its goose
 ];
 if (!existsSync(faces) || sources.some((s) => statSync(s).mtimeMs > statSync(faces).mtimeMs)) {
   const drawn = spawnSync(process.execPath, [sources[0]], { stdio: 'inherit' });
