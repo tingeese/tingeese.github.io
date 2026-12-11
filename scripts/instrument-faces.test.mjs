@@ -1,6 +1,7 @@
 // Checks the instrument faces script (scripts/instrument-faces.mjs): every instrument and placard in
 // blender/flight_deck/instruments.json has a drawing, a face renders at full size with alpha, the
-// plate and the registration read NC2021, the runway's address is whole, and no drawing carries a maker's name. Run with `npm run check:faces`
+// plate and the registration read NC2021, the runway's address is whole, the mark is the chosen one
+// (the goose's outline as published and the name in Josefin Sans), and no drawing carries a maker's name. Run with `npm run check:faces`
 // (`node --test "scripts/*.test.mjs"`).
 
 import { test } from 'node:test';
@@ -11,7 +12,7 @@ import { join, resolve } from 'node:path';
 
 import { chromium } from '@playwright/test';
 
-import { drawings, parts, render } from './instrument-faces.mjs';
+import { drawings, parts, render, FONT_CSS, GOOSE, JOSEFIN, MARK } from './instrument-faces.mjs';
 
 const list = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '..', 'blender', 'flight_deck', 'instruments.json'), 'utf8'),
@@ -154,6 +155,102 @@ test('the lettering in the workshop is the approved wording, whole', async () =>
          } return [b, n / (c.width * c.height)];`);
       assert.equal(border, 0, `${id} is cut off`);
       assert.ok(inside > 0.1, `${id} has little paint (${inside})`);
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+// The mark (#34): Robert chose it (2026-12-11) from design/mark-options.html. TIN GEESE in Josefin
+// Sans SemiBold with the goose, in the band's blue with a yellow block shade. Nothing in it is drawn
+// here: the goose is the published outline, and the letters are the typeface's.
+const MARKS = ['mark_nose', 'mark_nose_starboard', 'mark_hangar'];
+const publishedGoose = () => {
+  const svg = readFileSync(resolve(import.meta.dirname, '..', 'blender', 'brand', 'goose.svg'), 'utf8');
+  return [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1].replace(/\s+/g, ' '));
+};
+
+test('the mark is the published goose and TIN GEESE in Josefin Sans, in blue with a yellow shade', () => {
+  const [bird] = publishedGoose();
+  assert.equal(GOOSE.d, bird, 'the outline is the file\'s, unchanged');
+  for (const id of MARKS) {
+    const svg = drawings[id]();
+    const paths = [...svg.matchAll(/<path ([^>]*)>/g)].map((m) => m[1]);
+    const geese = paths.filter((a) => a.includes('class="goose"'));
+    assert.equal(geese.length, MARK.steps + 1, `${id}: the goose and its shade`);
+    for (const a of geese) assert.ok(a.includes(` d="${bird}"`), `${id}: a goose that is not the published outline`);
+    // Any other path is a line the name is set along, and paints nothing.
+    for (const a of paths.filter((x) => !geese.includes(x))) assert.match(a, /fill="none"/, id);
+    assert.doesNotMatch(svg, /<(rect|circle|ellipse|polygon|polyline|line|image|use)\b/, `${id}: nothing else is drawn`);
+    const set = [...svg.matchAll(/>([^<>\n]+)<\/text(Path)?>/g)].map((m) => m[1]);
+    const name = id === 'mark_hangar' ? ['TIN', 'GEESE'] : ['TIN GEESE'];
+    assert.deepEqual(set, Array.from({ length: MARK.steps + 1 }, () => name).flat(), id);
+    assert.match(svg, /font-family="Josefin Sans" font-weight="600"/);
+    assert.doesNotMatch(svg, /font-family="(?!Josefin Sans")/, `${id}: one typeface`);
+    assert.deepEqual([...new Set([...svg.matchAll(/fill="(#[0-9a-f]+)"/g)].map((m) => m[1]))].sort(), ['#1c3f7d', '#f5d76e'], id);
+  }
+  // The goose flies forward on both sides: unmirrored on the port side, mirrored on the starboard.
+  assert.doesNotMatch(drawings.mark_nose(), /scale\(-/);
+  assert.match(drawings.mark_nose_starboard(), /class="goose" transform="translate\([^)]*\) scale\(-/);
+  assert.deepEqual([MARK.ink, MARK.shade], ['#1c3f7d', '#f5d76e']);
+});
+
+test('the mark\'s measures of Josefin Sans and of the goose are the browser\'s', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!DOCTYPE html><style>${FONT_CSS}</style><svg xmlns="http://www.w3.org/2000/svg">`
+      + `<path id="goose" d="${GOOSE.d}"/></svg>`);
+    const got = await page.evaluate(async (words) => {
+      await document.fonts.load('600 100px "Josefin Sans"');
+      const g = document.createElement('canvas').getContext('2d');
+      g.font = '600 100px "Josefin Sans"';
+      const b = document.getElementById('goose').getBBox(); // in tenths of the file's units, y upwards
+      return {
+        loaded: document.fonts.check('600 100px "Josefin Sans"'),
+        caps: g.measureText('H').actualBoundingBoxAscent / 100,
+        runs: Object.fromEntries(words.map((w) => [w, g.measureText(w).width / 100])),
+        goose: { x: b.x / 10, y: 880 - (b.y + b.height) / 10, w: b.width / 10, h: b.height / 10 },
+      };
+    }, ['TIN GEESE', 'TIN', 'GEESE']);
+    assert.ok(got.loaded, 'Josefin Sans loaded');
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 0.003 * Math.abs(b), `${what}: ${a}, not ${b}`);
+    near(JOSEFIN.caps, got.caps, 'the capitals\' height');
+    for (const [w, run] of Object.entries(got.runs)) near(JOSEFIN[w], run, w);
+    for (const k of ['w', 'h']) near(GOOSE[k], got.goose[k], `the goose's ${k}`);
+    for (const k of ['x', 'y']) assert.ok(Math.abs(GOOSE[k] - got.goose[k]) < 0.5, `the goose's ${k}`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the mark renders whole on a clear ground, the goose ahead of the name on each side', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'faces-'));
+  try {
+    const manifest = await render(MARKS, out);
+    for (const id of MARKS) {
+      const entry = manifest.placards[id];
+      assert.deepEqual([entry.file, entry.paint, entry.age], [`${id}.png`, `${id}-paint.png`, undefined]);
+      assert.equal(ihdr(join(out, entry.file)).colourType, 6, 'colour with alpha');
+      // No paint on the image's border, and the paint's middle along it: the goose is taller than
+      // the letters, so the rows above the letters hold only the goose.
+      const [border, share, wing] = await decode(join(out, entry.file),
+        `const d = g.getImageData(0, 0, c.width, c.height).data; let b = 0; let n = 0; let sx = 0; let sn = 0;
+         const top = [];
+         for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+           if (d[(y * c.width + x) * 4 + 3] < 8) continue;
+           n++; top.push([x, y]);
+           if (x < 8 || y < 8 || x >= c.width - 8 || y >= c.height - 8) b++;
+         }
+         const y0 = Math.min(...top.map((p) => p[1]).filter((_, i) => i % 97 === 0));
+         for (const [x, y] of top) if (y < y0 + 0.25 * c.height) { sx += x; sn++; }
+         return [b, n / (c.width * c.height), sx / sn / c.width];`);
+      assert.equal(border, 0, `${id} is cut off`);
+      assert.ok(share > 0.15, `${id} has little paint (${share})`);
+      const where = { mark_nose: [0.1, 0.3], mark_nose_starboard: [0.7, 0.9], mark_hangar: [0.4, 0.6] }[id];
+      assert.ok(wing > where[0] && wing < where[1], `${id}: the goose's wing is at ${wing.toFixed(2)} of the width`);
+      const paint = await pixel(join(out, entry.paint), 2, 2);
+      assert.equal(paint[0], 0, 'no paint at the corner of the mask');
     }
   } finally {
     rmSync(out, { recursive: true, force: true });

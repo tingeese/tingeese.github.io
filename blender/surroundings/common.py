@@ -1896,7 +1896,8 @@ CORRUGATED_DEPTH = 0.019  # m, crest to trough of a 3-inch corrugation: the Disp
 CORRUGATED_EAVES = 8.3  # m: the top of the hangar's side walls, under the gutters (hangar.SPRING + 0.3)
 
 
-def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=None, renewed=0.07, bled=None):
+def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=None, renewed=0.07, bled=None,
+               sign=None):
     """Galvanised corrugated iron, painted, of the late 1920s, years out in the weather (#81).
 
     The corrugation is one height, a sine of pitch across the sheet, its ridges running along axis
@@ -1914,7 +1915,12 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
 
     renewed is the share of sheets replaced since. bled (spacing, top, length) runs rust down a wall
     from the steel behind or on it (#83): from the height top, every spacing metres about 0, over length
-    metres."""
+    metres.
+
+    sign (image, x, top, width, height) is signwriter's paint on a wall that faces north (+Y), from the
+    image of that name the faces script draws (#34): x its middle, top its top edge's height. It is paint
+    over the sheets' own, on the outer face, so it chalks, dirties, rusts and fails with them. A build
+    needs the image (npm run faces)."""
     from surroundings import TO_SUN  # the package imports this module: read at call time
 
     n = Nodes(name)
@@ -1937,7 +1943,7 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
         return d.outputs['Value']
 
     p = n.coords('Object')  # world metres: the places' objects are unrotated
-    _, _, z = n._xyz(p)
+    px, _, z = n._xyz(p)
     tx, ty, tz = n._xyz(n.coords('Object', 1.0, swizzle))
     across, along = (tx, ty) if axis in ('Z', 'Y') else (ty, tx)
     wall = axis == 'Z'
@@ -1996,6 +2002,16 @@ def corrugated(name, rgb, axis='Z', pitch=0.076, rough=0.5, rust=0.2, swizzle=No
     base = lin(rgb)
     coat = n.mix(mul(r_hue, 0.7), base, tuple(c * f for c, f in zip(base, (1.06, 1.02, 0.9))))
     coat = vscale(coat, add(add(1.0, mul(sub(r_tone, 0.5), 0.4)), mul(fresh, -0.15)))
+    if sign:
+        # Read from the north, where +X is to the left: u runs toward -X.
+        image, sx, top, sw, sh = sign
+        img = n.new('ShaderNodeTexImage')
+        img.image = bpy.data.images.load(faces_image(image, 'the sign'), check_existing=True)
+        img.extension, img.interpolation = 'CLIP', 'Cubic'
+        n.link(n._combine(sub(0.5, M('DIVIDE', sub(px, sx), sw)), M('DIVIDE', sub(z, top - sh), sh), 0.0),
+               img.inputs['Vector'])
+        outer = M('GREATER_THAN', n._xyz(normal)[1], 0.0)
+        coat = n.mix(n.mark('sign', mul(img.outputs['Alpha'], outer)), coat, img.outputs['Color'])
     patch = ramp(n.fbm(pp, (0.25, 0.9, 3.5), (1.0, 0.6, 0.3)), 0.38, 0.62)
     sun = clamp01(dot(normal, tuple(TO_SUN)))
     chalk = mul(mul(add(0.3, mul(sun, 0.7)), add(0.5, mul(patch, 0.8))), add(0.75, mul(hc, 0.4)))
@@ -2493,17 +2509,22 @@ def plate(name):
         return next(p for p in json.load(fh)['placards'] if p['id'] == name)
 
 
+def faces_image(image, what):
+    """The path of the image of that name the faces script draws, or an error if it is not drawn."""
+    import flight_deck
+    path = os.path.join(os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES), f'{image}.png')
+    if not os.path.exists(path):
+        raise RuntimeError(f'no {path}: draw {what} first (npm run faces)')
+    return path
+
+
 def lettering(name, image, wear=0.4):
     """Signwriter's paint (#82) from the image scripts/instrument-faces.mjs draws, over the UVs: opaque where
     its alpha is, clear elsewhere, chalked, dirtied and flaked, the more the higher wear.
     A full build needs the image (npm run faces)."""
-    import flight_deck
-    path = os.path.join(os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES), f'{image}.png')
-    if not os.path.exists(path):
-        raise RuntimeError(f'no {path}: draw the lettering first (npm run faces)')
     n = Nodes(name)
     img = n.new('ShaderNodeTexImage')
-    img.image = bpy.data.images.load(path, check_existing=True)
+    img.image = bpy.data.images.load(faces_image(image, 'the lettering'), check_existing=True)
     img.extension, img.interpolation = 'CLIP', 'Cubic'
     n.link(n.new('ShaderNodeTexCoord').outputs['UV'], img.inputs['Vector'])
     p = n.coords('Object')

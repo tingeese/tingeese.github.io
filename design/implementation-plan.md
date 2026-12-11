@@ -108,7 +108,7 @@ camera's framing against it.
   | A. Drawing | The whole aircraft, with room for the dimension lines and view label |
   | B. Structure | The whole aircraft, with room for the dimension lines and view label |
   | C. Systems | The instrument panel |
-  | D. Skin | The "Tin Geese" lettering and the nose art, whole |
+  | D. Skin | The mark on the nose (the goose and the name), whole (#34) |
   | E. Engines | All three engines and propeller discs |
   | F. Complete | The whole aircraft, clear of the band of blue at the box's edge |
   | Takeoff | The painted address, whole, with a margin |
@@ -1912,6 +1912,72 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   - **Rolling wheels in the takeoff are not needed** (Robert, 2026-12-09): they can't be seen
     from the takeoff's angle.
 
+## The mark (#34)
+
+Written by Claude for issue #34 (2026-12-11); the choices are Robert's where marked and Claude's
+calls otherwise. Status: **approved** from the stills at D and E (Robert, 2026-12-11). The drawings
+are in
+`scripts/instrument-faces.mjs`, the paint in `blender/skin/materials.py` and
+`blender/surroundings/`.
+
+- **What it is** (Robert, 2026-12-11). The issue was "place the nose art: the wordmark, on the
+  nose". Robert widened it: the mark is a goose with the name, and it goes on the aircraft's nose
+  and on the hangar's front, above the doors. He gave the goose: Andy Wilson's silhouette of a
+  Canada goose in flight, from PhyloPic, released CC0. It is a person's drawing, so it is within
+  the rule on AI art, and CC0 asks for no credit. The published vector file is
+  `blender/brand/goose.svg`, unchanged, with its source in `blender/brand/SOURCE.md`.
+- **How it was chosen.** The typeface was settled (#18: Josefin Sans SemiBold). Robert said the
+  name's lettering (its case and whether it is one word), its colours, any text effect and its
+  shape were open. Claude set options in `design/mark-options.html`: the same goose and typeface
+  with each of those switched, shown to scale on the nose and on the gable. Claude drew nothing:
+  the goose is scaled, placed and mirrored, the letters are the typeface's, and the effects are
+  made from their outlines.
+- **The mark** (Robert, 2026-12-11, from the sheet):
+  - TIN GEESE, in capitals, two words, openly spaced (0.06 em between letters).
+  - The name and the goose in the band's blue, `#1c3f7d`.
+  - A block shade in yellow, the page's `--pencil`, `#f5d76e`: the same shapes again, stepped down
+    and to the right by 12% of a capital's height.
+  - On the nose, the goose ahead of the name on one line, 2.25 capitals high, its foot on the
+    baseline.
+  - On the hangar, the goose between the two words, along the roof's curve.
+- **On the nose** (Claude's calls, which Robert approved from the stills at D, 2026-12-11):
+  - It is paint in the skin's material, projected along x like the registration, so it follows the
+    corrugation. It is 1.8 m long and 0.356 m high in its image, with capitals 13 cm high, centred
+    at y 2.76 and z 1.94: from just behind the firewall aft, under the windscreen and the side
+    window, below the band.
+  - It is on both sides. The starboard side has its own image with the goose mirrored at the
+    name's other end, so the goose flies forward ahead of the name on both.
+  - **The long lettering below the cabin windows is dropped.** #31 kept an area there for "Tin
+    Geese" and a smaller one on the nose for the nose art. Robert put the name on the nose with the
+    goose, and at D the port nacelle hides two-thirds of the long area. Both placeholder areas are
+    gone; one object, `nose mark`, frames the mark for D's safe box and does not render.
+  - **At D the goose is clear and the name is not.** The port engine is still drawn in lines at D,
+    and from the camera its lines cross the name. The name's last letter stops short of the
+    nacelle's front. A mark clear of the lines would be about 0.8 m long, with capitals of 6 cm.
+  - The nose's exhaust staining (#31, #32) lies over the paint, at 70% of its strength on the
+    metal.
+- **On the hangar** (Robert, 2026-12-11: on the gable, arched along the roof, as on the sheet):
+  - It is signwriter's paint in the north gable's cladding (`common.corrugated()`'s `sign`), under
+    the sheets' own weathering, so it chalks, dirties, rusts and fails with the wall.
+  - The name's baseline is an arc of 60.12 m radius about the roof's own centre, so it runs
+    parallel to the roof, 2.68 m under it. Capitals are 0.99 m high; the mark is 12.9 m long and
+    2.6 m high, its top 0.45 m under the roof's edge at the crown.
+  - **At E the frame cuts it.** E's frame ends about 3 m above the door girder, so it cuts the
+    goose's wing, and the widest screens, which crop to the safe box, show none of the gable at
+    rest. The mark is whole on the moves into and out of E. Two of the lamps over the doors stand
+    in front of the N and the G. Robert saw this in the still, beside a lower placing and one
+    straight on the door girder, and chose the gable as it is.
+- **One source for the sizes.** Each image's width and height, and the hangar's capital height,
+  radius and baseline, are in `blender/flight_deck/instruments.json` (`mark_nose`,
+  `mark_nose_starboard`, `mark_hangar`), which the faces script draws from and Blender places by.
+- **Checks.** `npm run check:faces` checks that every goose in the drawings is the published
+  outline, that the only words are TIN GEESE in Josefin Sans SemiBold, the two colours, that the
+  script's measures of the typeface and the goose are the browser's, and that each image renders
+  whole with the goose at the right end. `blender/skin/test_livery.py` checks the mark's place on
+  the nose and that each side reads left to right; `blender/surroundings/test_surroundings.py`
+  checks that the mark's paint, read from its mask, lies on the gable under the roof's edge.
+- **Not in this issue.** The page: the title block keeps the wordmark alone.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
@@ -1976,7 +2042,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #32 | Engines and propellers: slide into place, spin up, motion-blurred propellers in the loops at E and F; with them, the nose as an open engine bay in place of the nose deck's faceted sheet, and the main landing gear (Robert, 2026-12-08) | Claude | #29 |
 | #61 | Engine-running loops at E and F, with a pause control; reduced motion shows stills | Claude, Robert reviews | #23, #24, #27 |
 | #33 | Surroundings: workshop, hangar, runway with the painted address | Claude | #14, #27 |
-| #34 | Place the nose art: the wordmark, on the nose | Claude | #17, #18, #31 |
+| #34 | Place the nose art: the mark (a goose and the wordmark), on the nose and on the hangar's gable (Robert, 2026-12-11) | Claude | #17, #18, #31 |
 | #65 | The structure's metal: finish, wear and edges, so it reads as real duralumin at B, the push in and C | Claude, Robert reviews | #29 |
 | #66 | The structure's rivets, gusset and fitting plates, wing fittings and bolted brackets | Claude, Robert reviews | #29 |
 | #78 | Finish the surroundings, close to photo-real, with the aircraft on the apron at E; the umbrella for #80 to #84 | Claude, Robert reviews | #33 |

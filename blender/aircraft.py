@@ -4054,28 +4054,27 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     if split:
         lit.children.link(bpy.data.collections['flight deck skin'])
 
-    # Where the "Tin Geese" lettering and the nose art go, on the port side (#31, #34): below the
-    # windows, on the skin. Each is a sheet just off the side, facing out to port, so it is clear
-    # from inside like the skin. They are paint, built with the skin, and not drawn: the drawing
-    # shows the airframe, not its markings. The brand waits for a later pass (Robert, 2026-12-08),
-    # so they do not render and the metal shows, but they stay, so D's safe-box report still frames
-    # where it goes (plan, "The skin (#31)").
-    for name, (y0, y1), (z0, z1) in (('lettering', (-1.3, 2.3), (1.45, 2.02)),
-                                     ('nose_art', (2.95, 3.75), (1.66, 2.20))):  # under the side windows (#30)
-        bm = bmesh.new()
-        nu, nv = 8, 2
-        grid = [[bm.verts.new(fuselage_side(lerp(y0, y1, i / nu), lerp(z0, z1, j / nv)) - Vector((0.004, 0, 0)))
-                 for j in range(nv + 1)] for i in range(nu + 1)]
-        for i in range(nu):
-            for j in range(nv):
-                bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        me = bpy.data.meshes.new(name)
-        bm.to_mesh(me)
-        bm.free()
-        if me.polygons[0].normal.x > 0:  # face out to port
-            me.flip_normals()
-        mesh_object(name, me, skin, mark, att).hide_render = True
+    # Where the mark is painted on the nose, on the port side (#34): a sheet just off the side over
+    # its box (skin.materials.mark_box()), facing out to port, so it is clear from inside like the
+    # skin. The mark itself is paint in the skin's material; this does not render, and is here so
+    # D's safe-box report frames the mark (plan, "The mark (#34)").
+    from skin import materials as skin_materials
+    yc, zc, mw, mh = skin_materials.mark_box()
+    bm = bmesh.new()
+    nu, nv = 8, 2
+    grid = [[bm.verts.new(fuselage_side(lerp(yc - mw / 2, yc + mw / 2, i / nu), lerp(zc - mh / 2, zc + mh / 2, j / nv))
+                          - Vector((0.004, 0, 0)))
+             for j in range(nv + 1)] for i in range(nu + 1)]
+    for i in range(nu):
+        for j in range(nv):
+            bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('nose mark')
+    bm.to_mesh(me)
+    bm.free()
+    if me.polygons[0].normal.x > 0:  # face out to port
+        me.flip_normals()
+    mesh_object('nose mark', me, skin, mark, att).hide_render = True
 
     owners = buildable(groups)
     return coll, root, att, eng.units, groups, lines, owners, (finished, forward)
@@ -4281,7 +4280,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         'structure': ('the whole aircraft', aircraft_objs),
         # The preview may build the flight deck without its panel.
         'systems': ('the instrument panel', [obj['panel']] if 'panel' in obj else []),
-        'skin': ('the lettering and the nose art', [obj['lettering'], obj['nose_art']]),
+        'skin': ('the mark on the nose', [obj['nose mark']]),
         'engines': ('the three engines and propellers', eng_objs),
         'complete': ('the whole aircraft', aircraft_objs),
         'contact': ('the painted address', [obj['message']]),

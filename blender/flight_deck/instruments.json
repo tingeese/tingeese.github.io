@@ -46,6 +46,9 @@
     {"id": "rivet_crate", "w": 0.72, "h": 0.2, "text": "PELLOW & STRAKE\nDURALUMIN RIVETS", "where": "workshop"},
     {"id": "tool_stores", "w": 3.0, "h": 0.5, "text": "TOOL STORES", "where": "workshop"},
     {"id": "shop_notices", "w": 1.3, "h": 0.2, "text": "SHOP NOTICES", "where": "workshop"},
-    {"id": "chalk_station", "w": 0.9, "h": 0.3, "text": "STA. 4", "where": "workshop"}
+    {"id": "chalk_station", "w": 0.9, "h": 0.3, "text": "STA. 4", "where": "workshop"},
+    {"id": "mark_nose", "w": 1.8, "h": 0.356, "text": "TIN GEESE", "where": "skin"},
+    {"id": "mark_nose_starboard", "w": 1.8, "h": 0.356, "text": "TIN GEESE", "where": "skin"},
+    {"id": "mark_hangar", "w": 13.5, "h": 3.05, "text": "TIN GEESE", "where": "hangar", "cap": 0.99, "radius": 60.12, "baseline": 2.376}
   ]
 }

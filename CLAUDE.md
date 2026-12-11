@@ -98,7 +98,8 @@ used only for development checks; the page has no runtime dependencies.
   - `npm run check:faces`: Node's test runner on `scripts/*.test.mjs`, which checks the instrument
     faces script (below): every instrument and placard in `instruments.json` has a drawing, a face
     renders at 4096 px with alpha, the plate reads NC2021, the runway's address is whole, the
-    workshop's lettering is the approved wording, and no face carries a maker's name.
+    workshop's lettering is the approved wording, the mark (#34) is the published goose with TIN
+    GEESE in Josefin Sans, and no face carries a maker's name.
   - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
   - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
     Firefox and WebKit. For each page it checks that axe passes in light and dark and with
@@ -180,11 +181,21 @@ before opening a PR and before each later push with new work, and say in the PR 
   `renders/faces/`, with masks and `faces.json`; `npm run faces` makes them (`-- --sheet FILE` also
   writes a contact sheet), and `npm run blockout` makes them first when they are missing or older
   than the script, `instruments.json`, `layout.py` or the fonts it uses. The same script draws the
-  registration painted on the skin (#31), NC2021, with its mask. Their type is Barlow Condensed,
-  and the registration's Barlow SemiBold (`site/fonts/barlow/Barlow-600.woff2`), both from
-  `site/fonts/`; a font used only in renders would go in `blender/fonts/`, one folder per family
-  with its licence, but none is yet. A full build of `aircraft.py` stops with an error when the
-  registration's image is missing too; the previews paint none.
+  registration painted on the skin (#31), NC2021, with its mask, and the mark (#34, below). Their
+  type is Barlow Condensed, the registration's Barlow SemiBold
+  (`site/fonts/barlow/Barlow-600.woff2`) and the mark's Josefin Sans, all from `site/fonts/`; a font
+  used only in renders would go in `blender/fonts/`, one folder per family with its licence, but
+  none is yet. A full build of `aircraft.py` stops with an error when the registration's or the
+  mark's image is missing too; the previews paint none.
+- **The mark** (#34, the plan, The mark) is the goose and the name TIN GEESE, as Robert chose them
+  from `design/mark-options.html`. The goose is a person's drawing, `blender/brand/goose.svg`
+  (source and licence in `blender/brand/SOURCE.md`): scale, place and mirror it, and change nothing
+  else in it. `scripts/instrument-faces.mjs` draws three images of the mark with their masks, sized
+  by their entries in `instruments.json`: `mark_nose` and `mark_nose_starboard`, which the skin's
+  material paints on the nose's two sides (`skin/materials.py`, `MARK`), and `mark_hangar`, which
+  the north gable's cladding carries as signwriter's paint (`surroundings/hangar.py`,
+  `sign_box()`), along a curve of the roof's own. `npm run blockout` draws them again when the
+  goose or Josefin Sans changes.
 - **The skin** (#31, the plan, The skin) is built by the modules in `blender/skin/`, which
   `aircraft.py` imports: one per part (`fuselage`, with the flight deck's finished skin and the
   cabin door; `wing`, with the tail and the wing-root fairing; `glazing`, the cabin windows'
