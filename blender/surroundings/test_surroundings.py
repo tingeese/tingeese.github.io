@@ -154,8 +154,8 @@ def test_the_tree_line():
 
 
 def test_the_markers():
-    """The marker boards stand in the grass along both edges, clear of the wings, in view at F and by
-    the address but not level with it."""
+    """The kerbs stand in the grass along both edges, clear of the wings, in view at F and by the
+    address but not level with it."""
     built()
     at = [check.bounds(o) for o in bpy.data.objects if o.name.startswith('field marker')]
     assert len(at) >= 10
@@ -166,6 +166,63 @@ def test_the_markers():
         assert hi.y < plate[0][0].y - 1 or lo.y > plate[0][1].y + 1
     for y0, y1 in ((-15, 17), (137, 170)):
         assert {lo.x > 0 for lo, hi in at if y0 < lo.y and hi.y < y1} == {True, False}
+
+
+def _along(o):
+    """The points of a kerb in its own frame, (n, 3): along it from its middle, across it, and up."""
+    pts = np.array([o.matrix_world @ v.co for v in o.data.vertices])
+    xy = pts[:, :2] - pts[:, :2].mean(axis=0)
+    w, v = np.linalg.eigh(np.cov(xy.T))
+    return np.column_stack([xy @ v[:, 1], xy @ v[:, 0], pts[:, 2]])
+
+
+def test_the_markers_are_closed_and_round():
+    """Each kerb (#100) is one solid: every edge of its mesh joins two faces and every face looks
+    out from its middle, so it has no open end from any side. Its ends are rounded: seen from
+    above, and from the side, it comes to nothing over its last half width."""
+    built()
+    kerbs = [o for o in bpy.data.objects if o.name.startswith('field marker')]
+    assert len(kerbs) >= 10
+    for o in kerbs:
+        me = o.data
+        count = {}
+        for f in me.polygons:
+            for key in f.edge_keys:
+                count[key] = count.get(key, 0) + 1
+        assert len(count) == len(me.edges) and set(count.values()) == {2}, (o.name, sorted(set(count.values())))
+        centre = sum((o.matrix_world @ v.co for v in me.vertices), Vector()) / len(me.vertices)
+        for f in me.polygons:
+            assert (o.matrix_world @ f.center - centre).dot(f.normal) > -1e-6, (o.name, 'a face looks inwards')
+        pts = _along(o)
+        half, wide, high = np.abs(pts[:, 0]).max(), np.ptp(pts[:, 1]), pts[:, 2].max()
+        assert half > 2 * wide and wide > high, (o.name, half, wide, high)
+        middle = np.abs(pts[:, 0]) < half - wide / 2 + 1e-4  # between the rounded ends
+        assert middle.any() and np.ptp(pts[middle, 1]) > 0.99 * wide
+        for reach, share in ((0.05, 0.45), (0.25, 0.7)):  # of a half width from the tip: how wide and high it may be there
+            tip = np.abs(pts[:, 0]) > half - reach * wide / 2
+            for end in (pts[:, 0] < 0, pts[:, 0] > 0):
+                assert (tip & end).any()
+                assert np.ptp(pts[tip & end, 1]) < share * wide, (o.name, reach, np.ptp(pts[tip & end, 1]))
+                assert pts[tip & end, 2].max() < share * high, (o.name, reach, pts[tip & end, 2].max())
+
+
+def test_no_grass_stands_through_a_marker():
+    """The long grass grows round the kerbs, not up through them (#100): no tussock is rooted under
+    one. The kerbs lie where the leant boards did."""
+    built()
+    p = _points('long grass')[0]
+    places = runway.marker_places()
+    length, width, _ = runway.KERB
+    kerbs = [o for o in bpy.data.objects if o.name.startswith('field marker')]
+    assert len(places) == len(kerbs)
+    for x, y, turn in places:
+        assert any((sum(check.bounds(o), Vector()).xy / 2 - Vector((x, y))).length < 0.01 for o in kerbs), (x, y)
+        dx, dy = p[:, 0] - x, p[:, 1] - y
+        along, across = dy * math.cos(turn) - dx * math.sin(turn), dx * math.cos(turn) + dy * math.sin(turn)
+        under = (np.abs(along) < length / 2 - 0.02) & (np.abs(across) < width / 2 - 0.02)
+        assert not under.any(), f'the kerb at {x:.1f}, {y:.1f}: {under.sum()} tussocks under it'
+    # As placed for the boards (Robert, 2026-12-10): the first of each side.
+    assert [tuple(round(v, 2) for v in at[:2]) for at in (places[0], places[len(places) // 2])] == [(-16.97, -19.75), (16.99, -20.21)]
 
 
 def test_columns_clear_of_the_wing():
@@ -601,7 +658,8 @@ def test_the_sky():
 if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
          test_the_address, test_the_growth_stands_where_it_should, test_the_growth_is_instanced,
-         test_the_tree_line, test_the_markers, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
+         test_the_tree_line, test_the_markers, test_the_markers_are_closed_and_round, test_no_grass_stands_through_a_marker,
+         test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
          test_the_hangar_is_at_work, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,
