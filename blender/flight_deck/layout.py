@@ -13,8 +13,8 @@ others' from the plane they stand in). Positions in the photograph below are pix
 from mathutils import Vector
 
 import aircraft
-from aircraft import (CORNER_Y, CORNER_Z, FRAME_INSET, FRAME_STEP, LEDGE, LEDGE_FRONT,
-                      POST, POST_FOOT, POSTS, SKIN_THICK, SPINE as _SPINE, WINDSCREEN_HEAD, WINDSCREEN_SILL, arch_y,
+from aircraft import (CORNER_Y, FRAME_INSET, FRAME_STEP, LEDGE, LEDGE_FRONT,
+                      POST, POSTS, SKIN_THICK, SPINE as _SPINE, WINDSCREEN_HEAD, WINDSCREEN_SILL, arch_y,
                       frame_ys, roof_z, spine_line, wall_x, windscreen_inwards, windscreen_line)
 
 # The floor's top: on the floor beam under the wheels (frame 2.75, its top at 1.492), with the
@@ -76,21 +76,13 @@ PEDALS = (((-0.48, -0.20), (0.20, 0.48)), 2.98, 1.67)
 # The windscreen's sill on the centreline, (y, z): the foot of the centre post, where the nose
 # deck meets the panes, about at the eye's height. The centre post rises nearly upright to the
 # header at WINDSCREEN_HEAD. Both are the fuselage's (aircraft.py), which is shaped to them; the
-# panes run back in a deep V from the centre post to the corner posts (CORNER_POST), and outboard
+# panes run back in a deep V from the centre post to the corner posts (aircraft.POSTS), and outboard
 # of them the nose deck runs back along the walls at the panes' foot, over the panel's ends.
 SILL = WINDSCREEN_SILL
 
 # The side windows: (y of their forward edge, at the corner posts' aft face, z of their sill).
 # Aft of the corner posts they run back out of camera C's view to aircraft.SIDE_WINDOW[0].
 SIDE_WINDOW = (POSTS[0], aircraft.SIDE_WINDOW[1])
-
-# The left (port) corner post: its centre line, from its foot below the sill ledge, where the
-# photograph's is bolted (x 178, y 612 in a 1280 x 888 copy of the photograph cropped to camera C's
-# frame), to the header's underside (x 151, y 240), upright on the wall; and its section, (along
-# the fuselage, inwards). The starboard post is its mirror.
-CORNER_POST = (Vector((-(wall_x(CORNER_Y, POST_FOOT) - FRAME_INSET - POST[1] / 2), CORNER_Y, POST_FOOT)),
-               Vector((-(wall_x(CORNER_Y, CORNER_Z[1]) - FRAME_INSET - POST[1] / 2), CORNER_Y, CORNER_Z[1])),
-               POST)
 
 # The roof's centre spine: (start, end), its underside on the centreline, from the header's aft
 # face aft along the roof to the arch, where the hatch begins; and its width across. The pull ring

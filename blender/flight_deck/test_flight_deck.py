@@ -1,7 +1,7 @@
 """Tests of the flight deck (#30) where it meets the airframe (issue #100): the windscreen's centre
 post in the drawn fuselage (aircraft.fuselage_mesh()), whole and split; the frames that end at the
 open side windows (aircraft.fuselage_structure()), which stop under the sill ledges and at the head
-rails; and the sill longerons, under the ledges' tops.
+rails; the sill longerons, under the ledges' tops; and the ledges themselves, which carry nothing.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/flight_deck/test_flight_deck.py
 
@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import aircraft  # noqa: E402
 from skin import common  # noqa: E402
@@ -187,6 +188,23 @@ def test_nothing_of_the_structure_shows_in_the_side_windows():
         assert not inside, (o.name, len(inside), max(p.z for p in inside) - top)
 
 
+def test_sill_ledges_carry_nothing():
+    """The sill ledges are bare along the open side windows: the pen that lay on the port one is
+    gone (Robert, 2026-12-11, issue #100), and nothing else of the flight deck is left on them."""
+    under, top, foot = opening()
+    assert 'pen' not in bpy.data.objects
+    pts, faces = level(bpy.data.objects['flight deck sill ledges'])
+    ledge = BVHTree.FromPolygons(pts, faces)
+    down = Vector((0, 0, -1))
+    for o in bpy.data.collections['systems'].all_objects:
+        if o.type != 'MESH' or not o.data.polygons:
+            continue  # the fasteners are points
+        pts, _ = level(o)
+        on = [p for p in pts if beside_windows(p) and top < p.z < top + 0.05
+              and ledge.ray_cast(p, down, 0.06)[0] is not None]
+        assert not on, (o.name, len(on))
+
+
 run([test_centre_post_is_drawn_whole_and_split, test_centre_post_is_in_the_forward_drawing,
      test_frames_stop_under_the_sill_ledges_and_at_the_head_rails,
-     test_nothing_of_the_structure_shows_in_the_side_windows])
+     test_nothing_of_the_structure_shows_in_the_side_windows, test_sill_ledges_carry_nothing])

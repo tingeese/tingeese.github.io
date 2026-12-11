@@ -30,7 +30,7 @@ latches, pulleys and fairleads, the rivets and bolts as instances. The design is
 
 The flight deck (issue #30): the instrument panel and its instruments, the control columns and
 wheels, the rudder pedals, the pedestal, the seats and floor, the hatch's pull ring overhead, the
-stabilizer crank on the bulkhead, the compass, the pen and the control cables, built at C in the systems group by the modules in
+stabilizer crank on the bulkhead, the compass and the control cables, built at C in the systems group by the modules in
 blender/flight_deck/ (one per component, sharing its layout.py), with the instrument faces drawn by
 scripts/instrument-faces.mjs. The forward fuselage is reshaped to the reference photograph of
 NC8407's cockpit (a low nose deck running back along the walls to the windscreen's corner posts, a
