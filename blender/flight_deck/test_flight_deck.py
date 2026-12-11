@@ -1,5 +1,7 @@
 """Tests of the flight deck (#30) where it meets the airframe (issue #100): the windscreen's centre
-post in the drawn fuselage (aircraft.fuselage_mesh()), whole and split.
+post in the drawn fuselage (aircraft.fuselage_mesh()), whole and split; the frames that end at the
+open side windows (aircraft.fuselage_structure()), which stop under the sill ledges and at the head
+rails; and the sill longerons, under the ledges' tops.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/flight_deck/test_flight_deck.py
 
@@ -24,6 +26,7 @@ from skin import common  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 SCENE = []
+REACH = 0.004  # metres: how near a frame's end must come to the ledge or the rail it stops at
 
 
 def scene():
@@ -31,6 +34,48 @@ def scene():
     if not SCENE:
         SCENE.append(aircraft.build_scene(320, 1, need_faces=False))
     return SCENE[0]
+
+
+def level(o):
+    """o's evaluated vertices (with its modifiers) in the level airframe's frame, and its faces."""
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = o.evaluated_get(deps)
+    me = ev.to_mesh()
+    m = bpy.data.objects['attitude'].matrix_world.inverted() @ ev.matrix_world
+    pts = [m @ v.co for v in me.vertices]
+    faces = [tuple(p.vertices) for p in me.polygons]
+    ev.to_mesh_clear()
+    return pts, faces
+
+
+def beside_windows(p):
+    """Whether the point is along the side windows' openings, between their aft end and the corner posts."""
+    return aircraft.SIDE_WINDOW[0] < p.y < aircraft.POSTS[0]
+
+
+def opening():
+    """The side windows' openings as built: (the sill ledges' underside, their top, the head
+    rails' foot), heights in the level airframe's frame."""
+    scene()
+    ledge, _ = level(bpy.data.objects['flight deck sill ledges'])
+    under, top = min(p.z for p in ledge), max(p.z for p in ledge)
+    # The head rails' foot along the openings, clear of their ends, where the rails turn down
+    # into the windows' aft posts.
+    rails, _ = level(bpy.data.objects['flight deck window frames'])
+    foot = min(p.z for p in rails if aircraft.SIDE_WINDOW[0] + 0.1 < p.y < aircraft.POSTS[0] - 0.1
+               and p.z > aircraft.SIDE_WINDOW[2] - 0.02)
+    assert abs(top - aircraft.SIDE_WINDOW[1]) < 1e-4 and abs(top - under - aircraft.LEDGE[0]) < 1e-4, (under, top)
+    assert abs(foot - aircraft.SIDE_WINDOW[2]) < 1e-4, foot
+    return under, top, foot
+
+
+def stations():
+    """The frames that end at the side windows, by object: each one's places along the fuselage."""
+    ys = aircraft.frame_ys()
+    n = aircraft.LIGHT_FRAMES + 1
+    light = [a + (b - a) * k / n for a, b in zip(ys, ys[1:]) for k in range(1, n)]
+    out = {'fuselage_deck_frames': ys, 'fuselage_light_frames': light}
+    return {name: [y for y in places if aircraft.SIDE_WINDOW[0] < y < aircraft.POSTS[0]] for name, places in out.items()}
 
 
 def creases(bm, near):
@@ -109,4 +154,39 @@ def test_centre_post_is_in_the_forward_drawing():
     bm.free()
 
 
-run([test_centre_post_is_drawn_whole_and_split, test_centre_post_is_in_the_forward_drawing])
+def test_frames_stop_under_the_sill_ledges_and_at_the_head_rails():
+    """A frame that ends at an open side window stops just under the sill ledge and at the head
+    rail's foot, on both sides: none of it is in the opening or in the ledge (Robert, 2026-12-11,
+    issue #100: the frames poked up into the sills)."""
+    under, top, foot = opening()
+    for name, places in stations().items():
+        assert places, name
+        pts, _ = level(bpy.data.objects[name])
+        pts = [p for p in pts if beside_windows(p)]
+        inside = [p for p in pts if under - 1e-4 < p.z < foot - 1e-4]
+        assert not inside, (name, len(inside), max(p.z for p in inside) - top, min(p.z for p in inside) - foot)
+        for y in places:
+            for side in (-1, 1):
+                here = [p for p in pts if abs(p.y - y) < 0.04 and p.x * side > 0.4]
+                below = max(p.z for p in here if p.z < under)
+                above = min(p.z for p in here if p.z > foot - 1e-4)
+                assert under - below < REACH, (name, y, side, under - below)
+                assert above - foot < REACH, (name, y, side, above - foot)
+
+
+def test_nothing_of_the_structure_shows_in_the_side_windows():
+    """Nothing of the structure, its fasteners included, stands above the sill ledges' tops in the
+    side windows' openings: the sill longerons, their plates and clips are under the tops."""
+    under, top, foot = opening()
+    clear = 0.001
+    for o in bpy.data.collections['structure'].all_objects:
+        if o.type != 'MESH':
+            continue
+        pts, _ = level(o)
+        inside = [p for p in pts if beside_windows(p) and top - clear < p.z < foot - 1e-4]
+        assert not inside, (o.name, len(inside), max(p.z for p in inside) - top)
+
+
+run([test_centre_post_is_drawn_whole_and_split, test_centre_post_is_in_the_forward_drawing,
+     test_frames_stop_under_the_sill_ledges_and_at_the_head_rails,
+     test_nothing_of_the_structure_shows_in_the_side_windows])
