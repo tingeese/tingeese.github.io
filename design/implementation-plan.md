@@ -2053,15 +2053,18 @@ calls otherwise. Status: **design approved** (Robert, 2026-12-11).
 - **Two machines** (Robert, 2026-12-11: an M1 Mac Studio on the same network can share the
   render). A masters folder is made of independent files, so two machines can each render part
   of one set.
-  - First the same frames are rendered on both machines and compared. The two GPUs may denoise a
-    little differently, which would flicker if a move's frames alternated between them.
-  - If they differ, the work is split by whole moves and loops, with `--moves` and `--loops` on
-    each machine, and the Studio's masters are copied into the set before encoding.
-  - If they match, the two machines can share one folder over the network and take frames as they
-    come free: each claims a frame by creating a file for it before rendering, and skips frames
-    claimed or done. This is built only if they match.
-  - Either way it needs the repository and Blender on the Studio, and for Claude to start it from
-    here, SSH to it.
+  - Claude does not reach the Studio from here. Robert runs the commands on it, or a second
+    Claude session there does (Robert, 2026-12-11).
+  - The work is split by whole moves and loops, with `--moves` and `--loops` on each machine, so
+    no move's frames alternate between two GPUs, which may denoise a little differently. A loop
+    is rendered on the machine that renders its stop's still, since it stops on that still.
+  - Each machine renders into its own folder at the same commit and with the same options, and
+    the Studio's `masters/` are copied into this machine's before encoding; the encoder then
+    checks that the set is whole. One still is rendered on both and compared, to know how far
+    the two machines differ.
+  - Sharing one folder over the network, each machine claiming frames as they come free, was
+    weighed and left: it needs a shared folder set up between the machines, and splitting by
+    moves needs nothing.
 - **The review's render** (Claude's calls unless marked). The whole sweep, smaller (Robert,
   2026-12-11): stills and loops at 1280 px and moves at 960 px, the small tiers, at 64 samples.
   - **Its lines mode: `single`** (Robert, 2026-12-11, on Claude's proposal). It is the mode #38
