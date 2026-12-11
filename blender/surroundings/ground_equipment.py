@@ -3,8 +3,10 @@ and oil drums, to the other rolling steps, a fire extinguisher cart and an oil c
 main wheels; and a drain across the front of the hangar's doors.
 
 The wing hides what stands behind it from about 2 m to 4 m up, and the wing engines and the gear hide
-the middle, so the equipment stands low, just behind the wing, between each wing engine and the
-frame's edge. The engines run at E, so nothing but the chocks stands from the wing forward.
+the middle, so the equipment stands low, behind the tail, between each wing engine and the frame's
+edge. The engines run at E, so nothing but the chocks stands from the wing forward. The pieces
+stand where they were last used, not in a row (Robert, 2026-12-11, #100): from just behind the tail
+back into the hangar's shadow, each at its own angle to the camera and to the others.
 
 Each piece is built round the origin, facing +Y (camera E), and moved to its place in its mesh
 (common.moved()), so the materials read world metres.
@@ -19,21 +21,29 @@ from mathutils import Vector
 import aircraft
 from . import common, hangar
 
-# Where each piece stands: (x, y), and its turn about Z in degrees.
-BOWSER = ((-10.75, -13.4), 5.0)
-DRUMS = (((-8.95, -14.6), 8.0), ((-8.75, -13.95), -14.0), ((-9.5, -15.0), 25.0))
-STEPS = ((11.85, -14.1), -8.0)
-EXTINGUISHER = ((9.95, -13.4), 12.0)
-OIL_CART = ((8.75, -13.9), -10.0)
+# Where each piece stands: (x, y), and its turn about Z in degrees. No piece is within 10 degrees
+# of square to the camera, and no two are within 4 of parallel or square (test_surroundings.py).
+# On each side one piece stands close behind the wing, one a little further back and one out by
+# the doors, in the hangar's shadow, so their feet are not on one line in E's frame, nor the two
+# sides level with each other: the drums and the extinguisher close, the bowser (its pump end
+# towards the wing) and the steps (their platform towards the aircraft) further back, and a drum
+# and the oil cart by the doors, each clear of the others across the frame. The long pieces are
+# turned well off side on to the camera, since from E's height a turn of less than about 30
+# degrees does not show.
+BOWSER = ((-13.2, -21.0), 55.0)
+DRUMS = (((-8.7, -12.3), 8.0), ((-9.38, -12.72), -14.0), ((-12.4, -29.0), 25.0))
+STEPS = ((12.6, -15.5), 152.0)
+EXTINGUISHER = ((10.2, -13.6), 24.0)
+OIL_CART = ((12.0, -27.0), -70.0)
 DRAIN_Y = hangar.Y1 + 2.6  # in front of the door leaves' tracks
 
 # The apron's wear (common.asphalt()): its bays, the oil under the three engines, which drip at and
-# behind their cylinders, and under the oil cart, and the fuel spilt by the bowser.
+# behind their cylinders, and under the oil cart, and the fuel spilt at the bowser's pump.
 WEAR = {
     'bays': (7.5, 7.5),
     'oiled': ((0.0, 4.1, 1.15, 1.0), (-aircraft.ENGINE_X + 0.2, 3.1, 1.0, 1.0), (aircraft.ENGINE_X - 0.3, 3.0, 1.15, 1.0),
-              (8.6, -13.2, 0.6, 0.8)),
-    'spilt': ((-9.6, -12.2, 1.3, 1.0), (-5.2, -0.6, 0.9, 0.7), (5.0, -0.9, 1.0, 0.7)),
+              (OIL_CART[0][0] + 0.25, OIL_CART[0][1] + 0.1, 0.6, 0.8)),
+    'spilt': ((BOWSER[0][0] + 1.7 * math.cos(math.radians(BOWSER[1])), BOWSER[0][1] + 1.7 * math.sin(math.radians(BOWSER[1])), 1.3, 1.0), (-5.2, -0.6, 0.9, 0.7), (5.0, -0.9, 1.0, 0.7)),
 }
 
 
@@ -94,8 +104,8 @@ def wheel(name, centre, axis, radius, coll, m, spokes=10, tyre=0.035):
 
 
 def bowser(c, m):
-    """The fuel bowser: a riveted tank on a four-wheeled frame, side on to the camera, its hand pump and
-    coiled hose at the end towards the aircraft, its drawbar at the other."""
+    """The fuel bowser: a riveted tank on a four-wheeled frame along X, its hand pump and coiled hose
+    at the +X end, which is turned towards the aircraft, its drawbar at the other."""
     r, half, z = 0.50, 1.02, 1.10
     tank = [turned('fuel bowser tank', [(0, 0.2), (0.015, 0.34), (0.06, 0.45), (0.12, r), (2 * half - 0.12, r),
                                         (2 * half - 0.06, 0.45), (2 * half - 0.015, 0.34), (2 * half, 0.2)],
@@ -159,7 +169,7 @@ def drum(c, m):
 
 def steps(c, m):
     """Rolling steps for reaching the engines and the wing: timber stringers, treads and a platform,
-    with a handrail, on two wheels, seen from the side."""
+    with a handrail, on two wheels, climbing towards +X."""
     n, rise, go = 7, 0.27, 0.15
     top, reach = n * rise, n * go
     wood = []

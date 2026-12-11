@@ -481,6 +481,91 @@ def _faces(objs):
     return verts, faces
 
 
+def _heading(o):
+    """The way a long object lies, seen from above: the angle of its points' long axis from X, in
+    degrees, 0 to 180."""
+    xy = np.array([(o.matrix_world @ v.co).xy for v in o.data.vertices])
+    w, v = np.linalg.eigh(np.cov((xy - xy.mean(axis=0)).T))
+    return math.degrees(math.atan2(v[1, 1], v[0, 1])) % 180
+
+
+def _apart(a, b, period):
+    """How far two angles are apart, in degrees, counting every period degrees as the same."""
+    d = (a - b) % period
+    return min(d, period - d)
+
+
+def test_nothing_stands_in_a_row():
+    """The equipment on the apron and the work in the hangar stand as they were left, not in two rows
+    square to the camera (#100; Robert, 2026-12-11). No piece stands square to the doors, by 10
+    degrees or more, and no two on the apron, or in the hangar, are parallel or square to each other,
+    by 4 degrees or more; the pieces on each side of the apron stand over 5 m or more of its depth,
+    and the work in the hangar over 12 m. Each long piece lies as its table says."""
+    from surroundings import ground_equipment as ge, hangar_work
+    apron_pieces = {'fuel bowser tank': ge.BOWSER, 'steps': ge.STEPS, 'extinguisher cart frame': ge.EXTINGUISHER,
+                    'oil cart': ge.OIL_CART}
+    work = [(make.__name__, (x, hangar_work.Y - inside), turn) for make, (x, inside), turn, *_ in hangar_work.PLACES]
+    for turns in ([turn for _, turn in apron_pieces.values()], [turn for _, _, turn in work]):
+        for i, a in enumerate(turns):
+            assert _apart(a, 0.0, 90.0) >= 10.0, f'{a} is square to the doors'
+            for b in turns[i + 1:]:
+                assert _apart(a, b, 90.0) >= 4.0, f'{a} and {b} are parallel or square'
+    for side in (-1, 1):
+        ys = [y for (x, y), _ in [*apron_pieces.values(), *ge.DRUMS] if x * side > 0]
+        assert len(ys) >= 3 and max(ys) - min(ys) >= 5.0, (side, ys)
+    ys = [y for _, (_, y), _ in work]
+    assert max(ys) - min(ys) >= 12.0, ys
+    # The long pieces, each found by where it stands.
+    for name, (at, turn) in apron_pieces.items():
+        if name != 'extinguisher cart frame':  # as deep as it is wide
+            o, = [o for o in named('apron', name) if o.name == name]
+            assert _apart(_heading(o), turn, 180.0) < 3.0, (name, _heading(o), turn)
+    lies = {'bench': 'work bench', 'gantry': 'work gantry', 'trestles': 'work spar', 'staging': 'work staging decks'}
+    for kind, at, turn in work:
+        if kind in lies:
+            objs = [o for o in named('apron', lies[kind]) if o.name.split('.')[0] == lies[kind]]
+            o = min(objs, key=lambda o: (sum(check.bounds(o), Vector()).xy / 2 - Vector(at)).length)
+            assert (sum(check.bounds(o), Vector()).xy / 2 - Vector(at)).length < 1.0, (kind, at)
+            assert _apart(_heading(o), turn, 180.0) < 3.0, (kind, at, _heading(o), turn)
+
+
+def test_the_stains_lie_with_their_pieces():
+    """The apron's oil is under the oil cart and its spilt fuel at the bowser's pump (#83), wherever
+    they stand (#100)."""
+    from surroundings import ground_equipment as ge
+
+    def near(places, prefix, reach):
+        lo, hi = check.bounds(named('apron', prefix)[0])
+        mid = (lo + hi).xy / 2
+        return any((Vector((x, y)) - mid).length < reach for x, y, _, _ in places)
+
+    assert near(ge.WEAR['oiled'], 'oil cart', 0.8)
+    assert near(ge.WEAR['spilt'], 'fuel bowser pump', 1.5)
+
+
+def test_the_stores_battens_lie_on_their_crates():
+    """Each crate of the stores has its two battens round it, turned as it is (#100): they are joined
+    as boxes of eight points each, a crate and then its battens."""
+    o, = named('apron', 'work stores')
+    pts = np.array([(o.matrix_world @ v.co) for v in o.data.vertices])
+    assert len(pts) == 9 * 8, len(pts)
+    boxes = pts.reshape(9, 8, 3)
+
+    def turn(box):
+        """The angle of the box's longer level edge, 0 to 180 degrees."""
+        level = sorted((b - box[0] for b in box[1:] if abs(b[2] - box[0][2]) < 1e-6), key=np.linalg.norm)
+        e = level[1]  # of the three other corners at its height: an edge, the longer edge, the diagonal
+        return math.degrees(math.atan2(e[1], e[0])) % 180
+
+    turns = set()
+    for crate, *battens in boxes.reshape(3, 3, 8, 3):
+        for b in battens:
+            assert np.linalg.norm(b.mean(axis=0)[:2] - crate.mean(axis=0)[:2]) < 1e-4
+            assert _apart(turn(b), turn(crate), 180.0) < 0.01, (turn(b), turn(crate))
+        turns.add(round(turn(crate)))
+    assert len(turns) == 3, turns
+
+
 def test_the_verge():
     """Grass along the apron's edges and the hangar's foot, none of it on the apron or in the hangar."""
     o, = named('apron', 'apron verge')
@@ -662,7 +747,8 @@ if __name__ == '__main__':
          test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
-         test_the_hangar_is_at_work, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,
+         test_the_hangar_is_at_work, test_nothing_stands_in_a_row, test_the_stains_lie_with_their_pieces,
+         test_the_stores_battens_lie_on_their_crates, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,
          test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
          test_the_shop_lettering, test_the_mark_on_the_gable, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
          test_the_sun, test_the_sky])
