@@ -42,6 +42,18 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       await expectCurrent(page, 4);
     });
 
+    // The browser's jump to the stop is followed by a scroll event at its next rendered frame,
+    // which a busy machine can put off for seconds: CI's WebKit did, for more than five. The page
+    // must not need that event to know where it is. Here it never comes.
+    test('marks the stop a link to it arrives at without waiting for a scroll event', async ({ page }) => {
+      await page.addInitScript(() => {
+        window.addEventListener('scroll', (e) => e.stopImmediatePropagation(), { capture: true });
+      });
+      await page.goto('/#engines');
+      await expectAt(page, 4);
+      await expectCurrent(page, 4);
+    });
+
     test('moves one stop with Arrow keys, Page Up, Page Down and Space', async ({ page }) => {
       await page.goto('/');
       const steps = [

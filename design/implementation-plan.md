@@ -204,6 +204,13 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
 - **Which stop.** `site/js/stops.js` names the stop the page is going to: where a key or a link
   sent it, while that scroll is under way, so a jump is one change and not one for each stop the
   page passes. A wheel or touch scroll names each stop as the page reaches it.
+  - **On arriving by a link** the page opens at the top and the browser then jumps to the stop,
+    usually after `stops.js` has first read where the page is. The scroll event for that jump
+    comes with the browser's next rendered frame, which a busy machine can put off for seconds, and
+    until then the scene and the title block showed the first stop. So `stops.js` also reads where
+    the page is when the page has loaded. Found by CI on #34's PR, where WebKit on Linux held the
+    event back for more than 5 s; `tests/scroll.spec.mjs` checks it by withholding scroll events
+    (Claude, 2026-12-11).
 - **No manifest.** If the manifest is missing or cannot be read, the scene box stays empty and the
   page works as it did before #23.
 - **Loading.** #23 loads the stills, then the moves' frames, and draws a frame only once it has

@@ -199,5 +199,9 @@ if (stops.length) {
   document.addEventListener('focusin', onFocus);
   document.addEventListener('click', onClick);
   read();
+  // A link to a stop opens the page at the top and the browser then jumps to the stop, often after
+  // this script has run. Its scroll event comes with the next frame the browser renders, which a
+  // busy machine can put off for seconds, so the page is read again as soon as it has loaded.
+  window.addEventListener('load', read);
   requestAnimationFrame(() => document.documentElement.setAttribute('data-smooth', ''));
 }

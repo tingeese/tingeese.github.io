@@ -112,8 +112,8 @@ used only for development checks; the page has no runtime dependencies.
     text fits beside the sheet, every stop describes its scene, and no focused link is hidden
     under the sheet. Copy that no longer fits fails it. `tests/scroll.spec.mjs` checks the scroll
     behaviour with and without reduced motion: the page settles on stops, the current stop is
-    marked, the keys move between stops and take focus with them, and moves are instant with
-    reduced motion. `tests/overlays.spec.mjs` checks the overlays at every stop: the blue and
+    marked (on arriving by a link, without waiting for a scroll event), the keys move between
+    stops and take focus with them, and moves are instant with reduced motion. `tests/overlays.spec.mjs` checks the overlays at every stop: the blue and
     grid by stage, the dimension lines only at A and B, the caption, that they follow the keys,
     that arriving by link or reload fades nothing, and that changes are instant with reduced
     motion. `tests/frames.spec.mjs` checks the frame player against the test frames:
