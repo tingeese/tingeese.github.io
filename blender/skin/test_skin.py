@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
 import surroundings  # noqa: E402
@@ -126,6 +127,47 @@ def keyed(owner, path, frame, index=0):
 
 def alpha(style, frame):
     return keyed(bpy.data.linestyles[style], 'alpha', frame)
+
+
+def deck_built(frame):
+    """How far the flight deck's finished skin is built at frame, 0 to 1."""
+    tree = bpy.data.materials['skin deck metal (flight deck skin)'].node_tree
+    return keyed(tree, 'nodes["built"].outputs[0].default_value', frame)
+
+
+def first_frame_inside(s, move):
+    """The first frame of the move at which the camera is inside the fuselage's outline."""
+    inv = s.att.matrix_basis.inverted()  # the aircraft itself is at rest until the takeoff
+    for f in range(move['first'], move['last'] + 1):
+        p = inv @ Vector([keyed(s.cam, 'location', f, k) for k in range(3)])
+        pts, _ = aircraft.fuselage_section(p.y)
+        xs, zs = [x for x, _ in pts], [z for _, z in pts]
+        if min(xs) < p.x < max(xs) and min(zs) < p.z < max(zs):
+            return f
+    raise AssertionError(f'the camera is never inside the fuselage on {move["name"]}')
+
+
+def test_flight_deck_skin_fades_in_while_seen_from_outside():
+    """The flight deck's finished skin is built over a long stretch of the push in (#100): from
+    nothing at B, most of it while the camera is still outside, where the nose is in view, and
+    whole on the move's last four frames, so the still at C changes nothing."""
+    s = scene()
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    frames = range(bc['first'], bc['last'] + 1)
+    assert deck_built(s.stop_frame['structure']) == 0.0 and deck_built(bc['first']) == 0.0
+    built = [deck_built(f) for f in frames]
+    assert all(a <= b for a, b in zip(built, built[1:])), built
+    fading = [f for f in frames if 0.0 < deck_built(f) < 1.0]
+    assert len(fading) >= 24, f'{len(fading)} frames'  # 19 before #100, a third of them unseen
+    inside = first_frame_inside(s, bc)
+    assert deck_built(inside - 1) > 0.7, (inside, deck_built(inside - 1))
+    for f in range(bc['last'] - 3, s.stop_frame['systems'] + 1):
+        assert deck_built(f) == 1.0, (f, deck_built(f))
+    # It is there from the frame its fade starts, and the drawn forward piece goes once it is whole.
+    sheet, forward = bpy.data.objects['flight deck skin'], bpy.data.objects['fuselage forward']
+    for f in (s.stop_frame['drawing'], s.stop_frame['structure'], fading[0] - 1, fading[0], fading[-1], fading[-1] + 1):
+        assert bool(keyed(sheet, 'hide_render', f)) == (f < fading[0]), f
+        assert bool(keyed(forward, 'hide_render', f)) == (f > fading[-1]), f
 
 
 def test_lines_at_a_and_b_are_whole():
@@ -285,7 +327,7 @@ def test_view_transform_by_stop():
 run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
-     test_lines_at_a_and_b_are_whole,
+     test_flight_deck_skin_fades_in_while_seen_from_outside, test_lines_at_a_and_b_are_whole,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
      test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,

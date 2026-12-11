@@ -251,9 +251,19 @@ SLIDE_OFFSETS = {'nose': 0, 'left': 0, 'right': 0}
 # --- Drawn and real (issue #28) ---------------------------------------------------------------------
 # A part not yet built is white lines; a built part is rendered material; both are the same model
 # (brief, How the scene changes). Each build group is built at its stop: on the way into it the
-# material fades in over the move's second half and the lines fade out. The frames and truss are
-# built at B (#13) and come with #29; until then the structure group is empty.
+# material fades in over its share of the move (FADES) and the lines fade out. The frames and truss
+# are built at B (#13) and come with #29; until then the structure group is empty.
 BUILD = {'structure': 'structure', 'systems': 'systems', 'skin': 'skin', 'engines': 'engines'}
+# The shares of the move into its stop, still to still, over which each group's material fades in,
+# from and to, easing (build_scene()'s schedule()). The systems', which the flight deck's finished
+# skin shares, is long and early (Robert, 2026-12-11, issue #100: both were too abrupt over the
+# move's second half; the numbers are Claude's, from renders of the move): the nose is seen
+# skinning from outside, the bulkhead and the panel are nearly solid when the camera turns to them
+# inside the cabin, and the fade is over four frames before C, so the still changes nothing. The
+# engines are built as they start down.
+FADES = {'structure': (0.5, 1.0), 'systems': (0.25, 0.90), 'skin': (0.5, 1.0), 'engines': (0.0, 0.3)}
+# The share of the push in over which the systems' lines fade in: whole before their material starts.
+SYSTEMS_LINES = (0.05, 0.25)
 LINE = (0xdf / 255, 0xe9 / 255, 0xfb / 255)  # the page's --line, as sRGB
 PAPER = (0x1c / 255, 0x3f / 255, 0x7d / 255)  # the page's --paper, as sRGB
 LINE_PX = 1.4  # visible edges, in pixels at the 1000-pixel frame height, as the dimension lines
@@ -3405,8 +3415,8 @@ def structure_lights(structure):
 # The flight deck is finished at C: its skin forward of the bulkhead behind the seats, the bulkhead
 # and the forward bulkhead under the panel, and its glazing and frames, the skin and the glass in
 # the skin's materials since #31 (plan, "The flight deck (#30)", "The skin (#31)"). They are in
-# no build group, but fade in on the systems group's schedule, over the push in's second half
-# (build_scene(); Robert, 2026-12-07).
+# no build group, but fade in on the systems group's schedule, over the push in (FADES,
+# build_scene(); Robert, 2026-12-07).
 
 SKIN_THICK = 0.0015  # the flight deck's sheet
 DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, its top's z (1.22 m above FLOOR_Z), corner radius
@@ -4454,13 +4464,13 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     for data, path in absorbed:
         spin.hold(data, path, shown)
 
-    # Drawn and real (#28): each group's material fades in over the second half of the move into
+    # Drawn and real (#28): each group's material fades in over its share (FADES) of the move into
     # the stop where it is built, and its lines fade out. The flight deck is left out of the
     # general drawings at A and B (Robert, 2026-12-07): its lines fade in over the first part of
-    # the push in, before it is built at C. The engines are built as they slide down, and their
-    # stand-ins' lines fade as they land in them. Hidden edges belong to the general drawings at A
-    # and B: they fade out over the first half of the push in, so from C on no dashed line is
-    # drawn over the built parts and the scene.
+    # the push in (SYSTEMS_LINES), and are whole before it starts to be built. The engines are
+    # built as they slide down, and their stand-ins' lines fade as they land in them. Hidden edges
+    # belong to the general drawings at A and B: they fade out over the first half of the push in,
+    # so from C on no dashed line is drawn over the built parts and the scene.
     bc = fr['structure-systems']
 
     def hidden_share(f):
@@ -4481,13 +4491,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 t = 1.0
             else:
                 t = progress(into['name'], f)
+            start, end = FADES[group]
+            built = smooth((t - start) / (end - start))
+            drawn = 1 - built
             if group == 'engines':
-                built, drawn = smooth(t / 0.3), 1 - smooth((t - 0.4) / 0.2)
-            else:
-                built = smooth((t - 0.5) / 0.5)
-                drawn = 1 - built
+                drawn = 1 - smooth((t - 0.4) / 0.2)
             if group == 'systems':
-                drawn *= smooth((t - 0.05) / 0.35)
+                start, end = SYSTEMS_LINES
+                drawn *= smooth((t - start) / (end - start))
             out[f] = (built, drawn, drawn * hidden_share(f))
         return out
 
@@ -4667,8 +4678,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     if problems:
         raise RuntimeError('the surroundings (#33):\n  ' + '\n  '.join(problems[:40]))
 
-    # The flight deck's finished skin and glazing (#30) fade in with the systems, over the push
-    # in's second half, as the drawn fuselage's forward piece's lines fade out (Robert,
+    # The flight deck's finished skin and glazing (#30) fade in with the systems, on their share
+    # of the push in (FADES), as the drawn fuselage's forward piece's lines fade out (Robert,
     # 2026-12-07). They are there only from the frame their fade starts, so they hide no lines at
     # A and B, and the forward piece goes once they are built. The forward piece is in the
     # drawings at A and B, as the systems are not, so its lines have a plan of their own: its
