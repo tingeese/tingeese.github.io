@@ -70,6 +70,8 @@ CLOSE = {
     'gear': ((-2.3 - X, 5.6, 1.1), (0.3 - X, 1.6, 0.95), 30.0),  # the port main gear, from ahead and outboard
     'oleo': ((1.5 - X, 3.3, 0.75), (-X, 1.85, 0.8), 40.0),  # the port oleo and its fairing, from inboard and ahead
     'gear_side': ((-6.2 - X, 1.3, 1.0), (-X, 1.3, 1.0), 30.0),  # the port main gear from the side, square on
+    # the port main wheel, close, from D's side: the tyre's sidewall, the hub's bolts and the axle's end
+    'wheel': ((-3.6 - X, 3.6, 1.25), (-0.12 - X, 1.95, 0.52), 85.0),
     'nose': ((-1.5, 5.6, 2.75), (0.0, 3.85, 2.0), 32.0),  # the nose's bay, from ahead and to port, a little above
     'nose_side': ((-3.4, 3.85, 2.15), (0.0, 3.85, 2.0), 32.0),  # the nose's bay from port, square on
     'all': ((0.0, 14.0, 2.6), (0.0, 3.5, 2.0), 28.0),  # the three engines and the gear, from ahead

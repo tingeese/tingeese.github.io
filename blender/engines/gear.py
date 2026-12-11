@@ -8,8 +8,9 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
 
 - the knuckle ('gear_<side>_axle', with the axle): a forged block KNUCKLE_IN inboard of the engine's
   centreline, at the axle's height (WHEEL_R) and place along y (WHEEL_Y), which every member meets;
-  the axle runs outboard from it through the wheel, held by its nut. The 5-AT's axle is split: the
-  knuckle swings on the radius rods, and the shock strut carries it.
+  the axle runs outboard from it through the wheel, held by its nut on a washer; the axle ends
+  inside the nut, so no two flat faces along it lie in one plane (#103). The 5-AT's axle is
+  split: the knuckle swings on the radius rods, and the shock strut carries it.
 - the shock strut: an oleo, nearly upright from ahead, and from the side running down and forward
   from the nacelle's 'shock' joint (nacelle.joints()) under its firewall frame to the knuckle, its
   foot 0.25 m ahead of its top. The cylinder ('gear_<side>_shock'): an eye on the joint's fitting,
@@ -27,8 +28,10 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
   to the fuselage are faired, as on some Trimotors (Robert, 2026-12-09): each in a streamlined
   sheath short of its rod ends.
 - the wheel ('gear_<side>_wheel'): a pressed disc wheel on the axle, its rim under the tyre, its
-  brake drum inboard; the brake's backing plate ('gear_<side>_brake') is fixed on the axle inside
-  the drum's open side.
+  brake drum inboard; round its hub's boss a flat flange, with a circle of bolts through it into
+  the drum (HUB_BOLTS; Robert, 2026-12-11, #103; eight of them is Claude's call). They are
+  fasteners hung from the gear's anchor, so, like every bolt, they are in no drawing. The brake's
+  backing plate ('gear_<side>_brake') is fixed on the axle inside the drum's open side.
 - the tyre ('gear_<side>_tyre', marked 'tyre', which tyres() finds): a 36 x 8 in tyre of the
   period, WHEEL_R by TYRE_W (layout.py), ribbed round its tread.
 
@@ -86,6 +89,23 @@ FAIRING_STATIONS = ((0.075, 0.45, 0.0), (0.10, 0.8, 0.0), (0.15, 1.0, 0.0), (0.6
 
 # In the loops (absorb()): how far the tyres give at most as the airframe comes down on them.
 SQUASH = 0.003
+
+# The wheel's hub, outboard of the wheel's middle (metres): where its end face is, which the axle's
+# washer sits on; the flat flange round its boss, (from, to) by radius and where its face is; and
+# the bolts through the flange into the brake drum: how many, their circle's radius, their heads
+# across the corners, and their grip, which puts their nuts inside the drum.
+HUB_END = 0.115
+FLANGE = (0.082, 0.138, 0.058)
+HUB_BOLTS = (8, 0.110, 0.018)
+HUB_GRIP = 0.118
+# The axle's nut and the washer under it: (radius, thickness), the nut's radius to its corners.
+# Each is let LET_IN into what it sits on, and the axle ends AXLE_SHORT inside the nut's outer
+# face, so no two flat faces along the axle lie in one plane: two that do are drawn differently by
+# each machine's ray tracer (plan, "The gear's axle differs between the machines").
+WASHER = (0.048, 0.006)
+NUT = (0.045, 0.020)
+LET_IN = 0.002
+AXLE_SHORT = 0.005
 
 # The tyre's section: its bead seat's radius on the rim; the tread's ribs, their depth and width.
 BEAD_R = 0.254
@@ -195,15 +215,19 @@ def shock(eng, name, s):
 
 
 def axle(eng, name, s):
-    """The knuckle and the axle through the wheel, with its nut."""
+    """The knuckle and the axle through the wheel, with its washer and nut on the hub's end. The
+    washer is let into the hub's end and the nut into the washer, and the axle ends inside the nut,
+    short of its outer face: no two of their flat faces share a plane (HUB_END's comment)."""
     k = knuckle_centre(s)
     c = wheel_centre(s)
     p = Part(['strut'])
     block(p, 'strut', k, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), KNUCKLE)
-    end = abs(c.x - k.x) + 0.135
-    p.lathe('strut', [(AXLE_R, 0.0), (AXLE_R, s * end)], 24, 'X', centre=k, caps=True)
-    nut = abs(c.x - k.x) + 0.115
-    p.lathe('strut', [(0.045, s * nut), (0.045, s * (nut + 0.02))], 6, 'X', centre=k, caps=True)
+    hub = abs(c.x - k.x) + HUB_END  # the hub's end face, from the knuckle
+    washer = (hub - LET_IN, hub + WASHER[1])
+    nut = (washer[1] - LET_IN, washer[1] - LET_IN + NUT[1])
+    p.lathe('strut', [(AXLE_R, 0.0), (AXLE_R, s * (nut[1] - AXLE_SHORT))], 24, 'X', centre=k, caps=True)
+    p.lathe('strut', [(WASHER[0], s * washer[0]), (WASHER[0], s * washer[1])], 32, 'X', centre=k, caps=True)
+    p.lathe('strut', [(NUT[0], s * nut[0]), (NUT[0], s * nut[1])], 6, 'X', centre=k, caps=True)
     # The bolts through the knuckle: the shock strut's fork and the leg's foot.
     for dy in (0.02, -0.03):
         eng.anchored.bolt(Vector((k.x - s * KNUCKLE[0], k.y + dy, k.z + 0.03)), Vector((s, 0, 0)), 2 * KNUCKLE[0])
@@ -264,24 +288,44 @@ def radius_rods(eng, name, s):
 
 
 def wheel(eng, name, s):
-    """The wheel: hub, dished disc and rim, turned round the axle, and the brake drum inboard; and
-    the brake's backing plate, fixed on the axle."""
+    """The wheel: hub, dished disc and rim, turned round the axle, and the brake drum inboard; the
+    bolts through the hub's flange (hub_bolts()); and the brake's backing plate, fixed on the
+    axle."""
     c = wheel_centre(s)
-    # (radius, across from the wheel's middle, outboard positive), round from the hub's bore.
+    lo, hi, face = FLANGE
+    # (radius, across from the wheel's middle, outboard positive), round from the hub's bore. The
+    # dish runs in from the rim to the flange, a flat ring standing a little proud of it round the
+    # boss.
     disc = [(AXLE_R + 0.005, -0.10), (0.065, -0.10), (0.065, -0.035), (0.225, -0.07), (0.245, -0.088),
             (0.275, -0.088), (0.275, -0.078), (BEAD_R - 0.004, -0.07), (BEAD_R - 0.004, 0.07), (0.275, 0.078),
-            (0.275, 0.088), (0.245, 0.088), (0.225, 0.07), (0.10, 0.045), (0.075, 0.07), (0.075, 0.105),
-            (0.05, 0.115), (AXLE_R + 0.005, 0.115)]
+            (0.275, 0.088), (0.245, 0.088), (0.225, 0.07), (hi + 0.003, 0.0532), (hi, face), (lo, face),
+            (0.075, face + 0.008), (0.075, 0.105), (0.05, HUB_END), (AXLE_R + 0.005, HUB_END)]
     drum = [(0.06, -0.125), (0.16, -0.125), (0.165, -0.12), (0.165, -0.05), (0.06, -0.05)]
     p = Part(['strut', 'case'])
-    p.lathe('strut', [(r, s * u) for r, u in disc], 48, 'X', centre=c, closed=True)
-    p.lathe('case', [(r, s * u) for r, u in drum], 48, 'X', centre=c, closed=True)
+    p.lathe('strut', [(r, s * u) for r, u in disc], 96, 'X', centre=c, closed=True)
+    p.lathe('case', [(r, s * u) for r, u in drum], 96, 'X', centre=c, closed=True)
     out = [eng.add(p.object(f'gear_{name}_wheel', eng.mats, eng.airframe, eng.anchor), 'airframe', drawn=True)]
+    hub_bolts(eng, s)
     p = Part(['case'])
     plate = [(AXLE_R, -0.14), (0.17, -0.14), (0.17, -0.13), (0.10, -0.128), (AXLE_R, -0.128)]
     p.lathe('case', [(r, s * u) for r, u in plate], 48, 'X', centre=c, closed=True)
     out.append(eng.add(p.object(f'gear_{name}_brake', eng.mats, eng.airframe, eng.anchor), 'airframe', drawn=True))
     return out
+
+
+def hub_bolts(eng, s):
+    """The bolts through the hub's flange into the brake drum, HUB_BOLTS of them evenly round
+    their circle, none at the top: heads and washers outboard on the flange's face, nuts inside
+    the drum (a solid here, so they are not seen). Fasteners hung from the gear's anchor
+    (eng.anchored), as the knuckle's bolts are, so they stay with the wheel in the loops: built
+    as instances in 'engine fasteners', which no drawing draws and the composite lines leave out
+    altogether."""
+    c = wheel_centre(s)
+    count, circle, size = HUB_BOLTS
+    for i in range(count):
+        a = 2 * math.pi * (i + 0.5) / count
+        head = c + Vector((s * FLANGE[2], circle * math.cos(a), circle * math.sin(a)))
+        eng.anchored.bolt(head, Vector((-s, 0, 0)), HUB_GRIP, size)
 
 
 def tyre_section(n=240):
@@ -314,7 +358,8 @@ def build(eng):
     """Each side's gear: the shock strut, the leg, the radius rods, the knuckle and axle, the wheel
     and its brake, and the tyre; and the gear's anchor (eng.anchor), an empty under the attitude
     empty from which the knuckles, axles, wheels, brakes, tyres and pistons hang, and the knuckles'
-    bolts (eng.anchored), which absorb() keeps on the ground in the loops. Returns every mesh."""
+    and the hubs' bolts (eng.anchored), which absorb() keeps on the ground in the loops. Returns
+    every mesh."""
     eng.anchor = bpy.data.objects.new('gear anchor', None)
     eng.airframe.objects.link(eng.anchor)
     eng.anchor.parent = eng.parent

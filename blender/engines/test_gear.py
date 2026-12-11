@@ -1,7 +1,8 @@
 """Tests of the main landing gear (#32, blender/engines/gear.py) and the attitude it sets: each
 member's ends meet the nacelle's joints, the fuselage's lower longeron or the axle; the tyres stand
 on the ground at rest, and so does the blockout tailwheel once the airframe is pitched up on them;
-each wheel is under its wing engine; and the gear's own checks pass. In the engine loops the gear
+each wheel is under its wing engine; and the gear's own checks pass. Each hub's flange carries its
+bolts, and no two flat faces along an axle share a plane (#103). In the engine loops the gear
 takes the airframe's shake (gear.absorb()): the tyres stay planted, the pistons slide in their
 cylinders, the leg and the radius rods stay joined, the loops close, the parts hold still through
 each shutter; and outside the loops the gear is exactly where it rests.
@@ -185,6 +186,117 @@ def inside(p, poly):
         if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y):
             hits += 1
     return hits % 2 == 1
+
+
+# --- The hubs and the axles' ends (#103) -------------------------------------------------------------
+
+
+def on_wheel(p, sgn):
+    """The level airframe's point p on the side sgn's wheel: (radius from the axle, across from the
+    wheel's middle, outboard positive)."""
+    c = gear.wheel_centre(sgn)
+    return math.hypot(p.y - c.y, p.z - c.z), sgn * (p.x - c.x)
+
+
+def turned(euler):
+    """Where a fastener with the 'turn' attribute euler faces: the prototype's z, turned."""
+    from mathutils import Euler
+    return Euler(euler, 'XYZ').to_matrix() @ Vector((0, 0, 1))
+
+
+def test_hub_bolts():
+    """Each main wheel's hub has a flat flange round its boss with gear.HUB_BOLTS bolts through it
+    (#103): their heads outboard on the flange's face, evenly spaced round their circle, their
+    washers on the flat, their nuts inside the brake drum. They are fasteners hung from the gear's
+    anchor, among 'engine fasteners', which the composite lines leave out."""
+    scene()
+    obj = bpy.data.objects
+    bolts, nuts = obj['gear_bolts'], obj['gear_nuts']
+    for o in (bolts, nuts):
+        assert o.parent is obj['gear anchor'], o.name
+        assert o.name in bpy.data.collections['engine fasteners'].objects, o.name
+    count, circle, size = gear.HUB_BOLTS
+    lo, hi, face = gear.FLANGE
+    washer = 0.72 * size  # the prototype's washer's radius (aircraft._prototype())
+    assert lo + 0.002 <= circle - washer and circle + washer <= hi - 0.002, 'the washers overhang the flange'
+    for side, sgn in (('left', -1), ('right', 1)):
+        wheel = obj[f'gear_{side}_wheel'].data
+        tree = BVHTree.FromPolygons([v.co for v in wheel.vertices], [tuple(p.vertices) for p in wheel.polygons])
+        c = gear.wheel_centre(sgn)
+        turn = bolts.data.attributes['turn'].data
+        heads = [(v.co, turned(turn[v.index].vector)) for v in bolts.data.vertices
+                 if abs(on_wheel(v.co, sgn)[0] - circle) < 1e-4 and 0 < on_wheel(v.co, sgn)[1] < 0.5]
+        assert len(heads) == count, (side, len(heads))
+        angles = sorted(math.atan2(p.z - c.z, p.y - c.y) for p, _ in heads)
+        for a, b in zip(angles, angles[1:]):
+            assert abs(b - a - 2 * math.pi / count) < 1e-4, (side, a, b)
+        for p, facing in heads:
+            assert abs(on_wheel(p, sgn)[1] - face) < 1e-5, (side, on_wheel(p, sgn))
+            assert (facing - Vector((sgn, 0, 0))).length < 1e-4, (side, tuple(facing))
+            # The flange is flat under the washer: straight in from outboard, the wheel's surface is
+            # the flange's face at the bolt and all round its washer.
+            radial = Vector((0, p.y - c.y, p.z - c.z)).normalized()
+            round_ = radial.cross(Vector((1, 0, 0)))
+            for d in (Vector(), radial * washer, -radial * washer, round_ * washer, -round_ * washer):
+                hit = tree.ray_cast(p + d + Vector((sgn * 0.2, 0, 0)), Vector((-sgn, 0, 0)))[0]
+                assert hit is not None and abs(on_wheel(hit, sgn)[1] - face) < 1e-5, (side, hit)
+        drum = [on_wheel(v.co, sgn)[1] for v in nuts.data.vertices
+                if abs(on_wheel(v.co, sgn)[0] - circle) < 1e-4 and -0.5 < on_wheel(v.co, sgn)[1] < 0]
+        assert len(drum) == count, (side, len(drum))
+        for u in drum:  # the drum, a solid here, runs from 0.05 to 0.125 inboard of the wheel's middle
+            assert -0.125 < u - 0.74 * size and u < -0.05, (side, u)
+
+
+def flats(o, sgn):
+    """o's flat faces square to the axle on the side sgn, gathered by the piece of the mesh they
+    are on and their place along the axle: {(piece, across in tenths of a millimetre, facing):
+    [least radius, most]}, a face round the axle itself reaching in to 0."""
+    me = o.data
+    piece = list(range(len(me.vertices)))
+
+    def root(i):
+        while piece[i] != i:
+            piece[i] = piece[piece[i]]
+            i = piece[i]
+        return i
+
+    for e in me.edges:
+        a, b = (root(i) for i in e.vertices)
+        piece[a] = b
+    out = {}
+    for p in me.polygons:
+        if abs(p.normal.x) < 0.9999:
+            continue
+        rs = [on_wheel(me.vertices[i].co, sgn)[0] for i in p.vertices]
+        inner = 0.0 if on_wheel(p.center, sgn)[0] < 0.001 else min(rs)
+        key = (f'{o.name} {root(p.vertices[0])}', round(on_wheel(p.center, sgn)[1] * 1e4), p.normal.x * sgn > 0)
+        span = out.setdefault(key, [inner, max(rs)])
+        span[0], span[1] = min(span[0], inner), max(span[1], max(rs))
+    return out
+
+
+def test_no_caps_share_a_plane():
+    """Along each axle no two flat faces of different pieces lie in one plane where they overlap
+    (#103): the axle's end is inside its nut, short of the nut's face, and the washer and the nut
+    are each let into what they sit on. Two faces in one plane are drawn differently by each
+    machine's ray tracer (the plan, "The gear's axle differs between the machines")."""
+    scene()
+    obj = bpy.data.objects
+    for side, sgn in (('left', -1), ('right', 1)):
+        found = {}
+        for name in ('axle', 'wheel', 'brake'):
+            found.update(flats(obj[f'gear_{side}_{name}'], sgn))
+        keys = sorted(found)
+        shared = [(a, b) for i, a in enumerate(keys) for b in keys[i + 1:]
+                  if a[0] != b[0] and abs(a[1] - b[1]) < 5  # within half a millimetre
+                  and min(found[a][1], found[b][1]) - max(found[a][0], found[b][0]) > 0.001]
+        assert not shared, (side, shared)
+        # The axle's end is inside the nut: the outermost face on the axle's line is the nut's.
+        axle = obj[f'gear_{side}_axle'].data
+        far = max(axle.vertices, key=lambda v: (round(on_wheel(v.co, sgn)[1], 5), on_wheel(v.co, sgn)[0]))
+        assert on_wheel(far.co, sgn)[0] > gear.AXLE_R + 0.005, 'the axle stands out of its nut'
+        rod = [on_wheel(v.co, sgn)[1] for v in axle.vertices if abs(on_wheel(v.co, sgn)[0] - gear.AXLE_R) < 1e-5]
+        assert on_wheel(far.co, sgn)[1] - max(rod) >= 0.002, (side, on_wheel(far.co, sgn)[1], max(rod))
 
 
 # --- The loops (gear.absorb()) ----------------------------------------------------------------------
@@ -414,5 +526,6 @@ def test_loops_start_at_their_stills():
 
 run([test_joined, test_grounded, test_tailwheel_on_ground, test_asphalt_knows_the_contacts,
      test_wheels_under_engines, test_checks, test_fairing,
+     test_hub_bolts, test_no_caps_share_a_plane,
      test_loops_planted, test_loops_joined, test_loops_checks, test_loops_seamless, test_loops_hold_through_shutter,
      test_rest_outside_loops, test_loops_start_at_their_stills])
