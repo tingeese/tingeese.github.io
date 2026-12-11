@@ -170,10 +170,35 @@ def test_flight_deck_skin_fades_in_while_seen_from_outside():
         assert bool(keyed(forward, 'hide_render', f)) == (f > fading[-1]), f
 
 
+def test_lines_are_gone_before_the_still_at_c():
+    """No line of the flight deck is left for the still at C to take away (#100): the systems'
+    lines and the forward piece's are out on the push in's last four frames. Before that the
+    systems' lines are fully drawn before their material starts, and every fading line's alpha is
+    its share to the power LINE_FADE, so it fades evenly to the eye over dark parts."""
+    s = scene()
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    for f in range(bc['last'] - 3, s.stop_frame['systems'] + 1):
+        for style in ('systems visible', 'flight deck skin visible', 'flight deck skin hidden'):
+            assert alpha(style, f) < 0.01, (style, f, alpha(style, f))
+    panel = bpy.data.objects['panel'].material_slots[0].material.node_tree
+
+    def systems_built(f):
+        return keyed(panel, 'nodes["built"].outputs[0].default_value', f)
+    starts = next(f for f in range(bc['first'], bc['last'] + 1) if systems_built(f) > 0.0)
+    assert alpha('systems visible', starts - 1) > 0.99, alpha('systems visible', starts - 1)
+    # The flight deck's skin and the systems share one schedule.
+    assert aircraft.LINE_FADE > 1.0
+    for f in range(starts, bc['last'] + 1):
+        assert abs(systems_built(f) - deck_built(f)) < 1e-6, f
+        want = (1 - deck_built(f)) ** aircraft.LINE_FADE
+        assert abs(alpha('flight deck skin visible', f) - want) < 1e-5, (f, alpha('flight deck skin visible', f), want)
+        assert abs(alpha('systems visible', f) - want) < 1e-5, (f, alpha('systems visible', f), want)
+
+
 def test_lines_at_a_and_b_are_whole():
     """The drawings at A and B, and the move between them, are drawn at full strength: every line
     at 1, every hidden edge at HIDDEN_ALPHA, and none of the flight deck's own parts. The fades
-    start on the push in."""
+    start on the push in, and LINE_FADE changes nothing before it."""
     s = scene()
     for f in range(s.stop_frame['drawing'], s.stop_frame['structure'] + 1):
         for group in ('skin', 'engines', 'flight deck skin'):
@@ -327,7 +352,8 @@ def test_view_transform_by_stop():
 run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
-     test_flight_deck_skin_fades_in_while_seen_from_outside, test_lines_at_a_and_b_are_whole,
+     test_flight_deck_skin_fades_in_while_seen_from_outside, test_lines_are_gone_before_the_still_at_c,
+     test_lines_at_a_and_b_are_whole,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
      test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,

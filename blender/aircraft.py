@@ -264,6 +264,11 @@ BUILD = {'structure': 'structure', 'systems': 'systems', 'skin': 'skin', 'engine
 FADES = {'structure': (0.5, 1.0), 'systems': (0.25, 0.90), 'skin': (0.5, 1.0), 'engines': (0.0, 0.3)}
 # The share of the push in over which the systems' lines fade in: whole before their material starts.
 SYSTEMS_LINES = (0.05, 0.25)
+# A fading line's alpha is its share to this power (key_alpha(), #100). The lines are laid over
+# the render in linear light, so a white line over a dark part at 6% alpha still shows at about
+# 28% of white: faded evenly in alpha, the lines lingered and then went all at once. The power
+# makes the fade even to the eye. A line not fading is at 1, so the drawings at A and B are as they were.
+LINE_FADE = 2.2
 LINE = (0xdf / 255, 0xe9 / 255, 0xfb / 255)  # the page's --line, as sRGB
 PAPER = (0x1c / 255, 0x3f / 255, 0x7d / 255)  # the page's --paper, as sRGB
 LINE_PX = 1.4  # visible edges, in pixels at the 1000-pixel frame height, as the dimension lines
@@ -4515,8 +4520,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         socket.keyframe_insert('default_value', frame=f)
 
     def key_alpha(group, f, drawn, hidden):
+        """Keys the group's lines at frame f: drawn and hidden are the shares, 0 to 1, of the
+        visible and the hidden edges' full strength. Each is raised to LINE_FADE, so the lines
+        fade evenly to the eye; a share of 1, as at A and B, stays 1."""
         for style in styles[group]:
-            style.alpha = hidden * HIDDEN_ALPHA if style.use_dashed_line else drawn
+            if style.use_dashed_line:
+                style.alpha = HIDDEN_ALPHA * hidden ** LINE_FADE
+            else:
+                style.alpha = drawn ** LINE_FADE
             style.keyframe_insert('alpha', frame=f)
 
     built_sockets = {g: [bpy.data.materials[name].node_tree.nodes['built'].outputs[0]
