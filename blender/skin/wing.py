@@ -1,5 +1,6 @@
-"""The wing's and the tail's corrugated skin (#31): 'skin wing', and 'skin tailplane', 'skin fin',
-'skin elevator_left', 'skin elevator_right' and 'skin rudder'.
+"""The wing's and the tail's corrugated skin (#31): 'skin wing', the ailerons' (#106), 'skin
+aileron_left' and 'skin aileron_right', and 'skin tailplane', 'skin fin', 'skin elevator_left',
+'skin elevator_right' and 'skin rudder'.
 
 The ridges run with the airflow (plan, "The skin (#31)"): chordwise on the wing, over both faces,
 and fore and aft on the tail surfaces. So the lines across them run along the span: for each chord
@@ -17,13 +18,20 @@ line up with the elevators', and the fin's with the rudder's.
 
 Smooth sheet, where the corrugation ramps out to the flattened ends the real sheet has:
 - the leading edge, ahead of NOSE[0] of the chord on the wing and the tail's fixed surfaces,
-  ramping into the corrugation by NOSE[1], and on the elevators and the rudder just behind the
-  hinge (HINGE);
+  ramping into the corrugation by NOSE[1], on the elevators and the rudder just behind the
+  hinge (HINGE), and on the ailerons their rounded nose (ROUND);
 - the trailing edges (TRAIL), so the faces closing them stay inside the stand-ins;
+- ahead of each aileron, the edge of the cove the wing ends in (COVE), and the cove's wall;
 - within END_FLAT of a tip's outline, ramping in over END_RAMP more: the tip's end and its leading
   and trailing edges where they round off into it (within TIP_ROUND of the wing's end, TAIL_BAND of
   a tail surface's). Elsewhere the corrugation runs to the trailing edge's line.
 The trailing edges and the tips are closed as the loft closes them.
+
+The ailerons (#106) are surfaces of their own, as the elevators are, each in a notch in the wing's
+trailing edge with a gap round it. The wing's Surface is the loft with the notches
+(aircraft.wing_fixed_point()): where it is cut back, the lines behind the cove's edge run down the
+cove's wall, so the wall is closed as a trailing edge is, and the notch is the same in the skin
+and in its stand-in. The ailerons' ridges line up with the wing's, as all are placed by span.
 
 Seams: a row of rivets over each spar (aircraft.SPARS, TAIL_SPARS), on both faces, one in each
 trough, where the sheet lies on the spar's cap.
@@ -53,6 +61,8 @@ STEP = PITCH / 8  # the points' spacing across the ridges
 NOSE = (0.10, 0.12)  # chord shares: smooth ahead of the first, the corrugation's full depth from the second
 HINGE = (0.0, 0.04)  # a control surface's likewise, behind its hinge
 TRAIL = (0.97, 0.99)  # chord shares: the corrugation's full depth ahead of the first, smooth behind the second
+COVE = (aircraft.AILERON_CUT - 0.020, aircraft.AILERON_CUT - 0.006)  # the wing's likewise, ahead of an aileron's cove
+ROUND = (aircraft.AILERON_NOSE, aircraft.CHORD_SAMPLES[5])  # an aileron's, as HINGE: smooth round its nose
 END_FLAT = 0.05  # metres: the sheet is smooth this near a tip's end
 END_RAMP = 0.05  # and the corrugation ramps in over this much more
 OUTLINE_STEP = 0.002  # metres: the tips' outlines are sampled this finely
@@ -118,14 +128,19 @@ def _across(line, j):
 class Surface:
     """One of the wing's or the tail's surfaces as today's loft has it: point(u, share, surface)
     at its sections (stations, across the span, increasing), with the positions of its tips' ends
-    (ends), where the sheet is smooth. nose makes its leading edge smooth sheet; spars are the
-    chord shares its rows of rivets run along, and reach the ranges of u, (lo, hi), the spars run
-    across (the structure's: aircraft.wing_structure(), tail_structure())."""
+    (ends), where the sheet is smooth. nose makes its leading edge smooth sheet; lead is where
+    the corrugation ramps in behind its leading edge, as chord shares (NOSE with nose, else
+    HINGE); spars are the chord shares its rows of rivets run along, and reach the ranges of u,
+    (lo, hi), the spars run across (the structure's: aircraft.wing_structure(),
+    tail_structure()). cove(u) is how far its section at u is cut back to an aileron's cove
+    (aircraft.aileron_notch()), where its sheet ends smooth (COVE)."""
 
-    def __init__(self, name, stations, point, ends, band, nose=True, spars=(), reach=()):
+    def __init__(self, name, stations, point, ends, band, nose=True, spars=(), reach=(), lead=None, cove=None):
         self.name, self.stations, self.point, self.ends, self.band = name, list(stations), point, ends, band
         self.nose, self.spars, self.reach = nose, tuple(spars), tuple(reach)
-        self.ring = _ring(set(self.spars) | (set(NOSE) if nose else set()))
+        self.lead = lead or (NOSE if nose else HINGE)
+        self.cove = cove
+        self.ring = _ring(set(self.spars) | (set(NOSE) if nose else set()) | (set(COVE) if cove else set()))
         self.tips = None
 
     def base(self, us, share, surface):
@@ -166,7 +181,9 @@ class Surface:
 
     def depth(self, u, share, y):
         """The corrugation's depth at (u, share), whose point is at y, as a share of DEPTH."""
-        d = _ramp(share, *(NOSE if self.nose else HINGE)) * (1 - _ramp(share, *TRAIL))
+        d = _ramp(share, *self.lead) * (1 - _ramp(share, *TRAIL))
+        if self.cove:  # smooth at the cove's edge, and down its wall, where the shares behind it are
+            d *= 1 - self.cove(u) * _ramp(share, *COVE)
         if self.ends and min(abs(u - e) for e in self.ends) <= self.band + END_FLAT + END_RAMP:
             d *= _ramp(self.tips.find(Vector((u, y, 0)))[2], END_FLAT, END_FLAT + END_RAMP)
         return d
@@ -232,11 +249,18 @@ class Surface:
 
 
 def surfaces():
-    """The wing's and the tail's surfaces, each a Surface, in the order of aircraft.tail_meshes()."""
+    """The wing's, the ailerons' and the tail's surfaces, each a Surface, in the order of
+    aircraft.aileron_meshes() and tail_meshes()."""
     half = aircraft.SPAN / 2
     end = half - aircraft.TIP_ROUND  # the wing's spars end where its tips round off
-    out = [Surface('wing', aircraft.wing_stations(), aircraft.wing_point, (-half, half), aircraft.TIP_ROUND,
-                   spars=aircraft.SPARS, reach=[(-end, end)])]
+    out = [Surface('wing', aircraft.wing_stations(), aircraft.wing_fixed_point, (-half, half), aircraft.TIP_ROUND,
+                   spars=aircraft.SPARS, reach=[(-end, end)], cove=aircraft.aileron_notch)]
+    # The ailerons (#106), each in its notch: smooth at their square ends, with no rounding to follow.
+    a_lo, a_hi = aircraft.aileron_span()
+    xs = aircraft.aileron_stations()
+    out.append(Surface('aileron_left', [-x for x in reversed(xs)], aircraft.aileron_point, (-a_hi, -a_lo), 0.0,
+                       nose=False, lead=ROUND))
+    out.append(Surface('aileron_right', xs, aircraft.aileron_point, (a_lo, a_hi), 0.0, nose=False, lead=ROUND))
     # The tail's spars run to SPAR_END short of a surface's end, and the fin's from above the
     # tailplane, which it sits in (aircraft.tail_structure()).
     t_lo, t_hi = aircraft.tail_span('tailplane')

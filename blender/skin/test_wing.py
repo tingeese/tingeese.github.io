@@ -1,5 +1,7 @@
 """Tests of the wing's and the tail's corrugated skin (#31, blender/skin/wing.py): their size, the
-drawing's stand-ins round them, the structure inside them, and the corrugation's depth.
+drawing's stand-ins round them, the structure inside them, and the corrugation's depth; and of the
+ailerons (#106): surfaces of their own in the wing's trailing edge, the gap round them, the cove
+the fixed wing ends in, and the structure cut back to it.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/skin/test_wing.py
 
@@ -21,7 +23,10 @@ import aircraft  # noqa: E402
 from skin import check, wing  # noqa: E402
 from skin.testing import run  # noqa: E402
 
-NAMES = ('skin wing', 'skin tailplane', 'skin elevator_left', 'skin elevator_right', 'skin fin', 'skin rudder')
+NAMES = ('skin wing', 'skin aileron_left', 'skin aileron_right',
+         'skin tailplane', 'skin elevator_left', 'skin elevator_right', 'skin fin', 'skin rudder')
+AILERONS = (('aileron_left', -1), ('aileron_right', 1))
+OWN = ('wing_aileron_frames', 'wing_aileron_hinges')  # the structure that is the ailerons' own
 SCENE = []
 
 
@@ -119,6 +124,172 @@ def test_leading_edge_and_tips_smooth():
     assert max(off(7.0 + k * 0.005, 0.5, 'upper') for k in range(8)) > 0.008
 
 
+def tree_of(*names):
+    """The skins of these names as one tree, in the level airframe's frame (their meshes' own),
+    without their sheet's thickness."""
+    scene()
+    pts, faces = [], []
+    for name in names:
+        me = bpy.data.objects[name].data
+        faces += [tuple(i + len(pts) for i in p.vertices) for p in me.polygons]
+        pts += [v.co.copy() for v in me.vertices]
+    return BVHTree.FromPolygons(pts, faces)
+
+
+DOWN = Vector((0, 0, -1))
+
+
+def test_the_ailerons_are_surfaces_of_their_own():
+    """Each aileron (#106) is a skin of its own with a stand-in in the skin's lines, so A, B and
+    the moves draw it: in the outer panel's trailing edge, inboard of the tip's rounding, hinged
+    behind the rear spar, with the wing's trailing edge for its own."""
+    scene()
+    lo, hi = aircraft.aileron_span()
+    assert aircraft.CENTRE < lo < hi < aircraft.SPAN / 2 - aircraft.TIP_ROUND, (lo, hi)
+    assert 4.5 < hi - lo < 6.0, hi - lo
+    assert aircraft.SPARS[-1] < aircraft.AILERON_CUT < 0.87, aircraft.AILERON_CUT
+    for end in aircraft.AILERON:  # the notch's end walls stand in troughs, so their edges are flat
+        assert abs(end / wing.PITCH - round(end / wing.PITCH)) < 1e-6, end
+    standins = bpy.data.collections['skin stand-ins']
+    for name, sign in AILERONS:
+        o = bpy.data.objects[f'skin {name}']
+        assert len(o.data.vertices) < 50_000, (name, len(o.data.vertices))
+        xs = [v.co.x * sign for v in o.data.vertices]
+        assert abs(min(xs) - lo) < 0.002 and abs(max(xs) - hi) < 0.002, (name, min(xs), max(xs))
+        s = bpy.data.objects[name]
+        assert s.name in standins.objects, name
+        assert 'skin lines' in {c.name for c in s.users_collection}, name
+        assert [m.name for m in s.data.materials] == ['drawn'], name
+        tree = tree_of(o.name)
+        for x in (lo + 0.5, (lo + hi) / 2, hi - 0.5):
+            edge = aircraft.wing_point(sign * x, 1.0, 'upper')
+            assert tree.find_nearest(edge)[3] < 0.001, (name, x)
+            # about 15% of the chord, less the gap
+            chord = aircraft.wing_at(x)[1]
+            nose = max(v.co.y for v in o.data.vertices if abs(v.co.x - sign * x) < 0.006)
+            assert 0.12 * chord < nose - edge.y < 0.16 * chord, (name, x, nose - edge.y, chord)
+
+
+def test_a_ray_down_through_the_gap_meets_no_skin():
+    """Between each aileron and the wing there is a real gap, AILERON_GAP wide: along the cove,
+    ahead of the aileron's nose, and at each of its ends. A ray down through it meets no skin; a
+    ray down either side of it meets the wing, or the aileron."""
+    tree = tree_of('skin wing', 'skin aileron_left', 'skin aileron_right')
+    one = {name: tree_of(f'skin {name}') for name, _ in AILERONS}
+    wing = tree_of('skin wing')
+    gap = aircraft.AILERON_GAP
+    lo, hi = aircraft.aileron_span()
+
+    def down(t, x, y, z):
+        return t.ray_cast(Vector((x, y, z + 0.5)), DOWN)[0]
+    for name, sign in AILERONS:
+        for k in range(21):
+            x = sign * (lo + 0.05 + (hi - lo - 0.1) * k / 20)
+            cut = aircraft.wing_point(x, aircraft.AILERON_CUT, 'upper')
+            assert down(tree, x, cut.y - gap / 2, cut.z) is None, (name, x)
+            assert down(wing, x, cut.y + 0.01, cut.z) is not None, (name, x)
+            assert down(one[name], x, cut.y - gap - 0.02, cut.z) is not None, (name, x)
+            assert down(wing, x, cut.y - gap - 0.02, cut.z) is None, (name, x)
+        for end, inward in ((lo, 1), (hi, -1)):  # its ends, inside the notch's end walls
+            for share in (0.90, 0.95):
+                p = aircraft.wing_point(sign * end, share, 'upper')
+                assert down(tree, sign * (end - inward * gap / 2), p.y, p.z) is None, (name, end, share)
+                assert down(one[name], sign * (end + inward * 0.01), p.y, p.z) is not None, (name, end, share)
+                assert down(wing, sign * (end - inward * (gap + 0.02)), p.y, p.z) is not None, (name, end, share)
+
+
+def test_the_wing_ends_at_the_cove():
+    """Ahead of each aileron the fixed wing ends in a wall, at AILERON_CUT of the chord, with
+    smooth sheet along its edge; the corrugation runs on over the rear spar ahead of it."""
+    wing = tree_of('skin wing')
+    cut = aircraft.AILERON_CUT
+
+    def off(x, share):
+        return wing.find_nearest(aircraft.wing_point(x, share, 'upper'))[3]
+    for _, sign in AILERONS:
+        xs = [sign * (7.0 + k * 0.005) for k in range(16)]
+        for x in xs:
+            assert off(x, cut - 0.002) < 0.0005, x  # smooth at the cove's edge
+            # the wall: from the gap, looking forward at its middle
+            mid = aircraft.wing_point(x, cut, 0.5)
+            hit = wing.ray_cast(mid - Vector((0, 0.015, 0)), Vector((0, 1, 0)))[0]
+            assert hit is not None and abs(hit.y - mid.y) < 0.001, (x, hit)
+            # nothing of the fixed wing behind it
+            for share in (0.90, 0.97):
+                p = aircraft.wing_point(x, share, 'upper')
+                assert wing.ray_cast(p + Vector((0, 0, 0.5)), DOWN)[0] is None, (x, share)
+        assert max(off(x, aircraft.SPARS[-1]) for x in xs[:8]) > 0.008, 'corrugated over the rear spar'
+        # and away from the ailerons the wing runs to its trailing edge, as before
+        for x in (sign * 3.0, sign * (aircraft.SPAN / 2 - aircraft.TIP_ROUND - 0.01)):
+            p = aircraft.wing_point(x, 0.95, 'upper')
+            assert wing.ray_cast(p + Vector((0, 0, 0.5)), DOWN)[0] is not None, x
+
+
+def test_the_structure_stops_at_the_cove():
+    """Nothing of the wing's structure crosses the cove: where the wing is cut back for an
+    aileron its ribs end at the rear spar and it has no trailing-edge member. (clearance() would
+    not see a rib's tail there: its end would be inside the aileron.)"""
+    scene()
+    a, b = aircraft.AILERON
+    structure = [o for o in bpy.data.collections['structure'].all_objects
+                 if o.type == 'MESH' and o.name.startswith('wing_') and o.name not in OWN]
+    assert len(structure) > 10
+    for o in structure:
+        for v in o.data.vertices:
+            if a < abs(v.co.x) < b:
+                cove = aircraft.wing_point(v.co.x, aircraft.AILERON_CUT, 'upper').y
+                assert v.co.y > cove + 0.01, (o.name, tuple(v.co))
+    # Outside the ailerons' span the trailing-edge member and the ribs' tails are still there.
+    edges = bpy.data.objects['wing_edges'].data.vertices
+    for x in (3.0, -3.0):
+        y = aircraft.wing_point(x, 0.90, 0.5).y
+        assert any(abs(v.co.x - x) < 0.5 and abs(v.co.y - y) < 0.05 for v in edges), x
+
+
+def test_the_ailerons_frames_are_inside_them():
+    """Each aileron has a frame of flat strips inside its skin, with a rib at each of the wing's
+    rib stations: every vertex between its skin's faces, clear of the sheet."""
+    scene()
+    lo, hi = aircraft.aileron_span()
+    frames = bpy.data.objects['wing_aileron_frames']
+    deps = bpy.context.evaluated_depsgraph_get()
+    me = frames.evaluated_get(deps).to_mesh()  # with its rounded edges
+    pts = [v.co.copy() for v in me.vertices]
+    frames.evaluated_get(deps).to_mesh_clear()
+    assert len(pts) > 100
+    for name, sign in AILERONS:
+        tree = tree_of(f'skin {name}')
+        mine = [p for p in pts if p.x * sign > 0]
+        assert mine, name
+        assert min(p.x * sign for p in mine) > lo and max(p.x * sign for p in mine) < hi, name
+        assert max(p.x * sign for p in mine) - min(p.x * sign for p in mine) > hi - lo - 0.2, 'a frame all along it'
+        for p in mine:
+            loc, normal, _, dist = tree.find_nearest(p)
+            assert (p - loc).dot(normal) < -0.002, (name, tuple(p), dist)  # inside, clear of the sheet
+            for d in (DOWN, -DOWN):
+                assert tree.ray_cast(p, d)[0] is not None, (name, tuple(p))
+
+
+def test_the_ailerons_hang_on_hinges():
+    """Three hinge lugs to each aileron, each across the gap from the wing into the aileron's
+    nose, so nothing floats: structure built to be outside the skin (check.EXEMPT)."""
+    scene()
+    assert 'wing_aileron_hinges' in check.EXEMPT
+    lo, hi = aircraft.aileron_span()
+    gap = aircraft.AILERON_GAP
+    pts = [v.co for v in bpy.data.objects['wing_aileron_hinges'].data.vertices]
+    for _, sign in AILERONS:
+        mine = [p for p in pts if p.x * sign > 0]
+        stations = sorted({round(p.x * sign, 1) for p in mine})
+        assert len(stations) == 3 and lo < stations[0] and stations[-1] < hi, stations
+        assert stations[-1] - stations[0] > 0.5 * (hi - lo), stations
+        for s in stations:
+            lug = [p for p in mine if abs(p.x * sign - s) < 0.06]
+            cove = aircraft.wing_point(sign * s, aircraft.AILERON_CUT, 0.5).y
+            assert max(p.y for p in lug) > cove + 0.02, (s, 'reaches into the wing')
+            assert min(p.y for p in lug) < cove - gap - 0.02, (s, 'reaches into the aileron')
+
+
 def test_the_fairing_closes_the_wing_root():
     """The wing-root fairing is smooth sheet in the skin metal, with its rivets and its stand-in
     in the drawing. Since #76 the flight deck's roof climbs to the wing's leading edge and runs
@@ -161,4 +332,8 @@ def test_the_fairing_closes_the_wing_root():
 
 
 run([test_built_with_the_skin_metal, test_size, test_inside_the_standins, test_structure_inside,
-     test_corrugation_depth, test_leading_edge_and_tips_smooth, test_the_fairing_closes_the_wing_root])
+     test_corrugation_depth, test_leading_edge_and_tips_smooth,
+     test_the_ailerons_are_surfaces_of_their_own, test_a_ray_down_through_the_gap_meets_no_skin,
+     test_the_wing_ends_at_the_cove, test_the_structure_stops_at_the_cove,
+     test_the_ailerons_frames_are_inside_them, test_the_ailerons_hang_on_hinges,
+     test_the_fairing_closes_the_wing_root])

@@ -49,6 +49,11 @@ drawing and in no line computation, in either lines mode: the drawing keeps the 
 clear stand-ins pushed out past the corrugation's crests, which carry the lines. The design is in
 the plan's "The skin (#31)".
 
+The ailerons (issue #106): one in each outer panel's trailing edge, a surface of its own with a gap
+round it and a stand-in in the drawing, as the elevators and the rudder are; the wing is cut back
+to a cove behind its rear spar for each (wing_fixed_point(), aileron_point()), and its structure
+with it (wing_structure()).
+
 The surroundings (issue #33): the workshop at C and D, the apron in front of the hangar at E
 (#80) and the runway at F and the takeoff, with the address painted on it, built by the modules in
 blender/surroundings/ (one per place) and faded from one to the next on the moves between them;
@@ -1494,6 +1499,73 @@ def wing_point(x, share, surface):
     return Vector((x, y_le - share * chord, low + d * thick))
 
 
+# The ailerons (#106): one in each outer panel's trailing edge, a surface of its own with a gap
+# round it, as the elevators and the rudder are. No source in the repository gives their size
+# (design/reference-drawings.md), so the model's own structure sets it: hinged just behind the
+# rear spar (SPARS), and from just outboard of the first rib beyond the centre section's joint to
+# short of the rib where the tip's rounding begins (Claude's call, for Robert to judge in the
+# stills).
+AILERON = (5.52, 10.84)  # |x| of the ends of the notch the wing has for each: both troughs of the skin's corrugation
+AILERON_CUT = CHORD_SAMPLES[12]  # the cove's wall, as a chord share (0.854): the loft's first line behind the rear spar
+AILERON_GAP = 0.03  # between an aileron and the wing, along the cove and at its ends: as the tail's
+AILERON_NOSE = CHORD_SAMPLES[4]  # an aileron's nose rounds off over this share of its own chord (0.146)
+NOTCH_WALL = 0.008  # the notch's end walls lie between two of the wing's sections this far apart, as the tail's steps
+
+
+def aileron_notch(x):
+    """How far the wing's section at span x is cut back for an aileron: 0 where it is whole, 1
+    where it ends at the cove's wall, and between them across the notch's end walls."""
+    ax = abs(x)
+    k = min(ax - AILERON[0], AILERON[1] - ax) / NOTCH_WALL
+    return 0.0 if k < 1e-6 else 1.0 if k > 1 - 1e-6 else k
+
+
+def wing_fixed_point(x, share, surface):
+    """A point on the wing as it is built round the ailerons: wing_point(), but where the section
+    is cut back for an aileron (aileron_notch()) it ends at the cove's wall, at AILERON_CUT of the
+    chord, and the shares behind that run down the wall from each surface to its middle, where the
+    trailing edge's line is. So the loft and the corrugated skin close the cove as they close a
+    trailing edge, and ahead of it the wing is as wing_point() has it."""
+    k = aileron_notch(x)
+    if k == 0.0 or share <= AILERON_CUT:
+        return wing_point(x, share, surface)
+    if not isinstance(surface, str):
+        return wing_fixed_point(x, share, 'lower').lerp(wing_fixed_point(x, share, 'upper'), surface)
+    down = 0.5 * (share - AILERON_CUT) / (1 - AILERON_CUT)  # of the wall's height, from its edge
+    wall = wing_point(x, AILERON_CUT, 1 - down if surface == 'upper' else down)
+    return wing_point(x, share, surface).lerp(wall, k)
+
+
+def aileron_span():
+    """The |x| of an aileron's own ends: AILERON_GAP inside the notch's end walls."""
+    return AILERON[0] + NOTCH_WALL + AILERON_GAP, AILERON[1] - NOTCH_WALL - AILERON_GAP
+
+
+def aileron_chord(x):
+    """An aileron's chord at span x, from its nose to the wing's trailing edge."""
+    return wing_at(x)[1] * (1 - AILERON_CUT) - AILERON_GAP
+
+
+def aileron_point(x, share, surface):
+    """A point on an aileron at span x, at chord share and surface as wing_point(), its shares
+    running from its nose, AILERON_GAP behind the cove's wall, back to the wing's trailing edge,
+    which is its own. It is the wing's own section there, so the wing's profile runs on across
+    the gap; its nose rounds off to its mid-depth over AILERON_NOSE of its chord, as a control
+    surface's does to turn in its cove. Neutral: the wheels stand with their marked spoke up."""
+    y_le, chord, low, thick = wing_at(x)
+    s = 1 - (1 - share) * aileron_chord(x) / chord  # the wing's chord share
+    lo, up = wing_lower(s), wing_upper(s)
+    if share < AILERON_NOSE:
+        mid = (lo + up) / 2
+        k = math.sqrt(max(0.0, 1 - (1 - share / AILERON_NOSE) ** 2))
+        lo, up = lerp(mid, lo, k), lerp(mid, up, k)
+    if surface == 'upper':
+        d = up
+    elif surface == 'lower':
+        d = lo
+    else:
+        d = lerp(lo, up, surface)
+    return Vector((x, y_le - s * chord, low + d * thick))
 
 
 def loft(name, sections, coll, mat, parent=None, smooth=True, close_ends=True):
@@ -1530,17 +1602,35 @@ def airfoil_ring(point):
 
 
 def wing_stations():
-    """Span positions of the wing's sections: denser where the tips round off."""
+    """Span positions of the wing's sections: denser where the tips round off, and one each side
+    of each end wall of the ailerons' notches, so the notches are sharp."""
     half = SPAN / 2
     xs = [0.0, CENTRE]
     xs += [CENTRE + (half - TIP_ROUND - CENTRE) * i / 4 for i in range(1, 5)]
     xs += [half - TIP_ROUND * (1 - math.sin(math.pi / 2 * i / 8)) for i in range(1, 9)]
+    xs += [AILERON[0], AILERON[0] + NOTCH_WALL, AILERON[1] - NOTCH_WALL, AILERON[1]]
     xs = sorted(set(round(x, 4) for x in xs))
     return [-x for x in reversed(xs) if x > 0] + xs
 
 
 def wing_mesh(coll, mat, parent):
-    return loft('wing', [airfoil_ring(lambda s, f, x=x: wing_point(x, s, f)) for x in wing_stations()], coll, mat, parent)
+    """The wing, with a notch in each outer panel's trailing edge for its aileron."""
+    return loft('wing', [airfoil_ring(lambda s, f, x=x: wing_fixed_point(x, s, f)) for x in wing_stations()], coll, mat, parent)
+
+
+def aileron_stations():
+    """Span positions of the starboard aileron's sections: its ends, and the wing's own between."""
+    lo, hi = aileron_span()
+    return [lo] + [x for x in wing_stations() if lo + 0.1 < x < hi - 0.1] + [hi]
+
+
+def aileron_meshes(coll, mat, parent):
+    """The ailerons, one in each wing's notch."""
+    out = []
+    for name, sign in (('aileron_left', -1), ('aileron_right', 1)):
+        xs = sorted(sign * x for x in aileron_stations())
+        out.append(loft(name, [airfoil_ring(lambda s, f, x=x: aileron_point(x, s, f)) for x in xs], coll, mat, parent))
+    return out
 
 
 
@@ -1700,6 +1790,8 @@ JOINT = SPAR_CHORD + 0.010  # the outer panels' joint fittings round the chords,
 SPAR_BAY = 0.90  # the spars' bays along the span
 RIB_CAP, RIB_WEB = (0.040, 0.030), 0.025  # a rib's caps (across, deep) and web
 EDGE = 0.035  # the leading- and trailing-edge members
+AILERON_FRAME = (0.06, 0.08)  # an aileron's frame inside its outline: from its nose and its ends, and from its trailing edge
+AILERON_LUG = 0.005  # the hinge lugs' thickness
 TAIL_BOX = 0.018
 
 
@@ -2675,7 +2767,12 @@ def wing_structure(coll, mat, parent, fast):
     member and formed nose ribs, and a trailing-edge member: box sections throughout. With them
     (#66) the plates over the spars' joints, the bolted joints between the outer panels and the
     centre section, the centre section's fittings on the fuselage's frames and the luggage
-    doors' hinges and latches; their rivets and bolts go to fast."""
+    doors' hinges and latches; their rivets and bolts go to fast.
+
+    Where the wing is cut back for an aileron (#106) the ribs end at the rear spar and there is
+    no trailing-edge member, so nothing crosses the cove; each aileron has a frame of flat strips
+    of its own, as the tail's control surfaces have, and hangs on three hinge lugs."""
+    assert SPARS[-1] < AILERON_CUT, 'the cove is behind the rear spar'
     half = SPAN / 2
     end = half - TIP_ROUND  # the tips' bows take over where they round off
     n = max(2, round(2 * end / SPAR_BAY))
@@ -2718,10 +2815,11 @@ def wing_structure(coll, mat, parent, fast):
                 normal = (row[min(i + 1, len(row) - 1)] - row[max(i - 1, 0)]).cross(Vector((0, 0, 1)))
                 for sign in (-1, 1):
                     gussets.append(gusset(p, arms, normal * sign, (SPAR_CHORD + GUSSET) / 2, 0.05, fast))
-    # Ribs: a truss across the spars at every bay, its caps following the section.
+    # Ribs: a truss across the spars at every bay, its caps following the section. Ahead of an
+    # aileron a rib ends at the rear spar (#106).
     rib_caps, rib_web, noses = [], [], []
-    shares = [0.04] + list(SPARS) + [0.92]
     for x in xs:
+        shares = [0.04] + list(SPARS) + ([] if aileron_notch(x) else [0.92])
         up = [at(x, s, 'upper') for s in shares]
         low = [at(x, s, 'lower') for s in shares]
         for row in (up, low):
@@ -2734,11 +2832,17 @@ def wing_structure(coll, mat, parent, fast):
         nose = [at(x, s, 'upper') for s in reversed([0.0, 0.01, 0.03, 0.06, 0.09, 0.12])]
         nose += [at(x, s, 'lower') for s in (0.01, 0.03, 0.06, 0.09, 0.12)]
         noses.append(nose)
-    # Leading- and trailing-edge members along the span, and the tips' bows.
+    # Leading- and trailing-edge members along the span, and the tips' bows. The trailing-edge
+    # member stops at the last rib before each aileron's notch and starts again at the tip's bow.
+
+    def notched(a, b):
+        """Whether the bay between the ribs at a and b meets an aileron's notch."""
+        return max(abs(a), abs(b)) > AILERON[0] and min(abs(a), abs(b)) < AILERON[1]
     edge = []
     for share, depth in ((0.03, 0.5), (0.90, 0.5)):
         row = [wing_point(x, share, depth) for x in xs]
-        edge += [(row[i], row[i + 1]) for i in range(len(row) - 1)]
+        edge += [(row[i], row[i + 1]) for i in range(len(row) - 1)
+                 if share < AILERON_CUT or not notched(xs[i], xs[i + 1])]
     for sign in (-1, 1):
         # From the trailing-edge member round the tip to the leading-edge member.
         bow = [wing_point(sign * x, 0.465 + 0.435 * math.cos(math.pi * a / 8), 0.5)
@@ -2841,6 +2945,40 @@ def wing_structure(coll, mat, parent, fast):
             for dx in (-0.025, 0.025):
                 fast.bolt(Vector((x + dx, y_s, c.z + SPAR_CHORD / 2)), down, SPAR_CHORD + GUSSET)
                 fast.bolt(Vector((x + dx, yf, zf + GUSSET)), down, FRAME_BOX[1] + GUSSET)
+    # The ailerons (#106). Each has a frame of flat strips at its mid-depth, set in from its
+    # outline, with a rib at each of the wing's rib stations, as the tail's control surfaces have:
+    # further in from its trailing edge, where it is thin. And it hangs on three hinge lugs, at
+    # every other rib: a plate from the rear spar's post out through the cove's wall, across the
+    # gap and into its nose as far as its frame, with the hinge's bolt through it in the gap.
+    strips, lugs = [], []
+    a0, a1 = aileron_span()
+    front, back = AILERON_FRAME
+    across = Vector((1, 0, 0))
+    for sign in (-1, 1):
+        def mid(x, behind):
+            """A point at the aileron's mid-depth, `behind` metres behind its nose, or ahead of
+            its trailing edge if negative."""
+            c = aileron_chord(x)
+            return aileron_point(sign * x, (behind if behind >= 0 else c + behind) / c, 0.5)
+        x0, x1 = a0 + front, a1 - front
+        ring = [mid(x0, front), mid(x1, front), mid(x1, -back), mid(x0, -back)]
+        centre = sum(ring, Vector()) / 4
+        strips += [(ring[i], ring[(i + 1) % 4], centre) for i in range(4)]
+        ribs = [x for x in xs if x0 + 0.1 < x < x1 - 0.1]
+        for x in ribs:
+            a, b = mid(x, front), mid(x, -back)
+            strips.append((a, b, (a + b) / 2 + across))
+        for x in ribs[::2]:
+            post = wing_point(sign * x, SPARS[-1], 0.5) - Vector((0, SPAR_WEB / 2, 0))  # the post's aft face
+            foot = mid(x, front - 0.01)  # on the frame's forward strip
+            pin = wing_point(sign * x, AILERON_CUT, 0.5).y - AILERON_GAP / 2  # the hinge line: the gap's middle
+            t = (post.y - pin) / (post.y - foot.y)
+            eye = post.lerp(foot, t)
+            up = Vector((0, 0, 1))
+            deep = (0.030, lerp(0.030, 0.012, t) + 0.004, 0.012)  # the lug's half depth at each: a boss round the bolt
+            lugs.append([post + up * deep[0], eye + up * deep[1], foot + up * deep[2],
+                         foot - up * deep[2], eye - up * deep[1], post - up * deep[0]])
+            fast.bolt(eye - across * AILERON_LUG / 2, across, AILERON_LUG)
     return [members('wing_spar_chords', chords, square(SPAR_CHORD), coll, mat, parent, extend=SPAR_CHORD / 2, bend=1.0,
                     rivets=Rows(fast, [(SPAR_CHORD / 2, 0, 1, 0), (-SPAR_CHORD / 2, 0, -1, 0),
                                        (0, SPAR_CHORD / 2, 0, 1), (0, -SPAR_CHORD / 2, 0, -1)], pitch=0.05)),
@@ -2858,7 +2996,9 @@ def wing_structure(coll, mat, parent, fast):
             members('wing_rib_caps', rib_caps, rect(*RIB_CAP), coll, mat, parent, bend=0.3),
             members('wing_rib_web', rib_web, square(RIB_WEB), coll, mat, parent),
             members('wing_edges', edge, square(EDGE), coll, mat, parent, extend=EDGE / 2, bend=0.4),
-            plates('wing_nose_ribs', noses, 0.004, coll, mat, parent)]
+            plates('wing_nose_ribs', noses, 0.004, coll, mat, parent),
+            members('wing_aileron_frames', strips, rect(0.010, 0.030), coll, mat, parent, extend=0.004, bend=0.08),
+            plates('wing_aileron_hinges', lugs, AILERON_LUG, coll, mat, parent)]
 
 
 TAIL_INSET = TAIL_BOX * 0.71 + 0.004  # the tail's members inside its skin: half the box's diagonal
@@ -4018,8 +4158,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     'skin fasteners', both in the skin group and in no drawing. The drawing keeps today's smooth
     skins as stand-ins, pushed out past the corrugation's crests (skin.common.standin()), with
     clear faces, in 'skin stand-ins' under 'lines' and in their lines only, named as the skins
-    were ('fuselage', 'wing', the tail's, and the wing-root fairing's, 'wing fairing'), so the
-    safe box and check_split() find them.
+    were ('fuselage', 'wing', the ailerons', the tail's, and the wing-root fairing's, 'wing
+    fairing'), so the safe box and check_split() find them.
 
     The flight deck's finished skin and glazing (#30) are in a collection of their own, 'flight
     deck skin', outside the build groups, and fade in with the systems (build_scene()). The drawn
@@ -4071,7 +4211,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
         lines['flight deck skin'] = collection('flight deck skin lines', drawn)
         ahead = mesh_object('fuselage forward', fuselage_mesh('forward'), smooth, None, att)
         pieces.append((ahead, 'flight deck skin'))
-    pieces += [(o, 'skin') for o in (wing_mesh(smooth, None, att), *tail_meshes(smooth, None, att))]
+    pieces += [(o, 'skin') for o in (wing_mesh(smooth, None, att), *aileron_meshes(smooth, None, att),
+                                     *tail_meshes(smooth, None, att))]
     pieces.append((mesh_object('wing fairing', skin_wing.fairing_mesh(), smooth, None, att), 'skin'))
     standins = collection('skin stand-ins', drawn)
     forward = None

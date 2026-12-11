@@ -64,6 +64,7 @@ EXEMPT = (
     'tail_struts',  # the tailplane's struts (#68), outside, from the fuselage's sides to its underside
     'tail_wires',  # the tail's bracing wires (#68), outside, between the fin, the tailplane and the fuselage
     'tail_post',  # the tail post (#68): on the hinge line, in the gap between the fin and the rudder
+    'wing_aileron_hinges',  # the ailerons' hinge lugs (#106): across the gap between the wing and each aileron
 )
 # Structure that pierces today's skins by mistake, found by pierces() (#31), and left to the part
 # that owns that skin to fix: reported apart, not as a failure, until then. The depths are on
