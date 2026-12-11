@@ -2189,6 +2189,258 @@ encoded both ways and measured (2026-12-11), and the frames are AVIF (Robert, 20
   page: `npm run blockout -- --frames`, then `npm run frames:encode`. `CLAUDE.md` says so in the
   same PR.
 
+## Render nits and changes (#100)
+
+Written by Claude for issue #100 (2026-12-11); the choices are Robert's where marked and Claude's
+proposals otherwise. Status: **proposal**, but for the split, which is decided. Each part below
+is a design to be built and shown to Robert; its PR replaces "Proposed" with what was built and
+what he chose.
+
+Robert reviewed #35's sweep and wrote 34 notes in #100, stop by stop. Unless a note says
+otherwise it is a defect to fix. Claude read every note against the code and the review's frames
+before any work (2026-12-11); the findings below are from that reading. Where one is computed and
+not yet seen in a render, it says so.
+
+- **The split** (Robert, 2026-12-11). The notes are grouped into eighteen sub-issues of #100,
+  #101 to #118, with one PR each. #100 stays open as their umbrella and closes when the last one
+  merges. #38, the production render, waits for all of them.
+- **Order.** The parts meet in `blender/aircraft.py`, so they merge in three waves.
+  - *First, needing no choice from Robert:* #101 to #107.
+  - *Then:* #108, #109 and #110 in that order, since each builds on the one before; #111 after
+    #109; #115.
+  - *Last, after Robert has chosen from stills:* #112, then #113, then #114; #116; #117; and
+    #118 last of all, since depth of field is judged on the final paths, skin and haze.
+- **Stills before renders.** A part whose look is Robert's to choose is shown as bracketed stills,
+  two or three strengths side by side, and its PR opens once he has chosen. A part that changes
+  a move is shown as that move played in the page at a small size. When all eighteen are merged,
+  the sweep is rendered again for a second review, at the review's size; that render is #100's
+  own, and #38's follows it.
+- **What is Robert's to choose,** each from stills unless marked: the figures lettered at A and B
+  (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106); how far the skin's
+  finish goes, and whether the cowlings follow (#112); the brightness of the light at C (#110);
+  the wing number's size, and whether it is also under the port wing (#114); the haze's strength
+  (#115); whether the smoke stays (#116); the depth of field at C, D and E (#118). If a retimed
+  move still reads as rushed, lengthening it is his too: he accepted the frame counts on
+  2026-12-06, and no part of #100 changes one.
+- **Decisions of his that #100 reopens,** each by his own note: the pen on the sill (2026-12-07,
+  #101); the field markers as leant boards (2026-12-10, #102); the runway carrying the address
+  alone (2026-12-09, #107); the rest of the skin still lines at C (the brief's stops table,
+  #108); F reading as one calm bare aluminium (2026-12-08, #112); the registration as the only
+  lettering outside (2026-12-08, #114).
+- **Seen in the frames, not in his list.** A black wedge on two frames of the push in, where the
+  near clip cuts the sill longeron as the camera enters the cabin: fixed with #104, as its own
+  commit. The stores' crate battens do not turn with their crates: fixed with #102. Left alone
+  unless he asks: each gear knuckle reads as a plain block from the front at E; three far
+  workshop lamps also enter the frame late on the move from D to E.
+- **One stale statement found.** The plan and the code say the skin is clear from inside. It has
+  not been since #31: every skin is a sheet with thickness, so a built skin is opaque metal from
+  inside and blocks light. #108 corrects the text where it changes the behaviour.
+
+### Flight deck fixes (#101)
+
+Proposed.
+
+- **The centre post is drawn, not structure.** The drawn fuselage has the windscreen's centre
+  crease as a loose edge with no faces, and Freestyle draws only edges that have faces, so the
+  two panes read as one opening at A, B and the push in. A narrow strip of faces down the crease,
+  in the whole mesh and the split one alike, draws the post and fades out with the drawn forward
+  fuselage as the real post fades in. As structure it would stand alone at B between the nose
+  deck and the header, neither of which is structure.
+- **The frames at the sills.** The frames that end at the side windows are lengthened by 6 mm at
+  each open end, like every frame, and since #76 raised the sills that puts their ends 3 to 5 mm
+  above the sill ledges' top. They are cut back to stop under the ledge and at the head rail,
+  and the sill longeron's corner comes under the ledge's top.
+- **The pen is deleted,** with the ledge helper and the lacquer only it used. It was Robert's
+  choice of 2026-12-07 (The flight deck, #30), withdrawn by his note.
+
+### Surroundings: the lamp, the hangar's wall, the kerbs, the equipment (#102)
+
+Proposed.
+
+- **The lamp above the port engine** is the workshop's nearest pendant to the camera on the move
+  from D to E. Its rod, shade and bulb are hidden from the camera only. Its light stays, and so
+  does the shade's shadow on the roof boards.
+- **The hangar's back wall.** The roof sheet is built 5 cm above the arch and the end cladding
+  stopped at the arch, so sky showed through the slit. The cladding now runs up through the sheet.
+- **Kerbs.** The field markers were pairs of whitewashed boards leant together, open at the ends
+  (Robert, 2026-12-10). Robert reads them as kerbs and asks for rounded ends, so they become
+  solid whitewashed kerbs, rounded at both ends, in the same places.
+- **The equipment** stood in two rows, every piece square to the doors. It is laid out again from
+  a table, with real angles and depth, inside the rules the tests already hold: behind the wing,
+  clear ahead of the propellers, in view at E.
+
+### Tyres, hub bolts and the axle (#103)
+
+Proposed. The tyre's section gains square-cut tread grooves, shoulder ribs, sidewall rings and a
+bead band, all inside today's outline, and a procedural rubber of its own with wear and dust and
+no lettering. Each wheel's disc gains a hub flange with a circle of bolts. The axle ends short
+of the nut's face, which is the defect The render pipeline (#35) records; one frame of the hub
+rendered on the Studio is its proof.
+
+### The camera from C to D (#104)
+
+Proposed. The move stays 36 frames.
+
+- **Path.** Today's curve bows 0.8 m forward of the straight line to pass in front of the port
+  engine's place, where at this point there is only a drawing. The new one leaves through the
+  middle of the port aft side window and never goes forward of D. A dead straight line is not
+  usable: it passes 8 cm from the window's frame.
+- **Gaze.** The camera looked at a target that slid from the panel to D's subject, and passed
+  within a metre of it on the way out, so the view swung up to 14° a frame. The heading and
+  pitch are now turned evenly from C's to D's.
+- **Pace.** A slower start, with the distance made up outside, where nothing is near the lens.
+
+### The fades on the push in (#105)
+
+Proposed. The move stays 40 frames.
+
+- **One table of fade windows,** a share of the move for each group, in place of the fixed second
+  half. The systems group and the flight deck's finished skin, which share a schedule, fade
+  earlier and for longer, so the cockpit is seen skinning from outside before the camera cuts
+  through the cabin wall. Today the fade is 20 frames on paper and about 7 to the eye.
+- **Lines fade evenly to the eye.** Lines are laid over the render in linear light, so a white
+  line keyed at 6% still shows at about 28% over the dark panel, and the last lines vanish only
+  as the still arrives. The fading factor is raised to a power. It is 1 at A and B, whose stills
+  do not change.
+
+### Ailerons (#106)
+
+Proposed. The wing had none; the cables already ran to where they would be. They are built as
+the tail's control surfaces are: separate surfaces with a gap, their own stand-ins, so A, B and
+the moves draw them, their own corrugated skin, and frames in the structure. They belong to the
+wing's fade. No dimension for them is in the repository. Hinged just behind the model's rear
+spar they are about 5.3 m long and 15% of the chord; broader ones mean moving the rear spar
+approved at B. **Robert's:** their span and chord, from the stills at A and F or from the Wylam
+plan.
+
+### GET IN TOUCH! on the runway (#107)
+
+Proposed. The painted message becomes two lines of the same letter height, GET IN TOUCH! over
+the address, in one image on the same plate, centred where the address was so the camera does
+not move. The words are Robert's, from his note. This replaces "the runway carries the address
+alone" (Robert, 2026-12-09; The surroundings, #33). The page's text alternative for the contact
+scene follows; the stop's heading and copy are his to write as before.
+
+### The fuselage's skin on at C (#108)
+
+Proposed. Robert's note is on the move from C to D: the finished cockpit ends at the bulkhead
+with bare frames behind it until the rest of the skin fades in.
+
+- **Chosen: fade the body in out of view,** over the last frames of the push in. By Claude's
+  reckoning from the camera path, no part of the fuselage aft of the bulkhead is in frame from
+  seven frames before C until nine frames after it, on the paths as they are today. A short
+  fade there, not a switch, lets any change it makes to the flight deck's light arrive
+  gradually. The build stops with an error if the fade is ever in frame.
+- **Set aside:** fading the body with the cockpit's skin over the whole push in, which veils B's
+  subject and puts the camera inside a closing metal cabin; and fading it over the first frames
+  of the move from C to D, which changes the light while the camera is still inside.
+- **What counts as the body:** the fuselage aft of the bulkhead, the cabin door, the cabin
+  windows' frames and panes, the wing-root fairing and the tail. The wing, the nacelles and the
+  gear keep their fade on the move into D, as Robert asks.
+- **C gets darker,** since the cabin closes behind the camera. #110's light is chosen after this.
+- **`single` goes to two layers earlier,** from the body's first frame and not from the move
+  into D.
+- **The brief changes:** at C the rest of the skin is no longer all lines.
+
+### The nose propeller through the windscreen (#109)
+
+Proposed. Turning it is not enough, for two reasons Claude checked without a render.
+
+- **The angle.** At its rest angle, 17° from level, no part of a blade is in either pane from
+  camera C; from 25° to 155° the upper blade is. At 45° it crosses the port pane corner to
+  corner.
+- **The glass.** Freestyle treats a clear face as solid, so lines behind the windscreen's panes
+  are not drawn at all. The flight deck's glazing is left out of the lines' computation: glass
+  hides no lines.
+- **The cameras at A, B and F are fitted to the aircraft without its blades,** so a propeller's
+  rest angle never again moves a framing or a dimension line.
+- **Not yet known:** whether a white line reads against the workshop's bright windows.
+
+### A light on the instruments at C (#110)
+
+Proposed. One area light just above and behind the camera, aimed at the panel, unseen by the
+camera and in reflections, on the structure lights' schedule so it is off by D. A light at the
+eye puts every shadow behind the thing that casts it. Literally behind the seats it would burn
+out the bulkhead beside it and throw the wheels' shadows on the panel. **Robert's:** its
+strength, from three stills made after #108.
+
+### The sheet at A and B (#111)
+
+Proposed.
+
+- **Camera A looks along the airframe's own vertical,** 11° aft of gravity, since all three
+  thrust lines are parallel to the airframe's axis. The propellers are then edge-on and the
+  length drawn is the aircraft's true length; before, it was the tail-down aircraft's shadow on
+  the ground, 15.68 m.
+- **Values in place of names** on the dimension lines, in metres, set as the title block's
+  values are; a height dimension at B, from the ground line to the wing's top; the view labels
+  at the lower left of the safe box.
+- **The ground line is the page's,** and has sat 39 frame pixels below the wheels since it was
+  placed before any render. It goes to the wheels.
+- **The numbers come from the build.** `timeline.json` gains the dimension lines' points and the
+  ground line, a small tracked file holds them, and a check compares the page's SVG with it.
+  They were copied by hand three times and the ground line was missed each time.
+- **Robert's: which figures are lettered.** The model is 15.50 m long and stands 3.53 m to the
+  wing's top; the 5-AT-B is published at 15.32 m and 3.86 m (12 ft 8 in, though 13 ft 8 in also
+  appears in listings). The span agrees, 23.72 m. Claude's recommendation is the published
+  figures, with the difference recorded here.
+
+### The skin's finish (#112)
+
+Proposed. The skin is pure metal at roughness about 0.25 with almost no variety, turned down on
+2026-12-08 so that F reads as one metal. The new finish is rougher, with a fine spangle, an oxide
+film, dirt in the troughs, staining at the laps and a slight waviness on the smooth sheet, all
+at centimetre scale, so F still reads as one aircraft. The nacelles follow; the cowlings go one
+step less. **The fin's shadow** (Robert's note at F) is cast today, onto the starboard
+tailplane, where polished metal shows only the sky; it should read on the duller finish, and
+that is this part's test. The sun is not moved: there is one sun from C to F, and turning it
+turns every shadow. **Robert's:** the strength, from D, E and F at three strengths.
+
+### The wing's dimples (#113)
+
+Proposed. Rivet rows along the ribs, as there are over the spars, and a slight quilting of the
+sheet along rib and spar lines as relief in the material, strongest on the smooth leading edge.
+After #106, which sets where the rows stop, and #112, which sets how deep the relief must be to
+show.
+
+### The registration on the right wing (#114)
+
+Proposed. NC2021 on the top of the starboard wing, between the smooth leading edge and the
+aileron, tops of the letters forward, painted by the skin's material from an image of its own.
+**Robert's:** its size, and whether the port wing's underside carries it too, as was the
+practice.
+
+### Heat haze (#115)
+
+Proposed. Cycles cannot bend a ray inside a volume, so the haze is a clear shell round each
+engine's wake that bends each camera ray once, by a noise that streams aft and repeats over the
+24 frames of a loop. It starts with each engine's spin-up, after the lines are gone, and follows
+the aircraft in the takeoff. The stills at E and F carry a frozen shimmer, being their loops'
+first frames. The fallback is the same shimmer laid on in the compositor. First a spike, to see
+whether the denoiser keeps it. **Robert's:** its strength, from test loops at E and F.
+
+### Smoke as the engines start (#116)
+
+Proposed. There are 15 frames between the engines' landing and E, and E's still must be clean,
+since its loop starts there. A short puff from each exhaust fits; a lingering cloud does not.
+**Robert's:** whether it stays, from the move played.
+
+### Chocks from D (#117)
+
+Proposed. The chocks belong to the apron today and appear with it. They become the aircraft's
+stand, a place of its own that fades in with the gear on the move into D and stays whole while
+the workshop gives way to the apron. At D only the far wheel's pair is in frame, small; the
+near wheel's foot is below the frame, and D's framing is not changed for it.
+
+### Depth of field (#118)
+
+Proposed. The camera's focus and aperture are keyed on every frame: on the panel at C, the mark
+at D, the engines at E. None at A, B, F or the takeoff, and none until late in the push in, so
+the cut after B is as it was. At these lenses a photographic f/2.8 blurs the background by under
+2 px on a 1280 px still; a blur that reads needs about f/0.8 to f/1.2. The drawn lines are not
+blurred. **Robert's:** the strength at each of C, D and E, from bracketed stills with the haze
+on at E.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
@@ -2269,7 +2521,26 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | # | Issue | Owner | Needs |
 |---|---|---|---|
 | #35 | Render pipeline: stills and frames per resolution tier, encode to WebP or AVIF, write the manifest, measure the size; run once on the whole sweep at a smaller size, for Robert's review (Robert, 2026-12-11) | Claude | #12, #28, #29, #30, #31, #32, #33, #34 |
-| #38 | The production render with #35's pipeline, at full size: the stills, the camera-move frames between stops, including the takeoff and its scroll-back, and the loops; part of the first release (#16) (Robert, 2026-12-11) | Claude | #35 |
+| #100 | The review's changes: Robert's 34 notes on #35's sweep, the umbrella for #101 to #118; then the sweep rendered again for a second review (Robert, 2026-12-11) | Claude, Robert reviews | #35 |
+| #101 | Flight deck: the centre post drawn, the frames trimmed at the sills, the pen removed | Claude, Robert reviews | #35 |
+| #102 | Surroundings: the near lamp unseen, the hangar's wall closed to its roof, rounded kerbs, the equipment laid out again | Claude, Robert reviews | #35 |
+| #103 | Main gear: tyre tread and rubber, hub bolts, the axle's end | Claude, Robert reviews | #35 |
+| #104 | The camera from C to D: a straighter path and a gentler start | Claude, Robert reviews | #35 |
+| #105 | The push in from B to C: longer fades for the cockpit's skin and the instruments | Claude, Robert reviews | #35 |
+| #106 | Ailerons on the wing | Claude, Robert reviews | #35 |
+| #107 | GET IN TOUCH! painted above the address on the runway | Claude, Robert reviews | #35 |
+| #108 | The fuselage's skin on at C, before the camera leaves the flight deck | Claude, Robert reviews | #105 |
+| #109 | The nose propeller's lines seen through the windscreen at C | Claude, Robert reviews | #108 |
+| #110 | A light on the instruments at C | Claude, Robert chooses its strength | #108 |
+| #111 | The sheet at A and B: camera A along the aircraft's own vertical, measurements in metres, a height at B, the view labels at the lower left, the ground line on the wheels | Claude, Robert confirms the figures | #109 |
+| #112 | The skin's finish, duller and less perfect; the fin's shadow at F | Claude, Robert chooses from stills | #35 |
+| #113 | The wing's skin: dimples and rivet rows at the ribs and spars | Claude, Robert reviews | #106, #112 |
+| #114 | The registration on the right wing | Claude, Robert reviews | #106 |
+| #115 | Heat haze behind the running engines | Claude, Robert reviews | #35 |
+| #116 | Smoke as the engines start, if it fits | Claude, Robert decides | #115 |
+| #117 | Chocks at the wheels from D | Claude, Robert reviews | #102, #105 |
+| #118 | Depth of field at C, D and E | Claude, Robert chooses from stills | #101 to #117 |
+| #38 | The production render with #35's pipeline, at full size: the stills, the camera-move frames between stops, including the takeoff and its scroll-back, and the loops; part of the first release (#16) (Robert, 2026-12-11) | Claude | #35, #100 |
 | #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35, #38 |
 | #37 | First release: Robert's copy from `design/copy.md` in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |
 
