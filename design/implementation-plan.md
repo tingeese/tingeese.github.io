@@ -347,8 +347,9 @@ script: later issues replace its blockout parts and keep its cameras.
   and with `--save` the `.blend` for scrubbing in Blender. For each stop the script checks that
   the subject in Frame format's table lies inside the 3:2 safe box and writes its extent in frame
   coordinates (1440 × 1000) to `timeline.json`, for #27 to place the dimension lines.
-  With `--frames` it also renders every move's frames and the stills as WebP into
-  `renders/blockout/frames/` with a manifest, for the page (#27).
+  With `--frames` it also rendered every move's frames and the stills as WebP into
+  `renders/blockout/frames/` with a manifest, for the page (#27); since #35 it renders masters,
+  which `npm run frames:encode` encodes into that folder (The render pipeline).
 
 ## Blockout review (#27)
 
@@ -1985,6 +1986,102 @@ are in
   checks that the mark's paint, read from its mask, lies on the gable under the roof's edge.
 - **Not in this issue.** The page: the title block keeps the wordmark alone.
 
+## The render pipeline (#35)
+
+Written by Claude for issue #35 (2026-12-11); the choices are Robert's where marked and Claude's
+calls otherwise. Status: **design approved** (Robert, 2026-12-11).
+
+- **What #35 does, and what it leaves to #38** (Robert, 2026-12-11). #35 builds the pipeline and
+  runs the whole of it once, on the full sweep at a smaller resolution: every still, every move and
+  both engine loops, rendered, encoded, listed in a manifest, measured and played in the page.
+  Robert reviews that sweep, his first since much of the geometry was finished, and opens a
+  follow-up issue for what he finds. The production render at full resolution is #38's, run with
+  the same commands.
+- **Approaches.**
+  - *Render each tier on its own*, as `--frames` does now for its one tier of each kind. Every
+    frame would be rendered two or three times. Set aside.
+  - *Render once and scale down* (chosen). A still or a loop frame is rendered once at the widest
+    still tier and a move frame once at the widest move tier, and the narrower tiers are scaled
+    from those. It roughly halves the render, and a scaled-down frame is cleaner than one rendered
+    small. The line widths already follow the frame's height (`line_scale()`), so they keep their
+    proportion.
+  - *Blender writes the WebP files itself*, as now. It cannot write AVIF or scale a frame to
+    another tier, and a change of quality would mean rendering again. Set aside for lossless
+    masters and a separate encoder.
+- **Step 1: render the masters.** `npm run blockout -- --frames` no longer writes WebP and a
+  manifest. It writes lossless masters, 16-bit PNG, into `OUT/masters/`:
+  `stills/<stop>.png`, `moves/<name>/<nnn>.png` and `loops/<stop>/<nnn>.png`, the stills and loops
+  at `--width` and the moves at `--move-width`.
+  - `sequence.json` beside them says what the set is: the frame's shape, the two widths, the
+    stops, each move (from, to, name, frames, milliseconds) and each loop, and the samples, lines
+    mode and git commit it was rendered with.
+  - `render-log.jsonl` gets a line for every frame rendered: what it is, its width, how many
+    seconds it took and on which machine. #38 plans its render from it.
+  - A frame is written under a temporary name and renamed when it is whole, so a render that is
+    stopped leaves no half-written master.
+  - `--resume` skips every frame whose master is already there, to carry on a render that
+    stopped. Without it every frame asked for is rendered again, as now, so a change to the model
+    never leaves old frames in a set unnoticed.
+  - `--stops`, `--moves` and `--loops` still choose what is rendered.
+  - With `--frames` the stops' stills are masters, so the plain `OUT/stills/` are not rendered as
+    well: at B in `single` that would be nine minutes twice.
+- **Step 2: encode.** `npm run frames:encode` (`scripts/encode-frames.mjs`) reads `OUT/masters/`
+  and writes `OUT/frames/`, the folder the page's frame player reads and #36 uploads: every tier
+  of every frame, and `manifest.json` in the format of "Frame player and manifest".
+  - The tiers are the ones in Frame format that are no wider than the masters, so full-size
+    masters give all five and the review's smaller masters give one of each kind.
+  - It uses `sharp`, a new development dependency, to scale (Lanczos) and to encode WebP or AVIF
+    (`--format`). Nothing else on this machine or in the project can write AVIF. The page still
+    has no dependencies.
+  - The quality settings are constants at the top of the script, one for stills and loops and one
+    for move frames in each format, since move frames are seen in motion.
+  - `--to DIR` writes somewhere other than `OUT/frames/`, to keep two formats side by side.
+  - It stops with a list if any master the sequence names is missing or the wrong size, so a
+    manifest is never written for a set with holes. `--allow-missing` writes it anyway, to look at
+    part of a sweep in the page.
+  - It encodes only what is missing or older than its master, so it can be run again cheaply.
+- **Step 3: measure.** The encoder ends by measuring what it wrote: the files and bytes of each
+  tier's stills, moves and loops, and what a visit downloads on a small, a medium and a large
+  screen and with reduced motion (stills only). It prints the table and writes it to
+  `sizes.json` in the frames folder, so each version in the bucket carries its own.
+  `npm run frames:encode -- --measure` measures a folder again without encoding.
+- **WebP or AVIF.** Not chosen yet. The review's masters are encoded both ways, and the stills
+  are also rendered once at 2560 px so the choice is judged at full size. Claude compares the
+  sizes, the look at matched sizes, and how smoothly each plays in Chromium, Firefox and WebKit
+  (AVIF takes longer to decode, and a move plays 24 frames a second), and recommends one; Robert
+  chooses. The manifest's paths carry the extension, so the page code does not change either way.
+- **Two machines** (Robert, 2026-12-11: an M1 Mac Studio on the same network can share the
+  render). A masters folder is made of independent files, so two machines can each render part
+  of one set.
+  - First the same frames are rendered on both machines and compared. The two GPUs may denoise a
+    little differently, which would flicker if a move's frames alternated between them.
+  - If they differ, the work is split by whole moves and loops, with `--moves` and `--loops` on
+    each machine, and the Studio's masters are copied into the set before encoding.
+  - If they match, the two machines can share one folder over the network and take frames as they
+    come free: each claims a frame by creating a file for it before rendering, and skips frames
+    claimed or done. This is built only if they match.
+  - Either way it needs the repository and Blender on the Studio, and for Claude to start it from
+    here, SSH to it.
+- **The review's render** (Claude's calls unless marked). The whole sweep, smaller (Robert,
+  2026-12-11): stills and loops at 1280 px and moves at 960 px, the small tiers, at 64 samples.
+  - **Its lines mode: `single`** (Robert, 2026-12-11, on Claude's proposal). It is the mode #38
+    will use, and its switch to two layers from the move into D has never been run across a whole
+    sweep, so the review is the place to find out whether it holds. It costs time: Freestyle's
+    share does not shrink with the frame.
+  - **Timed on this machine** (Apple M5, 10 GPU cores; Claude, 2026-12-11), stills at 960 px and
+    64 samples: composited, B takes 58 s, C 25 s and D 62 s; in `single`, B takes 9 min, C 31 s
+    and D 89 s. From those, and the move frames' times in the sections above, the review's sweep
+    is a guess of about 9 hours in `single` on this machine alone, against about 3 composited.
+    Nearly all the difference is the first two moves, 70 frames with the structure in view.
+- **Checks.** `scripts/encode-frames.test.mjs`, run by `npm run check`, makes a small set of
+  masters and checks the tiers chosen, each frame's size, the manifest against the format the
+  player reads, the stop on a missing master and the measured sizes. The change to
+  `aircraft.py` has no automated check, as before: it is checked by the review's render, stopped
+  and resumed once on purpose.
+- **What replaces what.** `--frames` keeps its name and now takes two commands to reach the
+  page: `npm run blockout -- --frames`, then `npm run frames:encode`. `CLAUDE.md` says so in the
+  same PR.
+
 ## Milestones and issues
 
 Owner says who does the work. "Robert" items are decisions or creative work under the brief's
@@ -2064,8 +2161,8 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 
 | # | Issue | Owner | Needs |
 |---|---|---|---|
-| #35 | Render pipeline: stills and frames per resolution tier, encode to WebP or AVIF, write the manifest, measure the size | Claude | #12, #28, #29, #30, #31, #32, #33, #34 |
-| #38 | Camera-move frames between stops, including the takeoff and its scroll-back, rendered and in the manifest; part of the first release (#16) | Claude | #35 |
+| #35 | Render pipeline: stills and frames per resolution tier, encode to WebP or AVIF, write the manifest, measure the size; run once on the whole sweep at a smaller size, for Robert's review (Robert, 2026-12-11) | Claude | #12, #28, #29, #30, #31, #32, #33, #34 |
+| #38 | The production render with #35's pipeline, at full size: the stills, the camera-move frames between stops, including the takeoff and its scroll-back, and the loops; part of the first release (#16) (Robert, 2026-12-11) | Claude | #35 |
 | #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35, #38 |
 | #37 | First release: Robert's copy from `design/copy.md` in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |
 
