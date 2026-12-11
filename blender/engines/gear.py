@@ -33,7 +33,13 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
   fasteners hung from the gear's anchor, so, like every bolt, they are in no drawing. The brake's
   backing plate ('gear_<side>_brake') is fixed on the axle inside the drum's open side.
 - the tyre ('gear_<side>_tyre', marked 'tyre', which tyres() finds): a 36 x 8 in tyre of the
-  period, WHEEL_R by TYRE_W (layout.py), ribbed round its tread.
+  period, WHEEL_R by TYRE_W (layout.py). Its relief is cut into that outline and turned with it
+  (Robert, 2026-12-11, #103: 'more texture'; the pattern is Claude's call): a ribbed tread,
+  its grooves cut square; on each sidewall a rib at the shoulder, two rings and a band at the
+  bead. It carries no lettering and no maker's name. Its rubber is its own material ('main_tyre',
+  materials.py). The drawing does not draw the relief: the tyre is in no lines, and a clear
+  stand-in ('drawn gear_<side>_tyre', tyre_standin()), the plain outline, is drawn in its place,
+  as the skin's and the engines' are (plan, "Drawn and real").
 
 In the engine loops the gear takes the airframe's shake (absorb()): the knuckles, axles, wheels,
 tyres and pistons hang from 'gear anchor', which keeps them on the ground; the cylinders, the legs
@@ -107,10 +113,23 @@ NUT = (0.045, 0.020)
 LET_IN = 0.002
 AXLE_SHORT = 0.005
 
-# The tyre's section: its bead seat's radius on the rim; the tread's ribs, their depth and width.
+# The tyre's section. Its outline is a rounded oblong from its bead seat on the rim (BEAD_R) to
+# WHEEL_R, TYRE_W across, SQUARE between an ellipse (1) and a box (0). The relief is cut into the
+# outline and never stands outside it, so the crown stays at WHEEL_R, where the tyre stands on the
+# ground and the chocks meet it, and the widest point at TYRE_W.
 BEAD_R = 0.254
-RIBS = (-0.036, 0.0, 0.036)
-RIB_DEPTH, RIB_W = 0.005, 0.005
+SQUARE = 2 / 2.6
+# The tread's grooves each side of its middle rib, cut square: (centre across, width, depth).
+GROOVES = ((0.019, 0.006, 0.005), (0.054, 0.006, 0.004))
+# Each sidewall's channels, by radius from the shoulder down, (from, to, depth): what stands between
+# them is the rib at the shoulder, two rings above the bead, and the band at the bead, against the
+# rim's flange.
+CHANNELS = ((0.4365, 0.4310, 0.002), (0.4180, 0.4130, 0.002),
+            (0.3270, 0.3220, 0.002), (0.3160, 0.3110, 0.002), (0.3050, 0.3000, 0.002), (0.2950, 0.2900, 0.002))
+TYRE_STEPS = 144  # round the wheel
+# The tyre's stand-in in the drawing: the plain outline, this far outside it, so the tyre's own
+# surface never hides its lines.
+STANDIN_OUT = 0.002
 
 
 def knuckle_centre(s):
@@ -328,30 +347,83 @@ def hub_bolts(eng, s):
         eng.anchored.bolt(head, Vector((-s, 0, 0)), HUB_GRIP, size)
 
 
-def tyre_section(n=240):
-    """The tyre's section, (radius, across) round from its tread's middle: a rounded oblong from the
-    bead seat to WHEEL_R, TYRE_W across, with the ribs pressed into its tread."""
+def tyre_outline(a):
+    """The tyre's plain outline a radians round its section from the middle of its tread, outboard
+    first: the point, (radius, across), and the unit normal there, pointing into the rubber."""
     rc, hh, hw = (BEAD_R + WHEEL_R) / 2, (WHEEL_R - BEAD_R) / 2, TYRE_W / 2
-    e = 2 / 2.6  # its squareness: between an ellipse (1) and a box (0)
-    out = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        c, sn = math.cos(a), math.sin(a)
-        r = rc + hh * math.copysign(abs(c) ** e, c)
-        u = hw * math.copysign(abs(sn) ** e, sn)
-        if r > rc + 0.8 * hh:
-            r -= RIB_DEPTH * sum(math.exp(-((u - g) / RIB_W) ** 2) for g in RIBS)
-        out.append((r, u))
-    return out
+    c, sn = math.cos(a), math.sin(a)
+    p = (rc + hh * math.copysign(abs(c) ** SQUARE, c), hw * math.copysign(abs(sn) ** SQUARE, sn))
+    # Along the outline, scaled so it is finite at the crown and at the widest point.
+    t = (-hh * sn * abs(sn) ** (1 - SQUARE), hw * c * abs(c) ** (1 - SQUARE))
+    k = math.hypot(*t)
+    return p, (-t[1] / k, t[0] / k)
+
+
+def tyre_cuts():
+    """The relief cut into the tyre's outboard half, from the middle of its tread to the middle of
+    its bead: each groove (GROOVES) and channel (CHANNELS) as (from, to, depth), from and to in
+    radians round the outline (tyre_outline())."""
+    rc, hh, hw = (BEAD_R + WHEEL_R) / 2, (WHEEL_R - BEAD_R) / 2, TYRE_W / 2
+
+    def across(u):
+        return math.asin((u / hw) ** (1 / SQUARE))
+
+    def radius(r):
+        a = math.acos((abs(r - rc) / hh) ** (1 / SQUARE))
+        return a if r >= rc else math.pi - a
+
+    return ([(across(u - w / 2), across(u + w / 2), d) for u, w, d in GROOVES]
+            + [(radius(r0), radius(r1), d) for r0, r1, d in CHANNELS])
+
+
+def tyre_section(relief=True, out=0.0, step=math.radians(2)):
+    """The tyre's section, (radius, across) round from the middle of its tread, outboard first: its
+    outline (tyre_outline()) with the relief (tyre_cuts()) cut square into it, each wall straight
+    in along the outline's normal, and the same on the inboard half. relief=False gives the plain
+    outline, and out pushes every point that far outside it, for the drawing's stand-in. Points
+    are no more than step radians apart round the outline."""
+    knots = [(0.0, 0.0)]  # (radians round, depth below the outline), with two at each wall
+    for a0, a1, d in sorted(tyre_cuts()) if relief else ():
+        assert knots[-1][0] < a0 < a1 < math.pi, 'the cuts overlap, or leave the half section'
+        knots += [(a0, 0.0), (a0, d), (a1, d), (a1, 0.0)]
+    knots.append((math.pi, 0.0))
+    half = []
+    for (a0, d0), (a1, d1) in zip(knots, knots[1:]):
+        half.append((a0, d0))
+        n = math.ceil((a1 - a0) / step)
+        half += [(a0 + (a1 - a0) * i / n, d0) for i in range(1, n)]  # none along a wall, where n is 0
+    half.append(knots[-1])
+    pts = []
+    for a, d in half:
+        (r, u), (nr, nu) = tyre_outline(a)
+        pts.append((r + nr * (d - out), u + nu * (d - out)))
+    return pts + [(r, -u) for r, u in reversed(pts[1:-1])]
 
 
 def tyre(eng, name, s):
-    """The tyre on the wheel's rim, marked 'tyre'."""
-    p = Part(['tyre'])
-    p.lathe('tyre', [(r, s * u) for r, u in tyre_section()], 96, 'X', centre=wheel_centre(s), closed=True)
+    """The tyre on the wheel's rim, marked 'tyre', in its own rubber (materials.py, 'main_tyre'),
+    and its stand-in in the drawing (tyre_standin()): the tyre itself is in no lines."""
+    p = Part(['main_tyre'])
+    p.lathe('main_tyre', [(r, s * u) for r, u in tyre_section()], TYRE_STEPS, 'X', centre=wheel_centre(s), closed=True)
     o = p.object(f'gear_{name}_tyre', eng.mats, eng.airframe, eng.anchor)
     o['tyre'] = True
-    return eng.add(o, 'airframe', drawn=True)
+    tyre_standin(eng, o, s)
+    return eng.add(o, 'airframe')
+
+
+def tyre_standin(eng, o, s):
+    """The drawing's stand-in for the tyre o, 'drawn <its name>': the tyre's plain outline,
+    STANDIN_OUT outside it, with clear faces, hung from the gear's anchor as the tyre is, among the
+    engines' stand-ins ('engine stand-ins' under 'lines') and in the skin group's lines, so it is
+    drawn until D as the tyre was before it had relief, and goes with the engines' stand-ins once
+    nothing is drawn (aircraft.build_scene()). Freestyle would draw every groove's edges, as it
+    would every ridge of the skin (plan, "Drawn and real"). It is not marked 'tyre'."""
+    p = Part(['drawn'])
+    p.lathe('drawn', [(r, s * u) for r, u in tyre_section(relief=False, out=STANDIN_OUT, step=math.radians(4))],
+            96, 'X', centre=wheel_centre(s), closed=True)
+    standin = p.object(f'drawn {o.name}', eng.mats, eng.standins, eng.anchor)
+    eng.lines.objects.link(standin)
+    return standin
 
 
 def build(eng):
@@ -359,7 +431,7 @@ def build(eng):
     and its brake, and the tyre; and the gear's anchor (eng.anchor), an empty under the attitude
     empty from which the knuckles, axles, wheels, brakes, tyres and pistons hang, and the knuckles'
     and the hubs' bolts (eng.anchored), which absorb() keeps on the ground in the loops. Returns
-    every mesh."""
+    every mesh but the tyres' stand-ins, which only the drawing has."""
     eng.anchor = bpy.data.objects.new('gear anchor', None)
     eng.airframe.objects.link(eng.anchor)
     eng.anchor.parent = eng.parent
