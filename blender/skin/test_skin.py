@@ -111,6 +111,36 @@ def test_skin_is_seen_from_the_move_into_d():
     assert not o.hide_render
 
 
+def keyed(owner, path, frame, index=0):
+    """The value of owner's animation at frame, on the curve whose data path ends in path. Read
+    from the curve, so the scene stays at the frame it is on, for the tests that follow."""
+    ad = owner.animation_data
+    for layer in ad.action.layers:
+        for strip in layer.strips:
+            bag = strip.channelbag(ad.action_slot)
+            for curve in (bag.fcurves if bag else ()):
+                if curve.data_path.endswith(path) and curve.array_index == index:
+                    return curve.evaluate(frame)
+    raise KeyError(f'{owner.name}: no curve for {path}')
+
+
+def alpha(style, frame):
+    return keyed(bpy.data.linestyles[style], 'alpha', frame)
+
+
+def test_lines_at_a_and_b_are_whole():
+    """The drawings at A and B, and the move between them, are drawn at full strength: every line
+    at 1, every hidden edge at HIDDEN_ALPHA, and none of the flight deck's own parts. The fades
+    start on the push in."""
+    s = scene()
+    for f in range(s.stop_frame['drawing'], s.stop_frame['structure'] + 1):
+        for group in ('skin', 'engines', 'flight deck skin'):
+            assert alpha(f'{group} visible', f) == 1.0, (group, f, alpha(f'{group} visible', f))
+            hidden = alpha(f'{group} hidden', f)
+            assert abs(hidden - aircraft.HIDDEN_ALPHA) < 1e-6, (group, f, hidden)
+        assert alpha('systems visible', f) == 0.0, (f, alpha('systems visible', f))
+
+
 def test_standins_cover_the_skin():
     from skin import check
     scene()
@@ -255,6 +285,7 @@ def test_view_transform_by_stop():
 run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
+     test_lines_at_a_and_b_are_whole,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
      test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,

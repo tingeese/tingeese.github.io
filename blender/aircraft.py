@@ -4491,6 +4491,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
             out[f] = (built, drawn, drawn * hidden_share(f))
         return out
 
+    def changes(plan):
+        """The plan's frames to key, with their values: those where it changes, and either side
+        of them. Each plan is keyed by its own values: a plan that follows another's (the flight
+        deck's skin) can change where the other does not."""
+        for f, now in plan.items():
+            if f == 1 or plan[f - 1] != now or plan.get(f + 1) != now:
+                yield f, now
+
     def key_value(socket, f, v):
         socket.default_value = v
         socket.keyframe_insert('default_value', frame=f)
@@ -4503,21 +4511,16 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     built_sockets = {g: [bpy.data.materials[name].node_tree.nodes['built'].outputs[0]
                          for name, owner in owners.items() if owner == g] for g in BUILD}
     for g in BUILD:
-        plan = schedule(g)
-        for f, now in plan.items():
-            if f > 1 and plan[f - 1] == now and plan.get(f + 1) == now:
-                continue  # only the frames where it changes, and either side of them
+        for f, (built, drawn, hidden) in changes(schedule(g)):
             for socket in built_sockets[g]:
-                key_value(socket, f, now[0])
-            key_alpha(g, f, now[1], now[2])
+                key_value(socket, f, built)
+            key_alpha(g, f, drawn, hidden)
     # The structure's lights (#65) go as the skin is built over it: the skin is clear from inside,
     # so it would not shade them, and the structure seen through the windscreen at D would shine.
     plan = schedule('skin')
     for name, *_rest, watts in STRUCTURE_LIGHTS:
         light = bpy.data.lights[f'structure {name}']
-        for f, (built, _, _) in plan.items():
-            if f > 1 and plan[f - 1] == plan[f] and plan.get(f + 1) == plan[f]:
-                continue
+        for f, (built, _, _) in changes(plan):
             light.energy = watts * (1 - built)
             light.keyframe_insert('energy', frame=f)
     # The engines' stand-ins go once the engines are built: they would only add clear layers.
@@ -4667,16 +4670,17 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # The flight deck's finished skin and glazing (#30) fade in with the systems, over the push
     # in's second half, as the drawn fuselage's forward piece's lines fade out (Robert,
     # 2026-12-07). They are there only from the frame their fade starts, so they hide no lines at
-    # A and B, and the forward piece goes once they are built.
+    # A and B, and the forward piece goes once they are built. The forward piece is in the
+    # drawings at A and B, as the systems are not, so its lines have a plan of their own: its
+    # hidden edges start to fade on the push in's first frame, before the systems' plan changes.
     if split:
-        plan = schedule('systems')
+        plan = {f: (built, 1 - built, (1 - built) * hidden_share(f))
+                for f, (built, _, _) in schedule('systems').items()}
         sockets = {fading(m) for m in {s.material for o in finished for s in o.material_slots if s.material}}
-        for f, (built, _, _) in plan.items():
-            if f > 1 and plan[f - 1] == plan[f] and plan.get(f + 1) == plan[f]:
-                continue
+        for f, (built, drawn, hidden) in changes(plan):
             for socket in sockets:
                 key_value(socket, f, built)
-            key_alpha('flight deck skin', f, 1 - built, (1 - built) * hidden_share(f))
+            key_alpha('flight deck skin', f, drawn, hidden)
         start = next(f for f, (built, _, _) in plan.items() if built > 0)
         done = next(f for f, (built, _, _) in plan.items() if built >= 1)
         key_visible(finished, 1, False)
