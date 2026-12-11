@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import aircraft  # noqa: E402
 import surroundings  # noqa: E402
@@ -383,6 +384,46 @@ def test_the_lamp_the_camera_comes_up_under_is_unseen():
     assert sum((o.location.xy - here).length < 0.01 for o, _ in lights) == 1
 
 
+def test_the_end_walls_meet_the_roof():
+    """No sky shows between the hangar's end walls and its roof (#100): the cladding of both ends
+    runs up through the roof sheet, by more than the sheet's corrugation can move it (the relief is
+    displaced at the mesh's corners, common.Nodes.displace()), and no ray from camera E, or from the
+    apron about it, that passes the south wall's top reaches the sky."""
+    objs = {o.name: o for o in built()['apron'].objects}
+    roof = BVHTree.FromPolygons(*_faces([objs['hangar roof'], objs['hangar skylights']]))
+    for name, y, foot in (('hangar south wall', hangar.Y0, 0.0), ('hangar north gable', hangar.Y1, hangar.DOOR_TOP + hangar.DOOR_GIRDER)):
+        wall = BVHTree.FromPolygons(*_faces([objs[name]]))
+        for i in range(-3395, 3396, 5):
+            x = i / 100
+            sheet = roof.ray_cast(Vector((x, y, 0.0)), Vector((0, 0, 1)))[0].z
+            if sheet < foot + 0.2:
+                continue  # the gable's cladding starts at the door girder's top, which stands above the eaves
+            for above, there in ((common.CORRUGATED_DEPTH / 2 + 0.005, True), (0.1, False)):  # through it, and not far
+                hit = wall.ray_cast(Vector((x, y - 1.0, sheet + above)), Vector((0, 1, 0)), 2.0)[0]
+                assert (hit is not None) == there, (name, x, sheet, above)
+    shell = BVHTree.FromPolygons(*_faces([o for n, o in objs.items() if n.startswith(('hangar roof', 'hangar skylights', 'hangar rib',
+                                                                                     'hangar south wall', 'hangar end framing'))]))
+    eyes = [EYE_E] + [Vector((x, y, z)) for x in (-12.0, 12.0) for y in (30.0, 5.0) for z in (1.6, 6.0)]
+    leaks = 0
+    for eye in eyes:
+        for i in range(-3390, 3391, 10):
+            x = i / 100 + 0.0037  # off the cladding's seams: a ray aimed at an edge can slip between the tree's faces
+            for k in range(-10, 90, 4):  # millimetres above the arch: the sheet is hangar.ROOF_LIFT above it
+                target = Vector((x, hangar.Y0 - 0.05, hangar.arch(x) + k / 1000))
+                leaks += shell.ray_cast(eye, (target - eye).normalized(), 500.0)[0] is None
+    assert leaks == 0, f'{leaks} rays reach the sky'
+
+
+def _faces(objs):
+    """The world points and the faces of objs together, for a BVH tree."""
+    verts, faces = [], []
+    for o in objs:
+        n = len(verts)
+        verts += [o.matrix_world @ v.co for v in o.data.vertices]
+        faces += [tuple(n + i for i in f.vertices) for f in o.data.polygons]
+    return verts, faces
+
+
 def test_the_verge():
     """Grass along the apron's edges and the hangar's foot, none of it on the apron or in the hangar."""
     o, = named('apron', 'apron verge')
@@ -563,6 +604,7 @@ if __name__ == '__main__':
          test_the_tree_line, test_the_markers, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
-         test_the_hangar_is_at_work, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
+         test_the_hangar_is_at_work, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,
+         test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
          test_the_shop_lettering, test_the_mark_on_the_gable, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
          test_the_sun, test_the_sky])
