@@ -4730,7 +4730,9 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         else:
             dist = (s.target - s.pos).length if s.target is not None else 10.0
             cam_data.type, cam_data.lens = 'PERSP', s.lens
-            cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(0.03 * dist, 0.5)
+            # Near, a hundredth of the distance to what it looks at: as the push in enters the cabin
+            # the camera passes 3 cm from a brace, and a nearer clip cut it open, black inside (#104).
+            cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(0.01 * dist, 0.5)
             cam_data.clip_end = dist + 1200.0
             cam_data.keyframe_insert('lens', frame=f)
         cam_data.keyframe_insert('type', frame=f)

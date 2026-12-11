@@ -1,6 +1,7 @@
 """Tests of the camera's path as aircraft.py bakes it into the scene (#104): the move from C to D,
 out of the flight deck through its port side window and back to D without going forward of it,
-turning a little each frame; and the return, the other move of the `path` kind, as it was.
+turning a little each frame; the return, the other move of the `path` kind, as it was; and the
+near clip plane, which cuts nothing rendered of the aircraft as the camera passes close to it.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
 
@@ -129,6 +130,62 @@ def test_the_return_is_as_it_was():
         assert abs(lens - aircraft.loglerp(a.lens, b.lens, e)) < 1e-3, (i, lens)
 
 
+def test_the_near_clip_cuts_nothing_built():
+    """On the moves into C and out of it, where the camera passes close to the structure, nothing
+    rendered of the aircraft in view is nearer the lens than the near clip plane: on the push in the
+    plane cut the sill longeron and a brace open, and their insides rendered as a black wedge
+    (#104). Rays through a grid of the frame, as long as the clip plane is deep, against each part
+    near enough to reach; a part they meet is a failure if it renders at that frame."""
+    s = scene()
+    import bpy
+    from mathutils.bvhtree import BVHTree
+    drawn = set(bpy.data.collections['skin stand-ins'].all_objects)
+    drawn |= set(bpy.data.collections['engine stand-ins'].all_objects)
+    parts = [o for o in bpy.data.collections['aircraft'].all_objects
+             if o.type == 'MESH' and o not in drawn and len(o.data.polygons)]
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    trees = {}
+    cut = []
+    for name in ('structure-systems', 'systems-skin'):
+        m = next(m for m in s.moves if m['name'] == name)
+        frames = range(m['first'], m['last'] + 1)
+        eyes = keys(s.cam, 'location', 3, frames)
+        turns = keys(s.cam, 'rotation_quaternion', 4, frames)
+        lenses = keys(s.cam.data, 'lens', 1, frames)
+        clips = keys(s.cam.data, 'clip_start', 1, frames)
+        for f in frames:
+            eye, rot, clip = Vector(eyes[f]), Quaternion(turns[f]).to_matrix(), clips[f][0]
+            tx = aircraft.SENSOR / 2 / lenses[f][0]
+            ty = tx / aircraft.ASPECT
+            reach = clip * math.sqrt(1 + tx * tx + ty * ty)  # to the plane at the frame's corners
+            for o in parts:
+                inv = o.matrix_world.inverted()
+                if o.name not in trees:
+                    trees[o.name] = BVHTree.FromObject(o, depsgraph)
+                tree = trees[o.name]
+                local = inv @ eye
+                if tree.find_nearest(local, reach)[0] is None:
+                    continue
+                n = 24
+                for j in range(n):
+                    for i in range(n):
+                        x, y = ((i + 0.5) / n * 2 - 1) * tx, ((j + 0.5) / n * 2 - 1) * ty
+                        ray = rot @ Vector((x, y, -1))  # to the clip plane at depth 1
+                        hit = tree.ray_cast(local, inv.to_3x3() @ ray.normalized(), clip * ray.length)[0]
+                        if hit is not None:
+                            cut.append((f, o))
+                            break
+                    else:
+                        continue
+                    break
+    shown = []
+    for f, o in cut:
+        s.sc.frame_set(f)
+        if not o.hide_render and o.visible_get():
+            shown.append((f, o.name))
+    assert not shown, f'the near clip cuts, at (frame, part): {shown}'
+
+
 run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
      test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
-     test_the_return_is_as_it_was])
+     test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built])
