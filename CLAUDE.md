@@ -83,7 +83,7 @@ dimension lines and view labels at A and B, the camera caption) by setting `data
 `data-rest` and `data-fade` on `.scene`; their look and fades are CSS, and the dimension lines
 are SVG in frame coordinates in `site/index.html`. `site/fonts/` holds the self-hosted fonts, one folder
 per family with its `OFL.txt`; keep each licence next to its files. Node (version in `.nvmrc`) is
-used only for development checks; the page has no runtime dependencies.
+used only for development checks and for making the frames; the page has no runtime dependencies.
 
 - **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash
@@ -95,11 +95,14 @@ used only for development checks; the page has no runtime dependencies.
 - **Check it:** once, `npm ci` and `npx playwright install chromium firefox webkit`; then
   `npm run check`. Playwright makes the test frames first (`tests/global-setup.mjs`). That runs
   three checks:
-  - `npm run check:faces`: Node's test runner on `scripts/*.test.mjs`, which checks the instrument
+  - `npm run check:faces`: Node's test runner on `scripts/*.test.mjs`. It checks the instrument
     faces script (below): every instrument and placard in `instruments.json` has a drawing, a face
     renders at 4096 px with alpha, the plate reads NC2021, the runway's address is whole, the
     workshop's lettering is the approved wording, the mark (#34) is the published goose with TIN
-    GEESE in Josefin Sans, and no face carries a maker's name.
+    GEESE in Josefin Sans, and no face carries a maker's name. It also checks the frame encoder
+    (below) against small sets of masters it makes: the tiers chosen, every tier of every frame at
+    its size, the manifest, the stop on a master that is missing or the wrong size, and the
+    measured sizes.
   - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
   - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
     Firefox and WebKit. For each page it checks that axe passes in light and dark and with
@@ -156,10 +159,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   (the flight deck's corrugated sheet stays in: it lies inside its stand-in): from the move into D,
   where the corrugated skin is first seen, until the engines land, `single` renders two layers, as
   `composite` does, drawing the lines on the lines layer, with the fasteners, and laying them over
-  the render. `-- --save` also saves the `.blend`. `-- --frames` also renders every move's frames,
-  the engine loops at E and F and the stills as WebP into `renders/blockout/frames/`, with a
-  manifest the frame player reads, to play the blockout in the page with `npm run serve -- --frames
-  renders/blockout/frames --bare`. The script's docstring lists the other options. Its design,
+  the render. `-- --save` also saves the `.blend`. `-- --frames` renders the masters for the page's
+  frames instead (the render pipeline, below). The script's docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
   model and camera path). Beyond the skin's and the engines' tests (below), there is no automated
   check for it: read its safe-box report and look at the stills. `-- --check-split` is the one test
@@ -167,6 +168,23 @@ before opening a PR and before each later push with new work, and say in the PR 
   flight deck, the hidden lines unbroken (#76), and fails if their lines differ, line pixels in one
   drawing with none of the other's beside them (#30; it compares the lines alone, since the rendered images vary a little from run to
   run, #32).
+- **The render pipeline** (#35, the plan, The render pipeline) makes the frames the page plays, in
+  two commands. `npm run blockout -- --frames` renders lossless masters, 16-bit PNG, into
+  `renders/blockout/masters/` (or `--out DIR`'s): the stills and the engine loops at `--width` and
+  every move's frames at `--move-width`, each rendered once, with `sequence.json` saying what the
+  set is and a line in `render-log.jsonl` for every frame's render time. `--stops`, `--moves` and
+  `--loops` choose what is rendered, and `--resume` skips the masters already there, to carry on a
+  render that stopped or to share a set between machines; without it every frame asked for is
+  rendered again. No frame is rendered in Cycles' tiles (`TILE` in `aircraft.py`, larger than any
+  frame): a tiled frame of two view layers comes out not denoised. `npm run frames:encode`
+  (`scripts/encode-frames.mjs`, which uses `sharp`) then scales each master to every tier of the
+  plan's Frame format that is no wider than it, encodes AVIF (or WebP, with `-- --format webp`), and writes the
+  frames, the manifest the frame player reads and
+  `sizes.json` (each tier's files and bytes, and what a visit downloads) into
+  `renders/blockout/frames/`: play them in the page with `npm run serve -- --frames
+  renders/blockout/frames --bare`. It stops if a master is missing or the wrong size
+  (`-- --allow-missing` writes the manifest anyway, to look at part of a sweep), and encodes only
+  what is missing or older than its master or the script. Its header lists the options.
 - **The flight deck** (#30, the plan, The flight deck) is built by the modules in
   `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
   `controls`, `pedals`, `pedestal`, `seats`, `overhead`, `cables`), each with a `build(deck)`, and
@@ -268,7 +286,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   `--paper`; the view transform can't be animated, so `aircraft.go_to()` sets it for each frame. The
   materials (#81, the plan, Finishing the surroundings) are procedural, with no image textures. The
   surfaces a resting camera is close to have real relief, cut finer by Cycles as it renders
-  (`common.adaptive()`); every other surface has bump only. The
+  (`common.adaptive()`), to faces a pixel across in a frame up to 1280 px wide and to the same
+  faces in a wider one (`common.dice()`, #35: cut finer, the apron was left out of a 2560 px
+  render); every other surface has bump only. The
   runway's grass, weeds and rubble (#84) are instances: `growth.py` places them by reading the ground's
   own materials (`scatter.sample()`, from nodes named with `Nodes.mark()`); `treeline.py` is the hedge and trees at
   the field's edge, the same at the apron and the runway, which fades into the haze with its place:

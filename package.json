@@ -9,6 +9,7 @@
   "scripts": {
     "serve": "node scripts/serve.mjs",
     "frames:test": "node scripts/test-frames.mjs",
+    "frames:encode": "node scripts/encode-frames.mjs",
     "blockout": "node scripts/blockout.mjs",
     "faces": "node scripts/instrument-faces.mjs",
     "check": "npm run check:faces && npm run check:html && npm run check:browser",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.2",
-    "html-validate": "11.26.0"
+    "html-validate": "11.26.0",
+    "sharp": "0.35.6"
   }
 }

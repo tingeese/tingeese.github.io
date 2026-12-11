@@ -83,9 +83,15 @@ Options (after the `--`):
     --stops a,b     render only these stops (default: every stop)
     --no-render     build and write timeline.json without rendering
     --save          also save aircraft.blend in the output folder, for scrubbing in Blender
-    --frames        also render every move's frames, and the stills again, as WebP into
-                    OUT/frames/ with a manifest.json the page's frame player reads (issue #27):
-                    serve them with `npm run serve -- --frames renders/blockout/frames`
+    --frames        render the masters instead (issue #35): the stills and the loops at --width
+                    and every move's frames at --move-width, as lossless 16-bit PNG into
+                    OUT/masters/, with sequence.json saying what the set is and a line in
+                    render-log.jsonl for every frame's render time. `npm run frames:encode` then
+                    scales and encodes them into OUT/frames/ with the manifest.json the page's
+                    frame player reads: serve them with
+                    `npm run serve -- --frames renders/blockout/frames`
+    --resume        with --frames, skip every frame whose master is already there, to carry on a
+                    render that stopped. Without it every frame asked for is rendered again
     --move-width N  move-frame width in pixels with --frames (default 960, the small move tier)
     --moves a,b     with --frames, render only these moves, by name (default: every move)
     --loops a,b     with --frames, render only these stops' engine loops (default: both, E and F);
@@ -113,8 +119,11 @@ import argparse
 import json
 import math
 import os
+import platform
 import random
+import subprocess
 import sys
+import time
 from types import SimpleNamespace
 
 import bpy
@@ -133,6 +142,7 @@ if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
 ASPECT = 1.44
 SENSOR = 36.0  # horizontal sensor width in mm; the lens and the frame width follow from it
 FRAME = (1440, 1000)  # frame coordinates used by the overlays in site/index.html
+TILE = 8192  # pixels: Cycles' tile size, larger than any frame so that none is tiled (reset())
 SAFE = (1.2 / ASPECT, 0.8)  # the 3:2 safe box, as fractions of the frame's width and height
 
 # --- The aircraft: published 5-AT-B sizes and blockout guesses --------------------------------------
@@ -268,12 +278,16 @@ def args():
     p.add_argument('--no-render', action='store_true')
     p.add_argument('--save', action='store_true')
     p.add_argument('--frames', action='store_true')
+    p.add_argument('--resume', action='store_true')
     p.add_argument('--move-width', type=int, default=960)
     p.add_argument('--moves', default=','.join(m[2] for m in MOVES))
     p.add_argument('--loops', default=','.join(stop for stop, _ in LOOPS))
     p.add_argument('--lines', choices=('composite', 'single'), default='composite')
     p.add_argument('--check-split', action='store_true')
     a = p.parse_args(argv)
+    for name in ('width', 'move_width'):
+        if getattr(a, name) > TILE:
+            p.error(f'--{name.replace("_", "-")} goes up to {TILE}: a wider frame is rendered in tiles, which are not denoised')
     a.out = os.path.abspath(a.out)
     a.stops = [s for s in a.stops.split(',') if s]
     unknown = set(a.stops) - set(STOPS)
@@ -704,6 +718,10 @@ def reset(width, samples):
     # flight deck, not yet built and so clear (#30), passes its hundreds of small parts and screws:
     # one that runs out of bounces stops dark, as specks on the blueprint.
     sc.cycles.transparent_max_bounces = 128
+    # Cycles renders a frame larger than its tile size in tiles, and a tiled frame of two view layers
+    # comes out with neither denoised, the lines layer's denoising being off: the still at D at 2560
+    # px was all noise (#35). So no frame is tiled: the tile is larger than any (write_frames()).
+    sc.cycles.tile_size = TILE
     prefs = bpy.context.preferences.addons['cycles'].preferences
     for kind in ('METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
         try:
@@ -4714,7 +4732,7 @@ def main():
             'subjects': report,
         }, fh, indent=2)
 
-    if not a.no_render:
+    if not a.no_render and not a.frames:
         stills = os.path.join(a.out, 'stills')
         os.makedirs(stills, exist_ok=True)
         for stop in a.stops:
@@ -4809,71 +4827,118 @@ def check_split(out, width=640, samples=64):
     return ok
 
 
-def write_frames(sc, a, stop_frame, fr, loop_ranges):
-    """The stills, every move's frames and the loops, in the layout and manifest the frame player
-    reads.
+def commit():
+    """The git commit the script is run from, with whether the work tree differs from it, or None."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        rev = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=here, capture_output=True, text=True, check=True)
+        dirty = subprocess.run(['git', 'status', '--porcelain'], cwd=here, capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return rev.stdout.strip() + ('+changes' if dirty.stdout.strip() else '')
 
-    One tier each: stills and loops at --width, moves at --move-width. A move's frames are the ones between
-    its two stills, numbered from 001, and play at 24 frames a second, as rendered (#27 reviews
-    them in the page). The format is in design/implementation-plan.md, "Frame player and manifest".
+
+def write_frames(sc, a, stop_frame, fr, loop_ranges):
+    """The masters of the stills, every move's frames and the loops, for scripts/encode-frames.mjs
+    to scale and encode into the frames the page plays (issue #35; the plan, The render pipeline).
+
+    Lossless 16-bit PNG in OUT/masters/: stills/<stop>.png and loops/<stop>/<nnn>.png at --width,
+    moves/<name>/<nnn>.png at --move-width. A move's frames are the ones between its two stills,
+    numbered from 001, and play at 24 frames a second, as rendered. sequence.json says what the
+    whole set is, whatever part of it this run renders, and render-log.jsonl gets a line for every
+    frame rendered. A frame is written under another name and renamed when it is whole, so a
+    render that is stopped leaves no half-written master, and --resume skips the masters already
+    there.
     """
     from engines import spin
-    out = os.path.join(a.out, 'frames')
+    from surroundings import common as surroundings_common
+    out = os.path.join(a.out, 'masters')
+    os.makedirs(out, exist_ok=True)
     settings = sc.render.image_settings
     settings.media_type = 'IMAGE'  # Blender 5: before file_format
-    settings.file_format = 'WEBP'
+    settings.file_format = 'PNG'
     settings.color_mode = 'RGB'
-    settings.quality = 90
+    settings.color_depth = '16'
+    settings.compression = 15  # of 100: quick to write, and the masters are not kept for long
 
-    def size(width):
-        sc.render.resolution_x = width
-        sc.render.resolution_y = round(width / ASPECT / 2) * 2
-        line_scale(sc)
-
-    def render(frame, path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        go_to(sc, frame)
-        spin.flags(sc)  # the propellers' blur, on them alone, whatever was added since
-        sc.render.filepath = path
-        bpy.ops.render.render(write_still=True)
-        print(f'wrote {path}')
-
-    size(a.width)
-    for stop in a.stops:
-        render(stop_frame[stop], os.path.join(out, 'stills', str(a.width), f'{stop}.webp'))
-    size(a.move_width)
-    for name in a.moves:
-        m = fr[name]
-        for i, f in enumerate(range(m['first'], m['last'] + 1), start=1):
-            render(f, os.path.join(out, 'moves', str(a.move_width), name, f'{i:03}.webp'))
-    size(a.width)
-    for lp in loop_ranges:
-        if lp['stop'] not in a.loops:
-            continue
-        for i, f in enumerate(range(lp['first'], lp['last'] + 1), start=1):
-            render(f, os.path.join(out, 'loops', str(a.width), lp['stop'], f'{i:03}.webp'))
-
-    manifest = {
+    sequence = {
         'format': 1,
         'aspect': ASPECT,
-        'tiers': {'still': [a.width], 'move': [a.move_width]},
-        'stills': {stop: f'stills/{{w}}/{stop}.webp' for stop in STOPS},
+        'fps': sc.render.fps,
+        'widths': {'still': a.width, 'move': a.move_width},
+        'stops': STOPS,
         'moves': [{
-            'from': src, 'to': dst,
+            'from': src, 'to': dst, 'name': name,
             'frames': n - 1,
             'ms': round(n * 1000 / sc.render.fps),
-            'src': f'moves/{{w}}/{name}/{{n}}.webp',
         } for src, dst, name, n in MOVES],
         'loops': [{
             'stop': lp['stop'],
             'frames': lp['last'] - lp['first'] + 1,
             'ms': round((lp['last'] - lp['first'] + 1) * 1000 / sc.render.fps),
-            'src': f'loops/{{w}}/{lp["stop"]}/{{n}}.webp',
         } for lp in loop_ranges],
+        'samples': a.samples,
+        'lines': a.lines,
+        'commit': commit(),
     }
-    with open(os.path.join(out, 'manifest.json'), 'w') as fh:
-        json.dump(manifest, fh, indent=2)
-    print(f'wrote {os.path.join(out, "manifest.json")}')
+    described = os.path.join(out, 'sequence.json')
+    if a.resume and os.path.exists(described):
+        with open(described) as fh:
+            before = json.load(fh)
+        differs = [k for k in sequence if k != 'commit' and before.get(k) != sequence[k]]
+        if differs:
+            sys.exit(f'--resume: the masters in {out} were rendered with another {", ".join(differs)} '
+                     f'({", ".join(f"{k} {before.get(k)}" for k in differs)}). Give the same options, '
+                     'another --out, or drop --resume to render them again.')
+        if before.get('commit') != sequence['commit']:
+            print(f'--resume: the masters in {out} were started at commit {before.get("commit")}, and this is '
+                  f'{sequence["commit"]}: the frames already there are kept as they are')
+    with open(described, 'w') as fh:
+        json.dump(sequence, fh, indent=2)
+
+    def size(width):
+        sc.render.resolution_x = width
+        sc.render.resolution_y = round(width / ASPECT / 2) * 2
+        line_scale(sc)
+        surroundings_common.dice(sc)  # the relief's faces, by the frame's width
+
+    def render(frame, *path):
+        master = os.path.join(out, *path)
+        if a.resume and os.path.exists(master):
+            print(f'kept {master}')
+            return
+        os.makedirs(os.path.dirname(master), exist_ok=True)
+        started = time.monotonic()
+        go_to(sc, frame)
+        spin.flags(sc)  # the propellers' blur, on them alone, whatever was added since
+        part = master[:-len('.png')] + '.part.png'
+        sc.render.filepath = part
+        bpy.ops.render.render(write_still=True)
+        os.replace(part, master)
+        seconds = round(time.monotonic() - started, 1)
+        with open(os.path.join(out, 'render-log.jsonl'), 'a') as fh:
+            fh.write(json.dumps({
+                'master': '/'.join(path), 'frame': frame, 'width': sc.render.resolution_x,
+                'samples': a.samples, 'lines': a.lines, 'seconds': seconds,
+                'machine': platform.node(), 'commit': sequence['commit'],
+            }) + '\n')
+        print(f'wrote {master} in {seconds} s', flush=True)
+
+    size(a.width)
+    for stop in a.stops:
+        render(stop_frame[stop], 'stills', f'{stop}.png')
+    size(a.move_width)
+    for name in a.moves:
+        m = fr[name]
+        for i, f in enumerate(range(m['first'], m['last'] + 1), start=1):
+            render(f, 'moves', name, f'{i:03}.png')
+    size(a.width)
+    for lp in loop_ranges:
+        if lp['stop'] not in a.loops:
+            continue
+        for i, f in enumerate(range(lp['first'], lp['last'] + 1), start=1):
+            render(f, 'loops', lp['stop'], f'{i:03}.png')
+    print(f'the masters are in {out}: encode them with npm run frames:encode')
 
 
 if __name__ == '__main__':

@@ -150,6 +150,7 @@ def unbury(pieces):
 
 
 ADAPTIVE_TILE = 1.0  # metres: the faces adaptive() cuts a surface into, which each subdivide to the level cap
+DICED_AT = 1280  # pixels: the widest frame whose relief is cut to faces of adaptive()'s dicing (dice())
 
 
 def adaptive(obj, dicing=1.0, max_level=8):
@@ -160,7 +161,8 @@ def adaptive(obj, dicing=1.0, max_level=8):
     max_level caps how often a face may be halved, which caps the memory. It is the scene's setting
     (Blender has none by object), counted from the mesh's own faces: a whole runway as one face
     would stop at pieces 5 m long. So obj is first cut into faces of ADAPTIVE_TILE, without changing
-    its shape; level 8 of those is 4 mm. Returns the modifier."""
+    its shape; level 8 of those is 4 mm. dicing is for a frame up to DICED_AT wide: dice() sets
+    it for the frame's width, here and whenever the width changes. Returns the modifier."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     spans = [(min(v.co[a] for v in bm.verts), max(v.co[a] for v in bm.verts)) for a in range(3)]
@@ -178,9 +180,29 @@ def adaptive(obj, dicing=1.0, max_level=8):
     m.levels = 0  # the viewport's; Cycles dices for itself
     m.use_adaptive_subdivision = True
     m.adaptive_space = 'PIXEL'
-    m.adaptive_pixel_size = dicing
+    obj['dicing'] = dicing
+    m.adaptive_pixel_size = dicing * dicing_scale(bpy.context.scene)
     bpy.context.scene.cycles.max_subdivisions = max_level
     return m
+
+
+def dicing_scale(scene):
+    """How much coarser than its own dicing a surface's relief is cut at the scene's frame width: not
+    at all up to DICED_AT, and in proportion beyond it."""
+    return max(1.0, scene.render.resolution_x / DICED_AT)
+
+
+def dice(scene):
+    """Sets the dicing of every surface with relief (adaptive()) for the scene's frame width, to be
+    called when the width changes. The dicing is in pixels, so a frame twice as wide would ask for
+    four times the faces: at 2560 px the apron, so cut, was left out of the render with no error, and
+    the build needed more memory than the machine had (#35). A frame wider than DICED_AT is cut to
+    the faces a frame that wide has instead: at 2560 px, two pixels across."""
+    k = dicing_scale(scene)
+    for o in bpy.data.objects:
+        for m in o.modifiers:
+            if m.type == 'SUBSURF' and m.use_adaptive_subdivision:
+                m.adaptive_pixel_size = o.get('dicing', 1.0) * k
 
 
 def tube(name, a, b, radius, coll, mat, segments=12):
