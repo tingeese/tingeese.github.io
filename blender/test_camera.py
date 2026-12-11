@@ -1,0 +1,134 @@
+"""Tests of the camera's path as aircraft.py bakes it into the scene (#104): the move from C to D,
+out of the flight deck through its port side window and back to D without going forward of it,
+turning a little each frame; and the return, the other move of the `path` kind, as it was.
+
+    blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
+
+Each test prints 'ok <name>' as it passes; a failing test prints its traceback and the run exits 1
+(skin/testing.run()). They read the camera's keys, so they build the scene once and render nothing.
+"""
+
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # blender/, where aircraft.py is
+
+from mathutils import Quaternion, Vector  # noqa: E402
+
+import aircraft  # noqa: E402
+from skin.testing import run  # noqa: E402
+
+TURN = 6.0  # degrees the view may turn in a frame on the way from C to D
+STEP_INSIDE = 0.18  # metres the camera may move in a frame while it is in the flight deck
+WINDOW_MARGIN = 0.12  # metres the camera keeps from the side window's frames as it leaves
+
+SCENE = []
+
+
+def scene():
+    """The scene, built once."""
+    if not SCENE:
+        SCENE.append(aircraft.build_scene(320, 1, need_faces=False))
+    return SCENE[0]
+
+
+def keys(owner, path, n, frames):
+    """owner's keyed values of path, n numbers each, at each of the frames."""
+    fcs = {fc.array_index: fc for fc in aircraft.fcurves(owner) if fc.data_path == path}
+    return {f: [fcs[i].evaluate(f) for i in range(n)] for f in frames}
+
+
+def baked(name):
+    """The camera on every frame of a move, still to still: [(eye, rotation, lens)], the eye in the
+    world."""
+    s = scene()
+    m = next(m for m in s.moves if m['name'] == name)
+    frames = range(m['first'] - 1, m['last'] + 2)
+    eyes = keys(s.cam, 'location', 3, frames)
+    turns = keys(s.cam, 'rotation_quaternion', 4, frames)
+    lenses = keys(s.cam.data, 'lens', 1, frames)
+    return [(Vector(eyes[f]), Quaternion(turns[f]), lenses[f][0]) for f in frames]
+
+
+def level(p):
+    """A point of the world in the level airframe's frame."""
+    return scene().att.matrix_world.inverted() @ p
+
+
+def forward(rot):
+    return rot @ Vector((0, 0, -1))
+
+
+def test_c_to_d_never_goes_forward_and_back():
+    """The camera's place along the fuselage only ever moves forward, and never forward of D
+    (Robert, issue #100: it pulled forward and then back, round an engine that is not there yet)."""
+    ys = [level(eye).y for eye, _, _ in baked('systems-skin')]
+    for i, (a, b) in enumerate(zip(ys, ys[1:])):
+        assert b >= a - 1e-6, f'frame {i + 1} of the move: y goes back from {a:.3f} to {b:.3f}'
+    assert max(ys) <= ys[-1] + 1e-6, f'y reaches {max(ys):.3f}, forward of D at {ys[-1]:.3f}'
+
+
+def test_c_to_d_turns_a_little_each_frame():
+    """No frame of the move turns the view more than TURN degrees: the turn from C's heading to
+    D's is spread over the move (it was up to 13.7 degrees in a frame)."""
+    shots = baked('systems-skin')
+    turns = [math.degrees(forward(a).angle(forward(b))) for (_, a, _), (_, b, _) in zip(shots, shots[1:])]
+    worst = max(turns)
+    assert worst <= TURN, f'frame {turns.index(worst) + 1} of the move turns {worst:.1f} degrees'
+    # And it is one turn, with the horizon level: the heading never swings back.
+    headings = [math.atan2(forward(rot).x, forward(rot).y) for _, rot, _ in shots]
+    for i, (a, b) in enumerate(zip(headings, headings[1:])):
+        assert b >= a - 1e-6, f'frame {i + 1} of the move: the heading swings back'
+    for i, (_, rot, _) in enumerate(shots):
+        assert abs((rot @ Vector((1, 0, 0))).z) < 1e-5, f'frame {i} of the move: the horizon is not level'
+
+
+def test_c_to_d_starts_slowly():
+    """The camera is slow while it is in the flight deck, where everything is near the lens, and
+    makes up the distance outside (it left at 0.24 m a frame)."""
+    eyes = [level(eye) for eye, _, _ in baked('systems-skin')]
+    steps = [(b - a).length for a, b in zip(eyes, eyes[1:])]
+    for i, (p, step) in enumerate(zip(eyes[1:], steps), start=1):
+        if abs(p.x) < aircraft.wall_x(p.y, p.z):
+            assert step <= STEP_INSIDE, f'frame {i} of the move: {step:.3f} m in the flight deck'
+    # From rest and to rest: the first and last steps are the smallest but their neighbours'.
+    assert steps[0] < steps[1] < steps[2] and steps[-1] < steps[-2] < steps[-3], steps
+
+
+def test_c_to_d_leaves_through_the_side_window():
+    """Where the path crosses the port wall, it is in the aft side window, clear of its frames."""
+    eyes = [level(eye) for eye, _, _ in baked('systems-skin')]
+    out = next(i for i, p in enumerate(eyes) if abs(p.x) >= aircraft.wall_x(p.y, p.z))
+    a, b = eyes[out - 1], eyes[out]
+    da, db = aircraft.wall_x(a.y, a.z) - abs(a.x), aircraft.wall_x(b.y, b.z) - abs(b.x)
+    at = a.lerp(b, da / (da - db))
+    assert at.x < 0, 'the camera leaves by the port side'
+    aft, sill, head = aircraft.SIDE_WINDOW
+    assert aft + WINDOW_MARGIN < at.y < aircraft.SIDE_POST_Y - WINDOW_MARGIN, at.y
+    assert sill + WINDOW_MARGIN < at.z < head - WINDOW_MARGIN, at.z
+
+
+def test_the_return_is_as_it_was():
+    """The return from the address to F, the other `path` move, is the plain curve it was before
+    the move from C to D got a pace and a turn of its own (#104): the place on the curve through
+    its control point, the target and the lens all at smooth(t), looking at the target."""
+    s = scene()
+    a, b = s.shots['contact'], s.shots['complete']
+    ctrl = Vector((0, aircraft.MESSAGE_Y * 0.4, 34.0))
+    shots = baked('return')
+    n = len(shots) - 1
+    for i, (eye, rot, lens) in enumerate(shots):
+        e = aircraft.smooth(i / n)
+        pos = a.pos * (1 - e) ** 2 + ctrl * 2 * (1 - e) * e + b.pos * e * e
+        want = aircraft.look(pos, a.target.lerp(b.target, e))
+        assert (eye - pos).length < 1e-4, (i, tuple(eye), tuple(pos))
+        assert forward(rot).angle(forward(want)) < 1e-5, i
+        assert abs((rot @ Vector((1, 0, 0))).z) < 1e-5, i
+        assert abs(lens - aircraft.loglerp(a.lens, b.lens, e)) < 1e-3, (i, lens)
+
+
+run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
+     test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
+     test_the_return_is_as_it_was])
