@@ -140,10 +140,10 @@ test('stops without a sequence', async (t) => {
   await assert.rejects(encode(root, { format: 'webp' }), /sequence\.json/);
 });
 
-test('writes AVIF, to another folder', async (t) => {
+test('writes AVIF unless told otherwise, and to another folder when given one', async (t) => {
   const root = await makeSet(t, 320, 240);
   const to = join(root, 'frames-avif');
-  const result = await encode(root, { format: 'avif', to });
+  const result = await encode(root, { to });
   assert.equal(result.encoded, 6);
   const manifest = JSON.parse(readFileSync(join(to, 'manifest.json'), 'utf8'));
   assert.deepEqual(manifest.tiers, { still: [320], move: [240] });

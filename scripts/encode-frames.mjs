@@ -4,7 +4,7 @@
 // `npm run blockout -- --frames` (blender/aircraft.py) renders lossless masters into OUT/masters/:
 // stills/<stop>.png, moves/<name>/<nnn>.png and loops/<stop>/<nnn>.png, with sequence.json saying
 // what the set is. This script scales each master to every tier of the plan's Frame format that is
-// no wider than it, encodes WebP or AVIF, and writes them with manifest.json, in the format of the
+// no wider than it, encodes AVIF (or WebP), and writes them with manifest.json, in the format of the
 // plan's "Frame player and manifest", into OUT/frames/: the folder `npm run serve -- --frames`
 // serves and the bucket holds. It stops if a master is missing or the wrong size, so a manifest is
 // never written for a set with holes. It encodes only what is missing or older than its master (or
@@ -14,7 +14,7 @@
 // Usage: npm run frames:encode [-- OUT] [-- --format webp|avif] [-- --to DIR] [-- --allow-missing]
 //                              [-- --measure]
 //   OUT              the folder --frames rendered into (default renders/blockout)
-//   --format F       webp (the default) or avif
+//   --format F       avif (the default: Robert, 2026-12-11; the plan, WebP or AVIF) or webp
 //   --to DIR         where to write (default OUT/frames), to keep two formats side by side
 //   --allow-missing  write the manifest though masters are missing, to look at part of a sweep
 //   --measure        measure the frames already in the folder, and encode nothing
@@ -128,7 +128,7 @@ async function pool(jobs, size) {
 
 // Encodes the masters in root/masters into `to` (default root/frames) and measures the result.
 // Returns { to, encoded, missing, sizes }.
-export async function encode(root, { format = 'webp', to = join(root, 'frames'), allowMissing = false, log = () => {} } = {}) {
+export async function encode(root, { format = 'avif', to = join(root, 'frames'), allowMissing = false, log = () => {} } = {}) {
   if (!QUALITY[format]) throw new Error(`--format is webp or avif, not ${format}`);
   const from = join(root, 'masters');
   let sequence;
@@ -261,7 +261,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     return args.splice(at, 2)[1];
   };
-  const format = value('--format') ?? 'webp';
+  const format = value('--format') ?? 'avif';
   const toArg = value('--to');
   const allowMissing = flag('--allow-missing');
   const measureOnly = flag('--measure');

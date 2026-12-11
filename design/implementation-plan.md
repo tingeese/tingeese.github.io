@@ -1989,7 +1989,8 @@ are in
 ## The render pipeline (#35)
 
 Written by Claude for issue #35 (2026-12-11); the choices are Robert's where marked and Claude's
-calls otherwise. Status: **design approved** (Robert, 2026-12-11).
+calls otherwise. Status: **design approved** (Robert, 2026-12-11); the review's sweep is rendered,
+encoded both ways and measured (2026-12-11), and the frames are AVIF (Robert, 2026-12-11).
 
 - **What #35 does, and what it leaves to #38** (Robert, 2026-12-11). #35 builds the pipeline and
   runs the whole of it once, on the full sweep at a smaller resolution: every still, every move and
@@ -2045,11 +2046,68 @@ calls otherwise. Status: **design approved** (Robert, 2026-12-11).
   screen and with reduced motion (stills only). It prints the table and writes it to
   `sizes.json` in the frames folder, so each version in the bucket carries its own.
   `npm run frames:encode -- --measure` measures a folder again without encoding.
-- **WebP or AVIF.** Not chosen yet. The review's masters are encoded both ways, and the stills
-  are also rendered once at 2560 px so the choice is judged at full size. Claude compares the
-  sizes, the look at matched sizes, and how smoothly each plays in Chromium, Firefox and WebKit
-  (AVIF takes longer to decode, and a move plays 24 frames a second), and recommends one; Robert
-  chooses. The manifest's paths carry the extension, so the page code does not change either way.
+- **WebP or AVIF: AVIF** (Robert, 2026-12-11, on Claude's recommendation). It is what
+  `npm run frames:encode` writes unless told `--format webp`, at the quality settings measured
+  here. The review's masters were encoded both ways, and the stills were also rendered once at
+  2560 px so the choice was judged at full size. The manifest's paths carry the extension, so
+  the page code is the same either way. What Claude measured (2026-12-11), at the script's
+  quality settings (WebP 90 for stills and loops and 82
+  for moves; AVIF 68 and 58):
+
+  | | WebP | AVIF |
+  |---|---|---|
+  | The review's sweep, 356 frames at 1280 and 960 px | 18.3 MB | 12.3 MB |
+  | Its stills alone, a visit with reduced motion | 0.6 MB | 0.4 MB |
+  | The seven stills at 2560 px | 2.4 MB | 1.5 MB |
+  | Closeness to the master (PSNR), stills at 2560 px | 41 to 48 dB | 41 to 51 dB |
+  | Closeness to the master, the review's move frames | 36 to 42 dB | 36 to 43 dB |
+  | Encoding the review's sweep on the laptop | 17 s | 3 min 43 s |
+
+  - *Size.* AVIF is a third smaller at the same closeness to the masters, at both sizes (the
+    stills at D and E are the ones rendered again after the two fixes below).
+  - *Look.* In crops of master, WebP and AVIF side by side at twice their size (the lines at B,
+    the corrugation and the lettering at D, the runway at F), Claude could not tell the two
+    apart. Both soften the finest texture a little.
+  - *Playing.* With every frame loaded first, each format drew every frame of every move and
+    both loops in Chromium, Firefox and WebKit, each move within 16 ms of its length. One frame
+    in all was late, by 20 ms (WebKit, AVIF, the first move). Fetching and decoding the whole
+    sweep took 0.4 to 1.1 s in either format. All of this is headless on the laptop: it says
+    nothing of a phone or an old computer.
+  - *Browsers.* WebP is in every browser since 2020. AVIF is in Chrome since 2020, Firefox since
+    2021 and Safari since 16 (2022); an older browser would show the text with an empty scene
+    box. The player has no second format to fall back on; one would need a second set of frames
+    and a change to the page.
+  - *The production sizes will be larger than the review's*, in either format. A tier scaled
+    down from a 2560 px master holds more detail than the same tier rendered small: the stills
+    at C, F and the contact stop are 10 to 45% larger at 1280 px that way. And a 2560 px still
+    is about three and a half times its 1280 px one. From those, a rough guess for #38, to be
+    measured there: a visit on the largest screens (stills and loops at 2560, moves at 1440) is
+    50 to 60 MB in WebP and about 40 MB in AVIF; on the smallest, about 24 MB and 16 MB. The
+    choice of bucket (item 10, above) expected 15 to 40 MB a visit.
+  - *Claude's recommendation was AVIF*, for the third it saves on every visit at no cost Claude
+    could measure in look or in playing; its costs are the slower encode, which is minutes, and
+    the browsers before 2022.
+- **What the stills at 2560 px showed** (2026-12-11). Two were wrong, which Robert noticed; both
+  are right at the review's size, so the review's sweep is not affected. Each was rendered again
+  from a saved build with one setting changed, to find the cause, and both are fixed in this PR
+  (Robert, 2026-12-11), each with a test; rendered again through the pipeline at 2560 px, the
+  still at D is denoised and the still at E has its apron.
+  - *The still at D was not denoised.* Cycles renders a frame larger than its tile size, 2048
+    px, in tiles. From the move into D until the engines land, `single` renders two view layers,
+    and the lines layer has denoising off; a tiled frame with both layers comes out with the
+    scene's layer not denoised either. With the tile size set above the frame the same frame is
+    denoised, and so is one 2048 px wide; turning `use_auto_tile` off did not help. The stills
+    at C and F, one layer each, were denoised at 2560 px as they were. It would have spoilt
+    every full-size frame from the move into D to the engines' landing in #38's render. The fix:
+    the tile size is 8192 px (`TILE`, set in `reset()`), and the script refuses a wider frame.
+  - *The still at E had no ground.* The apron's relief was cut to faces one pixel across
+    (`common.adaptive()`), so a frame twice as wide asked for four times the faces, and at 2560
+    px the apron was left out of the render with no error. The same build used 27 GB at its
+    peak on the laptop's 24 GB. The fix (Claude's proposal): the relief is cut a pixel across in
+    a frame up to 1280 px wide, as before, and to the same faces in a wider one, so two pixels
+    across at 2560 px (`common.dice()`, called whenever the frame's width is set). At 2560 px
+    the relief is then no finer than the review's, which Robert has seen; finer relief at full
+    size would need a machine with more memory, and is #38's to weigh.
 - **Two machines** (Robert, 2026-12-11: an M1 Mac Studio on the same network can share the
   render). A masters folder is made of independent files, so two machines can each render part
   of one set.
@@ -2065,17 +2123,63 @@ calls otherwise. Status: **design approved** (Robert, 2026-12-11).
   - Sharing one folder over the network, each machine claiming frames as they come free, was
     weighed and left: it needs a shared folder set up between the machines, and splitting by
     moves needs nothing.
+  - **How it went** (2026-12-11). The laptop (Apple M5) rendered every still, `drawing-structure`,
+    `skin-engines`, `engines-complete`, `takeoff`, `return` and the loop at F, 258 masters; the
+    Studio (M1 Max) rendered the stills at E and F again, `structure-systems`, `systems-skin` and
+    the loop at E, 100 masters. The split was changed twice while they ran, by stopping a machine
+    and starting it again with `--resume` and other `--moves`; the two sessions agreed each
+    change in comments on issue #35. `skin-engines` went back to the laptop so that it, not the
+    Studio, would finish last (Robert, 2026-12-11).
+  - **The two machines' stills at E and F match**: 88% of the 16-bit values are identical and no
+    value differs by more than 0.1% of the range, so frames from the two can be mixed, even
+    within a move. They do not match everywhere, though: see the gear's axle, below.
+  - **The gear's axle differs between the machines** (Robert noticed, 2026-12-11; Claude's
+    diagnosis, not proven). The Studio's last frames of `systems-skin` show a black dot at the
+    centre of the main wheel's hub; the laptop's still at D and its `skin-engines`, from nearly
+    the same view, do not. Nothing in the timeline changes there that could do it: at the move's
+    last frame the skin group is 99% built and its lines 1% drawn. The cause is most likely in
+    `engines/gear.py`'s `axle()`: the axle's end face lies in the same plane as the nut's outer
+    face (both `0.135` out from the knuckle), and the dot is the size of the axle's end. Two faces
+    in one plane shadow each other differently in each ray tracer, and the M5 traces rays in
+    hardware where the M1 Max does not. No frame that shows the hub was rendered on both
+    machines, so it is not proven; one frame rendered on both would prove it. To be fixed, by
+    ending the axle short of the nut's face, with the review's other findings, before #38.
 - **The review's render** (Claude's calls unless marked). The whole sweep, smaller (Robert,
   2026-12-11): stills and loops at 1280 px and moves at 960 px, the small tiers, at 64 samples.
   - **Its lines mode: `single`** (Robert, 2026-12-11, on Claude's proposal). It is the mode #38
     will use, and its switch to two layers from the move into D has never been run across a whole
     sweep, so the review is the place to find out whether it holds. It costs time: Freestyle's
     share does not shrink with the frame.
-  - **Timed on this machine** (Apple M5, 10 GPU cores; Claude, 2026-12-11), stills at 960 px and
-    64 samples: composited, B takes 58 s, C 25 s and D 62 s; in `single`, B takes 9 min, C 31 s
-    and D 89 s. From those, and the move frames' times in the sections above, the review's sweep
-    is a guess of about 9 hours in `single` on this machine alone, against about 3 composited.
-    Nearly all the difference is the first two moves, 70 frames with the structure in view.
+  - **Timed on this machine before it** (Apple M5, 10 GPU cores; Claude, 2026-12-11), stills at
+    960 px and 64 samples: composited, B takes 58 s, C 25 s and D 62 s; in `single`, B takes
+    9 min, C 31 s and D 89 s. Claude guessed from those that the sweep would take about 9 hours
+    in `single` on this machine alone, nearly all of it in the first two moves. The total was
+    near; where the time went was not.
+  - **What it took** (2026-12-11, from each machine's `render-log.jsonl`): 7.6 hours of rendering
+    in all, done in a little over four hours with the two machines sharing it.
+
+    | Part | Frames | Machine | Seconds a frame | Minutes |
+    |---|---|---|---|---|
+    | Stills | 7 | laptop | 17 (A) to 677 (B) | 19 |
+    | `drawing-structure` | 31 | laptop | 56 | 29 |
+    | `structure-systems` | 39 | Studio | 132 | 86 |
+    | `systems-skin` | 35 | Studio | 143 | 83 |
+    | `skin-engines` | 39 | laptop | 87 | 57 |
+    | `engines-complete` | 39 | laptop | 56 | 36 |
+    | `takeoff` | 71 | laptop | 40 | 47 |
+    | `return` | 47 | laptop | 42 | 33 |
+    | Loop at E | 24 | Studio | 95 | 38 |
+    | Loop at F | 24 | laptop | 63 | 25 |
+
+    The still at B is the one slow frame, eleven minutes: the hidden lines of the whole
+    structure. The move from A to B is not slow, since the structure fades in over its second
+    half. The two moves through the workshop, C and D's, are the slowest a frame. The laptop's
+    times include other work it was doing (the Blender tests during the stills, the encoder
+    during the end of `skin-engines`), and the one frame both machines rendered alike, the still
+    at E, took 84 s on the laptop and 97 s on the Studio, so the two are about as fast.
+  - **Stopped and resumed**, as the Checks below ask: each machine's render was stopped and
+    carried on with `--resume` at least twice, and neither left a half-written master or
+    rendered a finished frame again.
 - **Checks.** `scripts/encode-frames.test.mjs`, run by `npm run check`, makes a small set of
   masters and checks the tiers chosen, each frame's size, the manifest against the format the
   player reads, the stop on a missing master and the measured sizes. The change to

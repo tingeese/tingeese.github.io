@@ -175,9 +175,11 @@ before opening a PR and before each later push with new work, and say in the PR 
   set is and a line in `render-log.jsonl` for every frame's render time. `--stops`, `--moves` and
   `--loops` choose what is rendered, and `--resume` skips the masters already there, to carry on a
   render that stopped or to share a set between machines; without it every frame asked for is
-  rendered again. `npm run frames:encode` (`scripts/encode-frames.mjs`, which uses `sharp`) then
-  scales each master to every tier of the plan's Frame format that is no wider than it, encodes
-  WebP or AVIF (`-- --format`), and writes the frames, the manifest the frame player reads and
+  rendered again. No frame is rendered in Cycles' tiles (`TILE` in `aircraft.py`, larger than any
+  frame): a tiled frame of two view layers comes out not denoised. `npm run frames:encode`
+  (`scripts/encode-frames.mjs`, which uses `sharp`) then scales each master to every tier of the
+  plan's Frame format that is no wider than it, encodes AVIF (or WebP, with `-- --format webp`), and writes the
+  frames, the manifest the frame player reads and
   `sizes.json` (each tier's files and bytes, and what a visit downloads) into
   `renders/blockout/frames/`: play them in the page with `npm run serve -- --frames
   renders/blockout/frames --bare`. It stops if a master is missing or the wrong size
@@ -284,7 +286,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   `--paper`; the view transform can't be animated, so `aircraft.go_to()` sets it for each frame. The
   materials (#81, the plan, Finishing the surroundings) are procedural, with no image textures. The
   surfaces a resting camera is close to have real relief, cut finer by Cycles as it renders
-  (`common.adaptive()`); every other surface has bump only. The
+  (`common.adaptive()`), to faces a pixel across in a frame up to 1280 px wide and to the same
+  faces in a wider one (`common.dice()`, #35: cut finer, the apron was left out of a 2560 px
+  render); every other surface has bump only. The
   runway's grass, weeds and rubble (#84) are instances: `growth.py` places them by reading the ground's
   own materials (`scatter.sample()`, from nodes named with `Nodes.mark()`); `treeline.py` is the hedge and trees at
   the field's edge, the same at the apron and the runway, which fades into the haze with its place:
