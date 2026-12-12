@@ -127,8 +127,9 @@ def test_structure_is_inside_the_skin_and_the_skin_inside_its_stand_ins():
 
 
 def test_seams_are_riveted():
+    """The seams' rivets are the body's, built with it at C (#108)."""
     s = scene()
-    rivets = bpy.data.objects['skin_rivets']
+    rivets = bpy.data.objects['skin_body_rivets']
     inv = s.att.matrix_world.inverted()
     pts = [inv @ (rivets.matrix_world @ v.co) for v in rivets.data.vertices]
     from flight_deck.layout import BULKHEAD_Y
@@ -331,7 +332,7 @@ def test_flight_deck_sheet_rivets_fade_in_with_it():
     def places(o):
         return [inv @ (o.matrix_world @ v.co) for v in o.data.vertices]
     from mathutils.kdtree import KDTree
-    skin_pts = places(bpy.data.objects['skin_rivets'])
+    skin_pts = places(bpy.data.objects['skin_rivets']) + places(bpy.data.objects['skin_body_rivets'])
     skin_kd = KDTree(len(skin_pts))
     for k, p in enumerate(skin_pts):
         skin_kd.insert(p, k)

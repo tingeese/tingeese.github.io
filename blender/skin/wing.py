@@ -295,24 +295,27 @@ def surfaces():
 
 def build(skin):
     """The wing's and the tail's skins in the outside metal, with their sheet's thickness, and
-    their spars' rivets, and the wing-root fairing with its rivets. Returns their objects."""
+    their spars' rivets, and the wing-root fairing with its rivets. The tail and the fairing are
+    the body's, built at C, and the wing and its ailerons (#106) are built at D (#108). Returns their
+    objects."""
     out = []
     for surf in surfaces():
         us, lines, normals, grid = surf.build()
         me = surf.mesh(grid)
         me.name = f'skin {surf.name}'
         me.materials.append(skin.mats['skin'])
-        o = skin.add(bpy.data.objects.new(me.name, me))
+        body = surf.name not in ('wing', 'aileron_left', 'aileron_right')  # the tail's
+        o = skin.add(bpy.data.objects.new(me.name, me), body)
         sheet(o)
-        surf.rivets(skin.fast, us, lines, normals)
+        surf.rivets(skin.rivets(body), us, lines, normals)
         out.append(o)
     # The wing-root fairing, smooth sheet, with its rivets.
     me = fairing_mesh()
     me.name = 'skin wing fairing'
     me.materials.append(skin.mats['skin'])
-    o = skin.add(bpy.data.objects.new(me.name, me))
+    o = skin.add(bpy.data.objects.new(me.name, me), body=True)
     sheet(o)
-    fairing_rivets(skin.fast)
+    fairing_rivets(skin.body_fast)
     out.append(o)
     return out
 

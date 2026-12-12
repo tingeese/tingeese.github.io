@@ -131,7 +131,7 @@ def pane_mesh(windows):
 
 def rivets(skin, windows):
     """The frames' rivets, every aircraft.RIVET_PITCH or a little less round each, RIVET_ROW out
-    from the opening, on the ring's outer face, into skin.fast."""
+    from the opening, on the ring's outer face, into the body's (skin.body_fast, #108)."""
     for w in windows:
         pts = [p + d * RIVET_ROW for p, d in outline(w)]
         seg = [(pts[(i + 1) % len(pts)] - pts[i]).length for i in range(len(pts))]
@@ -145,12 +145,12 @@ def rivets(skin, windows):
                 i += 1
             yz = pts[i].lerp(pts[(i + 1) % len(pts)], (want - acc) / max(seg[i], 1e-9))
             p, n = on_wall(w.side, yz, DEPTH + FRAME_T / 2)
-            skin.fast.rivet(p, n, aircraft.SMALL_RIVET)
+            skin.body_fast.rivet(p, n, aircraft.SMALL_RIVET)
 
 
 def build(skin):
     """The cabin windows' frames and panes, 'skin window frames' and 'skin window panes', with the
-    frames' rivets. Returns their objects."""
+    frames' rivets: the body's, built at C (#108). Returns their objects."""
     from .common import cabin_windows
     windows = cabin_windows()
     frames = bpy.data.objects.new('skin window frames', frame_mesh(windows))
@@ -160,4 +160,4 @@ def build(skin):
     solid = panes.modifiers.new('pane', 'SOLIDIFY')
     solid.thickness, solid.offset = PANE, -1.0  # inwards: the panes face out
     rivets(skin, windows)
-    return [skin.add(frames), skin.add(panes)]
+    return [skin.add(frames, body=True), skin.add(panes, body=True)]

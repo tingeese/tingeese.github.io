@@ -43,8 +43,10 @@ screws take the finish of what they are driven into, and the structure's key and
 it through its glazing. Camera C stands where the photograph was taken. The design is in the plan's
 "The flight deck (#30)".
 
-The skin (issue #31): the corrugated skin of the fuselage, the wing and the tail, built at D in the
-skin group by the modules in blender/skin/ (one per part, sharing its common.py). It is in no
+The skin (issue #31): the corrugated skin of the fuselage, the wing and the tail, in the skin group,
+built by the modules in blender/skin/ (one per part, sharing its common.py): the wing at D, and the
+body (the fuselage, its door and windows, the wing-root fairing and the tail) at C, fading in out of
+view at the end of the push in (#108, BODY_AT). It is in no
 drawing and in no line computation, in either lines mode: the drawing keeps the smooth skins as
 clear stand-ins pushed out past the corrugation's crests, which carry the lines. The design is in
 the plan's "The skin (#31)".
@@ -115,8 +117,9 @@ Options (after the `--`):
                     single (for the final render, #35 and #38): Freestyle draws them in the same
                         render, so every surface hides the lines behind it, as the design intends.
                         Slow wherever much of the structure is in view (A to the push in). From
-                        the move into D, where the corrugated skin is first seen, they are drawn
-                        on the lines layer, with the fasteners.
+                        the frame the corrugated skin is first there, late in the push in, as
+                        the body fades in (#108), they are drawn on the lines layer, with the
+                        fasteners.
     --check-split   test the drawn fuselage's split at the flight deck (#30): render A and B at
                     640 px with the fuselage whole and split into OUT, and exit 1 unless they
                     draw the same lines (check_split())
@@ -276,8 +279,26 @@ BUILD = {'structure': 'structure', 'systems': 'systems', 'skin': 'skin', 'engine
 # move's second half; the numbers are Claude's, from renders of the move): the nose is seen
 # skinning from outside, the bulkhead and the panel are nearly solid when the camera turns to them
 # inside the cabin, and the fade is over four frames before C, so the still changes nothing. The
-# engines are built as they start down.
-FADES = {'structure': (0.5, 1.0), 'systems': (0.25, 0.90), 'skin': (0.5, 1.0), 'engines': (0.0, 0.3)}
+# engines are built as they start down. The body (#108, below) is built over the last four frames
+# of the push in, route frames 69 to 72, whole at C: from 69 the camera is in the flight deck
+# looking forward, and no point of the body is in frame again until the move from C to D is half
+# done (the body's fade is short, so any change it makes to the flight deck's light comes on
+# gradually; the frames are Claude's call, from the camera path).
+FADES = {'structure': (0.5, 1.0), 'systems': (0.25, 0.90), 'skin': (0.5, 1.0), 'engines': (0.0, 0.3),
+         'body': (0.8875, 0.9875)}
+# The body (#108): the fuselage's skin aft of the flight deck's bulkhead, the cabin door and its
+# fittings, the cabin windows' frames and panes, the wing-root fairing and the tail's skins, with
+# their rivets (skin.Skin's body). They are the skin group's parts, in its collections, but built
+# at C, out of view at the end of the push in, so the finished cockpit never ends at the bulkhead
+# with bare frames behind it (Robert, 2026-12-11, issue #100: "Have the body skin already be
+# present, instead of fading it in"). The wing, the nacelles and the gear keep the skin's fade, on
+# the move into D, as he asked. build_scene() stops with an error if any part of the body is in
+# frame while it is part built.
+BODY_AT = 'systems'
+# How far outside the frame, as a share of its half-width and half-height, the body must stay while
+# it fades in (build_scene(), in_frame()): the frame's edge, with a little to spare for the faces
+# between the points checked. On the frame its fade starts the nearest point is 0.11 out.
+BODY_MARGIN = 0.05
 # The share of the push in over which the systems' lines fade in: whole before their material starts.
 SYSTEMS_LINES = (0.05, 0.25)
 # A fading line's alpha is its share to this power (key_alpha(), #100). The lines are laid over
@@ -576,7 +597,8 @@ def line_layers(sc, mode):
     slow Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
     in front of them: accepted for development renders only (Robert, 2026-12-07).
     single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
-    before #71, until the corrugated skin is first seen, on the move into D (sc['layered_from']);
+    before #71, until the corrugated skin is first there, as the body fades in late in the push in
+    (#108, sc['layered_from']);
     from then until nothing is drawn, the lines layer draws them, with the fasteners, so only the
     corrugated skin and its rivets are left out (go_to()).
     """
@@ -3624,7 +3646,7 @@ STRUCTURE_LIGHTS = [
 
 # The structure's lights that also light the flight deck (#30): the key and the sky, which reach it
 # through its glazing. The rim, from behind, would reach it only through the cabin, whose skin is
-# clear until D, so it lights the structure alone.
+# whole from C (#108), so it lights the structure alone.
 DECK_LIT = ('key', 'sky')
 
 
@@ -4187,14 +4209,17 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     skins as stand-ins, pushed out past the corrugation's crests (skin.common.standin()), with
     clear faces, in 'skin stand-ins' under 'lines' and in their lines only, named as the skins
     were ('fuselage', 'wing', the ailerons', the tail's, and the wing-root fairing's, 'wing
-    fairing'), so the safe box and check_split() find them.
+    fairing'), so the safe box and check_split() find them. The body (#108: the fuselage, its door
+    and windows, the fairing and the tail) is built at C, not D: its objects and its rivets
+    ('skin_body_rivets') have materials of their own, owned by 'body', and its stand-ins are drawn
+    by LINES['body']. The last element returned holds its objects.
 
     The flight deck's finished skin and glazing (#30) are in a collection of their own, 'flight
     deck skin', outside the build groups, and fade in with the systems (build_scene()). The drawn
     fuselage is split where they begin: its forward piece is drawn by line sets of its own,
     LINES['flight deck skin'], which fade out as they fade in. split=False leaves the fuselage
     whole and builds no finished skin, for check_split(). Also returns (the finished objects, the
-    forward piece).
+    forward piece, the body's objects).
 
     The engines, propellers and main gear (#32) are built by the engines package: the nacelles,
     gear, nose bay and engine mounts in 'engine airframe', in the skin group and drawn by their own
@@ -4234,14 +4259,17 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     import skin as skin_package  # here, not at the top: its modules import from this one
     from skin import common, wing as skin_wing
     smooth = collection('smooth skin')
-    pieces = [(mesh_object('fuselage', fuselage_mesh('aft' if split else 'all'), smooth, None, att), 'skin')]
+    # The body's stand-ins are drawn by line sets of their own, which fade out as it is built, at C
+    # (#108); the wing's by the skin's.
+    lines['body'] = collection('body lines', drawn)
+    pieces = [(mesh_object('fuselage', fuselage_mesh('aft' if split else 'all'), smooth, None, att), 'body')]
     if split:
         lines['flight deck skin'] = collection('flight deck skin lines', drawn)
         ahead = mesh_object('fuselage forward', fuselage_mesh('forward'), smooth, None, att)
         pieces.append((ahead, 'flight deck skin'))
-    pieces += [(o, 'skin') for o in (wing_mesh(smooth, None, att), *aileron_meshes(smooth, None, att),
-                                     *tail_meshes(smooth, None, att))]
-    pieces.append((mesh_object('wing fairing', skin_wing.fairing_mesh(), smooth, None, att), 'skin'))
+    pieces += [(o, 'skin') for o in (wing_mesh(smooth, None, att), *aileron_meshes(smooth, None, att))]
+    pieces += [(o, 'body') for o in tail_meshes(smooth, None, att)]
+    pieces.append((mesh_object('wing fairing', skin_wing.fairing_mesh(), smooth, None, att), 'body'))
     standins = collection('skin stand-ins', drawn)
     forward = None
     for o, drawing in pieces:
@@ -4257,7 +4285,8 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
         if name == 'fuselage forward':
             forward = s
     bpy.data.collections.remove(smooth)
-    # The corrugated skin, built at D, and its rivets, which the lines layer leaves out.
+    # The corrugated skin, built at D but for the body, at C (#108), and its rivets, which the lines
+    # layer leaves out.
     corrugated = skin_package.Skin(collection('corrugated skin', skin), att,
                                    collection('flight deck skin', coll) if split else None, need_faces)
     skin_package.build(corrugated, skin_parts)
@@ -4281,7 +4310,10 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     fastener_objects(bare, fasteners, finishes, att)
     paint = fastener_material('painted rivet', deck_paint(), PAINT_ROUGH, metallic=0.0)
     fastener_objects(painted, fasteners, dict.fromkeys(('rivets', 'bolts', 'nuts'), paint), att, 'structure_painted')
-    fastener_objects(corrugated.fast, collection('skin fasteners', skin), finishes, att, 'skin')
+    skin_fasteners = collection('skin fasteners', skin)
+    fastener_objects(corrugated.fast, skin_fasteners, finishes, att, 'skin')
+    # The body's rivets, built with it at C (#108), and the wing's at D.
+    body = corrugated.body + fastener_objects(corrugated.body_fast, skin_fasteners, finishes, att, 'skin_body')
     lit = structure_lights(groups['structure'])
 
     # The engines, propellers and main gear (#32), from blender/engines/: the airframe (the
@@ -4342,8 +4374,32 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
         me.flip_normals()
     mesh_object('nose mark', me, skin, mark, att).hide_render = True
 
+    # The body's materials are copies of its own, '<name> (body)', so it fades on its own schedule
+    # (#108): buildable() gives them their 'built' with the rest of the skin group's, and they are
+    # then the body's.
+    copies = {}
+    for o in body:
+        for slot in o.material_slots:
+            if slot.material is not None:
+                m = slot.material
+                if m.name not in copies:
+                    copies[m.name] = m.copy()
+                    copies[m.name].name = f'{m.name} (body)'
+                slot.link = 'OBJECT'
+                slot.material = copies[m.name]
     owners = buildable(groups)
-    return coll, root, att, eng.units, groups, lines, owners, (finished, forward)
+    owners.update({m.name: 'body' for m in copies.values()})
+    # A fastener object's instances take the material its geometry nodes set, not its slot's
+    # (fastener_objects()), so the copy in the slot would leave its rivets on the material they
+    # were made with, built from B. The skin's rivets, the body's and the wing's, are set to their
+    # slots' copies, so they fade in with their skins (#108).
+    for o in skin_fasteners.objects:
+        for mod in o.modifiers:
+            if mod.type == 'NODES':
+                for node in mod.node_group.nodes:
+                    if node.bl_idname == 'GeometryNodeSetMaterial':
+                        node.inputs['Material'].default_value = o.material_slots[0].material
+    return coll, root, att, eng.units, groups, lines, owners, (finished, forward, body)
 
 
 def build_surroundings(sc):
@@ -4384,6 +4440,48 @@ class Shot:
 def points(objs):
     """Every vertex of the mesh objects, in world coordinates."""
     return [o.matrix_world @ v.co for o in objs if o.type == 'MESH' for v in o.data.vertices]
+
+
+def in_frame(sc, cam, objs, frames, margin=0.0):
+    """The frames among frames at which some point of objs is in cam's frame, or within margin of
+    it (a share of the frame's half-width and half-height), in front of the camera: {frame: how
+    many points}. The points are each mesh's vertices and the middles of its faces, as built, before
+    any modifier: a sheet's thickness or a rivet's head is far less than the margin. For the body's
+    fade (#108), which is out of view."""
+    import numpy as np
+    width, height = sc.render.resolution_x, sc.render.resolution_y
+    local = []
+    for o in objs:
+        if o.type != 'MESH':
+            continue
+        me = o.data
+        co = np.empty(3 * len(me.vertices))
+        me.vertices.foreach_get('co', co)
+        mid = np.empty(3 * len(me.polygons))
+        me.polygons.foreach_get('center', mid)
+        local.append((o, np.concatenate([co, mid]).reshape(-1, 3)))
+    was = sc.frame_current
+    seen = {}
+    try:
+        for f in frames:
+            sc.frame_set(f)
+            dg = bpy.context.evaluated_depsgraph_get()
+            view = np.array(cam.matrix_world.inverted())
+            proj = np.array(cam.calc_matrix_camera(dg, x=width, y=height))
+            n = 0
+            for o, pts in local:
+                m = view @ np.array(o.matrix_world)
+                c = pts @ m[:3, :3].T + m[:3, 3]
+                front = c[:, 2] < 0  # the camera looks down its -z
+                q = np.c_[c, np.ones(len(c))] @ proj.T
+                with np.errstate(divide='ignore', invalid='ignore'):  # at the eye, or behind it
+                    ndc = np.abs(q[:, :2] / q[:, 3:4])
+                n += int((front & (ndc.max(axis=1) <= 1.0 + margin)).sum())
+            if n:
+                seen[f] = n
+    finally:
+        sc.frame_set(was)
+    return seen
 
 
 def prop_disc(prop, n=32):
@@ -4506,7 +4604,8 @@ def move_shot(kind, a, b, t, ctx):
 def go_to(sc, frame):
     """Sets the scene to frame for a render: Freestyle, and the lines layer, only while some part
     is drawn. In single mode the scene's layer draws the lines itself until the corrugated skin is
-    first seen (sc['layered_from']), and the lines layer from then on (line_layers()). The view
+    first there (sc['layered_from'], the body's first frame, #108), and the lines layer from then
+    on (line_layers()). The view
     transform: Standard until the blueprint is gone (sc['film_from']), FILM_VIEW from then on."""
     sc.frame_set(frame)
     film_view(sc, frame >= sc.get('film_from', frame + 1))
@@ -4538,7 +4637,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     finished flight deck, for check_split(). need_faces=False, for the preview, leaves parts plain
     whose face images are missing, instead of failing."""
     sc = reset(width, samples)
-    coll, root, att, engines, build_groups, lines, owners, (finished, forward) = build_aircraft(
+    coll, root, att, engines, build_groups, lines, owners, (finished, forward, body) = build_aircraft(
         deck_parts, split, need_faces, skin_parts, engine_parts)
     styles = line_styles(sc, line_layers(sc, lines_mode), lines)
     line_scale(sc)
@@ -4744,8 +4843,10 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         return 1 - smooth(progress('structure-systems', f) / 0.5)
 
     def schedule(group):
-        """The group's (built, lines, hidden lines) at each frame of the route, 0 to 1."""
-        into = next(m for m in move_ranges if m['to'] == BUILD[group] and m['name'] != 'return')
+        """The group's (built, lines, hidden lines) at each frame of the route, 0 to 1. The body
+        (#108) is a group here, built at C (BODY_AT), though its parts are the skin group's."""
+        stop = BODY_AT if group == 'body' else BUILD[group]
+        into = next(m for m in move_ranges if m['to'] == stop and m['name'] != 'return')
         out = {}
         for f in range(1, route_end + 1):
             if f < into['first']:
@@ -4789,14 +4890,17 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
             style.keyframe_insert('alpha', frame=f)
 
     built_sockets = {g: [bpy.data.materials[name].node_tree.nodes['built'].outputs[0]
-                         for name, owner in owners.items() if owner == g] for g in BUILD}
-    for g in BUILD:
+                         for name, owner in owners.items() if owner == g] for g in (*BUILD, 'body')}
+    for g in (*BUILD, 'body'):
         for f, (built, drawn, hidden) in changes(schedule(g)):
             for socket in built_sockets[g]:
                 key_value(socket, f, built)
             key_alpha(g, f, drawn, hidden)
-    # The structure's lights (#65) go as the skin is built over it: the skin is clear from inside,
-    # so it would not shade them, and the structure seen through the windscreen at D would shine.
+    # The structure's lights (#65) go as the wing is built over it, on the skin group's schedule,
+    # over the move into D: the structure seen through the windscreen at D would shine. Not on the
+    # body's (#108): the key and the sky light the flight deck at C through its glazing, and the
+    # wing's structure, still bare until D, is in view from the flight deck's side windows on the
+    # way out.
     plan = schedule('skin')
     for name, *_rest, watts in STRUCTURE_LIGHTS:
         light = bpy.data.lights[f'structure {name}']
@@ -4816,14 +4920,20 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     structure = list(build_groups['structure'].all_objects)
     key_visible(structure, 1, False)
     key_visible(structure, fr['drawing-structure']['first'], True)
-    # The corrugated skin and its rivets are in no drawing (#31): they are there only from the move
-    # into D, where their material fades in. Their stand-ins, clear, hide the lines behind them
-    # until nothing is drawn: the skin's own lines fade out by D, but the engines' are drawn round
-    # the fuselage until they land.
-    key_visible(corrugated, 1, False)
-    key_visible(corrugated, fr['systems-skin']['first'], True)
-    # Where single mode's lines move to the lines layer, which leaves them out (go_to()).
-    sc['layered_from'] = fr['systems-skin']['first']
+    # The corrugated skin and its rivets are in no drawing (#31): they are there only from the
+    # frame their material starts to fade in, the body's late in the push in (#108) and the
+    # wing's from the move into D. Their stand-ins, clear, hide the lines behind them until
+    # nothing is drawn: the skin's own lines fade out by D, but the engines' are drawn round the
+    # fuselage until they land.
+    body_from = next(f for f, (built, _, _) in schedule('body').items() if built > 0)
+    at_d = [o for o in corrugated if o not in body]
+    key_visible(at_d, 1, False)
+    key_visible(at_d, fr['systems-skin']['first'], True)
+    key_visible(body, 1, False)
+    key_visible(body, body_from, True)
+    # Where single mode's lines move to the lines layer, which leaves the corrugated skin out
+    # (go_to()): from the body's first frame.
+    sc['layered_from'] = body_from
     key_visible(standins, 1, True)
     key_visible(standins, landed, False)
 
@@ -4927,6 +5037,17 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         cam_data.keyframe_insert('type', frame=f)
         cam_data.keyframe_insert('clip_start', frame=f)
         cam_data.keyframe_insert('clip_end', frame=f)
+
+    # The body is built out of view (#108): no point of it, or of its stand-ins, which carry its
+    # lines, is in frame, or within BODY_MARGIN of it, on any frame where it is part built. A change
+    # to the push in that would show its fade stops the build here. Not for check_split()'s whole
+    # fuselage (split=False), whose one stand-in runs on to the nose, in view at C: it renders A and
+    # B only.
+    part = [f for f, (built, _, _) in schedule('body').items() if 0.0 < built < 1.0]
+    seen = in_frame(sc, cam, body + list(lines['body'].objects), part, BODY_MARGIN) if split else {}
+    if seen:
+        raise RuntimeError(f'the body (#108) would be seen fading in, at route frames {sorted(seen)}: '
+                           f'its fade, FADES["body"], must be where none of it is in frame')
 
     # The surroundings' fades (#33), each cross-fade moved earlier where the camera would leave the
     # place going before it ends (check.fit_windows(); since the apron (#80), the move from E to F

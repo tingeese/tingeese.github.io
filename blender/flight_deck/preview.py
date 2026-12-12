@@ -5,7 +5,8 @@
 (Put --python-exit-code 1 before --python for a Python error to exit non-zero too.)
 
 The scene is built as the aircraft script builds it (aircraft.build_scene()), with only the named
-component of the flight deck, and set to stop C: the systems built, the skin still drawn in lines.
+component of the flight deck, and set to stop C: the systems and the body's skin built (#108), the
+wing still drawn in lines.
 It renders OUT/<part>-C.png from camera C and OUT/<part>-close.png from the part's close-up
 (CLOSE).
 
