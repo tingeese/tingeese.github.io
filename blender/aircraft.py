@@ -57,8 +57,9 @@ one line in plan (wing_mesh()).
 
 The surroundings (issue #33): the workshop at C and D, the apron in front of the hangar at E
 (#80) and the runway at F and the takeoff, with the address painted on it, built by the modules in
-blender/surroundings/ (one per place) and faded from one to the next on the moves between them;
-one sun and the multiple-scattering sky light them after B, seen through AgX from the frame the
+blender/surroundings/ (one per place) and faded from one to the next on the moves between them,
+with the chocks at the main wheels, the aircraft's stand (#117), coming with the gear and going
+with the apron; one sun and the multiple-scattering sky light them after B, seen through AgX from the frame the
 blueprint is gone (FILM_VIEW). Their materials are procedural (#81), with real relief where a
 resting camera is close. The design is in the plan's "The surroundings (#33)" and "Finishing the
 surroundings (#78)".
@@ -4834,6 +4835,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     windows = {'workshop': (*ws, *hs), 'apron': (*hs, *rs), 'runway': (*rs, None, None)}
     # Keyed once the camera is baked, below, so each cross-fade can be fitted to its path.
 
+    def gear_plan():
+        """The main gear's built share at each frame of the route, 0 to 1: the schedule of the build
+        group its tyres' material is in, so whatever retimes or splits the groups, this follows."""
+        from engines import gear
+        group, = {owners[slot.material.name] for o in gear.tyres() for slot in o.material_slots
+                  if slot.material and slot.material.name in owners}
+        return {f: built for f, (built, _, _) in schedule(group).items()}
+
     # The camera: every frame baked from the stops' shots and the moves between them.
     cam_data = bpy.data.cameras.new('camera')
     cam_data.sensor_fit = 'HORIZONTAL'
@@ -4919,8 +4928,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     windows, notes = surroundings_check.fit_windows(windows, groups, path)
     for note in notes:
         print(f'surroundings: {note}')
-    place_of = {'engines': 'apron', 'complete': 'runway'}
-    loop_places = [(lp['first'], lp['last'], place_of[lp['stop']]) for lp in loop_ranges]
+    # The aircraft's stand (#117), the chocks at the main wheels, comes with the gear on the move
+    # into D (Robert, 2026-12-11, #100) and is whole while the workshop gives way to the apron
+    # under it; it goes with the apron, before the aircraft rolls.
+    windows[surroundings.STAND] = surroundings.held(gear_plan(), windows['apron'])
+    # Each loop shows the places shown at its stop.
+    loop_places = [(lp['first'], lp['last'], tuple(n for n, w in windows.items()
+                                                   if surroundings.shown_at(w, stop_frame[lp['stop']]) > 0))
+                   for lp in loop_ranges]
     surroundings.animate(sc, groups, windows, route_end, [(first, here) for first, _, here in loop_places],
                          sc.world.node_tree.nodes['blueprint'].outputs[0])
     # AgX after B (Robert, 2026-12-09) from the first frame the blueprint is gone, the workshop's

@@ -8,8 +8,9 @@ The place is the apron, cracked and patched asphalt (common.asphalt(); Robert, 2
 from the hangar's doors out past the aircraft's nose, the mown field round it, the same low tree
 line as the runway's at the field's edge (so the horizon holds as the apron gives way to the
 runway on the move from E to F), and the hangar, inside and out. Its detail (#83) is the ground
-equipment, the chocks and the drain (ground_equipment.py, which also says where the asphalt is oiled),
-and the grass along its edges and the hangar's foot (verge.py).
+equipment and the drain (ground_equipment.py, which also says where the asphalt is oiled), and the
+grass along its edges and the hangar's foot (verge.py). The chocks at the main wheels stand on it at E
+but are the aircraft's stand (stand.py, #117), which comes with the gear at D.
 
 check.py holds the camera to INSIDE while the apron is shown: above the field, and either clear of
 the hangar's shell or inside the hangar.

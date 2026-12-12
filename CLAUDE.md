@@ -276,11 +276,13 @@ before opening a PR and before each later push with new work, and say in the PR 
   `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D,
   with the work going on in it from `workshop_work.py` (#82);
   `apron`, at E, which builds the hangar behind the aircraft from `hangar.py`, with the work in its front
-  from `hangar_work.py`, the ground equipment and the chocks from `ground_equipment.py` and the grass along
+  from `hangar_work.py`, the ground equipment from `ground_equipment.py` and the grass along
   its edges from `verge.py` (#83); `runway`, at F and
   the takeoff, with GET IN TOUCH! and the address painted on it), each with a `build(place)` and
   an `INSIDE` (the space
-  the camera may be in while the place is shown), and
+  the camera may be in while the place is shown), and the aircraft's stand, `stand.py` (#117):
+  the chocks at the main wheels, a place with no `INSIDE` (None), shown on the main gear's build
+  schedule from the move into D and held until the apron's fade out (`held()`), and
   the shared `common.py` (shapes and procedural materials) and `check.py`. `__init__.py` builds
   them, puts the multiple-scattering sky and one sun in after B, and fades each place in and out through a
   value node `shown` in its materials (`fade()`: part shown, each ray finds a surface all there or all

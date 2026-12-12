@@ -1,10 +1,11 @@
 """The ground equipment on the apron at E (#83), of the late 1920s: to one side a hand-drawn fuel bowser
-and oil drums, to the other rolling steps, a fire extinguisher cart and an oil cart; timber chocks at the
-main wheels; and a drain across the front of the hangar's doors.
+and oil drums, to the other rolling steps, a fire extinguisher cart and an oil cart; and a drain across the
+front of the hangar's doors. The chocks at the main wheels are the aircraft's stand (stand.py, #117),
+not the apron's.
 
 The wing hides what stands behind it from about 2 m to 4 m up, and the wing engines and the gear hide
 the middle, so the equipment stands low, behind the tail, between each wing engine's propeller and
-the frame's edge. The engines run at E, so nothing but the chocks stands from the wing forward. The
+the frame's edge. The engines run at E, so nothing stands from the wing forward but the chocks. The
 pieces stand where they were last used, not in a row (Robert, 2026-12-11, #100): from just behind
 the tail back towards the hangar's doors, each at its own angle to the camera and to the others.
 
@@ -58,8 +59,6 @@ def materials():
         'drum': common.paint('apron drum blue', (0.11, 0.19, 0.29), rough=0.45, wear=0.5, under=(0.34, 0.17, 0.09)),
         'grey': common.paint('apron oil cart grey', (0.36, 0.38, 0.37), rough=0.45, wear=0.45, under=(0.32, 0.16, 0.09)),
         'steps': common.timber('apron steps', (0.41, 0.36, 0.29), grain='X'),
-        'chock': common.timber('apron chocks', (0.33, 0.28, 0.22), grain='X'),
-        'rope': common.paint('apron rope', (0.52, 0.43, 0.29), rough=0.9),
         'rubber': common.paint('apron rubber', (0.075, 0.073, 0.07), rough=0.85),
         'brass': common.paint('apron brass', (0.62, 0.47, 0.22), rough=0.35, metallic=0.9),
         'iron': common.paint('apron iron', (0.13, 0.13, 0.13), rough=0.5, metallic=0.7),
@@ -244,33 +243,6 @@ def oil_cart(c, m):
     return out
 
 
-def chocks(c, m):
-    """Timber chocks ahead of and behind each main wheel, each pair roped together outboard."""
-    from engines import layout  # it imports aircraft, which imports this package: read at call time
-    x, y = layout.WHEELS
-    half = layout.TYRE_W / 2 + 0.09
-    out = []
-    # The wedge, as (distance from under the axle, height): its face just clear of the tyre.
-    wedge = ((0.215, 0.0), (0.40, 0.185), (0.48, 0.185), (0.53, 0.0))
-    for side in (-1, 1):
-        for end in (-1, 1):
-            bm = bmesh.new()
-            rows = [[bm.verts.new((side * x + dx, y + end * d, z)) for d, z in wedge] for dx in (-half, half)]
-            bm.faces.new(rows[0])
-            bm.faces.new(list(reversed(rows[1])))
-            for i in range(4):
-                j = (i + 1) % 4
-                bm.faces.new((rows[0][i], rows[1][i], rows[1][j], rows[0][j]))
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            out.append(common._object('wheel chock', bm, c, m['chock']))
-        rx = side * (x + half)
-        rope = [(rx - side * 0.02, y + 0.45, 0.10), (rx + side * 0.05, y + 0.45, 0.04), (rx + side * 0.13, y + 0.3, 0.012),
-                (rx + side * 0.07, y + 0.05, 0.012), (rx + side * 0.15, y - 0.2, 0.012), (rx + side * 0.06, y - 0.42, 0.03),
-                (rx - side * 0.02, y - 0.45, 0.10)]
-        out.append(common.pipe('chock rope', rope, 0.011, c, m['rope'], 6))
-    return out
-
-
 def drain(c, m):
     """The drain across the front of the doors: an iron grating in a frame, flush with the apron."""
     half, w = hangar.HALF_W - 2.0, 0.32
@@ -293,5 +265,4 @@ def build(place):
         common.moved(make(c, m), (*at, 0.0), math.radians(turn))
     for at, turn in DRUMS:
         common.moved(drum(c, m), (*at, 0.0), math.radians(turn))
-    chocks(c, m)
     drain(c, m)

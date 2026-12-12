@@ -37,11 +37,12 @@ def built():
 
 
 def test_every_place_builds():
+    """The three places and the aircraft's stand (#117), which has no space the camera must be in."""
     places = built()
-    assert set(places) == set(surroundings.PARTS)
+    assert set(places) == set(surroundings.PARTS) | {surroundings.STAND}
     for name, place in places.items():
         assert place.objects, name
-        assert place.inside is not None, name
+        assert (place.inside is None) == (name == surroundings.STAND), name
 
 
 def test_every_material_fades():
@@ -327,37 +328,76 @@ def shop(prefix):
 
 
 def test_the_chocks_meet_the_tyres():
-    """A chock ahead of and behind each main wheel (#83), on the ground, close to its tyre and not in it."""
+    """A chock ahead of and behind each main wheel (#83), close to its tyre and not in it, its feet
+    sunk below the ground's top, each face carried on straight down (#117)."""
     from engines import layout
+    from surroundings import stand
     x, y = layout.WHEELS
-    chocks = named('apron', 'wheel chock')
+    chocks = named('stand', 'wheel chock')
     assert len(chocks) == 4, len(chocks)
     sides = set()
     for o in chocks:
         pts = [o.matrix_world @ v.co for v in o.data.vertices]
         side, end = math.copysign(1, pts[0].x), math.copysign(1, pts[0].y - y)
         sides.add((side, end))
-        assert min(p.z for p in pts) >= -0.001
+        assert math.isclose(min(p.z for p in pts), -stand.SUNK, abs_tol=1e-6)
         assert min(p.x * side for p in pts) < x < max(p.x * side for p in pts)
-        # The wedge's face is flat, so sample it between its corners.
+        # The wedge's face is flat, so sample it between its corners, above the ground.
         gaps = []
         for e in o.data.edges:
             a, b = (pts[i] for i in e.vertices)
             for k in range(11):
                 q = a.lerp(b, k / 10)
-                gaps.append(math.hypot(q.y - y, q.z - aircraft.WHEEL_R) - aircraft.WHEEL_R)
+                if q.z >= 0:
+                    gaps.append(math.hypot(q.y - y, q.z - aircraft.WHEEL_R) - aircraft.WHEEL_R)
+                else:
+                    assert math.hypot(q.y - y, q.z - aircraft.WHEEL_R) > aircraft.WHEEL_R
         assert 0 < min(gaps) < 0.03, min(gaps)
+        # At the ground's top the chock is the wedge it was: its foot 0.215 m and 0.53 m from under the axle.
+        crossing = [(pts[i], pts[j]) for i, j in (e.vertices for e in o.data.edges)]
+        top = [abs(a.lerp(b, -a.z / (b.z - a.z)).y - y) for a, b in crossing if (a.z < 0) != (b.z < 0)]
+        assert len(top) == 4 and all(min(abs(t - 0.215), abs(t - 0.53)) < 1e-5 for t in top), top
     assert len(sides) == 4, sides
+
+
+def test_the_chocks_stand_in_either_floor():
+    """The chocks stand at D on the workshop's floor and at E on the apron (#117): their feet are below
+    the lowest either floor's relief reaches (the asphalt's top is 1 mm under 0 and its relief goes
+    down from there), and nothing standing on either floor stands where they do."""
+    lowest = -0.001 - common.ASPHALT_DEPTH
+    for o in named('stand', 'wheel chock'):
+        assert check.bounds(o)[0].z <= min(-common.DISPLACE / 2, lowest) + 1e-6, o.name
+    for o in named('stand', 'chock rope'):
+        assert check.bounds(o)[0].z < 0.01, o.name  # it lies on the ground
+    ours = [check.bounds(o) for o in built()['stand'].objects if o.type == 'MESH']
+    for name in ('workshop', 'apron'):
+        for o in built()[name].objects:
+            if o.type != 'MESH' or not o.data.polygons:
+                continue
+            lo, hi = check.bounds(o)
+            if max(hi - lo) > check.LARGE or hi.z <= 0.01:
+                continue  # the floor, a wall, or what lies flat on the floor
+            for a, b in ours:
+                if any(lo[i] > b[i] + 0.05 or hi[i] < a[i] - 0.05 for i in range(3)):
+                    continue
+                # Their boxes meet: a scattered thing's box covers the floor, so look at its points.
+                pts = np.empty(len(o.data.vertices) * 3, dtype=np.float32)
+                o.data.vertices.foreach_get('co', pts)
+                pts = pts.reshape(-1, 3) @ np.array(o.matrix_world.to_3x3()).T + np.array(o.matrix_world.translation)
+                near = np.all((pts > np.array(a) - 0.05) & (pts < np.array(b) + 0.05), axis=1)
+                assert not near.any(), f'{o.name} ({name}) at the chocks: {pts[near][:3]}'
 
 
 AT_THE_WHEELS = ('wheel chock', 'chock rope')  # the names, by their start, of what stands at the wheels
 
 
 def test_only_chocks_at_the_aircraft():
-    """Only the chocks and their ropes stand within the aircraft's overall box, and they are clear of the
-    tyres by the build's own check, which a thing standing in a tyre fails."""
+    """Nothing of the places stands within the aircraft's overall box, and the stand is only the chocks
+    and their ropes, clear of the tyres by the build's own check, which a thing standing in a tyre fails."""
     from engines import layout
-    place = built()['apron']
+    places = built()
+    place = places['stand']
+    assert all(o.name.startswith(AT_THE_WHEELS) for o in place.objects), [o.name for o in place.objects]
     box = aircraft.box('overall box', (23.8, 15.96, 4.5), (0, -2.98, 2.25), place.coll, None)
     wheels = []
     x, y = layout.WHEELS
@@ -369,13 +409,13 @@ def test_only_chocks_at_the_aircraft():
     whole, tyres = check.solid(box), [check.solid(o) for o in wheels]
     for o in made:
         bpy.data.objects.remove(o)
-    assert check.clear_of_aircraft({'apron': place}, tyres) == []
-    near = [p for p in check.clear_of_aircraft({'apron': place}, [whole]) if not p.startswith(AT_THE_WHEELS)]
+    assert check.clear_of_aircraft({'stand': place}, tyres) == []
+    near = check.clear_of_aircraft({'apron': places['apron']}, [whole])
     assert near == [], near
     stray = aircraft.box('stray', (0.1, 0.1, 0.1), (x, y, aircraft.WHEEL_R), place.coll, None)
     try:
         bpy.context.view_layer.update()
-        assert len(check.clear_of_aircraft({'apron': place}, tyres)) == 1
+        assert len(check.clear_of_aircraft({'stand': place}, tyres)) == 1
     finally:
         bpy.data.objects.remove(stray)
 
@@ -455,9 +495,10 @@ def test_the_hangar_work_rises_out_of_its_band():
 
 
 def test_clear_ahead_of_the_propellers():
-    """Nothing but the chocks stands on the apron from the wing forward: the engines run at E."""
+    """Nothing stands on the apron from the wing forward: the engines run at E. The chocks are the
+    stand's (#117)."""
     for o in built()['apron'].objects:
-        if o.type != 'MESH' or o.name.startswith(AT_THE_WHEELS):
+        if o.type != 'MESH':
             continue
         lo, hi = check.bounds(o)
         if max(hi - lo) > check.LARGE or hi.z < 0.01:
@@ -727,6 +768,18 @@ def test_fades():
     for f in range(40, 52):
         assert math.isclose(surroundings.shown_at(a, f) + surroundings.shown_at(b, f), 1.0, abs_tol=1e-9)
     assert surroundings.shown_at((5, 9, None, None), 500) == 1.0
+    # A window may be the share shown at each frame, as the stand's is (#117).
+    assert surroundings.shown_at({3: 0.25, 4: 1.0}, 3) == 0.25 and surroundings.shown_at({3: 0.25}, 9) == 0.0
+
+
+def test_a_held_place():
+    """The stand (#117) follows its plan, the gear's, and then goes with the place it is held in."""
+    plan = {f: min(1.0, max(0.0, (f - 10) / 10)) for f in range(1, 100)}
+    apron = (40, 51, 80, 91)
+    held = surroundings.held(plan, apron)
+    assert all(held[f] == plan[f] for f in range(1, 80))
+    assert all(held[f] == surroundings.shown_at(apron, f) for f in range(80, 100))
+    assert all(held[f] == 1.0 for f in range(20, 80)), 'whole through the apron\'s fade in'
 
 
 def _seen(shown, px=48, samples=1):
@@ -804,12 +857,58 @@ def test_the_sky():
     assert math.isclose(tex.sun_elevation, surroundings.SUN_ELEVATION, abs_tol=1e-6)  # single precision
 
 
+def test_the_stand_comes_with_the_gear():
+    """In the whole scene the chocks (#117) are shown exactly as the main gear is built, on its build
+    group's schedule over the move into D; whole from D through the move from D to E, as the workshop
+    gives way to the apron under them, and at E and in its loop; and gone with the apron, before the
+    takeoff and in F's loop. They are rendered only while shown, set no exposure of their own, and
+    are in no line computation."""
+    PLACES.clear()  # the scene's build resets Blender's data
+    s = aircraft.build_scene(320, 1, need_faces=False)
+    sc = s.sc
+    from engines import gear
+    tyre = gear.tyres()[0].material_slots[0].material
+    built = tyre.node_tree.nodes['built'].outputs[0]
+    stand = bpy.data.materials['stand chocks'].node_tree.nodes['shown'].outputs[0]
+    rope = bpy.data.materials['stand rope'].node_tree.nodes['shown'].outputs[0]
+    chock = bpy.data.objects['wheel chock']
+    fr = {m['name']: m for m in s.moves}
+
+    def at(f):
+        sc.frame_set(f)
+        return built.default_value, stand.default_value, rope.default_value, not chock.hide_render
+
+    cd, de, ef, to = fr['systems-skin'], fr['skin-engines'], fr['engines-complete'], fr['takeoff']
+    seen = [f for f in range(1, s.stop_frame['skin'] + 1) if at(f)[1] > 0]
+    assert seen and cd['first'] < seen[0] < s.stop_frame['skin'], seen[:1]
+    for f in range(1, s.stop_frame['engines'] + 1):
+        g, c, r, shown = at(f)
+        assert math.isclose(c, g, abs_tol=1e-5) and c == r, (f, g, c)
+        assert shown == (c > 0), f
+    for f in range(s.stop_frame['skin'], s.stop_frame['engines'] + 1):
+        assert at(f)[1] == 1.0, f
+    assert any(0 < at(f)[1] < 1 for f in range(ef['first'], ef['last'] + 1)), 'it goes on the move from E to F'
+    for f in range(to['first'], to['last'] + 1):
+        assert at(f)[1:] == (0.0, 0.0, False), f
+    loops = {lp['stop']: lp['first'] for lp in s.loops}
+    assert at(loops['engines'])[1:] == (1.0, 1.0, True)
+    assert at(loops['complete'])[1:] == (0.0, 0.0, False)
+    # The film's exposure is the apron's alone at E and in its loop.
+    for f in (s.stop_frame['engines'], loops['engines']):
+        sc.frame_set(f)
+        assert math.isclose(sc.view_settings.exposure, surroundings.EXPOSURE['apron'], abs_tol=1e-6), f
+    # Under 'surroundings', which the lines layer leaves out.
+    assert chock.users_collection[0] in set(bpy.data.collections['surroundings'].children_recursive)
+    assert sc.view_layers['lines'].layer_collection.children['surroundings'].exclude
+
+
 if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
          test_the_address, test_the_growth_stands_where_it_should, test_the_growth_is_instanced,
          test_the_tree_line, test_the_markers, test_the_markers_are_closed_and_round, test_no_grass_stands_through_a_marker,
          test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
+         test_the_chocks_stand_in_either_floor,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_the_equipment_stands_clear_of_the_discs,
          test_the_hangar_work_rises_out_of_its_band,
          test_clear_ahead_of_the_propellers,
@@ -817,4 +916,6 @@ if __name__ == '__main__':
          test_the_stores_battens_lie_on_their_crates, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,
          test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
          test_the_shop_lettering, test_the_mark_on_the_gable, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
-         test_the_sun, test_the_sky])
+         test_a_held_place, test_the_sun, test_the_sky,
+         # Last: it builds the whole scene, which clears the places built above.
+         test_the_stand_comes_with_the_gear])

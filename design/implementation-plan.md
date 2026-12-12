@@ -1261,8 +1261,11 @@ calls otherwise. Status: **approved** from the stills (Robert, 2026-12-09). The 
   at E is the apron (`apron.py`: the apron, the field, the runway's tree line and the hangar,
   inside and out), the workshop gives way to it and it to the runway, and the move from E to F
   climbs through open air, so that fade is back at the middle of the move. The E loop shows the
-  apron. A place is rendered only while it is shown. The film's exposure follows the places, since the inside of a
-  building is darker than the open runway; it stays at 0 at A and B.
+  apron. Since #117 the chocks are a place of their own, the stand, shown on the gear's build
+  schedule and held until the apron's fade out; each loop shows the places shown at its stop (at E
+  the apron and the stand). A place is rendered only while it is shown. The film's exposure
+  follows the places, since the inside of a building is darker than the open runway; it stays at 0
+  at A and B.
   Since #89 a part-shown surface is not part clear to every ray: each ray that meets it finds it all
   there or all clear, in the share `shown` (`surroundings.fade()`), which is the same picture over a
   pixel's samples and far quicker to render (Finishing the surroundings, The cross-fades' render
@@ -1476,7 +1479,8 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
     seventh of the frame's width each side). A hand-drawn fuel bowser and drums to one side, steps,
     a fire extinguisher cart and an oil cart to the other. The oil lies under the oil cart and the
     spilt fuel at the bowser's pump, wherever they stand. Timber chocks at the main wheels, close
-    to the tyres but not touching them.
+    to the tyres but not touching them, were the apron's; since #117 they are the aircraft's
+    stand, shown from D (Render nits and changes, Chocks from D).
   - **Inside,** a working hangar in its front 35 m: benches, trestles, an engine on a stand, a chain
     hoist on a gantry and tall staging, with some of the lamps lit. No second aircraft. The pieces
     stand at their own depths, from about 3 m to 20 m inside the doors, and at their own angles,
@@ -2652,10 +2656,33 @@ since its loop starts there. A short puff from each exhaust fits; a lingering cl
 
 ### Chocks from D (#117)
 
-Proposed. The chocks belong to the apron today and appear with it. They become the aircraft's
-stand, a place of its own that fades in with the gear on the move into D and stays whole while
-the workshop gives way to the apron. At D only the far wheel's pair is in frame, small; the
-near wheel's foot is below the frame, and D's framing is not changed for it.
+Built. The chocks were the apron's and came with it at E. They are now the aircraft's stand, a
+place of their own (`blender/surroundings/stand.py`), seen from D. Robert has seen still D and the
+moves either side of it, and kept them as built (2026-12-12).
+
+- **The chocks from D, fading in on the move** (Robert, 2026-12-11, issue #100).
+- **A place of their own, on the gear's schedule** (Claude's call). They fade in with the main
+  gear on the move into D, on the schedule of the build group its tyres are in
+  (`aircraft.build_scene()`, `gear_plan()`), frames 92 to 108, so chock and gear match frame by
+  frame whatever retimes or splits the groups. They stay whole from D through the change from
+  workshop to apron (124 to 135) to E and its loop, and go with the apron on the move from E to F
+  (164 to 175), before the roll, as before (`surroundings.held()`). Like any place they fade with
+  each ray finding them all there or all clear (#89).
+- **Checked like a place** (Claude's call). They have no space the camera must be in (`INSIDE` is
+  None) and no exposure of their own. The build checks them like the other places against the
+  camera, the aircraft, the propellers' discs and the engines' way down. They clear the tyres by
+  24 mm at E and through its loop.
+- **Sunk feet** (Claude's call). Their feet go 3.1 cm into the ground, each face carried straight
+  on, so they stand on the workshop's concrete and on the apron's asphalt relief alike. During
+  the cross-fade from workshop to apron the buried part can show faintly through the two
+  part-shown floors; nothing of it was seen in the renders of that move.
+- **Not drawn** (Claude's call). They are surroundings, so they are in no line computation.
+- **The loops** (Claude's call). Each loop shows the places shown at its stop: E's the apron and
+  the stand, F's the runway.
+- **D's framing is not changed** (Claude's call; Robert kept it as built, 2026-12-12). At D only
+  the far wheel's pair is in frame, small, under the fuselage; the near wheel's foot is below the
+  frame. On the move into D the far wheel is behind the nose until about frame 100, when the
+  chocks are already half shown, so only the second half of their fade is seen.
 
 ### Depth of field (#118)
 
