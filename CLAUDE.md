@@ -249,7 +249,10 @@ before opening a PR and before each later push with new work, and say in the PR 
   nacelles, struts, exhaust pipes and gauges and all three engine mounts; `nose`, the nose's open
   bay; `gear`, the main gear; `radial`, the three Wasp radials; `propeller`), each with a
   `build(eng)`, and the shared `layout.py` (where everything goes), `materials.py`, `check.py`,
-  `spin.py` (the propellers' turn and motion blur) and `placeholders.py` (the blockout's shapes,
+  `spin.py` (the propellers' turn and motion blur), `haze.py` (the heat haze behind each running
+  engine, #115: clear shells seen by the camera alone, in the collection `effects` outside
+  `aircraft` and the lines, shown from each engine's spin-up, their noise repeating over the 24
+  frames of the engine loops) and `placeholders.py` (the blockout's shapes,
   built for a part that is left out). The nacelles, gear, bay and mounts are airframe, in the skin
   group, drawn by their own edges (but the main tyres, whose tread is cut, are drawn by plain
   stand-ins among the engines' stand-ins, #103); each engine with its propeller is the engines
@@ -264,16 +267,18 @@ before opening a PR and before each later push with new work, and say in the PR 
   (`test_engines.py`);
   its propeller spins up once it has landed. Only the blades and hubs have motion blur
   (`spin.flags()`, run again before each render), and the aircraft, the engines and their cowlings are held still
-  through each shutter (`spin.hold()`), so only the turn blurs. `blender/engines/preview.py` builds
+  through each shutter (`spin.hold()`), so only the turn blurs. The build stops if the camera is
+  ever inside a haze shell that is shown. `blender/engines/preview.py` builds
   the scene with one part (or `--part all`) and renders it at E (D for the airframe's parts, or
   `--stop`) and in the part's close-up (`--close NAME`); `--check` runs the parts' own checks,
   `--sharp` renders without the blur, `--hide` leaves objects out (a cowling, a fairing) and
   `--frame N` renders a frame of a move instead. Its docstring lists the options. Its tests run headless, one
   file per module: `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject),
-  `test_spin.py`, `test_radial.py`, `test_propeller.py`, `test_nacelle.py`, `test_gear.py` and
-  `test_nose.py`, each with `$BLENDER -b --factory-startup --python-exit-code 1 --python
-  blender/engines/test_NAME.py`; each prints `ok <name>` per test and exits 1 on a failure. They are
-  not part of `npm run check`: run them all, with the skin's, before a PR that touches `blender/`.
+  `test_spin.py`, `test_haze.py`, `test_radial.py`, `test_propeller.py`, `test_nacelle.py`,
+  `test_gear.py` and `test_nose.py`, each with `$BLENDER -b --factory-startup --python-exit-code 1
+  --python blender/engines/test_NAME.py`; each prints `ok <name>` per test and exits 1 on a failure.
+  They are not part of `npm run check`: run them all, with the skin's, before a PR that touches
+  `blender/`.
 - **The surroundings** (#33, the plan, The surroundings) are built by the modules in
   `blender/surroundings/`, which `aircraft.py` imports: one per place (`workshop`, at C and D,
   with the work going on in it from `workshop_work.py` (#82);
