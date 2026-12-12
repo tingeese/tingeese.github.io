@@ -89,8 +89,8 @@ TROUGH = (0.006, 0.03)  # the troughs by Cycles' pointiness, from this far below
 # The wing's quilting (#113; plan, "The wing's dimples"): the sheet dips a little along every rib
 # and spar it is riveted to, and lies flat between them. QUILT is its depth on a line, the one
 # number to change to make it more or less so; it is a bump, in the material, not geometry.
-QUILT = 0.002  # metres, on the smooth leading edge: Claude's pick from stills at D and F at 0, 1.5 and 3 mm
-QUILT_WIDTH = 0.08  # metres: it falls to nothing this far either side of a line
+QUILT = 0.004  # metres, on the smooth leading edge: Claude's pick from stills at D and F at 0, 3, 5 and 8 mm
+QUILT_WIDTH = 0.06  # metres: it falls to nothing this far either side of a line
 QUILT_CORRUGATED = 0.5  # its share of QUILT on the corrugated sheet, which is stiffer across the ridges
 # The fuselage's middle height along it, (y, z), from which the paint tells the outside from the
 # inside of the sheet.
@@ -304,12 +304,14 @@ def finish_group():
 def quilting_group():
     """The node group 'skin quilting' (#113): from a point in the airframe's frame ('Position'),
     'Height', in metres, for a bump: -QUILT * the line's share on a rib's or a spar's line, rising
-    smoothly to 0 QUILT_WIDTH either side of it, and 0 everywhere else. On the wing only, as
+    to 0 QUILT_WIDTH either side of it as (1 - distance / QUILT_WIDTH) squared, so steepest on the
+    line itself, and 0 everywhere else. On the wing only, as
     aircraft.wing_at() lays it out: its leading edge and chord by span, so the chord share of the
     point; the spars at their shares (aircraft.SPARS) out to where the tips round off, and the ribs
     at aircraft.wing_rib_xs(), on the ailerons too, whose ribs are at the same stations. Full on
     the smooth leading edge, where the nose ribs pull the sheet in, and QUILT_CORRUGATED of it on
-    the corrugation. Made once."""
+    the corrugation. Not on the wing-root fairing, the same metal, under the wing's root. Made
+    once."""
     ng = bpy.data.node_groups.get('skin quilting')
     if ng:
         return ng
@@ -333,12 +335,16 @@ def quilting_group():
     spar = n.math('MULTIPLY', spar, chord)
     rib = n.math('ADD', n.math('DIVIDE', n.math('SUBTRACT', x, ribs[0]), bay), 0.5)
     rib = n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', rib), 0.5)), bay)
-    pull = n.math('MAXIMUM', n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.ramp(spar, 0.0, QUILT_WIDTH)),
-                                    n.math('LESS_THAN', ax, end)),
-                  n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.ramp(rib, 0.0, QUILT_WIDTH)),
-                         n.math('LESS_THAN', ax, end + bay / 2)))
+    def crease(d):
+        # (1 - d / QUILT_WIDTH) squared: steepest on the line, where the rivets pull the sheet
+        # down, so the highlight kinks there, and flattening out to nothing at QUILT_WIDTH.
+        t = n.new('ShaderNodeMapRange', ((0, d), (1, 0.0), (2, QUILT_WIDTH)), clamp=True).outputs[0]
+        return n.math('POWER', n.math('SUBTRACT', 1.0, t), 2.0)
+
+    pull = n.math('MAXIMUM', n.math('MULTIPLY', crease(spar), n.math('LESS_THAN', ax, end)),
+                  n.math('MULTIPLY', crease(rib), n.math('LESS_THAN', ax, end + bay / 2)))
     # Full on the smooth leading edge, less on the corrugation, where the skin's corrugation ramps in.
-    from skin.wing import NOSE  # here, not at the top, as band_edges() imports
+    from skin.wing import FAIRING, NOSE, _fairing_outline  # here, not at the top, as band_edges() imports
     lead = n.new('ShaderNodeMapRange', ((0, share), (1, NOSE[0]), (2, NOSE[1]), (3, 1.0), (4, QUILT_CORRUGATED)),
                  clamp=True).outputs[0]
     # On the wing alone: above the cabin roof (as the metal's wing sheets are), across its chord
@@ -346,6 +352,13 @@ def quilting_group():
     on = n.math('MULTIPLY', n.math('GREATER_THAN', z, aircraft.WING_LOW - 0.01), n.math('LESS_THAN', ax, half))
     on = n.math('MULTIPLY', on, n.math('GREATER_THAN', share, -0.05))
     on = n.math('MULTIPLY', on, n.math('LESS_THAN', share, 1.05))
+    # But not on the wing-root fairing, which is the same metal: it lies under the wing over the
+    # fuselage, below the leading edge's height, where the wing's own underside is hidden by it
+    # and the cabin roof.
+    side = max(abs(px) for px, _ in _fairing_outline(FAIRING[1])) + 0.02
+    under = n.math('MULTIPLY', n.math('LESS_THAN', ax, side),
+                   n.math('LESS_THAN', z, aircraft.wing_point(0.0, 0.0, 'upper').z))
+    on = n.math('MULTIPLY', on, n.math('SUBTRACT', 1.0, under))
     height = n.math('MULTIPLY', n.math('MULTIPLY', pull, lead), n.math('MULTIPLY', on, -QUILT))
     ng.links.new(height, gout.inputs['Height'])
     return ng

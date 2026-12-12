@@ -19,7 +19,7 @@ import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
-from skin import common, materials  # noqa: E402
+from skin import common, materials, wing  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 MATH = {
@@ -464,7 +464,7 @@ def test_the_wing_is_quilted_along_its_ribs_and_spars():
     xs = aircraft.wing_rib_xs()
     bay = xs[1] - xs[0]
     deep = materials.QUILT
-    assert 0 < deep <= 0.003, 'slight: a few millimetres at most'
+    assert 0 < deep <= 0.010, 'slight: a few millimetres at most'
     for x in (xs[13], xs[15], xs[19], -xs[18], xs[21]):  # the centre section, inboard of a nacelle, outer panels
         mid = x + bay / 2
         for face in ('upper', 'lower'):
@@ -481,14 +481,26 @@ def test_the_wing_is_quilted_along_its_ribs_and_spars():
             assert nose < quilt_at(aircraft.wing_point(x, 0.475, face)), (x, face)
             # it falls off within a hand's width of the line
             assert quilt_at(aircraft.wing_point(x + materials.QUILT_WIDTH + 0.001, 0.475, face)) == 0, (x, face)
+            # and is steepest at the line, where the rivets pull the sheet in, so the highlight
+            # kinks there rather than rolling gently over a broad hollow
+            w = materials.QUILT_WIDTH
+            near = quilt_at(aircraft.wing_point(x + 0.1 * w, 0.03, face)) - nose
+            half = quilt_at(aircraft.wing_point(x + 0.6 * w, 0.03, face)) - quilt_at(aircraft.wing_point(x + 0.5 * w, 0.03, face))
+            assert near > half > 0, (x, face, near, half)
     lo, hi = aircraft.aileron_span()
     x = next(v for v in xs if lo + 0.2 < v < hi - 0.2)
     for face in ('upper', 'lower'):
         on = quilt_at(aircraft.aileron_point(x, 0.5, face))
         off = quilt_at(aircraft.aileron_point(x + bay / 2, 0.5, face))
         assert on < -0.25 * deep and off == 0, (face, on, off)
-    # Nowhere but the wing: the fuselage's side and roof, the tail, and the tips beyond the ribs.
+    # Nowhere but the wing: the fuselage's side and roof, the tail, the tips beyond the ribs, and
+    # the wing-root fairing (the same metal), under the wing over the fuselage.
     half = aircraft.SPAN / 2
+    fairing = wing.fairing_mesh()
+    points = [v.co.copy() for v in fairing.vertices]
+    bpy.data.meshes.remove(fairing)
+    bad = [tuple(round(c, 3) for c in p) for p in points if quilt_at(p) != 0]
+    assert not bad, f'{len(bad)} of the fairing\'s {len(points)} points quilted, as {bad[:3]}'
     for p in [(0.6, -2.0, 2.0), (-0.6, 1.0, 2.6), (0.0, -1.0, aircraft.WING_LOW - 0.05),
               aircraft.tail_point('fin', 1.0, 0.25, 'upper'), aircraft.tail_point('tailplane', 1.5, 0.25, 'upper'),
               aircraft.wing_point(half - 0.3, 0.35, 'upper'), aircraft.wing_point(-(half - 0.3), 0.35, 'lower')]:
