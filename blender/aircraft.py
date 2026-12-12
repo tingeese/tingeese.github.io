@@ -78,7 +78,7 @@ COWL_SEAT), all before E. In the engine loops the gear takes the shake: the tyre
 ground and give, the oleos slide, and the airframe moves on them (engines/gear.py's absorb()).
 The propellers' painted discs are retired: the blades turn, and they alone are motion blurred,
 the aircraft and the engines held still through each shutter. From each engine's spin-up on, a
-heat haze bends the view behind its exhausts (#115, engines/haze.py): clear shells, seen by the
+heat haze bends the view behind it (#115, engines/haze.py): clear shells, seen by the
 camera alone, in their own collection outside 'aircraft' and the lines. The design is in the plan's
 "The engines, propellers and landing gear (#32)".
 
@@ -4720,7 +4720,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 spin.hold(hinge, 'rotation_axis_angle', shown)
     for data, path in absorbed:
         spin.hold(data, path, shown)
-    # The heat haze behind the running engines (#115; engines/haze.py): a shell behind each exhaust,
+    # The heat haze behind the running engines (#115; engines/haze.py): a shell behind each engine,
     # hung from the attitude, outside 'aircraft' and the lines, shown from each engine's spin-up,
     # after the lines are gone, and repeating over each loop.
     from engines import haze

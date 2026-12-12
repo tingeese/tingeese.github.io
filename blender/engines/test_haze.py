@@ -1,7 +1,7 @@
-"""Tests of the heat haze (#115, blender/engines/haze.py): a shell behind each exhaust's end, outside
-the aircraft's collection and every line computation, seen by the camera alone, hidden until its
-engine starts to turn, its strength rising with the engine's speed, its clock looping with the
-engine loops, and the camera never inside one that is shown.
+"""Tests of the heat haze (#115, blender/engines/haze.py): a shell behind each engine, round its
+exhaust's end, outside the aircraft's collection and every line computation, seen by the camera
+alone, hidden until its engine starts to turn, its strength rising with the engine's speed, its
+clock looping with the engine loops, and the camera never inside one that is shown.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_haze.py
 
@@ -20,7 +20,7 @@ import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
-from engines import exhausts, haze, spin  # noqa: E402
+from engines import exhausts, haze, layout, spin  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 SCENE = []
@@ -60,23 +60,29 @@ def hidden(o, f):
     return aircraft.fcurves(o).find('hide_render').evaluate(f) > 0.5
 
 
-def test_one_behind_each_exhaust():
-    """A shell at each of engines.exhausts()'s ends, its axis (-Y) along the way the gas leaves."""
+def test_round_each_exhaust():
+    """A shell at each of haze.sources()'s starts, running straight aft along the attitude's -Y,
+    the wing engines' on their thrust lines; and every exhaust's end (engines.exhausts()) inside one
+    of its engine's shells, with the engines on their mounts at E."""
     s = scene()
     att = bpy.data.objects['attitude']
     s.sc.frame_set(s.stop_frame['engines'])
-    ends = exhausts()
     got = by_engine()
-    assert sorted(got) == sorted(ends)
-    for name, pipes in ends.items():
-        assert len(got[name]) == len(pipes), name
-        for end, direction in pipes:
-            o = min(got[name], key=lambda o: ((att.matrix_world.inverted() @ o.matrix_world).translation - end).length)
+    starts = haze.sources()
+    assert sorted(got) == sorted(starts) == sorted(exhausts())
+    for name, items in starts.items():
+        assert len(got[name]) == len(items), name
+        for start, label, _ in items:
+            o = bpy.data.objects[f'haze {label}']
+            assert o in got[name] and o.parent is att, o.name
             m = att.matrix_world.inverted() @ o.matrix_world
-            assert (m.translation - end).length < 1e-3, (o.name, m.translation, end)
-            axis = -m.col[1].xyz.normalized()
-            assert (axis - direction).length < 1e-4, (o.name, axis, direction)
-            assert o.parent is att
+            assert (m.translation - start).length < 1e-3, (o.name, m.translation, start)
+            assert (m.col[1].xyz.normalized() - Vector((0, 1, 0))).length < 1e-6, o.name
+            if name != 'nose':
+                x, _, z = layout.ENGINES[name]
+                assert abs(start.x - x) < 1e-6 and abs(start.z - z) < 1e-6, (name, start)
+        for end, _ in exhausts()[name]:
+            assert any(haze.inside(o, att.matrix_world @ end) for o in got[name]), (name, end)
 
 
 def test_outside_the_aircraft_and_the_lines():
@@ -178,6 +184,6 @@ def test_inside():
         assert not haze.inside(o, m @ Vector((0, sock[3] + 0.05, 0))), o.name
 
 
-run([test_one_behind_each_exhaust, test_outside_the_aircraft_and_the_lines, test_seen_by_the_camera_alone,
+run([test_round_each_exhaust, test_outside_the_aircraft_and_the_lines, test_seen_by_the_camera_alone,
      test_hidden_until_the_engine_turns, test_loops_close, test_clock_runs_with_the_engine, test_camera_outside,
      test_inside])

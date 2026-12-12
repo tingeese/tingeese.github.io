@@ -607,8 +607,8 @@ def pilot_eye(name):
 
 def sight(eye, target, skip=()):
     """The name of the first thing the scene shows between eye and target (level airframe
-    coordinates), or None: glass, the drawing's clear stand-ins, what does not render and the
-    objects named in skip see through."""
+    coordinates), or None: glass, the drawing's clear stand-ins, the heat haze's shells (haze.py),
+    what does not render and the objects named in skip see through."""
     sc = bpy.context.scene
     deps = bpy.context.evaluated_depsgraph_get()
     m = bpy.data.objects['attitude'].matrix_world
@@ -625,7 +625,7 @@ def sight(eye, target, skip=()):
             slot = ob.material_slots[min(ob.data.polygons[idx].material_index, len(ob.material_slots) - 1)]
             # Each build group fades its own copy of a material, named '<name> (<group>)'.
             mat = slot.material.name.split(' (')[0] if slot.material else None
-        if not (o.name in skip or o.hide_render or mat in ('glass', 'skin glass', 'drawn')):
+        if not (o.name in skip or o.hide_render or 'haze' in o or mat in ('glass', 'skin glass', 'drawn')):
             return o.name
         step = (loc - start).length + 1e-4
         left -= step

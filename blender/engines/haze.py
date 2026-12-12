@@ -1,23 +1,29 @@
 """The heat haze behind the running engines (#115; plan, "Heat haze (#115)").
 
-Cycles cannot bend a ray inside a volume, so the haze is a closed shell behind each exhaust's end
-(engines.exhausts()): a sock along the way the gas leaves the pipe, widening aft, that bends each
-camera ray once where it enters it, by a noise that streams aft. Its back faces are clear, and it is
-seen by camera rays alone, so it casts no shadow, nothing else sees it, and a ray that has been bent
-passes through every other shell. The bend is set on the shell's front face as a normal: the view
-direction, tilted sideways by the noise, so a ray meets it square on where the noise is still and
-goes straight through. The tilt is scaled by how far the ray travels through the sock (path()), which
-is nothing where it grazes the sock's outline, so the shell has no rim, and most looking along it;
-by how far along the sock it enters, so the haze is strongest just behind the exhaust and gone at
-the sock's end; by the engine's speed; and by the view (VIEWS), since the same bend moves a far
-background more than a near one. The noise is sampled where the ray passes, projected across the
-view, so a ray sees one pattern whatever part of the shell it enters by.
+Cycles cannot bend a ray inside a volume, so the haze is a closed shell behind each engine: a sock
+that runs straight aft, as the slipstream carries the hot air whichever way a pipe points, widening
+aft, that bends each camera ray once where it enters it, by a noise that streams aft (sources()). A
+wing engine's starts on its thrust line, round the whole engine: its cooling air leaves the ring cowl
+hot all round, and its exhaust pipe's end (engines.exhausts()) lies inside it, so from E, which looks
+at the engines from ahead, the haze shows round each cowling and not only behind it. The nose
+engine's two start at its side outlets, since the fuselage fills the space behind its cowling. Its
+back faces are clear, and it is seen by camera rays alone, so it casts no shadow, nothing else sees
+it, and a ray that has been bent passes through every other shell. The bend is set on the shell's
+front face as a normal: the view direction, tilted sideways by the noise, so a ray meets it square
+on where the noise is still and goes straight through. The tilt is scaled by how far the ray travels
+through the sock, which is nothing where it grazes the sock's outline, so the shell has no rim, and
+most looking along it; by how far along the sock it enters, so the haze is strongest just behind its
+start and gone at the sock's end; by the engine's speed; and by the view (VIEWS), since the same
+bend moves a far background more than a near one, and hardly moves what is inside the sock or just
+behind it, such as the gear and the wing. The noise is sampled where the ray passes, projected
+across the view, so a ray sees one pattern whatever part of the shell it enters by.
 
-The noise repeats over each 24-frame loop: two layers, each drifting aft DRIFT over half a loop,
-fading in and out by turns and starting again from a fresh pattern while faded out, read at a clock
-that rises 1 every 24 frames. Each engine's clock starts with its spin-up, rising with its speed
-(spin.speed()); in a loop it is the stop's still's plus a 24th a frame, as the blades' turn is
-(spin.loop_angles()), so a loop's first frame is its still and its last leads into its first.
+The noise repeats over each 24-frame loop: two layers, each drifting aft DRIFT and boiling (BOIL)
+over half a loop, fading in and out by turns and starting again from a fresh pattern while faded
+out, read at a clock that rises 1 every 24 frames. Each engine's clock starts with its spin-up,
+rising with its speed (spin.speed()); in a loop it is the stop's still's plus a 24th a frame, as the
+blades' turn is (spin.loop_angles()), so a loop's first frame is its still and its last leads into
+its first.
 
 The shells are in a collection of their own, 'effects', outside 'aircraft' (whose meshes are the
 aircraft's extent, for the cameras, the safe boxes and the surroundings' clearance) and left out
@@ -34,8 +40,11 @@ from mathutils import Matrix, Vector
 import aircraft
 from . import spin
 
-# How strong the haze is: the bend, in radians, of a ray the noise tilts most, at E. Robert's to
-# choose from the test loops (#115); WEAK and STRONG are the other two he saw.
+# How strong the haze is: the bend, in radians, of a ray the noise tilts most, at E: the
+# hangar, some 30 m behind the engines, moves by about 2 px at 1280 px on the frames the noise
+# tilts most, enough to see in the loop without the still looking like bad glass. Claude's call,
+# from test loops (#115): Robert asked for one reasonable strength, to change in a later issue if
+# it does not have the effect he wants.
 STRENGTH = 0.004
 # The bend at each resting view, as a share of STRENGTH: the background behind the engines is some
 # 30 m behind them at E, and a metre or two below them at F, from above, so F needs a larger bend
@@ -43,13 +52,16 @@ STRENGTH = 0.004
 # the return keep F's.
 VIEWS = {'engines': 1.0, 'complete': 12.0}
 IOR = 1.1  # the front face's index; the bend is the tilt times (1 - 1 / IOR)
-FEATURE = 0.45  # metres across the noise's features: above about 10 px in the smallest frames
-DRIFT = 1.8  # metres each layer of the noise drifts aft over its life, half a loop
+FEATURE = 0.2  # metres across the noise's features: about 7 px at F in the smallest loop frames (1280 px)
+DRIFT = 1.2  # metres each layer of the noise drifts aft over its life, half a loop
+BOIL = 0.5  # metres the noise moves through its fourth dimension over a life: it boils, seen from ahead
 LOOP = 24  # frames: the clock rises 1 in this many, the loops' length
-# Each sock: its radius at the exhaust's end and at its tail, its length aft of the end, how far
-# its rounded nose reaches ahead of the end, and the share of STRENGTH it has. A wing engine's
-# whole exhaust leaves by one pipe; the nose engine's is split between two outlets.
-WING = (0.75, 1.3, 9.0, 0.5, 1.0)
+# Each sock: its radius at its start and at its tail, its length aft of the start, how far its
+# rounded nose reaches ahead of the start, and the share of STRENGTH it has. A wing engine's starts
+# at its mount face, a little wider than its ring cowl and clear of the wing above, and reaches
+# well past the wing's trailing edge, which is what F sees; the nose engine's heat is split between
+# its two outlets.
+WING = (0.9, 1.25, 9.0, 0.5, 1.0)
 NOSE = (0.35, 0.8, 6.0, 0.3, 0.8)
 TAIL = 1.2  # metres the sock's rounded tail reaches past its length
 PATH = 0.9  # a path through the sock of 2 PATH metres has the shimmer of 1; it grows as its root, to MOST
@@ -102,14 +114,19 @@ def shell_mesh(name, sock, around=64):
     return me
 
 
-def frame(end, direction):
-    """The shell's place in the level airframe's frame: its origin at the exhaust's end, its -Y the
-    way the gas leaves."""
-    y = -Vector(direction).normalized()
-    x = y.cross(Vector((0, 0, 1))).normalized()
-    m = Matrix((x, y, x.cross(y))).transposed().to_4x4()
-    m.translation = end
-    return m
+def sources():
+    """Where each engine's shells start, in the level airframe's frame, the engine at rest on its
+    mount: {name: [(start, label, sock)]}. Each runs straight aft (the airframe's -Y) from there."""
+    from . import exhausts
+    from .layout import ENGINES, MOUNT_Y
+    out = {}
+    for name, ends in exhausts().items():
+        if name == 'nose':
+            out[name] = [(end.copy(), f'{name} {"port" if end.x < 0 else "starboard"}', NOSE) for end, _ in ends]
+        else:
+            x, _, z = ENGINES[name]
+            out[name] = [(Vector((x, MOUNT_Y[name], z)), name, WING)]
+    return out
 
 
 class Nodes(aircraft.Nodes):
@@ -178,8 +195,8 @@ def material(name, sock):
         pattern = n.math('ADD', n.math('MULTIPLY', n.math('FLOORED_MODULO', n.math('FLOOR', age), 2.0), 17.0),
                          n.math('ADD', rand, seed))
         at = n.vec('ADD', q, n.vec('SCALE', ahead, scale=n.math('MULTIPLY', life, DRIFT)))
-        noise = n.new('ShaderNodeTexNoise', ((0, at), (1, n.math('ADD', pattern, n.math('MULTIPLY', life, 0.5))),
-                                             (2, 1.0 / FEATURE), (3, 1.0), (4, 0.5)), noise_dimensions='4D')
+        noise = n.new('ShaderNodeTexNoise', ((0, at), (1, n.math('ADD', pattern, n.math('MULTIPLY', life, BOIL))),
+                                             (2, 1.0 / FEATURE), (3, 2.0), (4, 0.5)), noise_dimensions='4D')
         t = n.vec('SCALE', n.vec('SUBTRACT', noise.outputs['Color'], (0.5, 0.5, 0.5)), scale=weight)
         tilt = t if tilt is None else n.vec('ADD', tilt, t)
         w2 = n.math('MULTIPLY', weight, weight)
@@ -199,24 +216,21 @@ def material(name, sock):
 
 
 def build(parent, sc):
-    """The shells, one behind each exhaust's end (engines.exhausts()), hung from parent (the attitude
-    empty), in the top-level collection 'effects', which the lines layer leaves out. One material
-    for each engine. Returns {engine name: [shells]}."""
-    from . import exhausts
+    """The shells (sources()), hung from parent (the attitude empty), in the top-level collection
+    'effects', which the lines layer leaves out. One material for each engine. Returns {engine
+    name: [shells]}."""
     coll = aircraft.collection('effects')
     if 'lines' in sc.view_layers:
         sc.view_layers['lines'].layer_collection.children['effects'].exclude = True
     out = {}
-    for name, ends in exhausts().items():
-        sock = NOSE if name == 'nose' else WING
-        mat = material(f'haze {name}', sock)
+    for name, starts in sources().items():
+        mat = material(f'haze {name}', starts[0][2])
         out[name] = []
-        for end, direction in ends:
-            label = name if len(ends) == 1 else f'{name} {"port" if end.x < 0 else "starboard"}'
+        for start, label, sock in starts:
             o = bpy.data.objects.new(f'haze {label}', shell_mesh(f'haze {label}', sock))
             coll.objects.link(o)
             o.parent = parent
-            o.matrix_basis = frame(end, direction)
+            o.matrix_basis = Matrix.Translation(start)
             o.data.materials.append(mat)
             o['haze'] = name
             for kind in ('diffuse', 'glossy', 'transmission', 'volume_scatter', 'shadow'):
