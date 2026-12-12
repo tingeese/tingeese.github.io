@@ -251,9 +251,24 @@ SLIDE_OFFSETS = {'nose': 0, 'left': 0, 'right': 0}
 # --- Drawn and real (issue #28) ---------------------------------------------------------------------
 # A part not yet built is white lines; a built part is rendered material; both are the same model
 # (brief, How the scene changes). Each build group is built at its stop: on the way into it the
-# material fades in over the move's second half and the lines fade out. The frames and truss are
-# built at B (#13) and come with #29; until then the structure group is empty.
+# material fades in over its share of the move (FADES) and the lines fade out. The frames and truss
+# are built at B (#13) and come with #29; until then the structure group is empty.
 BUILD = {'structure': 'structure', 'systems': 'systems', 'skin': 'skin', 'engines': 'engines'}
+# The shares of the move into its stop, still to still, over which each group's material fades in,
+# from and to, easing (build_scene()'s schedule()). The systems', which the flight deck's finished
+# skin shares, is long and early (Robert, 2026-12-11, issue #100: both were too abrupt over the
+# move's second half; the numbers are Claude's, from renders of the move): the nose is seen
+# skinning from outside, the bulkhead and the panel are nearly solid when the camera turns to them
+# inside the cabin, and the fade is over four frames before C, so the still changes nothing. The
+# engines are built as they start down.
+FADES = {'structure': (0.5, 1.0), 'systems': (0.25, 0.90), 'skin': (0.5, 1.0), 'engines': (0.0, 0.3)}
+# The share of the push in over which the systems' lines fade in: whole before their material starts.
+SYSTEMS_LINES = (0.05, 0.25)
+# A fading line's alpha is its share to this power (key_alpha(), #100). The lines are laid over
+# the render in linear light, so a white line over a dark part at 6% alpha still shows at about
+# 28% of white: faded evenly in alpha, the lines lingered and then went all at once. The power
+# makes the fade even to the eye. A line not fading is at 1, so the drawings at A and B are as they were.
+LINE_FADE = 2.2
 LINE = (0xdf / 255, 0xe9 / 255, 0xfb / 255)  # the page's --line, as sRGB
 PAPER = (0x1c / 255, 0x3f / 255, 0x7d / 255)  # the page's --paper, as sRGB
 LINE_PX = 1.4  # visible edges, in pixels at the 1000-pixel frame height, as the dimension lines
@@ -641,12 +656,15 @@ def line_sets(layer, lines, styles):
                 if g == 'systems':
                     # The flight deck is in none of the general drawings, so it has no hidden
                     # edges, and on the push in its lines show through the drawn skin round it: up
-                    # to two surfaces deep, such as the cabin wall and a seat in front.
+                    # to two surfaces deep, such as the cabin wall and a seat in front. Two more
+                    # for the flight deck's finished skin, a solid sheet of two faces that fades in
+                    # over them from early in the push in (#100): without them its lines went on
+                    # the frame it was shown, and the flight deck was never seen drawn up close.
                     if kind == 'hidden':
                         ls.show_render = False
                     else:
                         ls.visibility = 'RANGE'
-                        ls.qi_start, ls.qi_end = 0, 2
+                        ls.qi_start, ls.qi_end = 0, 2 + 2
                 ls.linestyle = style
 
 
@@ -3405,8 +3423,8 @@ def structure_lights(structure):
 # The flight deck is finished at C: its skin forward of the bulkhead behind the seats, the bulkhead
 # and the forward bulkhead under the panel, and its glazing and frames, the skin and the glass in
 # the skin's materials since #31 (plan, "The flight deck (#30)", "The skin (#31)"). They are in
-# no build group, but fade in on the systems group's schedule, over the push in's second half
-# (build_scene(); Robert, 2026-12-07).
+# no build group, but fade in on the systems group's schedule, over the push in (FADES,
+# build_scene(); Robert, 2026-12-07).
 
 SKIN_THICK = 0.0015  # the flight deck's sheet
 DOORWAY = (0.56, 2.72, 0.14)  # the bulkhead's doorway: width, its top's z (1.22 m above FLOOR_Z), corner radius
@@ -4454,13 +4472,13 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     for data, path in absorbed:
         spin.hold(data, path, shown)
 
-    # Drawn and real (#28): each group's material fades in over the second half of the move into
+    # Drawn and real (#28): each group's material fades in over its share (FADES) of the move into
     # the stop where it is built, and its lines fade out. The flight deck is left out of the
     # general drawings at A and B (Robert, 2026-12-07): its lines fade in over the first part of
-    # the push in, before it is built at C. The engines are built as they slide down, and their
-    # stand-ins' lines fade as they land in them. Hidden edges belong to the general drawings at A
-    # and B: they fade out over the first half of the push in, so from C on no dashed line is
-    # drawn over the built parts and the scene.
+    # the push in (SYSTEMS_LINES), and are whole before it starts to be built. The engines are
+    # built as they slide down, and their stand-ins' lines fade as they land in them. Hidden edges
+    # belong to the general drawings at A and B: they fade out over the first half of the push in,
+    # so from C on no dashed line is drawn over the built parts and the scene.
     bc = fr['structure-systems']
 
     def hidden_share(f):
@@ -4481,43 +4499,53 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 t = 1.0
             else:
                 t = progress(into['name'], f)
+            start, end = FADES[group]
+            built = smooth((t - start) / (end - start))
+            drawn = 1 - built
             if group == 'engines':
-                built, drawn = smooth(t / 0.3), 1 - smooth((t - 0.4) / 0.2)
-            else:
-                built = smooth((t - 0.5) / 0.5)
-                drawn = 1 - built
+                drawn = 1 - smooth((t - 0.4) / 0.2)
             if group == 'systems':
-                drawn *= smooth((t - 0.05) / 0.35)
+                start, end = SYSTEMS_LINES
+                drawn *= smooth((t - start) / (end - start))
             out[f] = (built, drawn, drawn * hidden_share(f))
         return out
+
+    def changes(plan):
+        """The plan's frames to key, with their values: those where it changes, and either side
+        of them. Each plan is keyed by its own values: a plan that follows another's (the flight
+        deck's skin) can change where the other does not."""
+        for f, now in plan.items():
+            if f == 1 or plan[f - 1] != now or plan.get(f + 1) != now:
+                yield f, now
 
     def key_value(socket, f, v):
         socket.default_value = v
         socket.keyframe_insert('default_value', frame=f)
 
     def key_alpha(group, f, drawn, hidden):
+        """Keys the group's lines at frame f: drawn and hidden are the shares, 0 to 1, of the
+        visible and the hidden edges' full strength. Each is raised to LINE_FADE, so the lines
+        fade evenly to the eye; a share of 1, as at A and B, stays 1."""
         for style in styles[group]:
-            style.alpha = hidden * HIDDEN_ALPHA if style.use_dashed_line else drawn
+            if style.use_dashed_line:
+                style.alpha = HIDDEN_ALPHA * hidden ** LINE_FADE
+            else:
+                style.alpha = drawn ** LINE_FADE
             style.keyframe_insert('alpha', frame=f)
 
     built_sockets = {g: [bpy.data.materials[name].node_tree.nodes['built'].outputs[0]
                          for name, owner in owners.items() if owner == g] for g in BUILD}
     for g in BUILD:
-        plan = schedule(g)
-        for f, now in plan.items():
-            if f > 1 and plan[f - 1] == now and plan.get(f + 1) == now:
-                continue  # only the frames where it changes, and either side of them
+        for f, (built, drawn, hidden) in changes(schedule(g)):
             for socket in built_sockets[g]:
-                key_value(socket, f, now[0])
-            key_alpha(g, f, now[1], now[2])
+                key_value(socket, f, built)
+            key_alpha(g, f, drawn, hidden)
     # The structure's lights (#65) go as the skin is built over it: the skin is clear from inside,
     # so it would not shade them, and the structure seen through the windscreen at D would shine.
     plan = schedule('skin')
     for name, *_rest, watts in STRUCTURE_LIGHTS:
         light = bpy.data.lights[f'structure {name}']
-        for f, (built, _, _) in plan.items():
-            if f > 1 and plan[f - 1] == plan[f] and plan.get(f + 1) == plan[f]:
-                continue
+        for f, (built, _, _) in changes(plan):
             light.energy = watts * (1 - built)
             light.keyframe_insert('energy', frame=f)
     # The engines' stand-ins go once the engines are built: they would only add clear layers.
@@ -4664,19 +4692,20 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     if problems:
         raise RuntimeError('the surroundings (#33):\n  ' + '\n  '.join(problems[:40]))
 
-    # The flight deck's finished skin and glazing (#30) fade in with the systems, over the push
-    # in's second half, as the drawn fuselage's forward piece's lines fade out (Robert,
+    # The flight deck's finished skin and glazing (#30) fade in with the systems, on their share
+    # of the push in (FADES), as the drawn fuselage's forward piece's lines fade out (Robert,
     # 2026-12-07). They are there only from the frame their fade starts, so they hide no lines at
-    # A and B, and the forward piece goes once they are built.
+    # A and B, and the forward piece goes once they are built. The forward piece is in the
+    # drawings at A and B, as the systems are not, so its lines have a plan of their own: its
+    # hidden edges start to fade on the push in's first frame, before the systems' plan changes.
     if split:
-        plan = schedule('systems')
+        plan = {f: (built, 1 - built, (1 - built) * hidden_share(f))
+                for f, (built, _, _) in schedule('systems').items()}
         sockets = {fading(m) for m in {s.material for o in finished for s in o.material_slots if s.material}}
-        for f, (built, _, _) in plan.items():
-            if f > 1 and plan[f - 1] == plan[f] and plan.get(f + 1) == plan[f]:
-                continue
+        for f, (built, drawn, hidden) in changes(plan):
             for socket in sockets:
                 key_value(socket, f, built)
-            key_alpha('flight deck skin', f, 1 - built, (1 - built) * hidden_share(f))
+            key_alpha('flight deck skin', f, drawn, hidden)
         start = next(f for f, (built, _, _) in plan.items() if built > 0)
         done = next(f for f, (built, _, _) in plan.items() if built >= 1)
         key_visible(finished, 1, False)

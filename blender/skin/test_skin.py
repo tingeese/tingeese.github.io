@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
 import surroundings  # noqa: E402
@@ -109,6 +110,171 @@ def test_skin_is_seen_from_the_move_into_d():
     assert o.hide_render
     s.sc.frame_set(first)
     assert not o.hide_render
+
+
+def keyed(owner, path, frame, index=0):
+    """The value of owner's animation at frame, on the curve whose data path ends in path. Read
+    from the curve, so the scene stays at the frame it is on, for the tests that follow."""
+    ad = owner.animation_data
+    for layer in ad.action.layers:
+        for strip in layer.strips:
+            bag = strip.channelbag(ad.action_slot)
+            for curve in (bag.fcurves if bag else ()):
+                if curve.data_path.endswith(path) and curve.array_index == index:
+                    return curve.evaluate(frame)
+    raise KeyError(f'{owner.name}: no curve for {path}')
+
+
+def alpha(style, frame):
+    return keyed(bpy.data.linestyles[style], 'alpha', frame)
+
+
+def deck_built(frame):
+    """How far the flight deck's finished skin is built at frame, 0 to 1."""
+    tree = bpy.data.materials['skin deck metal (flight deck skin)'].node_tree
+    return keyed(tree, 'nodes["built"].outputs[0].default_value', frame)
+
+
+def first_frame_inside(s, move):
+    """The first frame of the move at which the camera is inside the fuselage's outline."""
+    inv = s.att.matrix_basis.inverted()  # the aircraft itself is at rest until the takeoff
+    for f in range(move['first'], move['last'] + 1):
+        p = inv @ Vector([keyed(s.cam, 'location', f, k) for k in range(3)])
+        pts, _ = aircraft.fuselage_section(p.y)
+        xs, zs = [x for x, _ in pts], [z for _, z in pts]
+        if min(xs) < p.x < max(xs) and min(zs) < p.z < max(zs):
+            return f
+    raise AssertionError(f'the camera is never inside the fuselage on {move["name"]}')
+
+
+def test_flight_deck_skin_fades_in_while_seen_from_outside():
+    """The flight deck's finished skin is built over a long stretch of the push in (#100): from
+    nothing at B, most of it while the camera is still outside, where the nose is in view, and
+    whole on the move's last four frames, so the still at C changes nothing."""
+    s = scene()
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    frames = range(bc['first'], bc['last'] + 1)
+    assert deck_built(s.stop_frame['structure']) == 0.0 and deck_built(bc['first']) == 0.0
+    built = [deck_built(f) for f in frames]
+    assert all(a <= b for a, b in zip(built, built[1:])), built
+    fading = [f for f in frames if 0.0 < deck_built(f) < 1.0]
+    assert len(fading) >= 24, f'{len(fading)} frames'  # 19 before #100, a third of them unseen
+    inside = first_frame_inside(s, bc)
+    assert deck_built(inside - 1) > 0.7, (inside, deck_built(inside - 1))
+    for f in range(bc['last'] - 3, s.stop_frame['systems'] + 1):
+        assert deck_built(f) == 1.0, (f, deck_built(f))
+    # It is there from the frame its fade starts, and the drawn forward piece goes once it is whole.
+    sheet, forward = bpy.data.objects['flight deck skin'], bpy.data.objects['fuselage forward']
+    for f in (s.stop_frame['drawing'], s.stop_frame['structure'], fading[0] - 1, fading[0], fading[-1], fading[-1] + 1):
+        assert bool(keyed(sheet, 'hide_render', f)) == (f < fading[0]), f
+        assert bool(keyed(forward, 'hide_render', f)) == (f > fading[-1]), f
+
+
+def test_lines_are_gone_before_the_still_at_c():
+    """No line of the flight deck is left for the still at C to take away (#100): the systems'
+    lines and the forward piece's are out on the push in's last four frames. Before that the
+    systems' lines are fully drawn before their material starts, and every fading line's alpha is
+    its share to the power LINE_FADE, so it fades evenly to the eye over dark parts."""
+    s = scene()
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    for f in range(bc['last'] - 3, s.stop_frame['systems'] + 1):
+        for style in ('systems visible', 'flight deck skin visible', 'flight deck skin hidden'):
+            assert alpha(style, f) < 0.01, (style, f, alpha(style, f))
+    panel = bpy.data.objects['panel'].material_slots[0].material.node_tree
+
+    def systems_built(f):
+        return keyed(panel, 'nodes["built"].outputs[0].default_value', f)
+    starts = next(f for f in range(bc['first'], bc['last'] + 1) if systems_built(f) > 0.0)
+    assert alpha('systems visible', starts - 1) > 0.99, alpha('systems visible', starts - 1)
+    # The flight deck's skin and the systems share one schedule.
+    assert aircraft.LINE_FADE > 1.0
+    for f in range(starts, bc['last'] + 1):
+        assert abs(systems_built(f) - deck_built(f)) < 1e-6, f
+        want = (1 - deck_built(f)) ** aircraft.LINE_FADE
+        assert abs(alpha('flight deck skin visible', f) - want) < 1e-5, (f, alpha('flight deck skin visible', f), want)
+        assert abs(alpha('systems visible', f) - want) < 1e-5, (f, alpha('systems visible', f), want)
+
+
+def surfaces_before(dg, origin, target, skip=1e-5):
+    """The names of the objects whose surfaces lie between origin and target in dg, one for each
+    surface crossed, nearest first: their number is Freestyle's quantitative invisibility of a
+    line at target, seen from origin. The step past each surface is well under the flight deck
+    sheet's thickness, so both its faces count."""
+    way = target - origin
+    left = way.length - 1e-3
+    d = way.normalized()
+    names = []
+    p = origin
+    while left > 0:
+        hit, at, _, _, ob, _ = dg.scene.ray_cast(dg, p, d, distance=left)
+        if not hit:
+            break
+        names.append(ob.name)
+        left -= (at - p).length + skip
+        p = at + d * skip
+    return names
+
+
+def test_systems_lines_show_through_the_flight_deck_skin():
+    """The flight deck is seen as lines through the cabin wall before it is built at C (Robert,
+    2026-12-07), and its finished skin, fading in over them from early in the push in (#100),
+    does not take them away: a line drawn through up to two surfaces is still drawn with the
+    sheet's two faces in front of it too. Counted along rays from the camera to points on the
+    systems' parts, while the camera is outside, on the lines layer, the one Freestyle draws on."""
+    from bpy_extras.object_utils import world_to_camera_view
+    s = scene()
+    sc = s.sc
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    sheet = 'flight deck skin'
+    shown = next(f for f in range(bc['first'], bc['last'] + 1)
+                 if not keyed(bpy.data.objects[sheet], 'hide_render', f))
+    inside = first_frame_inside(s, bc)
+    assert shown < inside - 6, (shown, inside)
+    layer = sc.view_layers['lines']
+    qi = {ls.qi_end for ls in layer.freestyle_settings.linesets if ls.name.startswith('systems visible')}
+    assert len(qi) == 1, qi
+    qi = qi.pop()
+    parts = [o for o in bpy.data.collections['systems lines'].all_objects if o.type == 'MESH']
+    was = sc.frame_current
+    reach = {}
+    try:
+        for f in (shown, (shown + inside) // 2, inside - 3):
+            assert alpha('systems visible', f) > 0.01, (f, alpha('systems visible', f))
+            sc.frame_set(f)
+            dg = layer.depsgraph
+            dg.update()
+            cam = s.cam.matrix_world.translation.copy()
+            behind = []  # the depth of each point seen through the sheet and up to two more surfaces
+            for o in parts:
+                ev = o.evaluated_get(dg)
+                vs = ev.data.vertices
+                for v in list(vs)[::max(1, len(vs) // 12)]:
+                    p = ev.matrix_world @ v.co
+                    uv = world_to_camera_view(sc, s.cam, p)
+                    if 0 < uv.x < 1 and 0 < uv.y < 1 and uv.z > 0:
+                        names = surfaces_before(dg, cam, p)
+                        if names.count(sheet) == 2 and len(names) - 2 <= 2:
+                            behind.append(len(names))
+            assert len(behind) >= 20, (f, len(behind))
+            reach[f] = sum(n <= qi for n in behind) / len(behind)
+    finally:
+        sc.frame_set(was)
+    print(f'  drawn through the sheet, with qi up to {qi}: ' + ', '.join(f'{f}: {r:.2f}' for f, r in reach.items()))
+    for f, r in reach.items():
+        assert r == 1.0, reach
+
+
+def test_lines_at_a_and_b_are_whole():
+    """The drawings at A and B, and the move between them, are drawn at full strength: every line
+    at 1, every hidden edge at HIDDEN_ALPHA, and none of the flight deck's own parts. The fades
+    start on the push in, and LINE_FADE changes nothing before it."""
+    s = scene()
+    for f in range(s.stop_frame['drawing'], s.stop_frame['structure'] + 1):
+        for group in ('skin', 'engines', 'flight deck skin'):
+            assert alpha(f'{group} visible', f) == 1.0, (group, f, alpha(f'{group} visible', f))
+            hidden = alpha(f'{group} hidden', f)
+            assert abs(hidden - aircraft.HIDDEN_ALPHA) < 1e-6, (group, f, hidden)
+        assert alpha('systems visible', f) == 0.0, (f, alpha('systems visible', f))
 
 
 def test_standins_cover_the_skin():
@@ -255,6 +421,8 @@ def test_view_transform_by_stop():
 run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
+     test_flight_deck_skin_fades_in_while_seen_from_outside, test_lines_are_gone_before_the_still_at_c,
+     test_systems_lines_show_through_the_flight_deck_skin, test_lines_at_a_and_b_are_whole,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
      test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,

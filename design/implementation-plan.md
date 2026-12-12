@@ -397,14 +397,20 @@ Written by Claude for issue #28 (2026-12-07); the choices marked are Robert's (R
 - **Hidden edges belong to the general drawings** at A and B (Robert's choice). They fade out over
   the first half of the push in, so from C on no dashed line crosses a built part or the scene.
 - **The flight deck is left out of the general drawings** (Robert's choice). Its lines fade in
-  over the push in from B, and show through the drawn skin round it (Freestyle's visibility up to
-  two surfaces deep), so it is seen as lines through the cabin wall before it is built at C.
+  over the first quarter of the push in from B, and show through the drawn skin round it and
+  through its own finished skin as that fades in (Freestyle's visibility up to four surfaces
+  deep: the drawn skin and a part in front, and the finished skin's two faces; Claude's call,
+  #105). So it is seen as lines through the cabin wall, and then through the greying nose,
+  before they fade out as it is built on the way to C.
 - **The change from lines to material** (Robert's choice: a cross-fade). On the move into the stop
-  where a group is built, its material fades in from clear over the move's second half and its
-  lines fade out. Each group's materials are its own copies, with a value node `built` animated
-  from 0 to 1. The engines are built as they slide down, over the move's first 30%, into their
-  drawn outlines, which stay in place from A (the same meshes, with clear faces) and fade as the
-  engines land.
+  where a group is built, its material fades in from clear over the group's share of the move
+  (`FADES`: the second half for the structure and the skin, 0.25 to 0.90 of the push in for the
+  flight deck; longer at Robert's request, 2026-12-11, issue #100, and the numbers Claude's call),
+  and its lines fade out, their alpha falling as the share's power 2.2 so that the fade is even to
+  the eye (Claude's call). Each group's materials are its own copies, with a value node `built`
+  animated from 0 to 1. The engines are built as they slide down, over the move's first 30%, into
+  their drawn outlines, which stay in place from A (the same meshes, with clear faces) and fade as
+  the engines land.
 - **Blueprint blue in the frames at A and B** (Robert's choice). What the camera sees of the world
   is the page's blue, `#1c3f7d`, until the workshop appears late in the push in (a hard cut with
   the surroundings, which #33 fades); it lights nothing. The page's blue layer at A and B is the
@@ -761,7 +767,7 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     its fairleads along the cabin floor and out to the tail, and the ailerons' up to the front spar
     and along the wing. **The cables are in no drawing** (Claude's call): drawn, they would sweep
     long lines past the camera through the cabin on the push in. Like the structure, they only
-    fade in as material, over the push in's second half.
+    fade in as material, on the systems' share of the push in.
   - The pen.
   - The wing engines' gauges on their nacelle struts, read through the windscreen, are the
     engines' (#32).
@@ -772,13 +778,14 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - **What it covers:** the fuselage's skin from the bulkhead behind the seats, with its door, to
     the nose, and the glazing and frames in it. The rest of the skin (the cabin, the wing, the tail,
     the gear and the markings) is still built over the move from C to D.
-  - **How it appears:** it fades in over the push in's second half, as the flight deck's parts do,
-    and its lines fade out (Robert, 2026-12-07). The first plan was to show it at once on a frame
-    where the camera cannot see it, but the camera sees the nose on every frame of the push in,
-    through the drawn skin from outside and then the bulkhead from inside, so it would pop in.
-    Until it fades in, the flight deck's skin is drawn in lines as part of the fuselage, as now.
-    The drawn fuselage is split where the finished part begins without drawing a line at the
-    split.
+  - **How it appears:** it fades in over most of the push in (0.25 to 0.90 of it; longer at Robert's
+    request, 2026-12-11, issue #100, and the numbers Claude's call), as the flight deck's parts do,
+    with their lines showing through it until they fade, and its lines fade out (Robert,
+    2026-12-07). The first plan was to show it at once on a frame where the camera cannot see it,
+    but the camera sees the nose on every frame of the push in, through the drawn skin from outside
+    and then the bulkhead from inside, so it would pop in. Until it fades in, the flight deck's skin
+    is drawn in lines as part of the fuselage, as now. The drawn fuselage is split where the
+    finished part begins without drawing a line at the split.
   - **Placeholder materials** (Robert, 2026-12-07): plain painted metal for the skin, inside and
     out, and clear glass. #31 replaces them with the corrugated skin and real glazing, with the
     rest of the skin. Glass is thin and lets the light in, so the flight deck is lit through it.
@@ -2296,16 +2303,37 @@ Proposed. The move stays 36 frames.
 
 ### The fades on the push in (#105)
 
-Proposed. The move stays 40 frames.
+Built. Robert asked for longer fades on the push in: "Cockpit skin fade is too abrupt, stretch
+over more frames" and "Instrument fade-in is a bit too abrupt also" (Robert, 2026-12-11). The
+move stays 40 frames, the count Robert accepted (Robert, 2026-12-06).
 
-- **One table of fade windows,** a share of the move for each group, in place of the fixed second
-  half. The systems group and the flight deck's finished skin, which share a schedule, fade
-  earlier and for longer, so the cockpit is seen skinning from outside before the camera cuts
-  through the cabin wall. Today the fade is 20 frames on paper and about 7 to the eye.
-- **Lines fade evenly to the eye.** Lines are laid over the render in linear light, so a white
-  line keyed at 6% still shows at about 28% over the dark panel, and the last lines vanish only
-  as the still arrives. The fading factor is raised to a power. It is 1 at A and B, whose stills
-  do not change.
+- **One table of fade windows** (`FADES` in `blender/aircraft.py`, Claude's call). Each group
+  has a (from, to) share of the move into its stop, in place of the fixed second half. The
+  structure and the skin keep (0.5, 1.0), the engines (0, 0.3), and the systems get (0.25,
+  0.90). The flight deck's finished skin and glazing share the systems' schedule. They now fade
+  over route frames 44 to 68, where they faded over 54 to 72, so the cockpit is seen skinning
+  from outside, and the bulkhead and panel are nearly solid when the camera turns to them inside
+  the cabin. They are whole on the move's last four frames, so the still at C does not change.
+  The systems' lines are whole before their material starts (`SYSTEMS_LINES`, 0.05 to 0.25).
+  The numbers are Claude's call, from renders of the move.
+- **The flight deck is still seen drawn through its skin** (Claude's call, to keep Robert's
+  choice under "The flight deck is left out of the general drawings"). The finished skin is a
+  sheet with two faces. From a quarter of the way in it would have hidden the flight deck's
+  lines, which reached through two surfaces. They now reach through four (`line_sets()`,
+  quantitative invisibility 0 to 4). So from master 012 to about 021 the panel, instruments and
+  seats are white lines inside the greying nose, and then they fade out as the parts fade in.
+- **Lines fade evenly to the eye** (Claude's call). A fading line's alpha is its share raised
+  to `LINE_FADE`, 2.2, for every group and for the dashed hidden edges. The share is 1 at A and
+  B, so their stills do not change. On the instrument rows the brightest lines (the 97th
+  percentile) reach the still's level at master 036; in the review's render they did so at
+  039. The skin's lines on the move into D and the engines' on the move into E thin out a
+  little sooner too.
+- **The forward piece's lines are keyed on their own plan** (Claude's call), so its hidden
+  edges no longer drift from 0.70 to 0.68 between A and B.
+- **Not yet rendered:** the move at full samples, and with `--lines single`, in which the
+  flight deck's skin enters Freestyle at frame 44 rather than 54, so ten more frames of the push
+  in are slow. The next sweep renders the push in again, and the moves into D and E, whose
+  lines now fade on the new curve.
 
 ### Ailerons (#106)
 
