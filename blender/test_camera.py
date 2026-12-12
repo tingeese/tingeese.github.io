@@ -186,6 +186,34 @@ def test_the_near_clip_cuts_nothing_built():
     assert not shown, f'the near clip cuts, at (frame, part): {shown}'
 
 
+def test_the_nearer_clip_is_only_on_the_push_in():
+    """The near clip plane is nearer than three hundredths of the distance to what the camera looks
+    at only on the push in, where it cut the structure open (#104): every other frame, stills, moves
+    and loops, keeps the clip it had. The distance is read back from the far clip plane, which is
+    1200 m beyond it."""
+    s = scene()
+    push = next(m for m in s.moves if m['name'] == 'structure-systems')
+    inside = range(push['first'], push['last'] + 1)
+    frames = range(1, s.sc.frame_end + 1)
+    near = keys(s.cam.data, 'clip_start', 1, frames)
+    far = keys(s.cam.data, 'clip_end', 1, frames)
+    nearer = []
+    for f in frames:
+        s.sc.frame_set(f)
+        if s.cam.data.type != 'PERSP':
+            continue
+        dist = far[f][0] - 1200.0
+        if dist > 200:
+            continue
+        usual = min(0.03 * dist, 0.5)
+        if f in inside:
+            assert near[f][0] <= usual + 1e-6, (f, near[f][0], usual)
+        elif abs(near[f][0] - usual) > 1e-5:
+            nearer.append((f, round(near[f][0], 4), round(usual, 4)))
+    assert not nearer, f'the near clip changed outside the push in, at (frame, clip, was): {nearer}'
+
+
 run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
      test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
-     test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built])
+     test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built,
+     test_the_nearer_clip_is_only_on_the_push_in])

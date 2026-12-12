@@ -4681,8 +4681,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         'drawing-structure': ('ortho', {}),
         # The drop rises from nothing far out, is deepest as the camera passes under the wing's
         # trailing edge and through the cabin wall, and is gone again at C's eye.
+        # Its near clip plane is a hundredth of the distance, not the usual three hundredths: as it
+        # enters the cabin the camera passes 5 cm from a brace and 7 cm from the sill longeron, and
+        # a plane farther out than they are cut them open, black inside (#104).
         'structure-systems': ('push', {'duck': lambda e: DUCK * math.sin(
-            math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2}),
+            math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2, 'near': 0.01}),
         # Out of the flight deck through its port side window (#30) and on to D, slowly at
         # first, the view turning from C's heading to D's over the whole move (#104): looking at
         # a target that slid from the panel to the nose, it swung 70 degrees in six frames.
@@ -4694,6 +4697,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         'return': ('path', {'ctrl': Vector((0, MESSAGE_Y * 0.4, 34.0))}),
     }
     by_frame = {}
+    near = {}  # the frames of a move whose near clip plane is nearer than the usual, and how near
     for stop in STOPS:
         by_frame[stop_frame[stop]] = shots[stop]
     by_frame[stop_frame['complete (after return)']] = shots['complete']
@@ -4702,6 +4706,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         m = fr[name]
         for f in range(m['first'], m['last'] + 1):
             by_frame[f] = move_shot(kind, shots[src], shots[dst], progress(name, f), ctx)
+            if 'near' in ctx:
+                near[f] = ctx['near']
     # In the loops the camera holds the stop's view and shakes a little about it, from the view itself
     # at the loop's first frame.
     for lp in loop_ranges:
@@ -4730,9 +4736,9 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         else:
             dist = (s.target - s.pos).length if s.target is not None else 10.0
             cam_data.type, cam_data.lens = 'PERSP', s.lens
-            # Near, a hundredth of the distance to what it looks at: as the push in enters the cabin
-            # the camera passes 3 cm from a brace, and a nearer clip cut it open, black inside (#104).
-            cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(0.01 * dist, 0.5)
+            # Near, three hundredths of the distance to what it looks at, but where a move asks for
+            # nearer (the push in, #104).
+            cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(near.get(f, 0.03) * dist, 0.5)
             cam_data.clip_end = dist + 1200.0
             cam_data.keyframe_insert('lens', frame=f)
         cam_data.keyframe_insert('type', frame=f)
