@@ -17,8 +17,8 @@ pushrod tubes down the front to the cam housing, a spark plug and its lead from 
 round the nose case, an intake pipe from the supercharger section to the back of the head, and an
 exhaust stub from the front of the head round its side, aft to the collector ring behind the
 heads. The collector's outlet runs aft and down under the nacelle on the wing engines, and out to
-the sides on the nose engine, where #31's staining lies along the nose's lower sides
-(skin.materials). The wing engines have a Townend ring round the heads, a narrow ring of airfoil
+the sides on the nose engine, open pipes sooted inside (#115), where #31's staining lies along
+the nose's lower sides (skin.materials). The wing engines have a Townend ring round the heads, a narrow ring of airfoil
 section on three brackets to the rocker boxes. Each engine has a cowling round its mount and
 accessory section, in two halves hinged along the top (cowl()): the nose's closing from behind the
 cylinders to the firewall, each wing engine's from its ring cowl to its nacelle's front lip.
@@ -75,6 +75,10 @@ EXHAUST_R = (0.53, 0.20, 0.045)  # the collector ring: radius, y, tube radius
 INTAKE_R = 0.023  # the intake pipes' radius
 STUB_R = 0.024  # the exhaust stubs' radius
 OUTLET_R = 0.05  # the collector's outlet pipes' radius
+# The exhaust's open pipes, the nacelles' (nacelle.exhaust()) and the nose engine's side outlets: a
+# steel tube EXHAUST_WALL thick, sooted inside, its open end rolled over a bead of RIM_R (Part.pipe()).
+EXHAUST_WALL = 0.002
+RIM_R = 0.0035
 # Where each wing engine's outlet stub ends, in its engine's frame: under the engine at its mount
 # face, where the nacelle's exhaust pipe (nacelle.exhaust(), airframe, built at D) takes it on aft under the nacelle.
 # The engine slides down from above at E, so nothing of it may reach aft of its mount face.
@@ -235,6 +239,45 @@ class Part:
         aircraft.sweep(self.bm, self.layers, pts, hints, closed, aircraft.oval(2 * radius, 2 * radius, sides), 0.0)
         return self._done(start, key)
 
+    def pipe(self, pts, radius, wall, sides=16, bend=None, rim=None, closed_start=False):
+        """An open pipe along the points, its corners rounded to bend metres: a wall wall thick,
+        'exhaust' outside and 'soot' inside, open at its last end and rolled over a bead of radius
+        rim there (none if None), and open at its first unless closed_start, which closes it with
+        the outside's cap. Returns its centreline, rounded."""
+        pts = [Vector(q) for q in pts]
+        run, hints = pts, [None] * len(pts)
+        if bend:
+            run, hints = aircraft.rounded_run(pts, hints[:-1], False, bend)
+        walls = []
+        for key, r in (('exhaust', radius), ('soot', radius - wall)):
+            start = self._start()
+            aircraft.sweep(self.bm, self.layers, run, hints, False, aircraft.oval(2 * r, 2 * r, sides), 0.0)
+            walls.append(self._done(start, key))
+        bm = self.bm
+        made = set(walls[0]) | set(walls[1])
+        caps = [f for f in bm.faces if len(f.verts) == sides and all(v in made for v in f.verts)]
+        if closed_start:
+            first = set(walls[0][:sides])
+            caps = [f for f in caps if not all(v in first for v in f.verts)]
+        bmesh.ops.delete(bm, geom=caps, context='FACES_ONLY')
+        outside = self.keys.index('exhaust')
+        ends = [(walls[0][-sides:], walls[1][-sides:])]
+        if not closed_start:
+            ends.append((walls[0][:sides], walls[1][:sides]))
+        for o, i in ends:
+            for j in range(sides):
+                k = (j + 1) % sides
+                bm.faces.new((o[j], o[k], i[k], i[j])).material_index = outside
+        if rim:  # the bead at the open end, round the wall's middle, its back flush with the end
+            d = (run[-1] - run[-2]).normalized()
+            u = d.cross(Vector((0, 0, 1))).normalized()
+            v = u.cross(d)
+            rm = radius - wall / 2
+            c = run[-1] - d * rim
+            self.tube('exhaust', [c + (u * math.cos(a) + v * math.sin(a)) * rm
+                                  for a in (2 * math.pi * k / 48 for k in range(48))], rim, 10, closed=True)
+        return run
+
     def mesh(self, name, mats, sharp=35):
         """The mesh, named name, with its materials (mats by key), smooth shaded but for edges
         sharper than sharp degrees. The Part is spent."""
@@ -385,15 +428,19 @@ def cover(name, mats, coll, parent):
     return o
 
 
-def collector(name, outlets, mats, coll, parent):
+def collector(name, outlets, mats, coll, parent, open_ends=False):
     """The exhaust collector ring behind the cylinder heads, and its outlet pipes (each a list of
-    points from the ring)."""
-    p = Part(('exhaust',))
+    points from the ring): capped stubs, or with open_ends open pipes, sooted inside, their ends
+    rolled over a bead (Part.pipe()), where the exhaust leaves the engine."""
+    p = Part(('exhaust', 'soot'))
     r, y, t = EXHAUST_R
     p.tube('exhaust', [(r * math.sin(2 * math.pi * i / 72), y, r * math.cos(2 * math.pi * i / 72)) for i in range(72)],
            t, 16, closed=True)
     for pts in outlets:
-        p.tube('exhaust', pts, OUTLET_R, 16, bend=0.12)
+        if open_ends:
+            p.pipe(pts, OUTLET_R, EXHAUST_WALL, 16, bend=0.12, rim=RIM_R, closed_start=True)
+        else:
+            p.tube('exhaust', pts, OUTLET_R, 16, bend=0.12)
     return p.object(name, mats, coll, parent)
 
 
@@ -775,7 +822,9 @@ def build(eng):
             o['wasp'] = 'cylinder'
             cyls.append(o)
         made += cyls
-        exhaust = collector(f'engine_{name}_exhaust_ring', outlets(name), mats, coll, e)
+        # The nose engine's outlets are where its exhaust leaves it, open (#115); the wing engines'
+        # stubs end in the nacelles' pipes (nacelle.exhaust()).
+        exhaust = collector(f'engine_{name}_exhaust_ring', outlets(name), mats, coll, e, open_ends=not cowled(name))
         rear = accessories(f'engine_{name}_accessories', mats, coll, e)
         made += [exhaust, rear]
         ring = ring_cowl(f'engine_{name}_ring_cowl', mats, coll, e) if cowled(name) else None

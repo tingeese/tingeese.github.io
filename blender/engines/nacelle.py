@@ -62,7 +62,7 @@ from aircraft import SPAR_CHORD, SKIN_GAP, SPARS, members, plates
 from . import check
 from .layout import ENGINES, FIREWALL_Y, MOUNT_Y, WASP_R
 from . import radial
-from .radial import OUTLET_R, Part, outlet_end
+from .radial import EXHAUST_WALL, OUTLET_R, RIM_R, Part, outlet_end
 
 WINGS = (('left', -1), ('right', 1))
 
@@ -90,11 +90,9 @@ LIP_RIVETS = 0.032
 # is hung. Each needs TURN_ROOM ahead of the firewall to turn in (through_firewall() checks both).
 LINE_R, ROD_R, LEAD_R = 0.008, 0.005, 0.006
 TURN_BEHIND, TURN_ROOM = 0.06, 0.04
-# The exhaust pipe: a steel tube EXHAUST_WALL thick, sooted inside, its open end rolled over a bead
-# of RIM_R, and a flange FLANGE = (radius, thickness) round its mouth in the mount face, which the
-# engine's outlet stub lands on.
-EXHAUST_WALL = 0.002
-RIM_R = 0.0035
+# The exhaust pipe: a steel tube radial.EXHAUST_WALL thick, sooted inside, its open end rolled over
+# a bead of radial.RIM_R, and a flange FLANGE = (radius, thickness) round its mouth in the mount
+# face, which the engine's outlet stub lands on.
 FLANGE = (0.072, 0.006)
 
 # The mount: the ring's radius on its tube's centre, the tube's radius, the lugs' inner radius and
@@ -495,35 +493,13 @@ def exhaust_path(name):
 
 def pipe_wall(p, pts, r, wall, sides, bend):
     """A pipe on the Part p ('exhaust' outside, 'soot' inside) along the points, its corners
-    rounded to bend metres: a wall wall thick, open at both ends, its first end (in the mount face)
-    set back 1 mm into a flange (FLANGE) whose face is there, and its last rolled over a bead."""
+    rounded to bend metres: a wall wall thick, open at both ends (Part.pipe()), its first end (in
+    the mount face) set back 1 mm into a flange (FLANGE) whose face is there, and its last rolled
+    over a bead."""
     pts = [Vector(q) for q in pts]
-    d0 = (pts[1] - pts[0]).normalized()
     flange_face = pts[0]
-    pts[0] = pts[0] + d0 * 0.001
-    run, hints = aircraft.rounded_run(pts, [None] * (len(pts) - 1), False, bend)
-    walls = []
-    for key, rr in (('exhaust', r), ('soot', r - wall)):
-        start = p._start()
-        aircraft.sweep(p.bm, p.layers, run, hints, False, aircraft.oval(2 * rr, 2 * rr, sides), 0.0)
-        walls.append(p._done(start, key))
-    bm = p.bm
-    made = set(walls[0]) | set(walls[1])
-    caps = [f for f in bm.faces if len(f.verts) == sides and all(v in made for v in f.verts)]
-    bmesh.ops.delete(bm, geom=caps, context='FACES_ONLY')
-    outside = p.keys.index('exhaust')
-    for o, i in ((walls[0][:sides], walls[1][:sides]), (walls[0][-sides:], walls[1][-sides:])):
-        for j in range(sides):
-            k = (j + 1) % sides
-            bm.faces.new((o[j], o[k], i[k], i[j])).material_index = outside
-    # The bead at the open end, round the wall's middle, its back flush with the end.
-    d = (run[-1] - run[-2]).normalized()
-    u = d.cross(Vector((0, 0, 1))).normalized()
-    v = u.cross(d)
-    rm = r - wall / 2
-    c = run[-1] - d * RIM_R
-    p.tube('exhaust', [c + (u * math.cos(a) + v * math.sin(a)) * rm for a in (2 * math.pi * k / 48 for k in range(48))],
-           RIM_R, 10, closed=True)
+    pts[0] = pts[0] + (pts[1] - pts[0]).normalized() * 0.001
+    p.pipe(pts, r, wall, sides, bend, rim=RIM_R)
     # The flange round the mouth, its face in the mount face, a little inside the bore.
     fr, ft = FLANGE
     ri = r - wall - 0.0005

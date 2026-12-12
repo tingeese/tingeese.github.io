@@ -3,7 +3,7 @@ the lines layer, the engines' stand-ins, the nose engine's size, the propeller d
 the checks (check.py), building one part with the others as placeholders, and the parts together
 in the scene: each engine clear of the airframe once landed (it may pass through it on the way), its
 cowling coming down open and shutting, its landing frame and offset, E's subject
-for the safe box and the exhaust staining behind the outlets.
+for the safe box, the exhaust staining behind the outlets and where the exhausts end (exhausts()).
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_engines.py
 
@@ -469,6 +469,35 @@ def test_staining_behind_outlets():
         assert abs(abs(end.x) - materials.SOOT_X) < 0.03, (name, end.x)
 
 
+def test_exhausts():
+    """engines.exhausts() (#115) gives each engine's exhaust ends as the built pipes have them at E:
+    one under each wing engine's nacelle, at its pipe's open end, and the nose engine's two side
+    outlets, all pointing aft, where #31's staining starts."""
+    from engines import exhausts
+    from skin import materials
+    s = scene()
+    obj = bpy.data.objects
+    s.sc.frame_set(s.stop_frame['engines'])
+    ends = exhausts()
+    assert sorted(ends) == ['left', 'nose', 'right'], sorted(ends)
+    assert [len(ends[n]) for n in ('left', 'nose', 'right')] == [1, 2, 1]
+    for name, pipes in ends.items():
+        built = airframe_points(obj[f'exhaust_pipe_{name}' if name != 'nose' else 'engine_nose_exhaust_ring'])
+        for end, direction in pipes:
+            assert abs(direction.length - 1) < 1e-6 and direction.y < -0.9, (name, direction)
+            # The open end's rim: the built points within a pipe's radius of the end, a little ahead.
+            rim = [p for p in built if (p - end).length < 0.07 and (p - end).dot(direction) > -0.03]
+            assert rim, (name, end)
+            centre = sum(rim, Vector()) / len(rim)
+            assert (centre - end).length < 0.03, (name, end, centre)
+            assert not [p for p in built if (p - end).dot(direction) > 0.005 and (p - end).length < 0.2], name
+            if name == 'nose':
+                assert abs(end.y - materials.SOOT_AHEAD[1]) < 0.03, end
+            else:
+                assert abs(end.y - materials.SOOT_AHEAD[0]) < 0.03 and abs(abs(end.x) - materials.SOOT_X) < 0.03, end
+    assert sorted(round(e.x, 2) for e, _ in ends['nose']) == sorted(-round(e.x, 2) for e, _ in ends['nose'])
+
+
 def test_cowl_meets_the_firewall():
     """The nose's cowling ends on the fuselage's outline at the firewall, shut at E: its two halves'
     rear edges pass through every corner of the section there (radial.cowl_loops())."""
@@ -489,4 +518,4 @@ def test_cowl_meets_the_firewall():
 run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_full_size, test_checks,
      test_one_part_with_the_others_as_placeholders, test_landed_clear, test_cowls_come_down_open_and_shut,
      test_landing_frame, test_lands_on_mount, test_slide_offset, test_cowl_offset_cap,
-     test_subjects, test_staining_behind_outlets, test_cowl_meets_the_firewall])
+     test_subjects, test_staining_behind_outlets, test_exhausts, test_cowl_meets_the_firewall])
