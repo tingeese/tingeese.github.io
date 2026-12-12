@@ -195,6 +195,75 @@ def test_lines_are_gone_before_the_still_at_c():
         assert abs(alpha('systems visible', f) - want) < 1e-5, (f, alpha('systems visible', f), want)
 
 
+def surfaces_before(dg, origin, target, skip=1e-5):
+    """The names of the objects whose surfaces lie between origin and target in dg, one for each
+    surface crossed, nearest first: their number is Freestyle's quantitative invisibility of a
+    line at target, seen from origin. The step past each surface is well under the flight deck
+    sheet's thickness, so both its faces count."""
+    way = target - origin
+    left = way.length - 1e-3
+    d = way.normalized()
+    names = []
+    p = origin
+    while left > 0:
+        hit, at, _, _, ob, _ = dg.scene.ray_cast(dg, p, d, distance=left)
+        if not hit:
+            break
+        names.append(ob.name)
+        left -= (at - p).length + skip
+        p = at + d * skip
+    return names
+
+
+def test_systems_lines_show_through_the_flight_deck_skin():
+    """The flight deck is seen as lines through the cabin wall before it is built at C (Robert,
+    2026-12-07), and its finished skin, fading in over them from early in the push in (#100),
+    does not take them away: a line drawn through up to two surfaces is still drawn with the
+    sheet's two faces in front of it too. Counted along rays from the camera to points on the
+    systems' parts, while the camera is outside, on the lines layer, the one Freestyle draws on."""
+    from bpy_extras.object_utils import world_to_camera_view
+    s = scene()
+    sc = s.sc
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    sheet = 'flight deck skin'
+    shown = next(f for f in range(bc['first'], bc['last'] + 1)
+                 if not keyed(bpy.data.objects[sheet], 'hide_render', f))
+    inside = first_frame_inside(s, bc)
+    assert shown < inside - 6, (shown, inside)
+    layer = sc.view_layers['lines']
+    qi = {ls.qi_end for ls in layer.freestyle_settings.linesets if ls.name.startswith('systems visible')}
+    assert len(qi) == 1, qi
+    qi = qi.pop()
+    parts = [o for o in bpy.data.collections['systems lines'].all_objects if o.type == 'MESH']
+    was = sc.frame_current
+    reach = {}
+    try:
+        for f in (shown, (shown + inside) // 2, inside - 3):
+            assert alpha('systems visible', f) > 0.01, (f, alpha('systems visible', f))
+            sc.frame_set(f)
+            dg = layer.depsgraph
+            dg.update()
+            cam = s.cam.matrix_world.translation.copy()
+            behind = []  # the depth of each point seen through the sheet and up to two more surfaces
+            for o in parts:
+                ev = o.evaluated_get(dg)
+                vs = ev.data.vertices
+                for v in list(vs)[::max(1, len(vs) // 12)]:
+                    p = ev.matrix_world @ v.co
+                    uv = world_to_camera_view(sc, s.cam, p)
+                    if 0 < uv.x < 1 and 0 < uv.y < 1 and uv.z > 0:
+                        names = surfaces_before(dg, cam, p)
+                        if names.count(sheet) == 2 and len(names) - 2 <= 2:
+                            behind.append(len(names))
+            assert len(behind) >= 20, (f, len(behind))
+            reach[f] = sum(n <= qi for n in behind) / len(behind)
+    finally:
+        sc.frame_set(was)
+    print(f'  drawn through the sheet, with qi up to {qi}: ' + ', '.join(f'{f}: {r:.2f}' for f, r in reach.items()))
+    for f, r in reach.items():
+        assert r == 1.0, reach
+
+
 def test_lines_at_a_and_b_are_whole():
     """The drawings at A and B, and the move between them, are drawn at full strength: every line
     at 1, every hidden edge at HIDDEN_ALPHA, and none of the flight deck's own parts. The fades
@@ -353,7 +422,7 @@ run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
      test_flight_deck_skin_fades_in_while_seen_from_outside, test_lines_are_gone_before_the_still_at_c,
-     test_lines_at_a_and_b_are_whole,
+     test_systems_lines_show_through_the_flight_deck_skin, test_lines_at_a_and_b_are_whole,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
      test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,

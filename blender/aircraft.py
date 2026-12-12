@@ -656,12 +656,15 @@ def line_sets(layer, lines, styles):
                 if g == 'systems':
                     # The flight deck is in none of the general drawings, so it has no hidden
                     # edges, and on the push in its lines show through the drawn skin round it: up
-                    # to two surfaces deep, such as the cabin wall and a seat in front.
+                    # to two surfaces deep, such as the cabin wall and a seat in front. Two more
+                    # for the flight deck's finished skin, a solid sheet of two faces that fades in
+                    # over them from early in the push in (#100): without them its lines went on
+                    # the frame it was shown, and the flight deck was never seen drawn up close.
                     if kind == 'hidden':
                         ls.show_render = False
                     else:
                         ls.visibility = 'RANGE'
-                        ls.qi_start, ls.qi_end = 0, 2
+                        ls.qi_start, ls.qi_end = 0, 2 + 2
                 ls.linestyle = style
 
 
