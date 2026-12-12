@@ -22,7 +22,7 @@ stand-ins'), plain shapes in its place with clear faces (plan, "Drawn and real")
 import importlib
 
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 import aircraft
 from . import materials
@@ -104,6 +104,28 @@ class Engines:
             slot.material = self.mats['drawn']
         unit.standins.append(s)
         return s
+
+
+def exhausts():
+    """Where each engine's exhaust leaves it, with the engine at rest on its mount (#115): {name:
+    [(end, direction), ...]}, each end the middle of an open pipe's end and direction the way the
+    gas leaves it (a unit vector), in the level airframe's frame. A wing engine's is its nacelle's
+    pipe's end, under the wing (nacelle.exhaust_path()); the nose engine's are its collector's two
+    side outlets (radial.outlets()). Read from the layout and the pipes' paths, not the built
+    objects, so it holds with the parts' placeholders too. The haze (haze.py) starts here, and
+    #31's staining (skin/materials.py, SOOT_AHEAD and SOOT_X) lies behind these ends."""
+    from . import nacelle, radial
+    from .layout import ENGINES, MOUNT_Y
+    out = {}
+    for name, (x, _, z) in ENGINES.items():
+        if radial.cowled(name):
+            pts = nacelle.exhaust_path(name)
+            ends = [(pts[-1], pts[-2])]
+        else:
+            origin = Vector((x, MOUNT_Y[name], z))
+            ends = [(origin + Vector(pts[-1]), origin + Vector(pts[-2])) for pts in radial.outlets(name)]
+        out[name] = [(end.copy(), (end - before).normalized()) for end, before in ends]
+    return out
 
 
 def build(eng, parts=None):

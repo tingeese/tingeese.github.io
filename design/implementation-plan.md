@@ -1669,7 +1669,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   as a spin-down. Both are accepted, as the discs' were, rather than rendering each move again in
   reverse.
 - **The loops** (#61) keep their shake, now of the real engines, and the still at E is the loop's
-  first frame, which the Pause button and reduced motion show. The manifest is unchanged.
+  first frame, which the Pause button and reduced motion show. The manifest is unchanged. From
+  each engine's spin-up a heat haze bends the view behind it (#115).
 - **Review.** Robert reviews stills of D, E and F; close-ups of the nose engine, a wing engine in
   its ring cowl, the gear and a nacelle strut's gauges; frames of the move from D to E; and the
   loops at E and F played in the page, before the PR. The safe-box report passes at every stop, and
@@ -2270,17 +2271,18 @@ not yet seen in a render, it says so.
     of field is judged on the final paths, skin and haze.
 - **Stills before renders.** A part whose look is Robert's to choose is shown as bracketed stills,
   two or three strengths side by side, and its PR opens once he has chosen. The skin's finish
-  (#112) is the exception: Claude picks one strength, shown beside the review's stills, the PR
-  opens with it, and Robert adjusts it in a later issue if it lacks the effect he wants (Robert,
-  2026-12-12, issue #100). A part that changes
+  (#112) and the haze (#115) are the exceptions: Claude picks one strength, the finish's shown
+  beside the review's stills and the haze's in test loops, the PR opens with it, and Robert
+  adjusts it in a later issue if it lacks the effect he wants (Robert, 2026-12-12, issues #100
+  and #115). A part that changes
   a move is shown as that move played in the page at a small size. When all eighteen are merged,
   the sweep is rendered again for a second review, at the review's size; that render is #100's
   own, and #38's follows it.
 - **What is Robert's to choose,** each from stills unless marked: the figures lettered at A and B
   (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106); the brightness of
   the light at C (#110);
-  the wing number's size, and whether it is also under the port wing (#114); the haze's strength
-  (#115); whether the smoke stays (#116); the depth of field at C, D and E (#118). If a retimed
+  the wing number's size, and whether it is also under the port wing (#114); whether the smoke
+  stays (#116); the depth of field at C, D and E (#118). If a retimed
   move still reads as rushed, lengthening it is his too: he accepted the frame counts on
   2026-12-06, and no part of #100 changes one.
 - **Decisions of his that #100 reopens,** each by his own note: the pen on the sill (2026-12-07,
@@ -2674,12 +2676,39 @@ practice.
 
 ### Heat haze (#115)
 
-Proposed. Cycles cannot bend a ray inside a volume, so the haze is a clear shell round each
-engine's wake that bends each camera ray once, by a noise that streams aft and repeats over the
-24 frames of a loop. It starts with each engine's spin-up, after the lines are gone, and follows
-the aircraft in the takeoff. The stills at E and F carry a frozen shimmer, being their loops'
-first frames. The fallback is the same shimmer laid on in the compositor. First a spike, to see
-whether the denoiser keeps it. **Robert's:** its strength, from test loops at E and F.
+Built. A clear shell, a sock, behind each running engine bends each camera ray once where the ray
+enters it, by a noise that streams aft, boils and repeats over the 24 frames of a loop
+(`blender/engines/haze.py`). The shells are seen by camera rays alone. They are shown from each
+engine's spin-up, after the lines are gone, and hang from the attitude, so they follow the
+takeoff. The stills at E and F carry a frozen shimmer, being their loops' first frames. At E the
+hangar floor's edge ripples beside the engines; at F and in the takeoff the asphalt's cracks and
+the edge of the fuselage's shadow ripple behind the wing. The compositor fallback was not needed.
+
+- **Heat haze behind the engines at E, at F and in the takeoff** (Robert, 2026-12-11, his notes
+  on the loops at E and F and on the move from F into the takeoff).
+- **Claude picks the strength** (Robert, 2026-12-12, issue #115): one reasonable strength, shown
+  in test loops, rather than bracketed strengths for him to choose from. A new issue adjusts it if
+  it does not have the effect he wants. He has not yet seen it.
+- **The strength** (Claude's call, from test loops at 640 px): `haze.STRENGTH` 0.02 at E. At F the
+  bend is 50 times that and the noise's features are 0.8 m across, against E's 0.2 m
+  (`haze.VIEWS`, `haze.GRAIN`), since F's background is 2 or 3 m below the engines rather than
+  30 m behind them. Twice F's bend tore the edge of the fuselage's shadow into islands in the
+  climb. At F it is a modest effect, seen more in the playing loop than in a still.
+- **A shell, not a volume** (Claude's call). Cycles cannot bend a ray inside a volume, so the
+  front face of each shell does the bending, its normal tilted by the noise.
+- **Where the shells are** (Claude's call). A wing engine's sock starts on its thrust line at the
+  mount face, wider than the ring cowl, whose cooling air leaves hot all round, and runs straight
+  aft past the wing's trailing edge, with its exhaust pipe's end inside it: E looks at the engines
+  from ahead, and the spike showed that a sock behind the pipe alone was hidden behind the
+  cowling. The nose engine has two socks, from its side outlets (`engines.exhausts()`, which says
+  where each engine's exhaust ends and opens the nose engine's outlets). They end at the trailing
+  edge, where the wing hides them from above.
+- **A collection of their own** (Claude's call). The shells are in `effects`, outside `aircraft`
+  and the lines. The build stops if the camera is inside a shell that is shown.
+- **The move from E to F and the climb** (Claude's call). On the move both the bend and the
+  noise's size stay E's until 0.6 of the move and then ease to F's: lower down, a stronger bend
+  tore the fuselage's outline. In the climb the bend falls as the aircraft rises, by 2.5 m over
+  2.5 m plus the height, so the ground's shimmer stays about F's as the ground falls away.
 
 ### Smoke as the engines start (#116)
 

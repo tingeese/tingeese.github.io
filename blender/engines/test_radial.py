@@ -1,7 +1,7 @@
 """Tests of the Wasp radials (#32, blender/engines/radial.py): nine cylinders 40 degrees apart, the
 size over the cylinder heads, the ring cowls on the wing engines and the nose engine's accessory
-cowling, the accessory section behind each mount face and its clearances, the stand-ins, and no
-lettering on the engines.
+cowling, the accessory section behind each mount face and its clearances, the nose engine's open
+side outlets, the stand-ins, and no lettering on the engines.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_radial.py
 
@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
-from mathutils import Matrix  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import aircraft  # noqa: E402
 from engines import radial  # noqa: E402
@@ -133,6 +134,42 @@ def test_wing_outlets_end_at_the_mount_face():
         assert min((p - end).length for p in pts if abs(p.y - end.y) < 1e-3) <= radial.OUTLET_R + 1e-3, name
 
 
+def test_nose_outlets_are_open():
+    """The nose engine's two side outlets are open pipes, as the wing engines' are (#115): looking
+    in at either's end a ray meets its sooted inside, deep in, not a cap at the mouth; and the
+    wall is at least 1.5 mm thick there."""
+    from engines import check
+    scene()
+    o = bpy.data.objects['engine_nose_exhaust_ring']
+    verts, faces = check._evaluated(o)
+    att = bpy.data.objects['attitude'].matrix_world.inverted()
+    tree = BVHTree.FromPolygons([att @ p for p in verts], faces)
+
+    def ray(start, direction):
+        loc, normal, idx, dist = tree.ray_cast(start, direction)
+        if loc is None:
+            return None
+        mat = o.material_slots[o.data.polygons[idx].material_index].material.name.split(' (')[0]
+        return dist, mat, normal.dot(direction) < 0
+
+    x, _, z = ENGINES['nose']
+    origin = Vector((x, MOUNT_Y['nose'], z))
+    for pts in radial.outlets('nose'):
+        end, before = origin + Vector(pts[-1]), origin + Vector(pts[-2])
+        inward = (before - end).normalized()
+        off = inward.cross(Vector((0, 0, 1))).normalized() * (0.3 * radial.OUTLET_R)
+        hit = ray(end - inward * 0.05 + off, inward)
+        assert hit is not None, end
+        dist, mat, facing = hit
+        assert dist > 0.12 and mat == 'exhaust soot' and facing, (end, round(dist, 3), mat, facing)
+        a = end + inward * 0.1
+        out = inward.cross(Vector((0, 0, 1))).normalized()
+        inner = ray(a, out)
+        assert inner is not None and inner[1] == 'exhaust soot', end
+        outer = ray(a + out * (inner[0] + 1e-4), out)
+        assert outer is not None and outer[0] >= radial.EXHAUST_WALL - 5e-4, (end, outer)
+
+
 def test_standins():
     for name, unit in scene().engines.items():
         drawn = {o.name for o in unit.standins}
@@ -241,5 +278,6 @@ def test_no_lettering():
     assert not images, images
 
 
-run([test_nine_cylinders, test_size, test_cowls, test_wing_outlets_end_at_the_mount_face, test_standins,
+run([test_nine_cylinders, test_size, test_cowls, test_wing_outlets_end_at_the_mount_face, test_nose_outlets_are_open,
+     test_standins,
      test_seats_on_lugs, test_accessory_section, test_accessory_clearances, test_no_lettering])
