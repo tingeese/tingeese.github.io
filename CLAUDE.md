@@ -193,9 +193,13 @@ before opening a PR and before each later push with new work, and say in the PR 
   and placards), `materials.py` and `check.py`. `blender/flight_deck/preview.py` builds the scene
   with one component (or `--part all`) and renders it at C and in a close-up; `--check` also
   checks that its parts are inside the fuselage and clear of camera C. Its docstring lists the
-  options. It does not draw the faces: run `npm run faces` first, or it leaves the parts whose
-  images are missing plain, where a full build of `aircraft.py` stops with an error. The
-  environment variable `PANEL_FACES` names another folder of faces. The instrument faces,
+  options. Its tests run headless: `$BLENDER -b --factory-startup --python-exit-code 1 --python
+  blender/flight_deck/test_flight_deck.py` (the windscreen's drawn centre post, and the frames and
+  sill longerons against the sill ledges and head rails, #101). It prints `ok <name>` per test and
+  exits 1 on a failure. It is not part of `npm run check`: run it with the skin's before a PR that
+  touches `blender/`. The preview does not draw the faces: run `npm run faces` first, or it leaves
+  the parts whose images are missing plain, where a full build of `aircraft.py` stops with an error.
+  The environment variable `PANEL_FACES` names another folder of faces. The instrument faces,
   needles, placards and the plate are drawn by `scripts/instrument-faces.mjs` as SVG and rendered by Playwright's Chromium into the git-ignored
   `renders/faces/`, with masks and `faces.json`; `npm run faces` makes them (`-- --sheet FILE` also
   writes a contact sheet), and `npm run blockout` makes them first when they are missing or older
