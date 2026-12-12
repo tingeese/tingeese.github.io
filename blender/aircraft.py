@@ -77,8 +77,10 @@ like gull-wing doors, and then they swing shut (COWL_OPEN, COWL_CLOSE; the nose'
 COWL_SEAT), all before E. In the engine loops the gear takes the shake: the tyres stay on the
 ground and give, the oleos slide, and the airframe moves on them (engines/gear.py's absorb()).
 The propellers' painted discs are retired: the blades turn, and they alone are motion blurred,
-the aircraft and the engines held still through each shutter. The design is in the plan's "The
-engines, propellers and landing gear (#32)".
+the aircraft and the engines held still through each shutter. From each engine's spin-up on, a
+heat haze bends the view behind its exhausts (#115, engines/haze.py): clear shells, seen by the
+camera alone, in their own collection outside 'aircraft' and the lines. The design is in the plan's
+"The engines, propellers and landing gear (#32)".
 
 Run it with `npm run blockout`, or directly:
 
@@ -4718,6 +4720,12 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 spin.hold(hinge, 'rotation_axis_angle', shown)
     for data, path in absorbed:
         spin.hold(data, path, shown)
+    # The heat haze behind the running engines (#115; engines/haze.py): a shell behind each exhaust,
+    # hung from the attitude, outside 'aircraft' and the lines, shown from each engine's spin-up,
+    # after the lines are gone, and repeating over each loop.
+    from engines import haze
+    hazes = haze.build(att, sc)
+    haze.key(hazes, sc, de, fr['engines-complete'], route_end, loop_ranges, stop_frame)
 
     # Drawn and real (#28): each group's material fades in over its share (FADES) of the move into
     # the stop where it is built, and its lines fade out. The flight deck is left out of the
@@ -4950,6 +4958,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # towards 195 at the apron's, until the engines have landed (sc['lines_until'], about frame 133).
     sc['film_from'] = windows['workshop'][1] + 1
     problems = surroundings_check.camera_clear(cam, groups, windows, route_end, loop_places, sc.frame_end)
+    # The camera may not pass through the haze while it is shown: inside a shell, every ray it sends
+    # would be bent.
+    in_haze = haze.camera_inside(cam, root, hazes, range(1, sc.frame_end + 1))
+    if in_haze:
+        raise RuntimeError('the haze (#115):\n  ' + '\n  '.join(in_haze[:40]))
     # The aircraft at rest, its propellers' discs, and the engines and cowlings on their way down.
     sc.frame_set(stop_frame['engines'])
     solids = [surroundings_check.solid(o) for o in aircraft_objs if o.data.polygons]
