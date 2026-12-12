@@ -40,7 +40,8 @@ photograph has them, and the structure forward of the bulkhead behind the seats 
 the photograph's is. The flight deck forward of that bulkhead is finished at C, fading in over the
 push in with the rest of the flight deck as the drawn fuselage's forward piece fades out. Its
 screws take the finish of what they are driven into, and the structure's key and sky lights light
-it through its glazing. Camera C stands where the photograph was taken. The design is in the plan's
+it through its glazing; a light of its own by camera C, unseen, lights the instruments (#110,
+panel_light()). Camera C stands where the photograph was taken. The design is in the plan's
 "The flight deck (#30)".
 
 The skin (issue #31): the corrugated skin of the fuselage, the wing and the tail, in the skin group,
@@ -3683,6 +3684,48 @@ def structure_lights(structure):
     return lit
 
 
+# The light on the instruments at C (#110): Robert asked for "an invisible light behind the seats
+# to increase the visibility of the instruments" (issue #100, 2026-12-11). The panel faces aft and
+# is lit only through the glazing ahead of it, so it is dark at C, darker still since the cabin
+# closes behind the camera there (#108). The light is a small soft box just above and behind camera
+# C, aimed at the board's middle, in the level airframe's frame under the attitude: at the eye every
+# shadow falls behind the thing that casts it, so the wheels and columns throw none on the panel.
+# Literally behind the seats, at the bulkhead, it would burn out the bulkhead and the door's posts
+# beside it and throw the wheels' shadows on the panel (Claude's reading of the note's purpose). It
+# lights the flight deck's parts alone (the systems group: the panel and its hood and cheeks, the
+# instruments, wheels, pedestal, pedals, seats and floor), not its skin, glazing or structure, so
+# the roof and walls stay as the daylight leaves them but for what the lit parts throw back; and its
+# beam (spread) takes in the panel and the wheels and little more. It is unseen by the camera and by
+# glossy rays, so it lights by diffuse light alone and no lamp is mirrored in the glass, bezels and
+# hubs that face it.
+# (position, aimed at, size, spread)
+PANEL_LIGHT = (Vector((0.0, 1.76, 2.84)), Vector((0.0, 3.05, 2.426)), (0.40, 0.25), math.radians(70.0))
+# Its strength (Claude's call, #110): a quarter of a watt. Under the workshop's exposure the panel
+# reads from a tenth; at 0.2 to 0.3 W the dials, needles and placards read and the black board
+# stays black; from half a watt the grey hood and the facia below the board look lamp-lit.
+PANEL_LIGHT_WATTS = 0.25
+
+
+def panel_light(receivers, att):
+    """The light on the instruments at C (#110), hung from the attitude, lighting only what is in
+    receivers. Its energy is keyed by build_scene(). Returns the light object."""
+    pos, at, (w, h), spread = PANEL_LIGHT
+    light = bpy.data.lights.new('panel light', 'AREA')
+    light.shape = 'RECTANGLE'
+    light.size, light.size_y = w, h
+    light.spread = spread
+    light.energy = 0.0
+    o = bpy.data.objects.new('panel light', light)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = att
+    o.location = pos
+    o.rotation_euler = look(pos, at).to_euler()
+    o.visible_camera = False
+    o.visible_glossy = False
+    o.light_linking.receiver_collection = receivers
+    return o
+
+
 # --- The flight deck's skin and glazing (#30) ------------------------------------------------------
 # The flight deck is finished at C: its skin forward of the bulkhead behind the seats, the bulkhead
 # and the forward bulkhead under the panel, and its glazing and frames, the skin and the glass in
@@ -4365,6 +4408,9 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     lit.children.link(groups['systems'])
     if split:
         lit.children.link(bpy.data.collections['flight deck skin'])
+    # The light on the instruments at C (#110) lights the flight deck's parts alone: not its skin
+    # and glazing, the structure, the body, the engines or the workshop.
+    panel_light(groups['systems'], att)
 
     # Where the mark is painted on the nose, on the port side (#34): a sheet just off the side over
     # its box (skin.materials.mark_box()), facing out to port, so it is clear from inside like the
@@ -4926,6 +4972,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         for f, (built, _, _) in changes(plan):
             light.energy = watts * (1 - built)
             light.keyframe_insert('energy', frame=f)
+    # The light on the instruments at C (#110) comes up with the flight deck as it is built over the
+    # push in, so it is off at A and B, and goes with the structure's lights over the move into D.
+    systems = schedule('systems')
+    on = {f: min(systems[f][0], 1 - built) for f, (built, _, _) in plan.items()}
+    for f, share in changes(on):
+        light = bpy.data.lights['panel light']
+        light.energy = PANEL_LIGHT_WATTS * share
+        light.keyframe_insert('energy', frame=f)
     # The engines' stand-ins go once the engines are built: they would only add clear layers. So do
     # the main tyres' (gear.tyre_standin()), which are among them.
     landed = next(f for f, (_, drawn, _) in schedule('engines').items() if f > de['first'] and drawn <= 0.0)
