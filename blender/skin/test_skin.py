@@ -521,6 +521,28 @@ def test_view_transform_by_stop():
         handlers[:] = [h for h in handlers if h.__name__ != 'film_view']
 
 
+def test_build_stops_if_the_body_would_be_seen_fading_in():
+    """build_scene() stops with an error naming the frames if the body's fade is moved where it is
+    in frame (#108): here to the push in's middle, where the camera is outside, looking at the
+    fuselage. It runs last: the build it stops leaves no scene for the tests after it."""
+    fades = dict(aircraft.FADES)
+    SCENES.clear()
+    try:
+        aircraft.FADES['body'] = (0.5, 0.6)
+        try:
+            aircraft.build_scene(320, 1, need_faces=False)
+        except RuntimeError as e:
+            message = str(e)
+        else:
+            raise AssertionError('the build did not stop')
+        assert message.startswith('the body (#108) would be seen fading in, at route frames ['), message
+        frames = [int(f) for f in message.split('[', 1)[1].split(']', 1)[0].split(',')]
+        assert frames and frames == sorted(frames), frames  # the three part-built frames, 54 to 56 today
+    finally:
+        aircraft.FADES.clear()
+        aircraft.FADES.update(fades)
+
+
 run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
      test_lines_layer_leaves_out_the_corrugated_skin, test_wing_is_seen_from_the_move_into_d_and_the_body_from_its_fade,
@@ -530,4 +552,5 @@ run([test_profile, test_cabin_windows,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
      test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,
-     test_no_frame_is_rendered_in_tiles, test_view_transform_by_stop])
+     test_no_frame_is_rendered_in_tiles, test_view_transform_by_stop,
+     test_build_stops_if_the_body_would_be_seen_fading_in])
