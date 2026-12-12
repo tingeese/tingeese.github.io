@@ -7,6 +7,7 @@ Each test prints 'ok <name>' as it passes; a failing test prints its traceback a
 (testing.run()).
 """
 
+import math
 import os
 import sys
 
@@ -247,6 +248,160 @@ def test_the_metal():
     assert any(n.type == 'GROUP' and n.node_tree.name == 'livery band' for n in d.node_tree.nodes)
 
 
+TEXTURES = {'TEX_NOISE', 'TEX_VORONOI', 'TEX_WHITE_NOISE'}
+
+
+def run_group(group, inputs, textures):
+    """The values of a node group's outputs, by name, for its inputs by name, worked out from its
+    nodes, with each texture's output stood in for by textures[node name] (0 to 1): the finish's
+    noises are not worked out here, only what the finish does with them. Colours are 3-vectors."""
+    cache = {}
+
+    def value(v):
+        if hasattr(v, '__len__'):
+            return Vector(tuple(v)[:3])
+        return v
+
+    def socket(s):
+        if s.is_linked:
+            link = s.links[0]
+            return out(link.from_node, link.from_socket)
+        return value(s.default_value)
+
+    def out(nd, sock):
+        key = (nd.name, sock.identifier)
+        if key not in cache:
+            cache[key] = compute(nd, sock)
+        return cache[key]
+
+    def compute(nd, sock):
+        if nd.type == 'GROUP_INPUT':
+            return value(inputs[sock.name])
+        if nd.type in TEXTURES:
+            t = textures[nd.name]
+            return Vector((t, t, t)) if sock.type in ('VECTOR', 'RGBA') else t
+        if nd.type == 'MATH':
+            a, b = socket(nd.inputs[0]), socket(nd.inputs[1])
+            v = {**MATH, 'POWER': lambda a, b: a ** b, 'FRACT': lambda a, b: a - math.floor(a)}[nd.operation](a, b)
+            return min(max(v, 0.0), 1.0) if nd.use_clamp else v
+        if nd.type == 'MAP_RANGE':
+            x, a, b, c, d = (socket(nd.inputs[i]) for i in range(5))
+            t = (x - a) / (b - a)
+            if nd.clamp or nd.interpolation_type == 'SMOOTHSTEP':
+                t = min(max(t, 0.0), 1.0)
+            if nd.interpolation_type == 'SMOOTHSTEP':
+                t = t * t * (3 - 2 * t)
+            return c + t * (d - c)
+        if nd.type == 'MIX':
+            f = socket(nd.inputs[0])
+            if nd.clamp_factor:
+                f = min(max(f, 0.0), 1.0)
+            if nd.data_type == 'FLOAT':
+                a, b = socket(nd.inputs[2]), socket(nd.inputs[3])
+                return a + f * (b - a)
+            a, b = socket(nd.inputs[6]), socket(nd.inputs[7])
+            if nd.blend_type == 'MULTIPLY':
+                return a.lerp(Vector(x * y for x, y in zip(a, b)), f)
+            return a.lerp(b, f)
+        if nd.type == 'COMBINE_COLOR':
+            return Vector(socket(nd.inputs[i]) for i in range(3))
+        raise AssertionError(f'run_group() does not know {nd.type}')
+
+    gout = group.nodes['Group Output']
+    return {s.name: socket(s) for s in gout.inputs if s.name}
+
+
+def textures_of(group):
+    return sorted(nd.name for nd in group.nodes if nd.type in TEXTURES)
+
+
+METAL_IN = {'Color': (*materials.ALCLAD, 1.0), 'Roughness': 0.25, 'Metallic': 1.0, 'Anisotropic': 0.3,
+            'Position': (0.6, -2.0, 2.0), 'Spangle': 1.0, 'Trough': 1.0, 'Lap': 1.0}
+
+
+def test_the_finish_scales_with_one_strength():
+    """Every part of the finish (#112) is in proportion to its strength: at 0 the metal is as it
+    was before it, and at the finish's strength it is rougher everywhere, less metallic and
+    relieved, whatever its noises are."""
+    import random
+    group = materials.finish_group()
+    names = textures_of(group)
+    assert len(names) >= 4, names
+    rnd = random.Random(112)
+    for _ in range(40):
+        tex = {k: rnd.random() for k in names}
+        none = run_group(group, {**METAL_IN, 'Strength': 0.0}, tex)
+        assert (none['Color'] - Vector(METAL_IN['Color'][:3])).length < 1e-6, none
+        for k in ('Roughness', 'Metallic', 'Anisotropic'):
+            assert abs(none[k] - METAL_IN[k]) < 1e-6, (k, none[k])
+        assert abs(none['Rotation']) < 1e-9 and abs(none['Height']) < 1e-9, none
+        full = run_group(group, {**METAL_IN, 'Strength': materials.FINISH}, tex)
+        assert full['Roughness'] > METAL_IN['Roughness'] + 0.1 * materials.FINISH, full['Roughness']
+        assert full['Metallic'] < METAL_IN['Metallic'], full['Metallic']
+        assert full['Anisotropic'] < METAL_IN['Anisotropic'], full['Anisotropic']
+    # And twice the strength, twice the roughening.
+    tex = {k: 0.5 for k in names}
+    one = run_group(group, {**METAL_IN, 'Trough': 0.0, 'Lap': 0.0, 'Strength': 0.5}, tex)
+    two = run_group(group, {**METAL_IN, 'Trough': 0.0, 'Lap': 0.0, 'Strength': 1.0}, tex)
+    assert abs((two['Roughness'] - 0.25) - 2 * (one['Roughness'] - 0.25)) < 1e-6, (one, two)
+
+
+def test_the_finish_is_set_by_one_constant():
+    """The skin's metals, the nacelles' sheet and the cowls all take their finish from FINISH, the
+    cowls one step less (COWL_FINISH); none of them uses an image for it."""
+    scene()
+    want = {'skin metal': materials.FINISH, 'skin deck metal': materials.FINISH,
+            'skin frame metal': materials.FINISH, 'nacelle sheet': materials.FINISH,
+            'engine cowl': materials.FINISH * materials.COWL_FINISH}
+    assert 0 < materials.COWL_FINISH < 1
+    for name, strength in want.items():
+        m = bpy.data.materials[name]
+        nodes = [nd for nd in m.node_tree.nodes if nd.type == 'GROUP' and nd.node_tree.name == 'skin finish']
+        assert len(nodes) == 1, name
+        s = nodes[0].inputs['Strength']
+        assert not s.is_linked and abs(s.default_value - strength) < 1e-6, (name, s.default_value)
+        bsdf = m.node_tree.nodes['Principled BSDF']
+        assert bsdf.inputs['Normal'].is_linked and bsdf.inputs['Anisotropic Rotation'].is_linked, name
+    assert not [nd for nd in materials.finish_group().nodes if nd.type == 'TEX_IMAGE']
+    for name in ('nacelle sheet', 'engine cowl'):
+        assert not [nd for nd in bpy.data.materials[name].node_tree.nodes if nd.type == 'TEX_IMAGE'], name
+    spangle = [nd.inputs['Spangle'].default_value for nd in bpy.data.materials['engine cowl'].node_tree.nodes
+               if nd.type == 'GROUP' and nd.node_tree.name == 'skin finish']
+    assert spangle == [0.0], 'the cowls are spun, not spangled'
+
+
+def luminance(c):
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def test_the_paint_keeps_its_contrast():
+    """The band and the registration read on the finished metal as on the bare: their paint is laid
+    over the finish, unchanged, and the metal at its darkest, at twice the finish's strength, is
+    still more than three times as bright as the band (as contrast ratios count it) and far brighter
+    than the lettering."""
+    import itertools
+    group = materials.finish_group()
+    names = textures_of(group)
+    darkest = min(luminance(run_group(group, {**METAL_IN, 'Strength': 2 * materials.FINISH}, dict(zip(names, t)))['Color'])
+                  for t in itertools.product((0.0, 1.0), repeat=len(names)))
+    paper = luminance(aircraft.srgb(aircraft.PAPER))
+    assert (darkest + 0.05) / (paper + 0.05) > 3.0, (darkest, paper)
+    # The paint's mixes are after the finish: the band's mix takes the finished metal as its A.
+    m = materials.make()['skin']
+    band = next(nd for nd in m.node_tree.nodes if nd.type == 'MIX' and not nd.inputs[7].is_linked
+                and (Vector(nd.inputs[7].default_value[:3]) - Vector(aircraft.srgb(aircraft.PAPER))).length < 1e-6)
+
+    def upstream(nd, seen):
+        for s in nd.inputs:
+            for link in s.links:
+                if link.from_node.name not in seen:
+                    seen.add(link.from_node.name)
+                    upstream(link.from_node, seen)
+        return seen
+    assert any(m.node_tree.nodes[k].type == 'GROUP' and m.node_tree.nodes[k].node_tree.name == 'skin finish'
+               for k in upstream(band, set())), 'the band is painted over the finish'
+
+
 def test_a_missing_registration_fails_a_full_build():
     """A full build stops where the registration's image is missing, as it does for a missing
     instrument face; a preview warns and paints none."""
@@ -282,5 +437,8 @@ run([
     test_the_registration_is_on_the_side_clear_of_the_band,
     test_skins_are_in_the_airframes_frame,
     test_the_metal,
+    test_the_finish_scales_with_one_strength,
+    test_the_finish_is_set_by_one_constant,
+    test_the_paint_keeps_its_contrast,
     test_a_missing_registration_fails_a_full_build,
 ])
