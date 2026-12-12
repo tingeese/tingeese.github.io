@@ -37,10 +37,12 @@ FRAMES = 10
 PUFFS = ((0, 1.0), (3, 0.6))
 PEAK = 2  # frames from a puff's first, where it is nothing, to its densest
 # A puff's radius at its first frame and at the move's last, metres, by the kind of exhaust: a
-# wing engine's single pipe and the nose engine's two outlets, which share its smoke. E looks at
-# the engines from ahead, with the wing pipes' ends behind their cowlings: a first try at half
-# these sizes (and two thirds of DENSITY) was hidden behind the engines from frame 138 on; at these
-# the smoke billows out past the cowlings and reads (Claude's call, from frames of the move).
+# wing engine's single pipe and the nose engine's two outlets, which share its smoke. It is a
+# radius, not a width: a wing engine's puff ends some 4 m across, a nose outlet's some 2.6 m.
+# E looks at the engines from ahead, with the wing pipes' ends behind their cowlings: a first try
+# at half these sizes (and two thirds of DENSITY) was hidden behind the engines from frame 138 on;
+# at these the smoke billows out past the cowlings and reads (Claude's call, from frames of the
+# move).
 SIZE = {'wing': (0.2, 2.0), 'nose': (0.15, 1.3)}
 GROW = 3.5  # frames: the puff reaches about two thirds of its last size in this many
 # Metres a frame the smoke moves: the exhaust's own push, and the slipstream's at idle, times the
@@ -51,9 +53,9 @@ WASH = 0.3
 # slipstream, outboard of the pipe, so it spreads out beside the engine as E sees it, and a little
 # up, being hot.
 AFT, OUT, DOWN, ALONG = 1.0, 0.5, -0.15, 0.2
-# Its density at its densest, per metre, for a puff REF metres across, thinning as the puff swells
-# by (REF / radius) ** THIN, as the same smoke fills more air; and its colour, the pale blue-grey of
-# a cold radial's oil smoke.
+# Its density at its densest, per metre, for a puff of radius REF metres, thinning as the puff
+# swells by (REF / radius) ** THIN, as the same smoke fills more air; and its colour, the pale
+# blue-grey of a cold radial's oil smoke.
 DENSITY = 14.0
 REF = 0.3
 THIN = 0.8
