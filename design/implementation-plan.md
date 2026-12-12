@@ -2497,7 +2497,8 @@ move stays 40 frames, the count Robert accepted (Robert, 2026-12-06).
 
 Built. The wing had none; the cables already ran to where they would be. Each outer panel has an
 aileron in its trailing edge, built as the tail's control surfaces are, and stills A, B and F and
-frames of the route are rendered for Robert's review. He has not seen them yet.
+frames of the route are rendered for Robert's review. He has seen still F and a close view of
+the port aileron.
 
 - **Ailerons on the wings** (Robert, 2026-12-11, issue #100: his notes "Show ailerons on the
   wings" at A and "Wings have no visible ailerons" at F's loop).
@@ -2517,10 +2518,10 @@ frames of the route are rendered for Robert's review. He has not seen them yet.
   marked for Freestyle and drawn by no line set (`wing_mesh()`), as the tailplane's sharp trailing
   edge has no lower edge to draw. So they are not drawn from below either; the drawn wing is seen
   from above at A, B and the moves.
-- **Their size** (Claude's call, for Robert to judge). No dimension for them is in the repository
-  or was found online, so the model's structure sets it: from |x| 5.56 m to 10.80 m, 5.24 m long,
-  and about 15% of the chord. Broader ones mean moving the rear spar (`SPARS`) approved at B.
-  **Robert's:** their span and chord.
+- **Their size** (Claude's call; Robert kept it as built, 2026-12-12). No dimension for them is
+  in the repository or was found online, so the model's structure sets it: from |x| 5.56 m to
+  10.80 m, 5.24 m long, and about 15% of the chord. Broader ones mean moving the rear spar
+  (`SPARS`) approved at B.
 - **Close-ups** (Claude's call). `skin/preview.py` renders at any stop (`--stop`), and has two
   close-ups of the port aileron at F, `aileron` and `cove`.
 - **Still to do.** The next sweep renders again every frame that shows the wing. No frame has yet
