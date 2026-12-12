@@ -230,8 +230,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   cabin door; `wing`, with the ailerons (#106), the tail and the wing-root fairing; `glazing`, the
   cabin windows' frames and every pane), each with a `build(skin)`, and the shared `common.py` (the
   corrugation, the stand-ins and the cabin windows' places), `materials.py` (the metal and its
-  weathered finish, #112, whose strength is the one constant `FINISH`; the band, the
-  registration, the glass and the windows' frames) and `check.py`. The corrugated skin is in
+  weathered finish, #112, whose strength is the one constant `FINISH`; the wing's quilting along
+  its ribs and spars, #113, whose depth is `QUILT`; the band, the registration, the glass and the
+  windows' frames) and `check.py`. The corrugated skin is in
   the skin group but in no drawing: the drawing keeps the smooth skins as clear stand-ins pushed
   out past the crests, in `skin stand-ins` under `lines`, and the lines layer leaves out
   `corrugated skin` and `skin fasteners`; the flight deck's finished skin
@@ -244,8 +245,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   outside it and the known pierces, `check.EXEMPT` and `check.KNOWN`) and that the stand-ins
   cover the skin. Its docstring lists the options. Its tests run headless, one file per module:
   `test_skin.py` (common.py and the plumbing in `aircraft.py`), `test_fuselage.py`,
-  `test_wing.py`, `test_glazing.py` and `test_livery.py` (the band, the registration and the
-  metal's finish), each
+  `test_wing.py`, `test_glazing.py` and `test_livery.py` (the band, the registration, the
+  metal's finish and the wing's quilting), each
   with `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/skin/test_NAME.py`;
   each prints `ok <name>` per test and exits 1 on a failure. They are not part of
   `npm run check`: run them all before a PR that touches `blender/`.

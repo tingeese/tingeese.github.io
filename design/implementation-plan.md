@@ -1058,8 +1058,9 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     only grows outwards, and the structure, 12 mm inside the old surface, stays clear. A rough
     estimate is under a million vertices for the whole aircraft.
   - **Panels and seams:** the skin is laid as sheets, the way it was built, with lap seams over the
-    heavy frames and spars and rows of rivets along them, as instances in the way of #66's fasteners,
-    in a collection the lines layer leaves out (#71).
+    heavy frames and spars and rows of rivets along them, and on the wing a row along each rib
+    (#113), as instances in the way of #66's fasteners, in a collection the lines layer leaves out
+    (#71).
 - **Drawn and real.** Freestyle would draw every ridge, so the corrugated skin is in no drawing. The
   drawing keeps a smooth stand-in for each skin, today's surface pushed outwards to just past the
   corrugation's crests, so the corrugated skin lies inside it and hides none of its lines as it
@@ -2701,10 +2702,43 @@ galvanized look (Robert, 2026-12-11, issue #100). A node group, `skin finish`
 
 ### The wing's dimples (#113)
 
-Proposed. Rivet rows along the ribs, as there are over the spars, and a slight quilting of the
-sheet along rib and spar lines as relief in the material, strongest on the smooth leading edge.
-After #106, which sets where the rows stop, and #112, which sets how deep the relief must be to
-show.
+Built. Rivet rows along the wing's ribs, as there are over the spars, and a slight quilting of the
+sheet along its rib and spar lines, as relief in the metal, strongest on the smooth leading edge.
+
+- **The wing's skin dimples slightly where it is fixed to the structure,** and is not perfectly
+  smooth (Robert, 2026-12-11, issue #100, his note at D).
+- **Rivet rows along the ribs** (Claude's call). Each rib has a row of rivets in the trough nearest
+  it, on both faces, every `RIVET_PITCH` from the front spar to where the rib ends. Ahead of an
+  aileron that is the rear spar, so no row crosses the cove (#106). A closer row, `NOSE_PITCH`
+  (30 mm), runs round the smooth leading edge along the nose rib. They are skin fasteners: in no
+  line computation and inside the stand-ins. The skin's rivets go from about 7,900 to about
+  11,700.
+- **One source for the rib stations** (Claude's call). `aircraft.wing_rib_xs()` places the
+  structure's ribs, the cables' fairleads, the nacelles' frames, the rivet rows and the quilting,
+  in place of the copies each kept. The structure has the same ribs as before (tested).
+- **The ailerons** (Claude's call). Each aileron has a row along each of its own ribs, at the
+  wing's rib stations.
+- **Quilting** (Claude's call). The sheet dips along every rib and spar line, as a bump in the
+  metal (`skin quilting`, `quilting_group()` in `skin/materials.py`), added to the finish's
+  waviness (#112). It is not geometry or displacement. The dip is deepest on the line and
+  flattens out to nothing 60 mm either side (`QUILT_WIDTH`), so the leading edge's highlight kinks
+  at each rib. A first profile, flat on the line and steepest 40 mm off it, could not be seen at
+  any depth up to 3 mm. The quilting is full on the smooth leading edge, where the nose ribs pull
+  the sheet in, and half that on the corrugation (`QUILT_CORRUGATED`), which is stiffer across its
+  ridges. It is zero mid-bay and anywhere but the wing. The wing-root fairing, of the same metal,
+  is left out (tested at every vertex of the fairing).
+- **The depth** (Claude's call). One constant, `QUILT`, at 4 mm, picked from stills at 0, 3, 5
+  and 8 mm at D, F and the wing's close-up. 3 mm barely creased D's highlight; 8 mm read as folds.
+  At D the highlight now kinks at every nose rib. From above in the sun, on the move from E to F,
+  the ribs and spars show as a faint grid of lines. From straight overhead at F it hardly shows.
+  Robert has not yet seen it; a new issue adjusts it if it is not what he wants.
+- **The tail and the fuselage are not quilted** (Claude's call). The fuselage already has rings of
+  rivets at every frame, and the note is about the wing. The tail has rows over its spars but none
+  along its ribs, so spar lines alone would not match the wing's grid, and at F it is too small
+  for the difference to show. On the move from E to F the tail is plain beside the quilted wing.
+  **Robert's:** whether the tail gets rib rows and quilting too.
+- **Not yet seen:** the quilting in the moves at full size. The next sweep renders D, E, F and the
+  moves between them again.
 
 ### The registration on the right wing (#114)
 
