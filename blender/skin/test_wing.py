@@ -225,6 +225,41 @@ def test_the_wing_ends_at_the_cove():
             assert wing.ray_cast(p + Vector((0, 0, 0.5)), DOWN)[0] is not None, x
 
 
+def test_the_coves_hidden_edges_are_not_drawn():
+    """The cove's lower edges, along its wall and across the notch's ends, lie under its upper
+    edges: at A, a plan, they drew a dashed line a fraction of a pixel off the solid hinge line,
+    which read as a doubled, ragged line (#106's review). They are marked for Freestyle, so no line
+    set draws them, as the tailplane's sharp trailing edge has no lower edge to draw; and nothing
+    else of the wing is marked. The stand-in, a copy of the wing's mesh, has the same marks."""
+    scene()
+    coll = bpy.data.collections.new('test wing marks')
+    me = aircraft.wing_mesh(coll, None, None).data
+    cut, samples = aircraft.AILERON_CUT, aircraft.CHORD_SAMPLES
+    stations = aircraft.wing_stations()
+    want = set()  # pairs of points, each a rounded tuple
+    for a, b in zip(stations, stations[1:]):  # along the wall, between notched stations
+        if aircraft.aileron_notch(a) == 1.0 and aircraft.aileron_notch(b) == 1.0:
+            want.add(frozenset(key(aircraft.wing_point(x, cut, 'lower')) for x in (a, b)))
+    for x in stations:  # across each end, at the notch's last whole section
+        if abs(x) in aircraft.AILERON:
+            line = [aircraft.wing_point(x, s, 'lower') for s in samples if cut <= s < 1]
+            line.append(aircraft.wing_point(x, 1.0, 'upper'))  # the trailing edge's point
+            want |= {frozenset((key(p), key(q))) for p, q in zip(line, line[1:])}
+    assert len(want) > 20, len(want)
+    marks = me.attributes.get('freestyle_edge')
+    assert marks is not None, 'the wing has no Freestyle marks'
+    got = {frozenset(key(me.vertices[i].co) for i in e.vertices)
+           for e, m in zip(me.edges, marks.data) if m.value}
+    assert got == want, (len(got - want), len(want - got))
+    standin = bpy.data.objects['wing'].data.attributes.get('freestyle_edge')
+    assert standin is not None and sum(m.value for m in standin.data) == len(want)
+
+
+def key(p):
+    """A point, rounded to a hundredth of a millimetre, to compare as a key."""
+    return tuple(round(c, 5) for c in p)
+
+
 def test_the_structure_stops_at_the_cove():
     """Nothing of the wing's structure crosses the cove: where the wing is cut back for an
     aileron its ribs end at the rear spar and it has no trailing-edge member. (clearance() would
@@ -334,6 +369,7 @@ def test_the_fairing_closes_the_wing_root():
 run([test_built_with_the_skin_metal, test_size, test_inside_the_standins, test_structure_inside,
      test_corrugation_depth, test_leading_edge_and_tips_smooth,
      test_the_ailerons_are_surfaces_of_their_own, test_a_ray_down_through_the_gap_meets_no_skin,
-     test_the_wing_ends_at_the_cove, test_the_structure_stops_at_the_cove,
+     test_the_wing_ends_at_the_cove, test_the_coves_hidden_edges_are_not_drawn,
+     test_the_structure_stops_at_the_cove,
      test_the_ailerons_frames_are_inside_them, test_the_ailerons_hang_on_hinges,
      test_the_fairing_closes_the_wing_root])

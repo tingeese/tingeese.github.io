@@ -52,7 +52,8 @@ the plan's "The skin (#31)".
 The ailerons (issue #106): one in each outer panel's trailing edge, a surface of its own with a gap
 round it and a stand-in in the drawing, as the elevators and the rudder are; the wing is cut back
 to a cove behind its rear spar for each (wing_fixed_point(), aileron_point()), and its structure
-with it (wing_structure()).
+with it (wing_structure()). The cove's lower edges are marked for Freestyle, so the hinge line is
+one line in plan (wing_mesh()).
 
 The surroundings (issue #33): the workshop at C and D, the apron in front of the hangar at E
 (#80) and the runway at F and the takeoff, with the address painted on it, built by the modules in
@@ -1614,8 +1615,32 @@ def wing_stations():
 
 
 def wing_mesh(coll, mat, parent):
-    """The wing, with a notch in each outer panel's trailing edge for its aileron."""
-    return loft('wing', [airfoil_ring(lambda s, f, x=x: wing_fixed_point(x, s, f)) for x in wing_stations()], coll, mat, parent)
+    """The wing, with a notch in each outer panel's trailing edge for its aileron. The notches'
+    lower edges, along the cove's wall and across its ends, are marked for Freestyle (#106's
+    review): each lies under an upper edge, so seen from above it is a hidden edge a fraction of a
+    pixel off a visible one, whose dashes made the hinge line at A look doubled and ragged. The
+    tail's fixed surfaces end in a sharp edge, with no lower edge to draw; so, now, does the cove."""
+    stations = wing_stations()
+    o = loft('wing', [airfoil_ring(lambda s, f, x=x: wing_fixed_point(x, s, f)) for x in stations], coll, mat, parent)
+    pairs = []
+    for a, b in zip(stations, stations[1:]):  # along the wall
+        if aileron_notch(a) == 1.0 and aileron_notch(b) == 1.0:
+            pairs.append((wing_point(a, AILERON_CUT, 'lower'), wing_point(b, AILERON_CUT, 'lower')))
+    for x in stations:  # across each end, at the notch's last whole section, to the trailing edge
+        if abs(x) in AILERON:
+            line = [wing_point(x, s, 'lower') for s in CHORD_SAMPLES if AILERON_CUT <= s < 1]
+            line.append(wing_point(x, 1.0, 'upper'))
+            pairs += list(zip(line, line[1:]))
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(o.data.vertices))
+    for v in o.data.vertices:
+        tree.insert(v.co, v.index)
+    tree.balance()
+    edges = {frozenset(e.vertices): e.index for e in o.data.edges}
+    found = [edges.get(frozenset(tree.find(p)[1] for p in pair)) for pair in pairs]
+    assert None not in found, 'every edge of the notches to mark is an edge of the wing'
+    mark_freestyle(o.data, found)
+    return o
 
 
 def aileron_stations():
