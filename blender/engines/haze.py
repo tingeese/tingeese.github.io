@@ -40,17 +40,20 @@ from mathutils import Matrix, Vector
 import aircraft
 from . import spin
 
-# How strong the haze is: the bend, in radians, of a ray the noise tilts most, at E: the
-# hangar, some 30 m behind the engines, moves by about 2 px at 1280 px on the frames the noise
-# tilts most, enough to see in the loop without the still looking like bad glass. Claude's call,
-# from test loops (#115): Robert asked for one reasonable strength, to change in a later issue if
-# it does not have the effect he wants.
-STRENGTH = 0.004
+# How strong the haze is: the bend, in radians, of a ray the noise tilts most, at E. The hangar
+# floor's edge beside the engines, some 30 m behind them, breaks into ripples a few pixels high in
+# a 640 px frame that change from frame to frame, which reads in the playing loop; the cowlings,
+# struts and wing, inside or just behind the socks, stay straight. Twice this tore the floor's edge
+# in the still; half of it was hard to see in the loop. Claude's call, from test loops (#115):
+# Robert asked for one reasonable strength, to change in a later issue if it does not have the
+# effect he wants.
+STRENGTH = 0.02
 # The bend at each resting view, as a share of STRENGTH: the background behind the engines is some
 # 30 m behind them at E, and a metre or two below them at F, from above, so F needs a larger bend
-# for the same shimmer. It moves from one to the other over the move from E to F; the takeoff and
-# the return keep F's.
-VIEWS = {'engines': 1.0, 'complete': 12.0}
+# for the same shimmer: at F what shows it is the asphalt's cracks and grain behind the wing, which
+# move by a pixel or two at 640 px. It moves from one to the other over the move from E to F; the
+# takeoff and the return keep F's.
+VIEWS = {'engines': 1.0, 'complete': 20.0}
 IOR = 1.1  # the front face's index; the bend is the tilt times (1 - 1 / IOR)
 FEATURE = 0.2  # metres across the noise's features: about 7 px at F in the smallest loop frames (1280 px)
 DRIFT = 1.2  # metres each layer of the noise drifts aft over its life, half a loop
