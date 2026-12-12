@@ -82,7 +82,8 @@ ground and give, the oleos slide, and the airframe moves on them (engines/gear.p
 The propellers' painted discs are retired: the blades turn, and they alone are motion blurred,
 the aircraft and the engines held still through each shutter. From each engine's spin-up on, a
 heat haze bends the view behind it (#115, engines/haze.py): clear shells, seen by the
-camera alone, in their own collection outside 'aircraft' and the lines. The design is in the plan's
+camera alone, in their own collection outside 'aircraft' and the lines. As each starts, its
+exhausts puff smoke that is gone by E (#116, engines/smoke.py), in the same collection. The design is in the plan's
 "The engines, propellers and landing gear (#32)".
 
 Run it with `npm run blockout`, or directly:
@@ -4903,6 +4904,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     from engines import haze
     hazes = haze.build(att, sc)
     haze.key(hazes, sc, de, fr['engines-complete'], route_end, loop_ranges, stop_frame)
+    # The smoke as the engines start (#116; engines/smoke.py): puffs from each exhaust's end,
+    # beside the haze, shown from each engine's spin-up to the move's last frame, gone by E.
+    from engines import smoke
+    puffs = smoke.build(att, sc)
+    smoke.key(puffs, sc, de)
 
     # Drawn and real (#28): each group's material fades in over its share (FADES) of the move into
     # the stop where it is built, and its lines fade out. The flight deck is left out of the
@@ -5171,6 +5177,9 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     in_haze = haze.camera_inside(cam, root, hazes, range(1, sc.frame_end + 1))
     if in_haze:
         raise RuntimeError('the haze (#115):\n  ' + '\n  '.join(in_haze[:40]))
+    in_smoke = smoke.camera_inside(cam, puffs, range(de['first'], de['last'] + 1))
+    if in_smoke:
+        raise RuntimeError('the smoke (#116):\n  ' + '\n  '.join(in_smoke[:40]))
     # The aircraft at rest, its propellers' discs, and the engines and cowlings on their way down.
     sc.frame_set(stop_frame['engines'])
     solids = [surroundings_check.solid(o) for o in aircraft_objs if o.data.polygons]

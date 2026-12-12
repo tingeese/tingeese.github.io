@@ -35,7 +35,7 @@ def scene():
 
 def shells():
     scene()
-    return [o for o in bpy.data.collections['effects'].objects]
+    return [o for o in bpy.data.collections['effects'].objects if 'haze' in o]  # the smoke's too (#116)
 
 
 def by_engine():
