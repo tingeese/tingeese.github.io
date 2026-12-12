@@ -163,9 +163,11 @@ before opening a PR and before each later push with new work, and say in the PR 
   the render. `-- --save` also saves the `.blend`. `-- --frames` renders the masters for the page's
   frames instead (the render pipeline, below). The script's docstring lists the other options. Its design,
   including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
-  model and camera path). Beyond the skin's and the engines' tests (below), there is no automated
-  check for it: read its safe-box report and look at the stills. `-- --check-split` is the one test
-  it runs on itself: it renders A and B at 64 samples with the drawn fuselage whole and split at the
+  model and camera path). Beyond the skin's and the engines' tests (below) and the camera's,
+  `blender/test_camera.py` (the move from C to D, the return and the near clip plane; run it
+  headless like those, before a PR that touches the camera), there is no automated check for it:
+  read its safe-box report and look at the stills. `-- --check-split` is the one test it runs on
+  itself: it renders A and B at 64 samples with the drawn fuselage whole and split at the
   flight deck, the hidden lines unbroken (#76), and fails if their lines differ, line pixels in one
   drawing with none of the other's beside them (#30; it compares the lines alone, since the rendered images vary a little from run to
   run, #32).

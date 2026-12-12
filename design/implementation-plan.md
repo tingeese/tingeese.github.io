@@ -2249,9 +2249,11 @@ not yet seen in a render, it says so.
   lettering outside (2026-12-08, #114).
 - **Seen in the frames, not in his list.** A black wedge on two frames of the push in, where the
   near clip cuts the sill longeron as the camera enters the cabin: fixed with #104, as its own
-  commit. The stores' crate battens do not turn with their crates: fixed with #102. Left alone
-  unless he asks: each gear knuckle reads as a plain block from the front at E; three far
-  workshop lamps also enter the frame late on the move from D to E.
+  commits. On the push in the near clip plane is a hundredth of the distance to what the camera
+  looks at, not three hundredths; every other frame keeps three hundredths (Claude's call). The
+  stores' crate battens do not turn with their crates: fixed with #102. Left alone unless he
+  asks: each gear knuckle reads as a plain block from the front at E; three far workshop lamps
+  also enter the frame late on the move from D to E.
 - **One stale statement found.** The plan and the code say the skin is clear from inside. It has
   not been since #31: every skin is a sheet with thickness, so a built skin is opaque metal from
   inside and blocks light. #108 corrects the text where it changes the behaviour.
@@ -2353,16 +2355,51 @@ tread and wear from the still at D and its wheel crop (Robert, 2026-12-12).
 
 ### The camera from C to D (#104)
 
-Proposed. The move stays 36 frames.
+Built. The move from C to D leaves through the middle of the port aft side window and goes
+straight on to D, only ever forward; its view turns evenly; and it starts slowly. Robert's two
+notes (issue #100, 2026-12-11) asked for a more linear path, without the pull forward and back
+round the engine, and a slower start. The frames are rendered at a small size for his review. The
+move stays 36 frames, the count Robert accepted (Robert, 2026-12-06).
 
-- **Path.** Today's curve bows 0.8 m forward of the straight line to pass in front of the port
-  engine's place, where at this point there is only a drawing. The new one leaves through the
-  middle of the port aft side window and never goes forward of D. A dead straight line is not
-  usable: it passes 8 cm from the window's frame.
-- **Gaze.** The camera looked at a target that slid from the panel to D's subject, and passed
-  within a metre of it on the way out, so the view swung up to 14° a frame. The heading and
-  pitch are now turned evenly from C's to D's.
-- **Pace.** A slower start, with the distance made up outside, where nothing is near the lens.
+- **A more linear path, without the pull forward and back** (Robert, 2026-12-11, issue #100).
+  The curve bowed 0.8 m forward of the straight line, to 3.62 along the fuselage and back to D's
+  3.40, to pass in front of the port engine's place, where at this point there is only a drawing.
+- **The path** (Claude's call). The curve's control point is C plus two and a half times the step
+  from C to the middle of the port aft side window, (-1.80, 2.83, 2.62) in the level airframe
+  (`SYSTEMS_SKIN_CTRL`). The camera leaves through the window's middle, at least 12 cm from its
+  frames, and its place along the fuselage rises steadily from 1.88 to D's 3.40 and never passes
+  it. A dead straight line is not usable: it passes 8 cm from the window's frame.
+- **The path now passes through the port engine's drawing** (Claude's call, for Robert to
+  confirm). The engine lands only on the move from D to E, so on frames 94 to 98 its stand-in's
+  white lines cross the frame close to the lens. No curve with one control point that leaves
+  through the window, moves only forward and stops at D's y keeps out of the engine's bounding
+  box: 2,826 such points were tried and all enter it. Going round it would need a second control
+  point, rising about 0.5 m over the engine, or hiding the stand-in's lines for those few frames.
+- **The gaze** (Claude's call). The camera looked at a target that slid from the panel to D's
+  subject, and passed within a metre of it on the way out, so the view swung up to 14° a frame.
+  The heading and pitch now turn from C's to D's by smooth(t), with the horizon level, at most
+  4.3° a frame.
+- **A slower start** (Robert, 2026-12-11, issue #100). The camera's progress along the curve is
+  smooth(t^1.5) (`SYSTEMS_SKIN_SLOW`, Claude's call): under 1 cm a frame for the first frames and
+  at most 0.17 m a frame in the flight deck, with the distance made up outside, where nothing is
+  near the lens. The view starts turning at once. The first six frames or so are close to a hold;
+  1.25 would start a little sooner, and 1.0 is the old pace.
+- **The `path` kind** (Claude's call) takes the pace and the turn as optional entries in its
+  context, and only `systems-skin` uses them, so the return from D to C is unchanged, frame by
+  frame.
+- **The near clip plane on the push in** (Claude's call). It is a hundredth of the distance to
+  what the camera looks at, not three hundredths, on the push in only (a `near` entry in its
+  context); every other frame keeps three hundredths. The old plane, 7 to 8 cm out, was farther
+  than the brace and the sill longeron the camera passes as it enters the cabin, and it cut them
+  open: a black wedge on `structure-systems` files 028 and 029. A deeper duck would have moved
+  every frame of the push in.
+- **Tests** (Claude's call). `blender/test_camera.py` checks that the move only goes forward,
+  how far the view turns and the camera moves a frame, that it leaves through the window clear of
+  its frames, that the return is unchanged, and that the near clip cuts no structure on the push
+  in and is unchanged elsewhere.
+- **Still to do.** The next sweep renders `systems-skin` again, and `structure-systems` (its
+  clip plane). The renders so far are 640 px at 16 samples and 960 px stills at 32, in `composite`
+  lines.
 
 ### The fades on the push in (#105)
 
