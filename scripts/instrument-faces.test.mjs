@@ -1,6 +1,6 @@
 // Checks the instrument faces script (scripts/instrument-faces.mjs): every instrument and placard in
 // blender/flight_deck/instruments.json has a drawing, a face renders at full size with alpha, the
-// plate and the registration read NC2021, the runway's address is whole, the mark is the chosen one
+// plate and the registration, the fuselage's and the wing's (#114), read NC2021, the runway's address is whole, the mark is the chosen one
 // (the goose's outline as published and the name in Josefin Sans), and no drawing carries a maker's name. Run with `npm run check:faces`
 // (`node --test "scripts/*.test.mjs"`).
 

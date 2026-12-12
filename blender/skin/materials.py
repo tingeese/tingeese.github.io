@@ -1,5 +1,5 @@
-"""The skin's materials (#31): the outside metal with the blue band, the registration and the mark
-on the nose (#34) (skin()),
+"""The skin's materials (#31): the outside metal with the blue band, the registration (on the aft
+fuselage, and on the top of the starboard wing, #114) and the mark on the nose (#34) (skin()),
 the flight deck's skin, the same outside and #30's grey paint inside (deck_skin()), the glass of
 every pane (glass()) and the cabin windows' pressed frames (window_frame()). One function per key,
 so each can be worked on alone; make() builds them once per scene and returns them by key. The
@@ -452,11 +452,11 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True, quilt=True):
     the nose engine on the nose's lower sides), weathered by the finish (#112, finish_group(): a
     spangle, an oxide film, dirt in the troughs, staining aft of the laps and a waviness, at
     FINISH), and the blue band, the registration and the mark on the nose (#34), painted over it on
-    the outside only. With inside_rgb, the inside of the sheet is that satin
+    the outside only, and the registration again on the top of the starboard wing (#114). With inside_rgb, the inside of the sheet is that satin
     paint instead. Without band, the band is left off: the windscreen's frame is bare metal to its
     ends (#76). With quilt, the wing's sheet dips along its ribs and spars (#113,
     quilting_group()); the flight deck's skin and the windscreen's frame are never on the wing.
-    need_faces makes a missing registration or mark image an error (_image())."""
+    need_faces makes a missing registration (either) or mark image an error (_image())."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*ALCLAD, 1)
     nt = m.node_tree

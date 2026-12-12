@@ -1,6 +1,7 @@
 // Draws the flight deck's printed artwork (#30): the instrument faces, their needles, the attitude
 // indicator's ball, the placards and the registration plate; and the registration painted on the
-// skin (#31), the address painted on the runway (#33), the workshop's lettering (#82) and the mark on
+// skin (#31), on the aft fuselage and, at a size of its own, on the top of the starboard wing
+// (#114), the address painted on the runway (#33), the workshop's lettering (#82) and the mark on
 // the nose and the hangar (#34: the goose and the name). Each is drawn as SVG from the list in blender/flight_deck/instruments.json and rendered
 // by Playwright's Chromium into the git-ignored renders/faces/, with masks for the Blender materials
 // and faces.json, which lists every file. The registration, the address, the workshop's lettering and the mark have a colour image and a paint mask only.
