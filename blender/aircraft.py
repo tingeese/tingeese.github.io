@@ -59,7 +59,8 @@ surroundings (#78)".
 
 The engines, propellers and landing gear (issue #32): built by the modules in blender/engines/
 (one per part, sharing its layout.py). The nacelles, the main gear, the nose's bay and the engine
-mounts are airframe, built at D in the skin group and drawn by their own edges; each engine with
+mounts are airframe, built at D in the skin group and drawn by their own edges (the main tyres by
+plain stand-ins, so their relief is in no drawing, #103); each engine with
 its propeller is the engines group, in no line computation, drawn until it lands by plain stand-ins
 with clear faces. On the move from D to E each engine comes down SLIDE_DROP to ahead of its
 mount and then aft onto it (slide(), each with its offset in SLIDE_OFFSETS), and its propeller
@@ -4548,11 +4549,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         for f, (built, _, _) in changes(plan):
             light.energy = watts * (1 - built)
             light.keyframe_insert('energy', frame=f)
-    # The engines' stand-ins go once the engines are built: they would only add clear layers.
+    # The engines' stand-ins go once the engines are built: they would only add clear layers. So do
+    # the main tyres' (gear.tyre_standin()), which are among them.
     landed = next(f for f, (_, drawn, _) in schedule('engines').items() if f > de['first'] and drawn <= 0.0)
-    for unit in engines.values():
-        key_visible(unit.standins, 1, True)
-        key_visible(unit.standins, landed, False)
+    key_visible(bpy.data.collections['engine stand-ins'].objects, 1, True)
+    key_visible(bpy.data.collections['engine stand-ins'].objects, landed, False)
     # Nothing is drawn from then on, so go_to() turns Freestyle and the lines layer off, saving
     # their time on every later frame (they cannot be animated).
     sc['lines_until'] = landed

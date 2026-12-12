@@ -1,7 +1,9 @@
 """Tests of the main landing gear (#32, blender/engines/gear.py) and the attitude it sets: each
 member's ends meet the nacelle's joints, the fuselage's lower longeron or the axle; the tyres stand
 on the ground at rest, and so does the blockout tailwheel once the airframe is pitched up on them;
-each wheel is under its wing engine; and the gear's own checks pass. In the engine loops the gear
+each wheel is under its wing engine; and the gear's own checks pass. The tyres' relief is cut
+into their outline, they wear their own rubber and the drawing draws them plain; each hub's flange
+carries its bolts; and no two flat faces along an axle share a plane (#103). In the engine loops the gear
 takes the airframe's shake (gear.absorb()): the tyres stay planted, the pistons slide in their
 cylinders, the leg and the radius rods stay joined, the loops close, the parts hold still through
 each shutter; and outside the loops the gear is exactly where it rests.
@@ -185,6 +187,255 @@ def inside(p, poly):
         if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y):
             hits += 1
     return hits % 2 == 1
+
+
+# --- The tyres, the hubs and the axles' ends (#103) --------------------------------------------------
+SQUARE = 2 / 2.6  # the tyre's outline's squareness, as #32 drew it: between an ellipse (1) and a box (0)
+
+
+def on_wheel(p, sgn):
+    """The level airframe's point p on the side sgn's wheel: (radius from the axle, across from the
+    wheel's middle, outboard positive)."""
+    c = gear.wheel_centre(sgn)
+    return math.hypot(p.y - c.y, p.z - c.z), sgn * (p.x - c.x)
+
+
+def outline(n=4000):
+    """The tyre's plain outline, (radius, across) round from its tread's middle: a rounded oblong
+    from the bead seat to WHEEL_R, TYRE_W across, n points."""
+    rc, hh, hw = (gear.BEAD_R + gear.WHEEL_R) / 2, (gear.WHEEL_R - gear.BEAD_R) / 2, gear.TYRE_W / 2
+    out = []
+    for i in range(n):
+        c, sn = math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)
+        out.append((rc + hh * math.copysign(abs(c) ** SQUARE, c), hw * math.copysign(abs(sn) ** SQUARE, sn)))
+    return out
+
+
+def outside(r, u):
+    """Above 1 where (radius, across) is outside the tyre's plain outline, 1 on it, below 1 inside."""
+    rc, hh, hw = (gear.BEAD_R + gear.WHEEL_R) / 2, (gear.WHEEL_R - gear.BEAD_R) / 2, gear.TYRE_W / 2
+    return (abs(r - rc) / hh) ** (2 / SQUARE) + (abs(u) / hw) ** (2 / SQUARE)
+
+
+def test_tyres_in_their_outline():
+    """The tyres' relief is cut into the outline #32 gave them, so what stands on the ground, meets
+    the chocks and clears the struts is as it was: the crown at WHEEL_R, the widest point TYRE_W
+    across, the bead on the rim at BEAD_R, and no point outside the outline."""
+    scene()
+    for side, sgn in (('left', -1), ('right', 1)):
+        pts = [on_wheel(v.co, sgn) for v in bpy.data.objects[f'gear_{side}_tyre'].data.vertices]
+        assert abs(max(r for r, _ in pts) - gear.WHEEL_R) < 1e-5, (side, 'crown', max(r for r, _ in pts))
+        for way in (-1, 1):
+            assert abs(max(way * u for _, u in pts) - gear.TYRE_W / 2) < 1e-5, (side, 'width', way)
+        assert abs(min(r for r, _ in pts) - gear.BEAD_R) < 1e-5, (side, 'bead', min(r for r, _ in pts))
+        worst = max(outside(r, u) for r, u in pts)
+        assert worst < 1 + 1e-4, (side, worst)
+
+
+def cuts(half, line):
+    """The grooves and channels along half, a tyre's section from the middle of its tread to its
+    bead on one side: each as (where along the outline it starts, how deep, how wide its flat
+    bottom, how far its wider wall runs along the outline, the radius at its middle), in metres.
+    line is the plain outline (outline()), from the same place, the same way round."""
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(line))
+    for i, (r, u) in enumerate(line):
+        tree.insert((r, u, 0.0), i)
+    tree.balance()
+    step = math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1])
+    at = [0.0]
+    for (r0, u0), (r1, u1) in zip(line, line[1:]):
+        at.append(at[-1] + math.hypot(r1 - r0, u1 - u0))
+    pts = []  # (along the outline, depth below it, radius)
+    for r, u in half:
+        _, i, d = tree.find((r, u, 0.0))
+        pts.append((at[i], d if d > step else 0.0, r))
+    assert pts[0][1] == 0.0 and pts[-1][1] == 0.0, 'the section is cut at the middle of its tread or of its bead'
+    out, run = [], []
+    for k, p in enumerate(pts):
+        if p[1] > 0.0005:
+            run.append(k)
+        elif run:
+            deep = max(pts[i][1] for i in run)
+            flat = [i for i in run if pts[i][1] > deep - 0.0001]
+            walls = (pts[flat[0]][0] - pts[run[0] - 1][0], pts[k][0] - pts[flat[-1]][0])
+            out.append((pts[run[0]][0], deep, pts[flat[-1]][0] - pts[flat[0]][0], max(walls),
+                        pts[(run[0] + run[-1]) // 2][2]))
+            run = []
+    return out
+
+
+def test_tyre_relief():
+    """The tyre's section (#103): the tread's middle is a rib, with two grooves each side of it cut
+    square, 4 mm deep or more with a flat bottom; each sidewall has a rib at its shoulder, rings and
+    a band at its bead, standing between channels 1.5 mm deep or more, five at least; and the
+    section is the same both sides."""
+    section = gear.tyre_section()
+    line = outline()
+    k = min(range(len(section)), key=lambda i: abs(section[i][1]) - section[i][0])  # the tread's middle
+    assert abs(section[k][0] - gear.WHEEL_R) < 1e-6 and abs(section[k][1]) < 1e-6, section[k]
+    section = section[k:] + section[:k]
+    assert section[1][1] > 0, 'the section goes round outboard first'
+    foot = min(range(len(section)), key=lambda i: abs(section[i][1]) + section[i][0])  # the bead's middle
+    halves = (section[:foot + 1], [(r, -u) for r, u in reversed(section[foot:] + section[:1])])
+    assert len(halves[0]) == len(halves[1])
+    for a, b in zip(*halves):
+        assert abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) < 1e-9, (a, b)
+    found = cuts(halves[0], line[:len(line) // 2 + 1])
+    shoulder = (gear.BEAD_R + gear.WHEEL_R) / 2 + 0.8 * (gear.WHEEL_R - gear.BEAD_R) / 2  # the tread is above it
+    tread = [c for c in found if c[4] > shoulder]
+    wall = [c for c in found if c[4] <= shoulder]
+    assert len(tread) == 2, tread
+    for start, deep, flat, run, _ in tread:
+        assert start > 0.005, 'a groove at the crown'
+        assert deep >= 0.004 and flat >= 0.003 and run <= 0.001, (start, deep, flat, run)
+    assert len(wall) >= 5, wall
+    for start, deep, flat, run, _ in wall:
+        assert deep >= 0.0015 and flat >= 0.003 and run <= 0.001, (start, deep, flat, run)
+
+
+def test_tyre_material():
+    """The main tyres wear their own rubber, 'gear tyre' (#103): procedural, no image, fading in
+    with the skin group; the tailwheel keeps the blockout's plain 'tyre'."""
+    scene()
+    obj = bpy.data.objects
+    for side in SIDES:
+        assert [slot.material.name for slot in obj[f'gear_{side}_tyre'].material_slots] == ['gear tyre'], side
+    m = bpy.data.materials['gear tyre']
+    kinds = {n.bl_idname for n in m.node_tree.nodes}
+    assert 'ShaderNodeTexImage' not in kinds and 'ShaderNodeTexNoise' in kinds, sorted(kinds)
+    assert 'built' in m.node_tree.nodes, 'the tyres do not fade in with the skin group'
+    assert [slot.material.name for slot in obj['tailwheel'].material_slots] == ['tyre']
+
+
+def test_tyre_standins():
+    """The drawing draws each tyre plain (#103): the tyre is in no lines, and a clear stand-in,
+    'drawn gear_<side>_tyre', the plain outline pushed out past it, is in the skin group's lines
+    and among the engines' stand-ins, so the relief adds no line to the drawing."""
+    scene()
+    obj, coll = bpy.data.objects, bpy.data.collections
+    for side, sgn in (('left', -1), ('right', 1)):
+        tyre, standin = obj[f'gear_{side}_tyre'], obj[f'drawn gear_{side}_tyre']
+        assert tyre.name not in coll['skin lines'].objects, side
+        assert standin.name in coll['skin lines'].objects and standin.name in coll['engine stand-ins'].objects, side
+        assert [slot.material.name for slot in standin.material_slots] == ['drawn'], side
+        assert not standin.get('tyre'), 'the stand-in would be taken for a tyre'
+        assert standin.parent is tyre.parent
+        clear = min(outside(*on_wheel(v.co, sgn)) for v in standin.data.vertices)
+        assert clear > 1.0, (side, clear)
+        low = min(on_wheel(v.co, sgn)[0] for v in standin.data.vertices)
+        assert gear.WHEEL_R < max(on_wheel(v.co, sgn)[0] for v in standin.data.vertices) < gear.WHEEL_R + 0.005
+        assert low > gear.BEAD_R - 0.005, low
+    # They are there while anything is drawn, and go with the engines' stand-ins once nothing is.
+    s = scene()
+    try:
+        for stop, shown in (('skin', True), ('engines', False), ('complete', False)):
+            aircraft.go_to(s.sc, s.stop_frame[stop])
+            for side in SIDES:
+                assert obj[f'drawn gear_{side}_tyre'].hide_render != shown, (side, stop)
+    finally:
+        aircraft.go_to(s.sc, s.stop_frame['skin'])
+
+
+def turned(euler):
+    """Where a fastener with the 'turn' attribute euler faces: the prototype's z, turned."""
+    from mathutils import Euler
+    return Euler(euler, 'XYZ').to_matrix() @ Vector((0, 0, 1))
+
+
+def test_hub_bolts():
+    """Each main wheel's hub has a flat flange round its boss with gear.HUB_BOLTS bolts through it
+    (#103): their heads outboard on the flange's face, evenly spaced round their circle, their
+    washers on the flat, their nuts inside the brake drum. They are fasteners hung from the gear's
+    anchor, among 'engine fasteners', which the composite lines leave out."""
+    scene()
+    obj = bpy.data.objects
+    bolts, nuts = obj['gear_bolts'], obj['gear_nuts']
+    for o in (bolts, nuts):
+        assert o.parent is obj['gear anchor'], o.name
+        assert o.name in bpy.data.collections['engine fasteners'].objects, o.name
+    count, circle, size = gear.HUB_BOLTS
+    lo, hi, face = gear.FLANGE
+    washer = 0.72 * size  # the prototype's washer's radius (aircraft._prototype())
+    assert lo + 0.002 <= circle - washer and circle + washer <= hi - 0.002, 'the washers overhang the flange'
+    for side, sgn in (('left', -1), ('right', 1)):
+        wheel = obj[f'gear_{side}_wheel'].data
+        tree = BVHTree.FromPolygons([v.co for v in wheel.vertices], [tuple(p.vertices) for p in wheel.polygons])
+        c = gear.wheel_centre(sgn)
+        turn = bolts.data.attributes['turn'].data
+        heads = [(v.co, turned(turn[v.index].vector)) for v in bolts.data.vertices
+                 if abs(on_wheel(v.co, sgn)[0] - circle) < 1e-4 and 0 < on_wheel(v.co, sgn)[1] < 0.5]
+        assert len(heads) == count, (side, len(heads))
+        angles = sorted(math.atan2(p.z - c.z, p.y - c.y) for p, _ in heads)
+        for a, b in zip(angles, angles[1:]):
+            assert abs(b - a - 2 * math.pi / count) < 1e-4, (side, a, b)
+        for p, facing in heads:
+            assert abs(on_wheel(p, sgn)[1] - face) < 1e-5, (side, on_wheel(p, sgn))
+            assert (facing - Vector((sgn, 0, 0))).length < 1e-4, (side, tuple(facing))
+            # The flange is flat under the washer: straight in from outboard, the wheel's surface is
+            # the flange's face at the bolt and all round its washer.
+            radial = Vector((0, p.y - c.y, p.z - c.z)).normalized()
+            round_ = radial.cross(Vector((1, 0, 0)))
+            for d in (Vector(), radial * washer, -radial * washer, round_ * washer, -round_ * washer):
+                hit = tree.ray_cast(p + d + Vector((sgn * 0.2, 0, 0)), Vector((-sgn, 0, 0)))[0]
+                assert hit is not None and abs(on_wheel(hit, sgn)[1] - face) < 1e-5, (side, hit)
+        drum = [on_wheel(v.co, sgn)[1] for v in nuts.data.vertices
+                if abs(on_wheel(v.co, sgn)[0] - circle) < 1e-4 and -0.5 < on_wheel(v.co, sgn)[1] < 0]
+        assert len(drum) == count, (side, len(drum))
+        for u in drum:  # the drum, a solid here, runs from 0.05 to 0.125 inboard of the wheel's middle
+            assert -0.125 < u - 0.74 * size and u < -0.05, (side, u)
+
+
+def flats(o, sgn):
+    """o's flat faces square to the axle on the side sgn, gathered by the piece of the mesh they
+    are on and their place along the axle: {(piece, across in tenths of a millimetre, facing):
+    [least radius, most]}, a face round the axle itself reaching in to 0."""
+    me = o.data
+    piece = list(range(len(me.vertices)))
+
+    def root(i):
+        while piece[i] != i:
+            piece[i] = piece[piece[i]]
+            i = piece[i]
+        return i
+
+    for e in me.edges:
+        a, b = (root(i) for i in e.vertices)
+        piece[a] = b
+    out = {}
+    for p in me.polygons:
+        if abs(p.normal.x) < 0.9999:
+            continue
+        rs = [on_wheel(me.vertices[i].co, sgn)[0] for i in p.vertices]
+        inner = 0.0 if on_wheel(p.center, sgn)[0] < 0.001 else min(rs)
+        key = (f'{o.name} {root(p.vertices[0])}', round(on_wheel(p.center, sgn)[1] * 1e4), p.normal.x * sgn > 0)
+        span = out.setdefault(key, [inner, max(rs)])
+        span[0], span[1] = min(span[0], inner), max(span[1], max(rs))
+    return out
+
+
+def test_no_caps_share_a_plane():
+    """Along each axle no two flat faces of different pieces lie in one plane where they overlap
+    (#103): the axle's end is inside its nut, short of the nut's face, and the washer and the nut
+    are each let into what they sit on. Two faces in one plane are drawn differently by each
+    machine's ray tracer (the plan, "The gear's axle differs between the machines")."""
+    scene()
+    obj = bpy.data.objects
+    for side, sgn in (('left', -1), ('right', 1)):
+        found = {}
+        for name in ('axle', 'wheel', 'brake'):
+            found.update(flats(obj[f'gear_{side}_{name}'], sgn))
+        keys = sorted(found)
+        shared = [(a, b) for i, a in enumerate(keys) for b in keys[i + 1:]
+                  if a[0] != b[0] and abs(a[1] - b[1]) < 5  # within half a millimetre
+                  and min(found[a][1], found[b][1]) - max(found[a][0], found[b][0]) > 0.001]
+        assert not shared, (side, shared)
+        # The axle's end is inside the nut: the outermost face on the axle's line is the nut's.
+        axle = obj[f'gear_{side}_axle'].data
+        far = max(axle.vertices, key=lambda v: (round(on_wheel(v.co, sgn)[1], 5), on_wheel(v.co, sgn)[0]))
+        assert on_wheel(far.co, sgn)[0] > gear.AXLE_R + 0.005, 'the axle stands out of its nut'
+        rod = [on_wheel(v.co, sgn)[1] for v in axle.vertices if abs(on_wheel(v.co, sgn)[0] - gear.AXLE_R) < 1e-5]
+        assert on_wheel(far.co, sgn)[1] - max(rod) >= 0.002, (side, on_wheel(far.co, sgn)[1], max(rod))
 
 
 # --- The loops (gear.absorb()) ----------------------------------------------------------------------
@@ -414,5 +665,7 @@ def test_loops_start_at_their_stills():
 
 run([test_joined, test_grounded, test_tailwheel_on_ground, test_asphalt_knows_the_contacts,
      test_wheels_under_engines, test_checks, test_fairing,
+     test_tyres_in_their_outline, test_tyre_relief, test_tyre_material, test_tyre_standins, test_hub_bolts,
+     test_no_caps_share_a_plane,
      test_loops_planted, test_loops_joined, test_loops_checks, test_loops_seamless, test_loops_hold_through_shutter,
      test_rest_outside_loops, test_loops_start_at_their_stills])

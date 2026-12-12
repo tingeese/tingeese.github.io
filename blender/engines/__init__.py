@@ -12,7 +12,8 @@ engines, propellers and landing gear (#32)". Every part is detailed in its own m
 placeholders.py keeps the blockout's shapes, which preview.py builds for the parts it is not asked for.
 
 Two build groups (plan, "Build groups"). The nacelles, struts, gear, nose bay and mounts are
-airframe, in the skin group ('engine airframe'), built at D and drawn by their own edges until then.
+airframe, in the skin group ('engine airframe'), built at D and drawn by their own edges until then;
+but the main tyres, whose relief no drawing has, are drawn by plain stand-ins (gear.tyre_standin()).
 Each engine with its propeller is the engines group ('engine detail'), which slides down onto its
 mount at E; it is in no line computation, and is drawn until it lands by its stand-ins ('engine
 stand-ins'), plain shapes in its place with clear faces (plan, "Drawn and real").
@@ -49,7 +50,8 @@ class Engines:
     """What a part needs to build: the airframe's collection (airframe, 'engine airframe' in the
     skin group) and the skin group's lines (lines), the engines' collection (detail, 'engine detail'
     in the engines group), the engines' stand-ins' collection (standins, 'engine stand-ins' under
-    'lines') and the engines group's lines (engine_lines), which also holds each stand-in, the
+    'lines', where the main tyres' stand-ins are too, drawn with the skin group's lines) and the
+    engines group's lines (engine_lines), which also holds each engine's stand-in, the
     'attitude' empty every part hangs from (parent), the Fasteners the airframe's rivets and bolts
     go to (fast, built into 'engine fasteners' in the skin group), the gear's anchor and the
     fasteners hung from it (anchor and anchored, gear.py), the materials (mats, from

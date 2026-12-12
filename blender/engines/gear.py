@@ -8,8 +8,9 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
 
 - the knuckle ('gear_<side>_axle', with the axle): a forged block KNUCKLE_IN inboard of the engine's
   centreline, at the axle's height (WHEEL_R) and place along y (WHEEL_Y), which every member meets;
-  the axle runs outboard from it through the wheel, held by its nut. The 5-AT's axle is split: the
-  knuckle swings on the radius rods, and the shock strut carries it.
+  the axle runs outboard from it through the wheel, held by its nut on a washer; the axle ends
+  inside the nut, so no two flat faces along it lie in one plane (#103). The 5-AT's axle is
+  split: the knuckle swings on the radius rods, and the shock strut carries it.
 - the shock strut: an oleo, nearly upright from ahead, and from the side running down and forward
   from the nacelle's 'shock' joint (nacelle.joints()) under its firewall frame to the knuckle, its
   foot 0.25 m ahead of its top. The cylinder ('gear_<side>_shock'): an eye on the joint's fitting,
@@ -27,10 +28,18 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
   to the fuselage are faired, as on some Trimotors (Robert, 2026-12-09): each in a streamlined
   sheath short of its rod ends.
 - the wheel ('gear_<side>_wheel'): a pressed disc wheel on the axle, its rim under the tyre, its
-  brake drum inboard; the brake's backing plate ('gear_<side>_brake') is fixed on the axle inside
-  the drum's open side.
+  brake drum inboard; round its hub's boss a flat flange, with a circle of bolts through it into
+  the drum (HUB_BOLTS; Robert, 2026-12-11, #103; eight of them, Robert, 2026-12-12). They are
+  fasteners hung from the gear's anchor, so, like every bolt, they are in no drawing. The brake's
+  backing plate ('gear_<side>_brake') is fixed on the axle inside the drum's open side.
 - the tyre ('gear_<side>_tyre', marked 'tyre', which tyres() finds): a 36 x 8 in tyre of the
-  period, WHEEL_R by TYRE_W (layout.py), ribbed round its tread.
+  period, WHEEL_R by TYRE_W (layout.py). Its relief is cut into that outline and turned with it
+  (Robert, 2026-12-11, #103: 'more texture'; the pattern is Claude's call): a ribbed tread,
+  its grooves cut square; on each sidewall a rib at the shoulder, two rings and a band at the
+  bead. It carries no lettering and no maker's name. Its rubber is its own material ('main_tyre',
+  materials.py). The drawing does not draw the relief: the tyre is in no lines, and a clear
+  stand-in ('drawn gear_<side>_tyre', tyre_standin()), the plain outline, is drawn in its place,
+  as the skin's and the engines' are (plan, "Drawn and real").
 
 In the engine loops the gear takes the airframe's shake (absorb()): the knuckles, axles, wheels,
 tyres and pistons hang from 'gear anchor', which keeps them on the ground; the cylinders, the legs
@@ -87,10 +96,40 @@ FAIRING_STATIONS = ((0.075, 0.45, 0.0), (0.10, 0.8, 0.0), (0.15, 1.0, 0.0), (0.6
 # In the loops (absorb()): how far the tyres give at most as the airframe comes down on them.
 SQUASH = 0.003
 
-# The tyre's section: its bead seat's radius on the rim; the tread's ribs, their depth and width.
+# The wheel's hub, outboard of the wheel's middle (metres): where its end face is, which the axle's
+# washer sits on; the flat flange round its boss, (from, to) by radius and where its face is; and
+# the bolts through the flange into the brake drum: how many, their circle's radius, their heads
+# across the corners, and their grip, which puts their nuts inside the drum.
+HUB_END = 0.115
+FLANGE = (0.082, 0.138, 0.058)
+HUB_BOLTS = (8, 0.110, 0.018)
+HUB_GRIP = 0.118
+# The axle's nut and the washer under it: (radius, thickness), the nut's radius to its corners.
+# Each is let LET_IN into what it sits on, and the axle ends AXLE_SHORT inside the nut's outer
+# face, so no two flat faces along the axle lie in one plane: two that do are drawn differently by
+# each machine's ray tracer (plan, "The gear's axle differs between the machines").
+WASHER = (0.048, 0.006)
+NUT = (0.045, 0.020)
+LET_IN = 0.002
+AXLE_SHORT = 0.005
+
+# The tyre's section. Its outline is a rounded oblong from its bead seat on the rim (BEAD_R) to
+# WHEEL_R, TYRE_W across, SQUARE between an ellipse (1) and a box (0). The relief is cut into the
+# outline and never stands outside it, so the crown stays at WHEEL_R, where the tyre stands on the
+# ground and the chocks meet it, and the widest point at TYRE_W.
 BEAD_R = 0.254
-RIBS = (-0.036, 0.0, 0.036)
-RIB_DEPTH, RIB_W = 0.005, 0.005
+SQUARE = 2 / 2.6
+# The tread's grooves each side of its middle rib, cut square: (centre across, width, depth).
+GROOVES = ((0.019, 0.006, 0.005), (0.054, 0.006, 0.004))
+# Each sidewall's channels, by radius from the shoulder down, (from, to, depth): what stands between
+# them is the rib at the shoulder, two rings above the bead, and the band at the bead, against the
+# rim's flange.
+CHANNELS = ((0.4365, 0.4310, 0.002), (0.4180, 0.4130, 0.002),
+            (0.3270, 0.3220, 0.002), (0.3160, 0.3110, 0.002), (0.3050, 0.3000, 0.002), (0.2950, 0.2900, 0.002))
+TYRE_STEPS = 144  # round the wheel
+# The tyre's stand-in in the drawing: the plain outline, this far outside it, so the tyre's own
+# surface never hides its lines.
+STANDIN_OUT = 0.002
 
 
 def knuckle_centre(s):
@@ -195,15 +234,19 @@ def shock(eng, name, s):
 
 
 def axle(eng, name, s):
-    """The knuckle and the axle through the wheel, with its nut."""
+    """The knuckle and the axle through the wheel, with its washer and nut on the hub's end. The
+    washer is let into the hub's end and the nut into the washer, and the axle ends inside the nut,
+    short of its outer face: no two of their flat faces share a plane (HUB_END's comment)."""
     k = knuckle_centre(s)
     c = wheel_centre(s)
     p = Part(['strut'])
     block(p, 'strut', k, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), KNUCKLE)
-    end = abs(c.x - k.x) + 0.135
-    p.lathe('strut', [(AXLE_R, 0.0), (AXLE_R, s * end)], 24, 'X', centre=k, caps=True)
-    nut = abs(c.x - k.x) + 0.115
-    p.lathe('strut', [(0.045, s * nut), (0.045, s * (nut + 0.02))], 6, 'X', centre=k, caps=True)
+    hub = abs(c.x - k.x) + HUB_END  # the hub's end face, from the knuckle
+    washer = (hub - LET_IN, hub + WASHER[1])
+    nut = (washer[1] - LET_IN, washer[1] - LET_IN + NUT[1])
+    p.lathe('strut', [(AXLE_R, 0.0), (AXLE_R, s * (nut[1] - AXLE_SHORT))], 24, 'X', centre=k, caps=True)
+    p.lathe('strut', [(WASHER[0], s * washer[0]), (WASHER[0], s * washer[1])], 32, 'X', centre=k, caps=True)
+    p.lathe('strut', [(NUT[0], s * nut[0]), (NUT[0], s * nut[1])], 6, 'X', centre=k, caps=True)
     # The bolts through the knuckle: the shock strut's fork and the leg's foot.
     for dy in (0.02, -0.03):
         eng.anchored.bolt(Vector((k.x - s * KNUCKLE[0], k.y + dy, k.z + 0.03)), Vector((s, 0, 0)), 2 * KNUCKLE[0])
@@ -264,19 +307,24 @@ def radius_rods(eng, name, s):
 
 
 def wheel(eng, name, s):
-    """The wheel: hub, dished disc and rim, turned round the axle, and the brake drum inboard; and
-    the brake's backing plate, fixed on the axle."""
+    """The wheel: hub, dished disc and rim, turned round the axle, and the brake drum inboard; the
+    bolts through the hub's flange (hub_bolts()); and the brake's backing plate, fixed on the
+    axle."""
     c = wheel_centre(s)
-    # (radius, across from the wheel's middle, outboard positive), round from the hub's bore.
+    lo, hi, face = FLANGE
+    # (radius, across from the wheel's middle, outboard positive), round from the hub's bore. The
+    # dish runs in from the rim to the flange, a flat ring standing a little proud of it round the
+    # boss.
     disc = [(AXLE_R + 0.005, -0.10), (0.065, -0.10), (0.065, -0.035), (0.225, -0.07), (0.245, -0.088),
             (0.275, -0.088), (0.275, -0.078), (BEAD_R - 0.004, -0.07), (BEAD_R - 0.004, 0.07), (0.275, 0.078),
-            (0.275, 0.088), (0.245, 0.088), (0.225, 0.07), (0.10, 0.045), (0.075, 0.07), (0.075, 0.105),
-            (0.05, 0.115), (AXLE_R + 0.005, 0.115)]
+            (0.275, 0.088), (0.245, 0.088), (0.225, 0.07), (hi + 0.003, 0.0532), (hi, face), (lo, face),
+            (0.075, face + 0.008), (0.075, 0.105), (0.05, HUB_END), (AXLE_R + 0.005, HUB_END)]
     drum = [(0.06, -0.125), (0.16, -0.125), (0.165, -0.12), (0.165, -0.05), (0.06, -0.05)]
     p = Part(['strut', 'case'])
-    p.lathe('strut', [(r, s * u) for r, u in disc], 48, 'X', centre=c, closed=True)
-    p.lathe('case', [(r, s * u) for r, u in drum], 48, 'X', centre=c, closed=True)
+    p.lathe('strut', [(r, s * u) for r, u in disc], 96, 'X', centre=c, closed=True)
+    p.lathe('case', [(r, s * u) for r, u in drum], 96, 'X', centre=c, closed=True)
     out = [eng.add(p.object(f'gear_{name}_wheel', eng.mats, eng.airframe, eng.anchor), 'airframe', drawn=True)]
+    hub_bolts(eng, s)
     p = Part(['case'])
     plate = [(AXLE_R, -0.14), (0.17, -0.14), (0.17, -0.13), (0.10, -0.128), (AXLE_R, -0.128)]
     p.lathe('case', [(r, s * u) for r, u in plate], 48, 'X', centre=c, closed=True)
@@ -284,37 +332,106 @@ def wheel(eng, name, s):
     return out
 
 
-def tyre_section(n=240):
-    """The tyre's section, (radius, across) round from its tread's middle: a rounded oblong from the
-    bead seat to WHEEL_R, TYRE_W across, with the ribs pressed into its tread."""
+def hub_bolts(eng, s):
+    """The bolts through the hub's flange into the brake drum, HUB_BOLTS of them evenly round
+    their circle, none at the top: heads and washers outboard on the flange's face, nuts inside
+    the drum (a solid here, so they are not seen). Fasteners hung from the gear's anchor
+    (eng.anchored), as the knuckle's bolts are, so they stay with the wheel in the loops: built
+    as instances in 'engine fasteners', which no drawing draws and the composite lines leave out
+    altogether."""
+    c = wheel_centre(s)
+    count, circle, size = HUB_BOLTS
+    for i in range(count):
+        a = 2 * math.pi * (i + 0.5) / count
+        head = c + Vector((s * FLANGE[2], circle * math.cos(a), circle * math.sin(a)))
+        eng.anchored.bolt(head, Vector((-s, 0, 0)), HUB_GRIP, size)
+
+
+def tyre_outline(a):
+    """The tyre's plain outline a radians round its section from the middle of its tread, outboard
+    first: the point, (radius, across), and the unit normal there, pointing into the rubber."""
     rc, hh, hw = (BEAD_R + WHEEL_R) / 2, (WHEEL_R - BEAD_R) / 2, TYRE_W / 2
-    e = 2 / 2.6  # its squareness: between an ellipse (1) and a box (0)
-    out = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        c, sn = math.cos(a), math.sin(a)
-        r = rc + hh * math.copysign(abs(c) ** e, c)
-        u = hw * math.copysign(abs(sn) ** e, sn)
-        if r > rc + 0.8 * hh:
-            r -= RIB_DEPTH * sum(math.exp(-((u - g) / RIB_W) ** 2) for g in RIBS)
-        out.append((r, u))
-    return out
+    c, sn = math.cos(a), math.sin(a)
+    p = (rc + hh * math.copysign(abs(c) ** SQUARE, c), hw * math.copysign(abs(sn) ** SQUARE, sn))
+    # Along the outline, scaled so it is finite at the crown and at the widest point.
+    t = (-hh * sn * abs(sn) ** (1 - SQUARE), hw * c * abs(c) ** (1 - SQUARE))
+    k = math.hypot(*t)
+    return p, (-t[1] / k, t[0] / k)
+
+
+def tyre_cuts():
+    """The relief cut into the tyre's outboard half, from the middle of its tread to the middle of
+    its bead: each groove (GROOVES) and channel (CHANNELS) as (from, to, depth), from and to in
+    radians round the outline (tyre_outline())."""
+    rc, hh, hw = (BEAD_R + WHEEL_R) / 2, (WHEEL_R - BEAD_R) / 2, TYRE_W / 2
+
+    def across(u):
+        return math.asin((u / hw) ** (1 / SQUARE))
+
+    def radius(r):
+        a = math.acos((abs(r - rc) / hh) ** (1 / SQUARE))
+        return a if r >= rc else math.pi - a
+
+    return ([(across(u - w / 2), across(u + w / 2), d) for u, w, d in GROOVES]
+            + [(radius(r0), radius(r1), d) for r0, r1, d in CHANNELS])
+
+
+def tyre_section(relief=True, out=0.0, step=math.radians(2)):
+    """The tyre's section, (radius, across) round from the middle of its tread, outboard first: its
+    outline (tyre_outline()) with the relief (tyre_cuts()) cut square into it, each wall straight
+    in along the outline's normal, and the same on the inboard half. relief=False gives the plain
+    outline, and out pushes every point that far outside it, for the drawing's stand-in. Points
+    are no more than step radians apart round the outline."""
+    knots = [(0.0, 0.0)]  # (radians round, depth below the outline), with two at each wall
+    for a0, a1, d in sorted(tyre_cuts()) if relief else ():
+        assert knots[-1][0] < a0 < a1 < math.pi, 'the cuts overlap, or leave the half section'
+        knots += [(a0, 0.0), (a0, d), (a1, d), (a1, 0.0)]
+    knots.append((math.pi, 0.0))
+    half = []
+    for (a0, d0), (a1, d1) in zip(knots, knots[1:]):
+        half.append((a0, d0))
+        n = math.ceil((a1 - a0) / step)
+        half += [(a0 + (a1 - a0) * i / n, d0) for i in range(1, n)]  # none along a wall, where n is 0
+    half.append(knots[-1])
+    pts = []
+    for a, d in half:
+        (r, u), (nr, nu) = tyre_outline(a)
+        pts.append((r + nr * (d - out), u + nu * (d - out)))
+    return pts + [(r, -u) for r, u in reversed(pts[1:-1])]
 
 
 def tyre(eng, name, s):
-    """The tyre on the wheel's rim, marked 'tyre'."""
-    p = Part(['tyre'])
-    p.lathe('tyre', [(r, s * u) for r, u in tyre_section()], 96, 'X', centre=wheel_centre(s), closed=True)
+    """The tyre on the wheel's rim, marked 'tyre', in its own rubber (materials.py, 'main_tyre'),
+    and its stand-in in the drawing (tyre_standin()): the tyre itself is in no lines."""
+    p = Part(['main_tyre'])
+    p.lathe('main_tyre', [(r, s * u) for r, u in tyre_section()], TYRE_STEPS, 'X', centre=wheel_centre(s), closed=True)
     o = p.object(f'gear_{name}_tyre', eng.mats, eng.airframe, eng.anchor)
     o['tyre'] = True
-    return eng.add(o, 'airframe', drawn=True)
+    tyre_standin(eng, o, s)
+    return eng.add(o, 'airframe')
+
+
+def tyre_standin(eng, o, s):
+    """The drawing's stand-in for the tyre o, 'drawn <its name>': the tyre's plain outline,
+    STANDIN_OUT outside it, with clear faces, hung from the gear's anchor as the tyre is, among the
+    engines' stand-ins ('engine stand-ins' under 'lines') and in the skin group's lines, so it is
+    drawn until D as the tyre was before it had relief, and goes with the engines' stand-ins once
+    nothing is drawn (aircraft.build_scene()). Freestyle would draw every groove's edges, as it
+    would every ridge of the skin (plan, "Drawn and real"). It is not marked 'tyre'."""
+    p = Part(['drawn'])
+    p.lathe('drawn', [(r, s * u) for r, u in tyre_section(relief=False, out=STANDIN_OUT, step=math.radians(4))],
+            96, 'X', centre=wheel_centre(s), closed=True)
+    standin = p.object(f'drawn {o.name}', eng.mats, eng.standins, eng.anchor)
+    eng.lines.objects.link(standin)
+    return standin
 
 
 def build(eng):
     """Each side's gear: the shock strut, the leg, the radius rods, the knuckle and axle, the wheel
     and its brake, and the tyre; and the gear's anchor (eng.anchor), an empty under the attitude
     empty from which the knuckles, axles, wheels, brakes, tyres and pistons hang, and the knuckles'
-    bolts (eng.anchored), which absorb() keeps on the ground in the loops. Returns every mesh."""
+    and the hubs' bolts (eng.anchored), which absorb() keeps on the ground in the loops. Returns
+    every mesh but the tyres' stand-ins, which only the drawing has."""
     eng.anchor = bpy.data.objects.new('gear anchor', None)
     eng.airframe.objects.link(eng.anchor)
     eng.anchor.parent = eng.parent

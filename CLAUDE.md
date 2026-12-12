@@ -242,12 +242,13 @@ before opening a PR and before each later push with new work, and say in the PR 
   `build(eng)`, and the shared `layout.py` (where everything goes), `materials.py`, `check.py`,
   `spin.py` (the propellers' turn and motion blur) and `placeholders.py` (the blockout's shapes,
   built for a part that is left out). The nacelles, gear, bay and mounts are airframe, in the skin
-  group, drawn by their own edges; each engine with its propeller is the engines group: in no line
-  computation, drawn until it lands by clear stand-ins (`engine stand-ins` under `lines`), it comes
-  down onto its mount on the move into E (`aircraft.slide()`, with a per-engine offset in
-  `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up): each engine down ahead of its mount and
-  then aft onto it (`SLIDE_AHEAD`), and its cowling's two halves straight down, held open like
-  gull-wing doors, reaching their place as it lands and then swinging shut before E
+  group, drawn by their own edges (but the main tyres, whose tread is cut, are drawn by plain
+  stand-ins among the engines' stand-ins, #103); each engine with its propeller is the engines
+  group: in no line computation, drawn until it lands by clear stand-ins (`engine stand-ins` under
+  `lines`), it comes down onto its mount on the move into E (`aircraft.slide()`, with a per-engine
+  offset in `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up): each engine down ahead of its
+  mount and then aft onto it (`SLIDE_AHEAD`), and its cowling's two halves straight down, held open
+  like gull-wing doors, reaching their place as it lands and then swinging shut before E
   (`COWL_OPEN`, `COWL_CLOSE`; the nose's shuts `COWL_SEAT` ahead and then seats). Parts may pass
   through the airframe on the way (Robert, 2026-12-09: the scene does not simulate an engine
   install); from the landing on nothing clips, checked at every frame to E and through the loops

@@ -4,9 +4,9 @@ and the Wasp's (radial.py): its cylinders' dark paint, the heads' cast aluminium
 grey enamel, the polished pushrod tubes, the heat-blued exhaust, the ignition leads and the cowls'
 Alclad, and the propeller's (propeller.py): the varnished laminated wood with its brass sheath and
 the hub's steel, and the nacelles' (nacelle.py): their smooth sheet, the mounts' black tube and the
-struts' paint, with the flight deck's black paint and glass for the gauges on the struts. One
-function per key, so each can be worked on alone; make() builds them once per scene and returns
-them by key. Colours are linear.
+struts' paint, with the flight deck's black paint and glass for the gauges on the struts, and the
+main tyres' rubber (gear.py). One function per key, so each can be worked on alone; make() builds
+them once per scene and returns them by key. Colours are linear.
 
 Each of the Wasp's varies a little from part to part, as the flight deck's do (#30): by the
 'member' number the sweeps give each tube and by the object's own random number, so the nine
@@ -30,7 +30,93 @@ def dark():
 
 
 def tyre():
+    """The blockout's plain tyre: the tailwheel's, and the placeholder wheels'."""
     return aircraft.material('tyre', (0.05, 0.05, 0.05))
+
+
+# The main tyres' rubber (#103; Claude's calls, 2026-12-11): near black, a little warm; the tread
+# where it has run on the ground; and the dust that gathers in what is cut into it.
+RUBBER = (0.024, 0.0235, 0.023)
+WORN = (0.038, 0.038, 0.040)
+DUST = (0.16, 0.148, 0.132)
+FLUTES = 200  # the fine flutes round each shoulder's rib
+
+
+def main_tyre():
+    """The main tyres' rubber (Robert, 2026-12-11, #103: 'tires need more texture'). All
+    procedural, a simulation of the material: no image, no lettering and no maker's name. The
+    tyres' meshes are in the level airframe's frame, as every part's is, so each point's place on
+    its wheel comes from the layout: how far out from the axle, how far across from the wheel's
+    middle (outboard positive on both sides), and where round. From those: the tread, worn a
+    little greyer and smoother where it runs, in streaks round the wheel; pale dust in the tread's
+    grooves and the sidewalls' channels (gear.GROOVES, gear.CHANNELS) and in blotches on the
+    sidewalls; small scuffs, more of them towards the shoulders; and in the bump, the rubber's
+    grain, fine flutes round each shoulder's rib and a faint crazing where the sidewall flexes.
+    The dust is kept thin: the tyre reads black in the workshop's soft light and in the sun. Each
+    tyre's own random number moves the noise, so the two are not alike."""
+    from . import gear
+    from .layout import WHEEL_R, WHEEL_Y, WHEELS
+    m = bpy.data.materials.new('gear tyre')
+    m.diffuse_color = (*RUBBER, 1)
+    n = Nodes(m.node_tree)
+    bsdf = m.node_tree.nodes['Principled BSDF']
+    p = n.new('ShaderNodeSeparateXYZ', ((0, n.new('ShaderNodeTexCoord').outputs['Object']),))
+    across = n.math('SUBTRACT', n.math('ABSOLUTE', p.outputs[0]), WHEELS[0])
+    dy, dz = n.math('SUBTRACT', p.outputs[1], WHEEL_Y), n.math('SUBTRACT', p.outputs[2], WHEEL_R)
+    out = n.math('SQRT', n.math('ADD', n.math('MULTIPLY', dy, dy), n.math('MULTIPLY', dz, dz)))
+    round_ = n.math('ARCTAN2', dz, dy)
+    rnd = n.new('ShaderNodeObjectInfo').outputs['Random']
+    # The point on its wheel, moved by the tyre's own number, for the noise.
+    q = n.xyz(n.math('ADD', across, n.math('MULTIPLY', rnd, 37.0)), n.math('ADD', dy, n.math('MULTIPLY', rnd, 11.0)),
+              n.math('ADD', dz, n.math('MULTIPLY', rnd, 53.0)))
+    # Where on the section: the tread, the sidewalls, what is cut into each, and the shoulder's rib.
+    edge = (gear.BEAD_R + WHEEL_R) / 2 + 0.8 * (WHEEL_R - gear.BEAD_R) / 2  # the tread is above it
+    tread = n.ramp(out, edge - 0.004, edge + 0.006)
+    wall = n.math('SUBTRACT', 1.0, tread)
+    side = n.math('ABSOLUTE', across)
+    groove = 0.0
+    for u, w, _ in gear.GROOVES:
+        groove = n.math('MAXIMUM', groove, n.band(side, u - w / 2, u + w / 2, 0.001))
+    channel = 0.0
+    for r0, r1, _ in gear.CHANNELS:
+        channel = n.math('MAXIMUM', channel, n.band(out, r1, r0, 0.001))
+    cut = n.math('ADD', n.math('MULTIPLY', groove, tread), n.math('MULTIPLY', channel, wall))
+    rib = n.math('MULTIPLY', n.band(out, gear.CHANNELS[1][0], gear.CHANNELS[0][1], 0.001), wall)
+    shoulder = n.band(out, edge - 0.03, edge + 0.008, 0.01)
+    # The tread's wear: streaks round the wheel, fine across it.
+    streak = n.noise(n.xyz(n.math('MULTIPLY', across, 320.0), n.math('MULTIPLY', dy, 2.5), n.math('MULTIPLY', dz, 2.5)),
+                     1.0, detail=3.0, roughness=0.6)
+    worn = n.math('MULTIPLY', tread, n.math('ADD', 0.35, n.math('MULTIPLY', n.ramp(streak, 0.3, 0.7), 0.65)))
+    worn = n.math('MULTIPLY', worn, n.math('SUBTRACT', 1.0, groove))
+    # Dust: in the cuts, where nothing rubs it off, and in blotches on the sidewalls.
+    patchy = n.ramp(n.noise(q, 7.0, detail=4.0, roughness=0.6), 0.3, 0.7)
+    bloom = n.math('ADD', n.math('MULTIPLY', n.ramp(n.noise(q, 4.0, detail=5.0, roughness=0.65), 0.46, 0.76), 0.24),
+                   n.math('MULTIPLY', n.ramp(n.noise(q, 15.0, detail=4.0, roughness=0.7), 0.50, 0.80), 0.12))
+    dust = n.math('ADD', n.math('MULTIPLY', cut, n.math('ADD', 0.10, n.math('MULTIPLY', patchy, 0.45))),
+                  n.math('MULTIPLY', bloom, wall), clamp=True)
+    # Scuffs and nicks: small pale marks, more of them towards the shoulders.
+    nick = n.ramp(n.noise(q, 240.0, detail=3.0, roughness=0.7), 0.66, 0.72)
+    nick = n.math('MULTIPLY', nick, n.math('ADD', 0.25, n.math('MULTIPLY', shoulder, 0.75)))
+    grain = n.noise(q, 1400.0, detail=2.0)
+    tone = n.math('ADD', 0.70, n.math('MULTIPLY', n.noise(q, 12.0, detail=5.0, roughness=0.65), 0.6))
+    colour = n.scale(n.mix(RUBBER, WORN, worn), tone)
+    colour = n.mix(colour, (0.05, 0.048, 0.045), n.math('MULTIPLY', nick, 0.6))
+    colour = n.mix(colour, DUST, dust)
+    n.put(bsdf.inputs['Base Color'], colour)
+    rough = n.math('ADD', n.mix(0.70, 0.56, worn), n.math('MULTIPLY', n.math('SUBTRACT', grain, 0.5), 0.12))
+    n.put(bsdf.inputs['Roughness'], n.mix(rough, 0.92, n.math('MINIMUM', n.math('MULTIPLY', dust, 2.0), 1.0)))
+    # The relief too fine to turn: the grain, the shoulder's flutes, the crazing and the nicks.
+    flute = n.math('MULTIPLY', n.math('ADD', 0.5, n.math('MULTIPLY', n.math('SINE', n.math('MULTIPLY', round_, FLUTES)),
+                                                         0.5)), rib)
+    cells = n.new('ShaderNodeTexVoronoi', (('Vector', q), ('Scale', 85.0)), feature='DISTANCE_TO_EDGE').outputs['Distance']
+    flex = n.math('MULTIPLY', n.band(out, 0.335, 0.405, 0.012), n.ramp(n.noise(q, 9.0, detail=3.0), 0.45, 0.65))
+    craze = n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.ramp(cells, 0.0, 0.035)), flex)
+    height = n.math('ADD', n.math('MULTIPLY', grain, 0.00012), n.math('MULTIPLY', flute, 0.0007))
+    height = n.math('SUBTRACT', height, n.math('ADD', n.math('MULTIPLY', craze, 0.00025), n.math('MULTIPLY', nick, 0.0003)))
+    bump = n.new('ShaderNodeBump', (('Height', height),))
+    bump.inputs['Distance'].default_value = 1.0
+    n.put(bsdf.inputs['Normal'], bump.outputs['Normal'])
+    return m
 
 
 def blade():
@@ -290,11 +376,11 @@ def gauge_glass():
     return deck.make()['glass']
 
 
-MAKERS = {'metal': metal, 'dark': dark, 'tyre': tyre, 'blade': blade, 'paint': paint,
+MAKERS = {'metal': metal, 'dark': dark, 'tyre': tyre, 'main_tyre': main_tyre, 'blade': blade, 'paint': paint,
           'head': head, 'case': case, 'polished': polished, 'lead': lead, 'exhaust': exhaust, 'cowl': cowl,
           'propeller': propeller, 'steel': steel, 'nacelle': nacelle, 'mount': mount, 'strut': strut,
           'soot': soot, 'gauge_black': gauge_black, 'gauge_glass': gauge_glass}
-NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'blade': 'blade',
+NAMES = {'metal': 'aluminium', 'dark': 'interior', 'tyre': 'tyre', 'main_tyre': 'gear tyre', 'blade': 'blade',
          **{key: f[0] for key, f in FINISHES.items()}, 'exhaust': 'engine exhaust', 'cowl': 'engine cowl', 'propeller': 'propeller wood',
          'steel': 'propeller steel', 'nacelle': 'nacelle sheet', 'gauge_black': 'black paint', 'gauge_glass': 'glass'}
 

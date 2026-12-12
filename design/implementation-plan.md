@@ -1585,8 +1585,9 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   A: its cylinders as plain cylinders, its crankcase, ring cowl and exhaust ring as plain shapes, its
   propeller's blades at rest, with clear faces (Claude's call). The stand-ins fade out as the
   engines land, as the drawn outlines do now. The nacelles, struts and gear are simple enough to be
-  drawn by their own edges, and fade on the skin's schedule; their fasteners are left out of the
-  lines layer, as #71's are.
+  drawn by their own edges, and fade on the skin's schedule, but for the main tyres, whose cut
+  relief is drawn by a plain stand-in since #103; their fasteners are left out of the lines layer,
+  as #71's are.
 - **The spinning propellers: real motion blur** (Robert, 2026-12-08, after a test loop at E). The
   painted discs (#26, #61) are retired. The real blades turn, and Cycles blurs them over a shutter,
   as a film camera does; nothing else blurs, so the moves, the cut after B and the stills stay sharp.
@@ -1651,7 +1652,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     ground). Every camera and the takeoff follow it. A's extent is unchanged; B's is 12 px shallower
     at the top and the bottom ([240, 392, 1200, 608], was [240, 380, 1200, 620]; now [240, 389,
     1200, 611], since the wooden propellers, below), and the dimension
-    lines at B in `site/index.html` rise 12 px with its bottom.
+    lines at B in `site/index.html` rise 12 px with its bottom. Since #103 the tyres' tread and
+    sidewalls are cut into this outline, and each hub carries eight bolts.
   - **The nacelle gauges** (Claude, 2026-12-09): oil pressure and oil temperature, using the panel's
     existing kinds and faces rather than kinds of their own, so the faces script and its check cover
     them; side by side on a bracket on each nacelle's front inboard strut, 0.40 m up, each engine's
@@ -2153,8 +2155,11 @@ encoded both ways and measured (2026-12-11), and the frames are AVIF (Robert, 20
     face (both `0.135` out from the knuckle), and the dot is the size of the axle's end. Two faces
     in one plane shadow each other differently in each ray tracer, and the M5 traces rays in
     hardware where the M1 Max does not. No frame that shows the hub was rendered on both
-    machines, so it is not proven; one frame rendered on both would prove it. To be fixed, by
-    ending the axle short of the nut's face, with the review's other findings, before #38.
+    machines, so it is not proven; one frame rendered on both would prove it. Fixed in #103
+    (Claude's call, 2026-12-11): the nut now sits on a washer, each let 2 mm into what it sits on,
+    and the axle ends 5 mm inside the nut's outer face, so no two flat faces along the axle share
+    a plane (`test_gear.py`, `test_no_caps_share_a_plane`). It is proved only when a frame of the
+    hub rendered on the Studio, the still at D or `systems-skin` file 035, shows no dot.
 - **The review's render** (Claude's calls unless marked). The whole sweep, smaller (Robert,
   2026-12-11): stills and loops at 1280 px and moves at 960 px, the small tiers, at 64 samples.
   - **Its lines mode: `single`** (Robert, 2026-12-11, on Claude's proposal). It is the mode #38
@@ -2282,11 +2287,49 @@ Proposed.
 
 ### Tyres, hub bolts and the axle (#103)
 
-Proposed. The tyre's section gains square-cut tread grooves, shoulder ribs, sidewall rings and a
-bead band, all inside today's outline, and a procedural rubber of its own with wear and dust and
-no lettering. Each wheel's disc gains a hub flange with a circle of bolts. The axle ends short
-of the nut's face, which is the defect The render pipeline (#35) records; one frame of the hub
-rendered on the Studio is its proof.
+Built. The main tyres have a cut tread and sidewalls and a rubber of their own, each main wheel's
+hub carries a circle of bolts, and the axle ends inside its nut. Robert approved the tyre's
+tread and wear from the still at D and its wheel crop (Robert, 2026-12-12).
+
+- **More texture on the tyres, and bolts on the main wheels' hubs** (Robert, 2026-12-11, his
+  notes "Tires need more texture" and "Add bolts to MLG hubs").
+- **The tread and sidewalls** (Claude's call). The section keeps #32's outline: the crown at
+  `WHEEL_R`, the widest point `TYRE_W`, the bead at `BEAD_R`. Cut square into it, along the
+  outline's normal, are two grooves each side of a middle rib (`GROOVES`, 6 mm wide, 5 and 4 mm
+  deep) and, on each sidewall, six channels 5 mm wide and 2 mm deep, leaving a shoulder rib, two
+  rings and a bead band (`CHANNELS`). The section has a point at least every 2° round the
+  outline and is turned 144 steps round the wheel, which at 2560 px leaves the outline about
+  0.1 px from a true circle.
+- **The rubber** (Claude's call). The main tyres wear a procedural rubber of their own, `gear
+  tyre` (`engines/materials.py`, `main_tyre()`): near black and warm, the tread worn greyer and
+  smoother in streaks round the wheel, thin dust in the cuts and blotched on the sidewalls,
+  scuffs heavier toward the shoulders, and grain, flutes on the shoulder rib and crazing in the
+  bump. Each tyre's Random shifts its noise, so the two differ. The shader finds its place on the
+  tyre from Object coordinates and the layout, so the mesh needs no attribute. It has no image, no
+  lettering and no maker's name. The tailwheel and the placeholders keep the plain `tyre`.
+- **The tyre is drawn by a stand-in** (Claude's call). Freestyle would draw every groove wall as a
+  ring before D, so the real tyre is in no lines. A clear stand-in, its plain outline 2 mm out
+  (`drawn gear_<side>_tyre`, in `engine stand-ins` and the skin group's lines), is drawn in its
+  place, as the skin's and the engines' stand-ins are. `build_scene()` keys the whole `engine
+  stand-ins` collection hidden once the engines land, so the stand-ins leave the render, in
+  `single` mode too, once nothing is drawn.
+- **The hub bolts** (Claude's call on the details). Each wheel's disc has a flat flange round its
+  boss (`FLANGE`, radius 0.082 to 0.138 m) with eight bolts on a 0.110 m circle (`HUB_BOLTS`),
+  offset half a pitch so none is at the top, their nuts hidden inside the brake drum. Eight was
+  Claude's guess, with the reference photographs not to hand to count them, and Robert accepted
+  it (Robert, 2026-12-12). They are fasteners hung from the gear's anchor, so they stay with the
+  wheel in the loops; like every bolt they are in no drawing, and `single` mode's lines layer has
+  them only as occluders.
+- **The axle** (Claude's call). The nut sits on a 6 mm washer, each let 2 mm into what it sits on,
+  and the axle ends 5 mm inside the nut's outer face, so no two flat faces along the axle share a
+  plane (The render pipeline, above). The wheel's disc and drum are turned 96 steps round, not 48.
+- **Close-ups.** `engines/preview.py` has two more: `wheel` (D's side, close) and `tread`
+  (face-on, as E sees it).
+- **Still to do.** The next sweep renders every frame that shows the main gear again, from A on,
+  since the drawn tyre is now its stand-in. The axle's fix is proved only by a frame of the hub
+  rendered on the Studio: the next sweep proves it, and #103 stays open until that frame is seen
+  (Robert, 2026-12-12). No frame has yet been rendered in `single` lines mode with these
+  changes.
 
 ### The camera from C to D (#104)
 
