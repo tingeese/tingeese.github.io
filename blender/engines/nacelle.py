@@ -152,10 +152,8 @@ def on_frame(name, back, a):
 
 
 def wing_xs():
-    """The wing's rib stations, as wing_structure() spaces them."""
-    end = aircraft.SPAN / 2 - aircraft.TIP_ROUND
-    n = max(2, round(2 * end / aircraft.SPAR_BAY))
-    return [-end + 2 * end * i / n for i in range(n + 1)]
+    """The wing's rib stations (aircraft.wing_rib_xs())."""
+    return aircraft.wing_rib_xs()
 
 
 def spar_chord(x, share):

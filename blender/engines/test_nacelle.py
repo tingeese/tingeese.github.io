@@ -151,10 +151,7 @@ def test_luggage_bay_clear():
     # between the second and third spars, its frame inside the bay's spars and ribs by a spar's
     # chord (its corners' low()). The rear outboard strut ends under the bay's inboard rib, at the
     # second spar, so it may meet the bay's corner but not the door.
-    half = aircraft.SPAN / 2
-    end = half - aircraft.TIP_ROUND
-    n = max(2, round(2 * end / aircraft.SPAR_BAY))
-    xs = [-end + 2 * end * i / n for i in range(n + 1)]
+    xs = aircraft.wing_rib_xs()
     x0 = min(x for x in xs if x > aircraft.ENGINE_X + 0.5)
     x1 = min(x for x in xs if x > x0)
     y_front = aircraft.wing_point(x0, aircraft.SPARS[1], 'lower').y
