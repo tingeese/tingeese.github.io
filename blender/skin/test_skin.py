@@ -180,6 +180,14 @@ def test_body_is_built_at_c_and_the_wing_at_d():
     for name in ('skin wing', 'skin aileron_left', 'skin aileron_right'):  # the ailerons (#106) are the wing's
         for slot in bpy.data.objects[name].material_slots:
             assert not slot.material.name.endswith(' (body)'), (name, slot.material.name)
+    # The rivets' instances take the material their geometry nodes set: the body's for the body's,
+    # and the skin group's own copy for the wing's, so each fades in with its skin.
+    for name, owner in (('skin_body_rivets', 'body'), ('skin_rivets', 'skin')):
+        o = bpy.data.objects[name]
+        set_to = {n.inputs['Material'].default_value.name for m in o.modifiers if m.type == 'NODES'
+                  for n in m.node_group.nodes if n.bl_idname == 'GeometryNodeSetMaterial'}
+        assert set_to == {o.material_slots[0].material.name}, (name, set_to)
+        assert o.material_slots[0].material.name.endswith(f' ({owner})'), (name, o.material_slots[0].material.name)
     body_mats = {slot.material.name for name in BODY for slot in bpy.data.objects[name].material_slots}
     fading = [f for f in range(1, s.stop_frame['skin'] + 1) if 0.0 < body_built(f) < 1.0]
     assert len(fading) >= 3, fading

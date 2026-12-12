@@ -4389,6 +4389,16 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
                 slot.material = copies[m.name]
     owners = buildable(groups)
     owners.update({m.name: 'body' for m in copies.values()})
+    # A fastener object's instances take the material its geometry nodes set, not its slot's
+    # (fastener_objects()), so the copy in the slot would leave its rivets on the material they
+    # were made with, built from B. The skin's rivets, the body's and the wing's, are set to their
+    # slots' copies, so they fade in with their skins (#108).
+    for o in skin_fasteners.objects:
+        for mod in o.modifiers:
+            if mod.type == 'NODES':
+                for node in mod.node_group.nodes:
+                    if node.bl_idname == 'GeometryNodeSetMaterial':
+                        node.inputs['Material'].default_value = o.material_slots[0].material
     return coll, root, att, eng.units, groups, lines, owners, (finished, forward, body)
 
 
