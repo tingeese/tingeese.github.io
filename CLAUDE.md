@@ -265,29 +265,32 @@ before opening a PR and before each later push with new work, and say in the PR 
   `spin.py` (the propellers' turn and motion blur), `haze.py` (the heat haze behind each running
   engine, #115: clear shells seen by the camera alone, in the collection `effects` outside
   `aircraft` and the lines, shown from each engine's spin-up, their noise repeating over the 24
-  frames of the engine loops) and `placeholders.py` (the blockout's shapes,
-  built for a part that is left out). The nacelles, gear, bay and mounts are airframe, in the skin
-  group, drawn by their own edges (but the main tyres, whose tread is cut, are drawn by plain
-  stand-ins among the engines' stand-ins, #103); each engine with its propeller is the engines
-  group: in no line computation, drawn until it lands by clear stand-ins (`engine stand-ins` under
-  `lines`), it comes down onto its mount on the move into E (`aircraft.slide()`, with a per-engine
-  offset in `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the spin-up): each engine down ahead of its
-  mount and then aft onto it (`SLIDE_AHEAD`), and its cowling's two halves straight down, held open
-  like gull-wing doors, reaching their place as it lands and then swinging shut before E
-  (`COWL_OPEN`, `COWL_CLOSE`; the nose's shuts `COWL_SEAT` ahead and then seats). Parts may pass
-  through the airframe on the way (Robert, 2026-12-09: the scene does not simulate an engine
-  install); from the landing on nothing clips, checked at every frame to E and through the loops
-  (`test_engines.py`);
-  its propeller spins up once it has landed. Only the blades and hubs have motion blur
-  (`spin.flags()`, run again before each render), and the aircraft, the engines and their cowlings are held still
-  through each shutter (`spin.hold()`), so only the turn blurs. The build stops if the camera is
-  ever inside a haze shell that is shown. `blender/engines/preview.py` builds
-  the scene with one part (or `--part all`) and renders it at E (D for the airframe's parts, or
-  `--stop`) and in the part's close-up (`--close NAME`); `--check` runs the parts' own checks,
-  `--sharp` renders without the blur, `--hide` leaves objects out (a cowling, a fairing) and
-  `--frame N` renders a frame of a move instead. Its docstring lists the options. Its tests run headless, one
-  file per module: `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject),
-  `test_spin.py`, `test_haze.py`, `test_radial.py`, `test_propeller.py`, `test_nacelle.py`,
+  frames of the engine loops), `smoke.py` (the puffs of smoke from each exhaust as its engine
+  starts, #116: small volumes in `effects` beside the haze, shown from each engine's spin-up to the
+  move's last frame and hidden from E on, so the still and the loops are unchanged) and
+  `placeholders.py` (the blockout's shapes, built for a part that is left out). The nacelles, gear,
+  bay and mounts are airframe, in the skin group, drawn by their own edges (but the main tyres,
+  whose tread is cut, are drawn by plain stand-ins among the engines' stand-ins, #103); each engine
+  with its propeller is the engines group: in no line computation, drawn until it lands by clear
+  stand-ins (`engine stand-ins` under `lines`), it comes down onto its mount on the move into E
+  (`aircraft.slide()`, with a per-engine offset in `SLIDE_OFFSETS`, as `spin.OFFSETS` has for the
+  spin-up): each engine down ahead of its mount and then aft onto it (`SLIDE_AHEAD`), and its
+  cowling's two halves straight down, held open like gull-wing doors, reaching their place as it
+  lands and then swinging shut before E (`COWL_OPEN`, `COWL_CLOSE`; the nose's shuts `COWL_SEAT`
+  ahead and then seats). Parts may pass through the airframe on the way (Robert, 2026-12-09: the
+  scene does not simulate an engine install); from the landing on nothing clips, checked at every
+  frame to E and through the loops (`test_engines.py`); its propeller spins up once it has landed.
+  Only the blades and hubs have motion blur (`spin.flags()`, run again before each render), and the
+  aircraft, the engines and their cowlings are held still through each shutter (`spin.hold()`), so
+  only the turn blurs. The build stops if the camera is ever inside a haze shell that is shown, or
+  within half a metre of a puff of smoke, and if a spin-up offset leaves an engine's smoke fewer
+  than 10 frames (`smoke.FRAMES`). `blender/engines/preview.py` builds the scene with one part (or
+  `--part all`) and renders it at E (D for the airframe's parts, or `--stop`) and in the part's
+  close-up (`--close NAME`); `--check` runs the parts' own checks, `--sharp` renders without the
+  blur, `--hide` leaves objects out (a cowling, a fairing) and `--frame N` renders a frame of a move
+  instead. Its docstring lists the options. Its tests run headless, one file per module:
+  `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject), `test_spin.py`,
+  `test_haze.py`, `test_smoke.py`, `test_radial.py`, `test_propeller.py`, `test_nacelle.py`,
   `test_gear.py` and `test_nose.py`, each with `$BLENDER -b --factory-startup --python-exit-code 1
   --python blender/engines/test_NAME.py`; each prints `ok <name>` per test and exits 1 on a failure.
   They are not part of `npm run check`: run them all, with the skin's, before a PR that touches

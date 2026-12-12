@@ -83,8 +83,8 @@ The propellers' painted discs are retired: the blades turn, and they alone are m
 the aircraft and the engines held still through each shutter. From each engine's spin-up on, a
 heat haze bends the view behind it (#115, engines/haze.py): clear shells, seen by the
 camera alone, in their own collection outside 'aircraft' and the lines. As each starts, its
-exhausts puff smoke that is gone by E (#116, engines/smoke.py), in the same collection. The design is in the plan's
-"The engines, propellers and landing gear (#32)".
+exhausts puff smoke that is gone by E (#116, engines/smoke.py), in the same collection. The
+design is in the plan's "The engines, propellers and landing gear (#32)".
 
 Run it with `npm run blockout`, or directly:
 

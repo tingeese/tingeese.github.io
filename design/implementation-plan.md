@@ -1690,11 +1690,12 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   and keeps its schedule, built at C; the bay forward of it is airframe, at D.
 - **Moves played backwards** (Claude's call). Going back from F to E plays the move from E to F in
   reverse, so for its second the blades creep forwards; going back from E to D runs the spin-up
-  as a spin-down. Both are accepted, as the discs' were, rather than rendering each move again in
-  reverse.
+  as a spin-down and gathers the starting smoke back into the exhausts (#116). Both are accepted,
+  as the discs' were, rather than rendering each move again in reverse.
 - **The loops** (#61) keep their shake, now of the real engines, and the still at E is the loop's
   first frame, which the Pause button and reduced motion show. The manifest is unchanged. From
-  each engine's spin-up a heat haze bends the view behind it (#115).
+  each engine's spin-up a heat haze bends the view behind it (#115). Its exhausts puff smoke as it
+  starts, gone before E's still (#116).
 - **Review.** Robert reviews stills of D, E and F; close-ups of the nose engine, a wing engine in
   its ring cowl, the gear and a nacelle strut's gauges; frames of the move from D to E; and the
   loops at E and F played in the page, before the PR. The safe-box report passes at every stop, and
@@ -1942,8 +1943,12 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     offset can be at most 3 frames (seated by 133 + 3 + 10 + 2 = 148) and each wing engine's at
     most 5 (shut by 133 + 5 + 10 = 148); a later stagger pass that wants more shortens
     `COWL_CLOSE` or `COWL_SEAT_FRAMES`, or lands the engines earlier. (`test_engines.py`'s
-    `test_cowl_offset_cap` checks that one frame past each cap fails the build.) Their place, and each hinge's angle, are held still through
-    each shutter. `test_engines.py` checks they arrive open by 60 degrees or more, take 8 frames or
+    `test_cowl_offset_cap` checks that one frame past each cap fails the build.) The smoke (#116)
+    adds a third limit: each spin-up offset can be at most 5 frames, so that engine's smoke still
+    has 10 frames before E (`smoke.FRAMES`; `smoke.most_offset()`; `test_smoke.py`'s
+    `test_too_late_an_offset_fails` checks that one frame past it fails the build) (Claude's call,
+    2026-12-12, issue #116). Their place, and each hinge's angle, are held still through each
+    shutter. `test_engines.py` checks they arrive open by 60 degrees or more, take 8 frames or
     more to shut, are shut by E with the halves meeting along the bottom seam within 3 mm, and
     meet the nacelle's lip or the fuselage's skin at the firewall within 5 mm; and
     `test_landed_clear` checks every engine part, the halves included, clears the airframe by 5
@@ -2904,9 +2909,35 @@ the edge of the fuselage's shadow ripple behind the wing. The compositor fallbac
 
 ### Smoke as the engines start (#116)
 
-Proposed. There are 15 frames between the engines' landing and E, and E's still must be clean,
-since its loop starts there. A short puff from each exhaust fits; a lingering cloud does not.
-**Robert's:** whether it stays, from the move played.
+Built. As each engine starts, each of its exhausts puffs twice: a puff of pale blue-grey smoke
+appears at the pipe's end, swells and is carried aft, outboard and a little up, faster as the
+propeller comes up to speed, and thins to nothing by the move's last frame
+(`blender/engines/smoke.py`). Each puff is a small mesh with a volume and no surface, its density
+a keyed amount times a soft falloff that a churning noise breaks up; not a baked fluid. With the
+offsets at zero the smoke runs from frame 134 to 148, the 15 frames between the engines' landing
+and E. Every puff is hidden from E's still on, so the still, both loops and every later frame are
+unchanged (still E compared with develop's: noise only). It adds about 40% to the render time of
+those 15 frames (about 7 s a frame at 640 px and 16 samples).
+
+- **Puffs of smoke as the engines start, if they fit in the available frames** (Robert,
+  2026-12-11, issue #100).
+- **A short cough, gone by E** (Claude's call). E's still is the first frame of E's loop and must
+  be clean. Smoke hanging on into E would be in the still and in all 24 loop frames.
+- **Two puffs from each exhaust's end** (Claude's call): the second 3 frames after the first, at
+  0.6 of its size and density, the engine catching again. Four ends: each wing engine's pipe and
+  the nose engine's two outlets (`engines.exhausts()`).
+- **The size and the drift** (Claude's call, from frames of the move at 640 px). Each puff grows to
+  about 2 m in radius at a wing engine (some 4 m across) and 1.3 m in radius at each nose outlet
+  (some 2.6 m across), and drifts outboard and a little up. E looks at the engines from ahead, and
+  smaller puffs, or puffs drifting straight aft, were hidden behind the cowlings from about frame
+  138.
+- **With the haze** (Claude's call). The puffs are in `effects`, outside `aircraft`, the engines'
+  parts and the lines, and are not motion blurred. Their timing comes from `spin.py`. The build
+  stops if the camera comes within half a metre of a puff that is shown.
+- **Played backwards** (Claude's call, as for the blades): going back from E to D the smoke
+  gathers back into the pipes.
+- **Whether it stays is Robert's**, from the move from D to E played in the page, forwards and
+  back. Not yet decided.
 
 ### Chocks from D (#117)
 
