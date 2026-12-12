@@ -2380,10 +2380,10 @@ move stays 36 frames, the count Robert accepted (Robert, 2026-12-06).
   The heading and pitch now turn from C's to D's by smooth(t), with the horizon level, at most
   4.3° a frame.
 - **A slower start** (Robert, 2026-12-11, issue #100). The camera's progress along the curve is
-  smooth(t^1.5) (`SYSTEMS_SKIN_SLOW`, Claude's call): under 1 cm a frame for the first frames and
-  at most 0.17 m a frame in the flight deck, with the distance made up outside, where nothing is
-  near the lens. The view starts turning at once. The first six frames or so are close to a hold;
-  1.25 would start a little sooner, and 1.0 is the old pace.
+  smooth(t^1.5) (`SYSTEMS_SKIN_SLOW`, Claude's call; Robert approved it, 2026-12-12): under 1 cm
+  a frame for the first frames and at most 0.17 m a frame in the flight deck, with the distance
+  made up outside, where nothing is near the lens. The view starts turning at once. The first six
+  frames or so are close to a hold; 1.25 would start a little sooner, and 1.0 is the old pace.
 - **The `path` kind** (Claude's call) takes the pace and the turn as optional entries in its
   context, and only `systems-skin` uses them, so the return from D to C is unchanged, frame by
   frame.
