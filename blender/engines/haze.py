@@ -51,11 +51,13 @@ from . import spin
 STRENGTH = 0.02
 # The bend at each resting view, as a share of STRENGTH: the background behind the engines is some
 # 30 m behind them at E and the camera 16 m from them, while at F the asphalt is two or three metres
-# below them and the camera 45 m above, so F needs a far larger bend for a shimmer as plain, and
-# more again since the asphalt is dull beside the hangar floor's edge. The noise's features (GRAIN,
-# metres across) are larger at F for the same reason, some 9 px at 640 px.
-VIEWS = {'engines': 1.0, 'complete': 100.0}
-GRAIN = {'engines': 0.2, 'complete': 0.5}
+# below them and the camera 45 m above, so F needs a far larger bend for a shimmer as plain. What
+# shows it at F is the asphalt's cracks and the edge of the fuselage's shadow, which ripple a few
+# pixels at 640 px. The noise's features (GRAIN, metres across) are larger at F, some 12 px at
+# 640 px, so a ripple stays a ripple: twice this bend, or F's features at E's size, tore the
+# shadow's edge into islands in the takeoff, where the climb carries the shadow under a sock (#115).
+VIEWS = {'engines': 1.0, 'complete': 50.0}
+GRAIN = {'engines': 0.2, 'complete': 0.8}
 # On the move from E to F both stay E's until this share of the move, and then ease to F's: lower
 # down, from the side, the port wing's sock lies in front of the fuselage, two metres behind it,
 # and F's bend tore the fuselage's lower edge (#115). The return keeps F's. In the takeoff the bend
