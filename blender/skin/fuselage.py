@@ -30,7 +30,7 @@ way the real one was built, each corrugated with ridges running nose to tail (pl
 The cabin windows' openings are exactly common.cabin_windows()' rectangles, with the corrugation
 running on to their edges (no flattening round them). The heavy frames carry lap seams: a ring of
 rivets on every trough at each, and rows along the floor's corners and the top of the sides, in
-skin.fast; the flight deck's sheet's in skin.deck_fast, which go with the flight deck's fasteners
+skin.body_fast (the body's, built at C, #108); the flight deck's sheet's in skin.deck_fast, which go with the flight deck's fasteners
 and fade in with its sheet over the push in.
 """
 
@@ -663,14 +663,15 @@ def _door_fittings(side):
 def build(skin):
     """The fuselage's skin aft of the flight deck's bulkhead, 'skin fuselage', in the outside metal,
     with the cabin windows' openings and the door's cut out; the door's skin, 'skin cabin door', and
-    its hinges and handle, 'skin cabin door fittings'; and the seams' rivets, in skin.fast. Forward
+    its hinges and handle, 'skin cabin door fittings'; and the seams' rivets, in skin.body_fast:
+    all of them the body, built at C (#108). Forward
     of the bulkhead the skin is the flight deck's (forward_mesh()), whose rivets go in a Fasteners of
     their own, skin.deck_fast (deck_rivets()), for the flight deck's fasteners. Returns the objects."""
     piece, bm, sides, panels, door = _skin('aft')
-    _rivets(skin.fast, piece, sides, panels)
+    _rivets(skin.body_fast, piece, sides, panels)
     me = _mesh(bm, 'skin fuselage')
     me.materials.append(skin.mats['skin'])
-    out = [skin.add(sheet(bpy.data.objects.new('skin fuselage', me)))]
+    out = [skin.add(sheet(bpy.data.objects.new('skin fuselage', me)), body=True)]
 
     flat, side, faces = door
     dbm = bmesh.new()
@@ -679,10 +680,10 @@ def build(skin):
     _clean(dbm)
     me = _mesh(dbm, 'skin cabin door')
     me.materials.append(skin.mats['skin'])
-    out.append(skin.add(sheet(bpy.data.objects.new('skin cabin door', me))))
+    out.append(skin.add(sheet(bpy.data.objects.new('skin cabin door', me)), body=True))
     me = _door_fittings(side)
     me.materials.append(skin.mats['skin'])
-    out.append(skin.add(bpy.data.objects.new('skin cabin door fittings', me)))
+    out.append(skin.add(bpy.data.objects.new('skin cabin door fittings', me), body=True))
 
     # The flight deck's sheet's rivets go with the flight deck's own fasteners, which
     # aircraft.build_aircraft() takes from skin.deck_fast, so they are built over the push in on its

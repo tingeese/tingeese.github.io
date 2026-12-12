@@ -500,8 +500,10 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
 
 
 def skin(need_faces=True):
-    """The outside metal, with the band and the registration (_metal()); clear from inside
-    (aircraft.outside_only()), as the smooth skin was."""
+    """The outside metal, with the band and the registration (_metal()). A face seen from behind
+    is clear (aircraft.outside_only()), as the smooth skin's was, but every skin is a sheet with
+    thickness (common.sheet()) whose inner face faces in: a built skin is metal from inside too, and
+    the cabin is closed once the body is built, at C (#108)."""
     return aircraft.outside_only(_metal('skin metal', need_faces=need_faces))
 
 

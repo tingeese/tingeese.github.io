@@ -1,6 +1,7 @@
 """Tests of the skin's shared module (common.py) and of its plumbing in aircraft.py (#31): the
 corrugation's profile, the cabin windows, and in the built scene the
-corrugated skin's collections, the lines layer and when the skin is seen.
+corrugated skin's collections, the lines layer and when the skin is seen: the body at C and the
+wing at D (#108).
 
     blender -b --factory-startup --python-exit-code 1 --python blender/skin/test_skin.py
 
@@ -85,11 +86,14 @@ def test_standins_are_drawn():
     assert {'fuselage', 'fuselage forward', 'wing', 'aileron_left', 'aileron_right', 'tailplane', 'fin',
             'elevator_left', 'elevator_right', 'rudder'} <= {o.name for o in standins}
     for o in standins:
-        assert {c.name for c in o.users_collection} & {'skin lines', 'flight deck skin lines'}, o.name
+        assert {c.name for c in o.users_collection} & {'skin lines', 'body lines', 'flight deck skin lines'}, o.name
         assert [m.name for m in o.data.materials] == ['drawn'], o.name
-    # The ailerons (#106) are drawn with the wing, whose trailing edge they are: in the skin's lines.
+    # The ailerons (#106) are drawn with the wing, whose trailing edge they are: in the skin's lines,
+    # which fade at D. The body's are drawn by its own line sets, which fade as it is built at C (#108).
     for name in ('wing', 'aileron_left', 'aileron_right'):
         assert 'skin lines' in {c.name for c in bpy.data.objects[name].users_collection}, name
+    body = {o.name for o in bpy.data.collections['body lines'].objects}
+    assert body == {'fuselage', 'wing fairing', 'tailplane', 'fin', 'elevator_left', 'elevator_right', 'rudder'}, body
 
 
 def test_lines_layer_leaves_out_the_corrugated_skin():
@@ -105,14 +109,28 @@ def test_lines_layer_leaves_out_the_corrugated_skin():
     assert not find(layer.layer_collection, 'skin stand-ins').exclude
 
 
-def test_skin_is_seen_from_the_move_into_d():
+BODY = ('skin fuselage', 'skin cabin door', 'skin cabin door fittings', 'skin window frames', 'skin window panes',
+        'skin wing fairing', 'skin tailplane', 'skin elevator_left', 'skin elevator_right', 'skin fin',
+        'skin rudder', 'skin_body_rivets')
+
+
+def test_wing_is_seen_from_the_move_into_d_and_the_body_from_its_fade():
+    """The wing's skin and rivets are there from the move into D, where they fade in; the body's
+    from the frame its fade starts, late in the push in, so the whole body is there at C (#108)."""
     s = scene()
     first = next(m for m in s.moves if m['name'] == 'systems-skin')['first']
-    o = bpy.data.objects['skin fuselage']
-    s.sc.frame_set(first - 1)
-    assert o.hide_render
-    s.sc.frame_set(first)
-    assert not o.hide_render
+    body = [bpy.data.objects[name] for name in BODY]
+    rest = [o for o in bpy.data.collections['corrugated skin'].all_objects if o not in body]
+    rest += [o for o in bpy.data.collections['skin fasteners'].all_objects if o not in body]
+    assert {'skin wing', 'skin aileron_left', 'skin aileron_right', 'skin_rivets'} <= {o.name for o in rest}
+    start = body_start(s)
+    for f, shown in ((first - 1, False), (first, True)):
+        for o in rest:
+            assert bool(keyed(o, 'hide_render', f)) != shown, (o.name, f)
+    for f, shown in ((s.stop_frame['structure'], False), (start - 1, False), (start, True),
+                     (s.stop_frame['systems'], True), (first, True)):
+        for o in body:
+            assert bool(keyed(o, 'hide_render', f)) != shown, (o.name, f)
 
 
 def keyed(owner, path, frame, index=0):
@@ -136,6 +154,64 @@ def deck_built(frame):
     """How far the flight deck's finished skin is built at frame, 0 to 1."""
     tree = bpy.data.materials['skin deck metal (flight deck skin)'].node_tree
     return keyed(tree, 'nodes["built"].outputs[0].default_value', frame)
+
+
+def body_built(frame, name='skin metal (body)'):
+    """How far the body is built at frame, 0 to 1 (#108)."""
+    return keyed(bpy.data.materials[name].node_tree, 'nodes["built"].outputs[0].default_value', frame)
+
+
+def body_start(s):
+    """The first frame at which the body is part built."""
+    return next(f for f in range(1, s.stop_frame['skin']) if body_built(f) > 0.0)
+
+
+def test_body_is_built_at_c_and_the_wing_at_d():
+    """The body (#108): the fuselage aft of the bulkhead, its door and windows, the wing-root
+    fairing and the tail, with their rivets, fade in on materials of their own over the last frames
+    of the push in, and are whole, with no lines, at C and on every frame of the move from C to D.
+    The wing keeps the skin's fade, over the second half of that move."""
+    s = scene()
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    cd = next(m for m in s.moves if m['name'] == 'systems-skin')
+    for name in BODY:
+        for slot in bpy.data.objects[name].material_slots:
+            assert slot.link == 'OBJECT' and slot.material.name.endswith(' (body)'), (name, slot.material.name)
+    for name in ('skin wing', 'skin aileron_left', 'skin aileron_right'):  # the ailerons (#106) are the wing's
+        for slot in bpy.data.objects[name].material_slots:
+            assert not slot.material.name.endswith(' (body)'), (name, slot.material.name)
+    body_mats = {slot.material.name for name in BODY for slot in bpy.data.objects[name].material_slots}
+    fading = [f for f in range(1, s.stop_frame['skin'] + 1) if 0.0 < body_built(f) < 1.0]
+    assert len(fading) >= 3, fading
+    assert bc['first'] < fading[0] and fading[-1] < s.stop_frame['systems'], fading
+    for f in range(s.stop_frame['systems'], s.stop_frame['skin'] + 1):
+        for name in body_mats:
+            assert body_built(f, name) == 1.0, (name, f)
+        assert alpha('body visible', f) == 0.0 and alpha('body hidden', f) == 0.0, f
+    for f in fading:  # the body's lines go as it comes, as every group's do
+        want = (1 - body_built(f)) ** aircraft.LINE_FADE
+        assert abs(alpha('body visible', f) - want) < 1e-5, (f, alpha('body visible', f), want)
+    # The wing, on the skin group's schedule, is clear at C and on the move's first half.
+    wing = bpy.data.objects['skin wing'].material_slots[0].material.name
+    for f in (s.stop_frame['systems'], cd['first'], (cd['first'] + cd['last']) // 2 - 1):
+        assert body_built(f, wing) == 0.0, (f, body_built(f, wing))
+    assert body_built(s.stop_frame['skin'], wing) == 1.0
+    assert alpha('skin visible', s.stop_frame['systems']) == 1.0
+
+
+def test_body_fades_in_out_of_view():
+    """No point of the body, or of its stand-ins, is in frame while it is part built (#108):
+    build_scene() checks it with in_frame(), which this checks finds the body where it is seen."""
+    s = scene()
+    body = [bpy.data.objects[name] for name in BODY] + list(bpy.data.collections['body lines'].objects)
+    fading = [f for f in range(1, s.stop_frame['skin'] + 1) if 0.0 < body_built(f) < 1.0]
+    assert aircraft.in_frame(s.sc, s.cam, body, fading, aircraft.BODY_MARGIN) == {}
+    bc = next(m for m in s.moves if m['name'] == 'structure-systems')
+    cd = next(m for m in s.moves if m['name'] == 'systems-skin')
+    seen = aircraft.in_frame(s.sc, s.cam, body, [s.stop_frame['structure'], bc['first'] + 20, cd['last']])
+    assert len(seen) == 3 and min(seen.values()) > 100, seen
+    # The panel, which the camera looks at as the body fades, is found on every frame of the fade.
+    assert set(aircraft.in_frame(s.sc, s.cam, [bpy.data.objects['panel']], fading)) == set(fading)
 
 
 def first_frame_inside(s, move):
@@ -273,16 +349,24 @@ def test_lines_at_a_and_b_are_whole():
     start on the push in, and LINE_FADE changes nothing before it."""
     s = scene()
     for f in range(s.stop_frame['drawing'], s.stop_frame['structure'] + 1):
-        for group in ('skin', 'engines', 'flight deck skin'):
+        for group in ('skin', 'body', 'engines', 'flight deck skin'):
             assert alpha(f'{group} visible', f) == 1.0, (group, f, alpha(f'{group} visible', f))
             hidden = alpha(f'{group} hidden', f)
             assert abs(hidden - aircraft.HIDDEN_ALPHA) < 1e-6, (group, f, hidden)
         assert alpha('systems visible', f) == 0.0, (f, alpha('systems visible', f))
 
 
+def at_d():
+    """The scene at D, where every part of the skin is there and so evaluated: a part hidden in
+    the viewport is not, and moving it would change nothing the checks read."""
+    s = scene()
+    s.sc.frame_set(s.stop_frame['skin'])
+    return s
+
+
 def test_standins_cover_the_skin():
     from skin import check
-    scene()
+    at_d()
     skins = list(bpy.data.collections['corrugated skin'].all_objects)
     standins = list(bpy.data.collections['skin stand-ins'].objects)
     assert check.covered(skins, standins) == []
@@ -298,7 +382,7 @@ def test_standins_cover_the_skin():
 
 def test_structure_is_inside_the_skin():
     from skin import check
-    scene()
+    at_d()
     skins = list(bpy.data.collections['corrugated skin'].all_objects)
     assert check.clearance(skins) == []
     # The lists name only what pierces today's skins: an entry fixed is taken off.
@@ -307,7 +391,7 @@ def test_structure_is_inside_the_skin():
 
 def test_a_member_poking_through_the_skin_is_found():
     from skin import check
-    scene()
+    at_d()
     skins = list(bpy.data.collections['corrugated skin'].all_objects)
     frames = bpy.data.objects['fuselage_frames']  # their outer faces SKIN_GAP inside the skin
     try:
@@ -332,8 +416,16 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
     aircraft.go_to(sc, (ab['first'] + ab['last']) // 2)
     assert sc.render.use_freestyle and main.use and main.use_freestyle and not lines.use
     bc = next(m for m in s.moves if m['name'] == 'structure-systems')
-    aircraft.go_to(sc, bc['last'] - 2)  # the flight deck's skin fading in: still one pass
+    aircraft.go_to(sc, bc['last'] - 12)  # the flight deck's skin fading in: still one pass
     assert main.use_freestyle and not lines.use
+    # From the body's first frame (#108), the lines layer: its corrugated skin is there.
+    start = body_start(s)
+    assert sc['layered_from'] == start and bc['first'] < start < s.stop_frame['systems']
+    aircraft.go_to(sc, start - 1)
+    assert main.use_freestyle and not lines.use
+    for f in (start, s.stop_frame['systems']):
+        aircraft.go_to(sc, f)
+        assert sc.render.use_freestyle and main.use and not main.use_freestyle and lines.use, f
     cd = next(m for m in s.moves if m['name'] == 'systems-skin')
     aircraft.go_to(sc, cd['last'] - 2)
     assert sc.render.use_freestyle and main.use and not main.use_freestyle and lines.use
@@ -423,7 +515,8 @@ def test_view_transform_by_stop():
 
 run([test_profile, test_cabin_windows,
      test_corrugated_skin_is_in_no_drawing, test_standins_are_drawn,
-     test_lines_layer_leaves_out_the_corrugated_skin, test_skin_is_seen_from_the_move_into_d,
+     test_lines_layer_leaves_out_the_corrugated_skin, test_wing_is_seen_from_the_move_into_d_and_the_body_from_its_fade,
+     test_body_is_built_at_c_and_the_wing_at_d, test_body_fades_in_out_of_view,
      test_flight_deck_skin_fades_in_while_seen_from_outside, test_lines_are_gone_before_the_still_at_c,
      test_systems_lines_show_through_the_flight_deck_skin, test_lines_at_a_and_b_are_whole,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
