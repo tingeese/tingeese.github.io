@@ -2327,7 +2327,8 @@ tread and wear from the still at D and its wheel crop (Robert, 2026-12-12).
   (face-on, as E sees it).
 - **Still to do.** The next sweep renders every frame that shows the main gear again, from A on,
   since the drawn tyre is now its stand-in. The axle's fix is proved only by a frame of the hub
-  rendered on the Studio. No frame has yet been rendered in `single` lines mode with these
+  rendered on the Studio: the next sweep proves it, and #103 stays open until that frame is seen
+  (Robert, 2026-12-12). No frame has yet been rendered in `single` lines mode with these
   changes.
 
 ### The camera from C to D (#104)
