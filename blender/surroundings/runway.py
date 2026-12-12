@@ -1,8 +1,8 @@
 """The runway (#33), at F and the takeoff: an asphalt runway of the late 1920s, cracked, patched and
 rutted along the wheel tracks (common.asphalt(); Robert, 2026-12-09, #81), in a mown grass field,
 with grass, weeds and rubble as geometry along its edges (growth.py, #84), marker boards, and the
-tree line at the edge of the field (treeline.py). The address is painted across it 150 m down (aircraft.MESSAGE_Y), where the takeoff
-comes to rest.
+tree line at the edge of the field (treeline.py). GET IN TOUCH! and, under it, the address are painted across it 150 m down
+(aircraft.MESSAGE_Y), where the takeoff comes to rest.
 """
 
 import math
@@ -21,8 +21,10 @@ START, END = -200.0, 1200.0  # its ends along Y: behind camera F, and past the c
 TRACKS = (2.8, 1.1)  # the main wheels' tracks: half their spacing, and half the worn width
 MARKER_OUT, MARKER_STEP, MARKER_Y = 1.9, 30.0, 10.0  # the marker boards: metres out from the edge, apart, and one's y
 
-# The address, painted across the runway (Robert, 2026-12-09): its image (scripts/instrument-faces.mjs,
-# 'address' in instruments.json) is laid flat, stretched along the runway by 1/sin of the angle
+# The address, painted across the runway (Robert, 2026-12-09), with GET IN TOUCH! above it (Robert,
+# 2026-12-11, #100): the two lines are one image (scripts/instrument-faces.mjs, 'address' in
+# instruments.json), laid flat with its middle at MESSAGE_Y and its top line the further down the
+# runway, which is above from the camera. It is stretched along the runway by 1/sin of the angle
 # down to it from the takeoff's resting camera (aircraft.stops_shots(), 22 m short of it and 30 m
 # up), so its letters read in their own proportions from there.
 REST_ANGLE = math.atan2(30.0, 22.0)
@@ -33,14 +35,14 @@ INSIDE = (Vector((-1500.0, -1500.0, 0.3)), Vector((1500.0, 2000.0, 600.0)))
 
 
 def address_plate():
-    """The address's entry in instruments.json: its width and height in metres, in its own
-    proportions."""
+    """The entry in instruments.json of the address and the words above it: their wording, and the
+    width and height in metres of the two lines together, in their own proportions."""
     return common.plate('address')
 
 
 def address_image():
-    """The address's colour image, with its alpha, from the faces folder (flight_deck.FACES, or
-    PANEL_FACES). A full build needs it."""
+    """The colour image of the address and the words above it, with its alpha, from the faces folder
+    (flight_deck.FACES, or PANEL_FACES). A full build needs it."""
     import flight_deck
     path = os.path.join(os.path.normpath(os.environ.get('PANEL_FACES') or flight_deck.FACES), 'address.png')
     if not os.path.exists(path):

@@ -103,26 +103,36 @@ test('the registration reads NC2021 in Barlow on a clear ground', async () => {
   }
 });
 
-// The address painted on the runway (#33): set in Barlow Condensed (Robert, 2026-12-09), white on a
-// clear ground, whole inside its image, so none of it is cut off at the ends.
-test('the runway address reads HELLO@TINGEESE.DEV in Barlow Condensed, whole', async () => {
+// The message painted on the runway (#33): GET IN TOUCH! above the address (Robert, 2026-12-11,
+// #100), two lines of the same letter height in Barlow Condensed (Robert, 2026-12-09), white on a
+// clear ground, each whole inside the image, so none of it is cut off.
+test('the runway reads GET IN TOUCH! above HELLO@TINGEESE.DEV in Barlow Condensed, whole', async () => {
   const svg = drawings.address();
-  assert.match(svg, />HELLO@TINGEESE\.DEV</);
+  assert.deepEqual([...svg.matchAll(/>([^<>\n]+)<\/text>/g)].map((m) => m[1]), ['GET IN TOUCH!', 'HELLO@TINGEESE.DEV']);
   assert.match(svg, /font-family="Barlow Condensed"/);
+  assert.equal(new Set([...svg.matchAll(/font-size="([^"]+)"/g)].map((m) => m[1])).size, 1, 'one letter height');
   assert.doesNotMatch(svg, /<rect/, 'no ground');
   const out = mkdtempSync(join(tmpdir(), 'faces-'));
   try {
     const manifest = await render(['address'], out);
     const entry = manifest.placards.address;
-    assert.deepEqual(ihdr(join(out, entry.file)), { width: 4096, height: 378, colourType: 6 });
-    // Along the letters' middle, the paint starts and ends inside the image, with a margin at each
-    // end, and spans most of it.
-    const alpha = await decode(join(out, entry.file),
-      `const d = g.getImageData(0, Math.round(c.height / 2), c.width, 1).data; return [...d].filter((_, i) => i % 4 === 3);`);
-    const first = alpha.findIndex((v) => v > 128);
-    const last = alpha.findLastIndex((v) => v > 128);
-    assert.ok(first > 40 && last < alpha.length - 40, `the address is whole (paint from ${first} to ${last})`);
-    assert.ok(last - first > 0.7 * alpha.length, 'the address fills most of its width');
+    assert.deepEqual(ihdr(join(out, entry.file)), { width: 4096, height: 851, colourType: 6 });
+    // Where the paint starts and ends along a row, as shares of the image's width; null if the row is clear.
+    const span = (at) => decode(join(out, entry.file),
+      `const d = g.getImageData(0, Math.round(c.height * ${at}), c.width, 1).data;
+       const a = [...d].filter((_, i) => i % 4 === 3);
+       const first = a.findIndex((v) => v > 128);
+       return first < 0 ? null : [first / c.width, a.findLastIndex((v) => v > 128) / c.width];`);
+    // Along the middle of each line's letters, the paint starts and ends inside the image, with a
+    // margin at each end. The address spans most of the width; the words above it are shorter, and
+    // centred on it.
+    const [top, foot] = [await span(0.25), await span(0.75)];
+    assert.ok(foot[0] > 0.01 && foot[1] < 0.99, `the address is whole (paint from ${foot})`);
+    assert.ok(foot[1] - foot[0] > 0.7, 'the address fills most of its width');
+    assert.ok(top[0] > foot[0] + 0.05 && top[1] < foot[1] - 0.05, `the words above are the shorter line (paint from ${top})`);
+    assert.ok(Math.abs(top[0] + top[1] - 1) < 0.01, `the words above are centred (paint from ${top})`);
+    // Clear asphalt between the lines and at the head and the foot.
+    for (const at of [0.01, 0.5, 0.99]) assert.equal(await span(at), null, `paint at ${at} of the height`);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

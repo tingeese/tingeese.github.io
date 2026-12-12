@@ -629,11 +629,12 @@ const PLACARD_STYLE = {
   // shows round the letters; black paint, in Barlow SemiBold (not the condensed face), its capitals
   // the full height less 8%, a little spaced.
   registration: { ground: null, ink: '#111', capHeight: 0.92, weight: 600, spacing: 0.06, family: 'Barlow' },
-  // The address painted on the runway (#33): white runway paint in Barlow Condensed SemiBold, the
-  // frame lettering's face (Robert, 2026-12-09). blender/surroundings/runway.py stretches it along
-  // the runway; here it is drawn in its own proportions, its capitals 72% of the height so the @'s
-  // tail clears the foot.
-  address: { ground: null, ink: '#f1f0ea', capHeight: 0.72, weight: 600, spacing: 0.05, family: 'Barlow Condensed' },
+  // The message painted on the runway (#33): GET IN TOUCH! above the address (Robert, 2026-12-11,
+  // #100), in white runway paint in Barlow Condensed SemiBold, the frame lettering's face (Robert,
+  // 2026-12-09). blender/surroundings/runway.py stretches it along the runway; here it is drawn in
+  // its own proportions. Both lines' capitals are 32% of the height, the 1.73 m the address had
+  // alone, which leaves the @'s tail clear of the foot.
+  address: { ground: null, ink: '#f1f0ea', capHeight: [0.32, 0.32], weight: 600, spacing: 0.05, family: 'Barlow Condensed' },
   // The lettering in the workshop (#82; approved, Robert, 2026-12-10): ink on the rivet crate, paint on the
   // wall over the parts rack and on the notice board, and chalk on the floor. capHeight is each
   // line's, as a share of the height.
