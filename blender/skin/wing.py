@@ -38,7 +38,8 @@ trough, where the sheet lies on the spar's cap; and on the wing a row along each
 (aircraft.wing_rib_xs(), #113), on both faces, in the trough nearest it, every RIVET_PITCH from
 the front spar back to where the rib ends (the rear spar, ahead of an aileron, so no row crosses
 the cove), with a closer row (NOSE_PITCH) round the smooth leading edge along the nose rib. The
-ailerons' sheet has a row along each of their own ribs, at the same stations.
+ailerons' sheet has a row along each of their own ribs, at the same stations. The sheet's slight
+dip along these lines is the metal's quilting (materials.quilting_group()), not geometry.
 
 The wing-root fairing, 'skin wing fairing' (fairing_mesh()): ahead of the cabin roof the wing's
 underside curves up to its leading edge while the flight deck's roof curves down to its rails, so

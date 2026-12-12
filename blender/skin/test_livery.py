@@ -306,6 +306,8 @@ def run_group(group, inputs, textures):
             return a.lerp(b, f)
         if nd.type == 'COMBINE_COLOR':
             return Vector(socket(nd.inputs[i]) for i in range(3))
+        if nd.type == 'SEPXYZ':
+            return socket(nd.inputs[0])['XYZ'.index(sock.name)]
         raise AssertionError(f'run_group() does not know {nd.type}')
 
     gout = group.nodes['Group Output']
@@ -449,6 +451,71 @@ def test_a_missing_registration_fails_a_full_build():
                 os.environ['PANEL_FACES'] = old
 
 
+def quilt_at(p):
+    """The quilting's height (#113) at a point, as the skin's metal has it: metres, 0 or less."""
+    return run_group(materials.quilting_group(), {'Position': tuple(p)}, {})['Height']
+
+
+def test_the_wing_is_quilted_along_its_ribs_and_spars():
+    """The wing's sheet dips a little along every rib and spar (#113), where it is riveted down,
+    and is flat between them: deepest on the smooth leading edge, where the nose ribs pull it in,
+    and nowhere but on the wing. On both faces, on the centre section and the outer panels, and on
+    the ailerons, whose ribs are at the wing's rib stations."""
+    xs = aircraft.wing_rib_xs()
+    bay = xs[1] - xs[0]
+    deep = materials.QUILT
+    assert 0 < deep <= 0.003, 'slight: a few millimetres at most'
+    for x in (xs[13], xs[15], xs[19], -xs[18], xs[21]):  # the centre section, inboard of a nacelle, outer panels
+        mid = x + bay / 2
+        for face in ('upper', 'lower'):
+            for share in (0.235, 0.475, 0.71):  # between the spars
+                assert quilt_at(aircraft.wing_point(mid, share, face)) == 0, (x, face, share)
+            for share in aircraft.SPARS:
+                h = quilt_at(aircraft.wing_point(mid, share, face))
+                assert -deep <= h < -0.25 * deep, (x, face, share, h)
+            for share in (0.235, 0.475, 0.71):
+                h = quilt_at(aircraft.wing_point(x, share, face))
+                assert -deep <= h < -0.25 * deep, (x, face, share, h)
+            nose = quilt_at(aircraft.wing_point(x, 0.03, face))
+            assert abs(nose + deep) < 1e-6, (x, face, nose)  # the full depth on the smooth leading edge
+            assert nose < quilt_at(aircraft.wing_point(x, 0.475, face)), (x, face)
+            # it falls off within a hand's width of the line
+            assert quilt_at(aircraft.wing_point(x + materials.QUILT_WIDTH + 0.001, 0.475, face)) == 0, (x, face)
+    lo, hi = aircraft.aileron_span()
+    x = next(v for v in xs if lo + 0.2 < v < hi - 0.2)
+    for face in ('upper', 'lower'):
+        on = quilt_at(aircraft.aileron_point(x, 0.5, face))
+        off = quilt_at(aircraft.aileron_point(x + bay / 2, 0.5, face))
+        assert on < -0.25 * deep and off == 0, (face, on, off)
+    # Nowhere but the wing: the fuselage's side and roof, the tail, and the tips beyond the ribs.
+    half = aircraft.SPAN / 2
+    for p in [(0.6, -2.0, 2.0), (-0.6, 1.0, 2.6), (0.0, -1.0, aircraft.WING_LOW - 0.05),
+              aircraft.tail_point('fin', 1.0, 0.25, 'upper'), aircraft.tail_point('tailplane', 1.5, 0.25, 'upper'),
+              aircraft.wing_point(half - 0.3, 0.35, 'upper'), aircraft.wing_point(-(half - 0.3), 0.35, 'lower')]:
+        assert quilt_at(p) == 0, tuple(p)
+
+
+def test_the_quilting_is_in_the_skin_metal():
+    """The skin's metal takes the quilting's height into its bump, with the finish's waviness and
+    the grain's: one group, set by one depth, QUILT, and no image."""
+    m = materials.make()['skin']
+    nodes = [nd for nd in m.node_tree.nodes if nd.type == 'GROUP' and nd.node_tree.name == 'skin quilting']
+    assert len(nodes) == 1
+    assert nodes[0].outputs['Height'].is_linked
+    bsdf = m.node_tree.nodes['Principled BSDF']
+
+    def upstream(nd, seen):
+        for s in nd.inputs:
+            for link in s.links:
+                if link.from_node.name not in seen:
+                    seen.add(link.from_node.name)
+                    upstream(link.from_node, seen)
+        return seen
+    before = upstream(bsdf, set())
+    assert nodes[0].name in before
+    assert not [nd for nd in materials.quilting_group().nodes if nd.type.startswith('TEX')]
+
+
 run([
     test_the_band_matches_its_description,
     test_the_mark_is_on_the_nose_clear_of_the_band,
@@ -465,5 +532,7 @@ run([
     test_the_finish_stays_metal,
     test_the_finish_is_set_by_one_constant,
     test_the_paint_keeps_its_contrast,
+    test_the_wing_is_quilted_along_its_ribs_and_spars,
+    test_the_quilting_is_in_the_skin_metal,
     test_a_missing_registration_fails_a_full_build,
 ])
