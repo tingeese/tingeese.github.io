@@ -4513,6 +4513,9 @@ def lens_to_fit(pos, target, width, share):
 
 
 def stops_shots(att_m, aircraft_pts):
+    """Each stop's camera, the stop's Shot by name, and the centre of aircraft_pts's box: the
+    aircraft's extent less its propellers' blades (build_scene(), #109), to which the cameras at A,
+    B and F are fitted."""
     xs = [p.x for p in aircraft_pts]
     ys = [p.y for p in aircraft_pts]
     zs = [p.z for p in aircraft_pts]
@@ -4665,8 +4668,10 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     corrugated |= set(bpy.data.collections['skin fasteners'].all_objects)
     standins = list(bpy.data.collections['skin stand-ins'].objects)
     aircraft_objs = [o for o in coll.all_objects if o.type == 'MESH' and o not in corrugated] + standins
-    aircraft_pts = points(aircraft_objs)
-    shots, centre = stops_shots(att_m, aircraft_pts)
+    # The cameras at A, B and F are fitted to it without the propellers' blades, so a blade's rest
+    # angle (spin.STARTS) never moves a framing or a dimension line (#109); the safe box holds them.
+    blades = {u.blades for u in engines.values()}
+    shots, centre = stops_shots(att_m, points([o for o in aircraft_objs if o not in blades]))
 
     # Subjects that must sit inside the safe box at each stop (Frame format's table).
     obj = bpy.data.objects
