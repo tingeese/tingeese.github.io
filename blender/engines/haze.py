@@ -13,10 +13,11 @@ front face as a normal: the view direction, tilted sideways by the noise, so a r
 on where the noise is still and goes straight through. The tilt is scaled by how far the ray travels
 through the sock, which is nothing where it grazes the sock's outline, so the shell has no rim, and
 most looking along it; by how far along the sock it enters, so the haze is strongest just behind its
-start and gone at the sock's end; by the engine's speed; and by the view (VIEWS), since the same
-bend moves a far background more than a near one, and hardly moves what is inside the sock or just
-behind it, such as the gear and the wing. The noise is sampled where the ray passes, projected
-across the view, so a ray sees one pattern whatever part of the shell it enters by.
+start and fading over its last third; by the engine's speed; and by the view (VIEWS), since the
+same bend moves a far background more than a near one, and hardly moves what is inside the sock or
+just behind it, such as the gear and the wing. The noise is sampled where the ray passes, projected
+across the view, so a ray sees one pattern whatever part of the shell it enters by, and its
+features are larger from far off (GRAIN).
 
 The noise repeats over each 24-frame loop: two layers, each drifting aft DRIFT and boiling (BOIL)
 over half a loop, fading in and out by turns and starting again from a fresh pattern while faded
@@ -49,13 +50,20 @@ from . import spin
 # effect he wants.
 STRENGTH = 0.02
 # The bend at each resting view, as a share of STRENGTH: the background behind the engines is some
-# 30 m behind them at E, and a metre or two below them at F, from above, so F needs a larger bend
-# for the same shimmer: at F what shows it is the asphalt's cracks and grain behind the wing, which
-# move by a pixel or two at 640 px. It moves from one to the other over the move from E to F; the
-# takeoff and the return keep F's.
-VIEWS = {'engines': 1.0, 'complete': 20.0}
-IOR = 1.1  # the front face's index; the bend is the tilt times (1 - 1 / IOR)
-FEATURE = 0.2  # metres across the noise's features: about 7 px at F in the smallest loop frames (1280 px)
+# 30 m behind them at E and the camera 16 m from them, while at F the asphalt is two or three metres
+# below them and the camera 45 m above, so F needs a far larger bend for a shimmer as plain, and
+# more again since the asphalt is dull beside the hangar floor's edge. The noise's features (GRAIN,
+# metres across) are larger at F for the same reason, some 9 px at 640 px.
+VIEWS = {'engines': 1.0, 'complete': 100.0}
+GRAIN = {'engines': 0.2, 'complete': 0.5}
+# On the move from E to F both stay E's until this share of the move, and then ease to F's: lower
+# down, from the side, the port wing's sock lies in front of the fuselage, two metres behind it,
+# and F's bend tore the fuselage's lower edge (#115). The return keeps F's. In the takeoff the bend
+# falls as the aircraft climbs, by GROUND / (GROUND + its height): GROUND is about how far below
+# the socks the asphalt is at F, so the ground's shimmer stays about the same as it falls away.
+RAMP_FROM = 0.6
+GROUND = 2.5
+IOR = 1.5  # the front face's index; the bend is the tilt times (1 - 1 / IOR), nearly, for F's bends too
 DRIFT = 1.2  # metres each layer of the noise drifts aft over its life, half a loop
 BOIL = 0.5  # metres the noise moves through its fourth dimension over a life: it boils, seen from ahead
 LOOP = 24  # frames: the clock rises 1 in this many, the loops' length
@@ -63,9 +71,10 @@ LOOP = 24  # frames: the clock rises 1 in this many, the loops' length
 # rounded nose reaches ahead of the start, and the share of STRENGTH it has. A wing engine's starts
 # at its mount face, a little wider than its ring cowl and clear of the wing above, and reaches
 # well past the wing's trailing edge, which is what F sees; the nose engine's heat is split between
-# its two outlets.
+# its two outlets, and its socks end at the trailing edge, under the wing from above: past it they
+# lay beside the fuselage and bent its outline at F's strength (#115).
 WING = (0.9, 1.25, 9.0, 0.5, 1.0)
-NOSE = (0.35, 0.8, 6.0, 0.3, 0.8)
+NOSE = (0.35, 0.7, 4.0, 0.3, 0.8)
 TAIL = 1.2  # metres the sock's rounded tail reaches past its length
 PATH = 0.9  # a path through the sock of 2 PATH metres has the shimmer of 1; it grows as its root, to MOST
 MOST = 2.0
@@ -160,13 +169,15 @@ class Nodes(aircraft.Nodes):
 
 def material(name, sock):
     """The shell's material: its front faces refract by the noise's tilt, its back faces are clear.
-    Its value nodes 'clock', 'strength' (the engine's speed) and 'view' (VIEWS) are keyed by key()."""
+    Its value nodes 'clock', 'strength' (the engine's speed), 'view' (VIEWS) and 'grain' (GRAIN) are
+    keyed by key()."""
     _, _, length, _, share = sock
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     nt.nodes.clear()
     n = Nodes(nt)
     clock, strength, view = n.value('clock', 0.0), n.value('strength', 0.0), n.value('view', 1.0)
+    grain = n.value('grain', GRAIN['engines'])
     geo = n.new('ShaderNodeNewGeometry')
     seen = geo.outputs['Incoming']
     # In the shell's own space, its axis Y: the ray's direction d and where it enters, p.
@@ -182,7 +193,10 @@ def material(name, sock):
     path = n.math('DIVIDE', n.math('MULTIPLY', across, 2.0), square)
     deep = n.math('MINIMUM', n.math('SQRT', n.math('DIVIDE', path, 2 * PATH)), MOST)
     aft = n.math('MULTIPLY', py, -1.0)
-    along = n.math('MULTIPLY', n.ramp(aft, -0.3, 0.6), n.math('SUBTRACT', 1.0, n.ramp(aft, 0.35 * length, length)))
+    # Strong from just behind its start to two thirds of its length, well past the wing's trailing
+    # edge, which is what F sees of a wing engine's, then gone by the tail's end.
+    along = n.math('MULTIPLY', n.ramp(aft, -0.3, 0.6),
+                   n.math('SUBTRACT', 1.0, n.ramp(aft, 0.65 * length, length + TAIL)))
     # Where the ray passes, across the view (the same for every point of the ray), and the sock's
     # axis across the view, for the drift.
     q = n.vec('SUBTRACT', p, n.vec('SCALE', d, scale=n.vec('DOT_PRODUCT', p, d)))
@@ -199,13 +213,18 @@ def material(name, sock):
                          n.math('ADD', rand, seed))
         at = n.vec('ADD', q, n.vec('SCALE', ahead, scale=n.math('MULTIPLY', life, DRIFT)))
         noise = n.new('ShaderNodeTexNoise', ((0, at), (1, n.math('ADD', pattern, n.math('MULTIPLY', life, BOIL))),
-                                             (2, 1.0 / FEATURE), (3, 2.0), (4, 0.5)), noise_dimensions='4D')
+                                             (2, n.math('DIVIDE', 1.0, grain)), (3, 2.0), (4, 0.5)),
+                     noise_dimensions='4D')
         t = n.vec('SCALE', n.vec('SUBTRACT', noise.outputs['Color'], (0.5, 0.5, 0.5)), scale=weight)
         tilt = t if tilt is None else n.vec('ADD', tilt, t)
         w2 = n.math('MULTIPLY', weight, weight)
         weights = w2 if weights is None else n.math('ADD', weights, w2)
-    # Held to the same contrast as the layers cross, and turned across the ray.
+    # Held to the same contrast as the layers cross, never along the sock, and turned across the
+    # ray. A tilt along the sock bends a ray seen from above fore and aft, under the wing's trailing
+    # edge, which then wavers at F; seen from ahead, at E, the ray runs along the sock and the tilt
+    # had nothing along it to lose.
     tilt = n.vec('SCALE', tilt, scale=n.math('DIVIDE', 1.0, n.math('SQRT', n.math('MAXIMUM', weights, 1e-4))))
+    tilt = n.vec('MULTIPLY', tilt, (1.0, 0.0, 1.0))
     tilt = n.vec('SUBTRACT', tilt, n.vec('SCALE', d, scale=n.vec('DOT_PRODUCT', tilt, d)))
     amount = n.math('MULTIPLY', n.math('MULTIPLY', along, deep), n.math('MULTIPLY', strength, view))
     amount = n.math('MULTIPLY', amount, share * STRENGTH / (1 - 1 / IOR))
@@ -268,26 +287,32 @@ def clocks(route, de, offset, loops, stills):
     return out
 
 
-def views(route, ef, loops):
-    """The view's factor (VIEWS) at each frame: E's until the move from E to F (ef), F's after it,
-    eased between; each loop its stop's."""
+def views(route, ef, loops, height):
+    """The view's factor (VIEWS) and grain (GRAIN) at each frame, {frame: (view, grain)}: E's until
+    RAMP_FROM of the move from E to F (ef), F's after it, eased between, the view falling in the
+    takeoff as the aircraft climbs (height(f), metres); each loop its stop's."""
     out = {}
     for f in route:
-        t = min(1.0, max(0.0, (f - ef['first'] + 1) / (ef['last'] - ef['first'] + 2)))
-        out[f] = aircraft.lerp(VIEWS['engines'], VIEWS['complete'], aircraft.smooth(t))
+        t = (f - ef['first'] + 1) / (ef['last'] - ef['first'] + 2)
+        k = aircraft.smooth((t - RAMP_FROM) / (1 - RAMP_FROM))
+        view = aircraft.lerp(VIEWS['engines'], VIEWS['complete'], k) * GROUND / (GROUND + max(0.0, height(f)))
+        out[f] = (view, aircraft.lerp(GRAIN['engines'], GRAIN['complete'], k))
     for lp in loops:
         for f in range(lp['first'], lp['last'] + 1):
-            out[f] = VIEWS[lp['stop']]
+            out[f] = (VIEWS[lp['stop']], GRAIN[lp['stop']])
     return out
 
 
 def key(shells, sc, de, ef, route_end, loops, stills):
     """Keys each engine's shells: hidden until its spin-up starts (spin.spin_up_start()), then its
-    strength (its speed), its clock (clocks()) and the view (views()) at every frame shown. de and
-    ef are the moves from D to E and from E to F, loops the loops' ranges and stills each stop's
-    frame."""
+    strength (its speed), its clock (clocks()) and the view and grain (views()) at every frame
+    shown. de and ef are the moves from D to E and from E to F, loops the loops' ranges and stills
+    each stop's frame. The aircraft's height is read from the keys of the root the shells hang
+    from (through the attitude), which only the takeoff lifts."""
     route = range(de['first'], route_end + 1)
-    view = views(route, ef, loops)
+    root = next(iter(shells.values()))[0].parent.parent
+    lift = next((fc for fc in aircraft.fcurves(root) if fc.data_path == 'location' and fc.array_index == 2), None)
+    view = views(route, ef, loops, lambda f: lift.evaluate(f) if lift else 0.0)
     for name, objs in shells.items():
         offset = spin.OFFSETS[name]
         start = spin.spin_up_start(de['first'], de['last'], offset)
@@ -298,7 +323,7 @@ def key(shells, sc, de, ef, route_end, loops, stills):
         clock = clocks(route, de, offset, loops, stills)
         for f in range(shown, sc.frame_end + 1):
             speed = spin.speed(f, de['first'], de['last'], offset) if f <= route_end else 1.0
-            for socket, v in (('clock', clock[f]), ('strength', speed), ('view', view[f])):
+            for socket, v in (('clock', clock[f]), ('strength', speed), ('view', view[f][0]), ('grain', view[f][1])):
                 out = nodes[socket].outputs[0]
                 out.default_value = v
                 out.keyframe_insert('default_value', frame=f)

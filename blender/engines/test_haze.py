@@ -85,6 +85,14 @@ def test_round_each_exhaust():
             assert any(haze.inside(o, att.matrix_world @ end) for o in got[name]), (name, end)
 
 
+def test_nose_socks_end_under_the_wing():
+    """The nose engine's socks end at the wing's trailing edge, so from above, at F, the wing hides
+    them and they bend no part of the fuselage's outline."""
+    te = aircraft.WING_LE - aircraft.WING_CHORD
+    for start, label, sock in haze.sources()['nose']:
+        assert start.y - (sock[2] + haze.TAIL) >= te - 0.05, (label, start.y - sock[2] - haze.TAIL, te)
+
+
 def test_outside_the_aircraft_and_the_lines():
     """In 'effects', a top-level collection: not under 'aircraft' (the aircraft's extent), not one
     of an engine's parts (E's subject), left out of the lines layer; and no shell is ever shown
@@ -142,10 +150,49 @@ def test_loops_close():
             c0 = value(o, 'clock', still)
             for i in range(n):
                 assert abs(value(o, 'clock', lp['first'] + i) - (c0 + i / n)) < 1e-5, (name, lp['stop'], i)
-            for v in ('strength', 'view'):
+            for v in ('strength', 'view', 'grain'):
                 want = value(o, v, still)
                 assert all(abs(value(o, v, f) - want) < 1e-6 for f in range(lp['first'], lp['last'] + 1)), (name, v)
             assert abs(value(o, 'view', still) - haze.VIEWS[lp['stop']]) < 1e-6
+            assert abs(value(o, 'grain', still) - haze.GRAIN[lp['stop']]) < 1e-6
+
+
+def test_move_to_f_holds_e_until_overhead():
+    """On the move from E to F the bend and the grain stay E's until the camera is well up
+    (haze.RAMP_FROM of the move), so no structure close behind a sock seen from the side is bent,
+    and then rise steadily to F's."""
+    s = scene()
+    ef = move(s, 'engines-complete')
+    o = shells()[0]
+    last = None
+    for f in range(ef['first'], ef['last'] + 1):
+        t = (f - ef['first'] + 1) / (ef['last'] - ef['first'] + 2)
+        v, g = value(o, 'view', f), value(o, 'grain', f)
+        if t <= haze.RAMP_FROM:
+            assert abs(v - haze.VIEWS['engines']) < 1e-6 and abs(g - haze.GRAIN['engines']) < 1e-6, (f, t, v, g)
+        assert last is None or v >= last - 1e-6, (f, v, last)
+        last = v
+    for stop in ('engines', 'complete'):
+        f = s.stop_frame[stop]
+        assert abs(value(o, 'view', f) - haze.VIEWS[stop]) < 1e-6, (stop, value(o, 'view', f))
+        assert abs(value(o, 'grain', f) - haze.GRAIN[stop]) < 1e-6, (stop, value(o, 'grain', f))
+
+
+def test_climb_keeps_the_shimmer():
+    """In the takeoff the bend falls as the aircraft climbs, by haze.GROUND / (haze.GROUND +
+    height), so the ground, further below, moves by about as much as at F."""
+    s = scene()
+    root = bpy.data.objects['aircraft']
+    z = aircraft.fcurves(root).find('location', index=2)
+    to = move(s, 'takeoff')
+    o = shells()[0]
+    climbed = 0
+    for f in range(to['first'], to['last'] + 1):
+        h = max(0.0, z.evaluate(f))
+        want = haze.VIEWS['complete'] * haze.GROUND / (haze.GROUND + h)
+        assert abs(value(o, 'view', f) - want) < 1e-4 * haze.VIEWS['complete'], (f, h, value(o, 'view', f), want)
+        climbed += h > 1.0
+    assert climbed > 5, climbed
 
 
 def test_clock_runs_with_the_engine():
@@ -184,6 +231,7 @@ def test_inside():
         assert not haze.inside(o, m @ Vector((0, sock[3] + 0.05, 0))), o.name
 
 
-run([test_round_each_exhaust, test_outside_the_aircraft_and_the_lines, test_seen_by_the_camera_alone,
-     test_hidden_until_the_engine_turns, test_loops_close, test_clock_runs_with_the_engine, test_camera_outside,
+run([test_round_each_exhaust, test_nose_socks_end_under_the_wing, test_outside_the_aircraft_and_the_lines, test_seen_by_the_camera_alone,
+     test_hidden_until_the_engine_turns, test_loops_close, test_move_to_f_holds_e_until_overhead,
+     test_climb_keeps_the_shimmer, test_clock_runs_with_the_engine, test_camera_outside,
      test_inside])
