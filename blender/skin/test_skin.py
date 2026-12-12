@@ -1,7 +1,7 @@
 """Tests of the skin's shared module (common.py) and of its plumbing in aircraft.py (#31): the
 corrugation's profile, the cabin windows, and in the built scene the
 corrugated skin's collections, the lines layer and when the skin is seen: the body at C and the
-wing at D (#108).
+wing at D (#108); and the flight deck's glass, in no line computation (#109).
 
     blender -b --factory-startup --python-exit-code 1 --python blender/skin/test_skin.py
 
@@ -415,7 +415,36 @@ def test_a_member_poking_through_the_skin_is_found():
         bpy.context.view_layer.update()
 
 
-def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen():
+def glazing_start(s):
+    """The first frame at which the flight deck's glazing is there."""
+    glazing = bpy.data.objects['flight deck glazing']
+    for f in range(1, s.stop_frame['systems'] + 1):
+        s.sc.frame_set(f)
+        if not glazing.hide_render:
+            return f
+
+
+def test_glass_hides_no_lines():
+    """The flight deck's glazing is in no line computation (#109): Freestyle takes a clear face for
+    a solid one, and the panes hid every line behind the windscreen, the nose propeller's at C
+    among them. The lines layer leaves it out in both modes, and in single mode the scene's layer,
+    which renders it, draws no lines on any frame it is there."""
+    for mode in ('composite', 'single'):
+        s = scene(mode)
+        sc = s.sc
+        glass = find(sc.view_layers['lines'].layer_collection, 'flight deck glass')
+        assert glass.exclude, mode
+        assert [o.name for o in glass.collection.all_objects] == ['flight deck glazing'], mode
+        assert not find(sc.view_layers[0].layer_collection, 'flight deck glass').exclude, mode
+        start = glazing_start(s)
+        assert start < body_start(s), (mode, start)
+        for f in [*range(start, sc['lines_until'], 4), sc['lines_until'] - 1]:
+            aircraft.go_to(sc, f)
+            assert not sc.view_layers[0].use_freestyle, (mode, f)
+            assert sc.view_layers['lines'].use, (mode, f)
+
+
+def test_single_mode_uses_the_lines_layer_only_once_the_glazing_is_there():
     s = scene('single')
     sc = s.sc
     main, lines = sc.view_layers[0], sc.view_layers['lines']
@@ -424,14 +453,15 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
     aircraft.go_to(sc, (ab['first'] + ab['last']) // 2)
     assert sc.render.use_freestyle and main.use and main.use_freestyle and not lines.use
     bc = next(m for m in s.moves if m['name'] == 'structure-systems')
-    aircraft.go_to(sc, bc['last'] - 12)  # the flight deck's skin fading in: still one pass
+    aircraft.go_to(sc, bc['first'] + 2)  # the push in, before the flight deck's skin: still one pass
     assert main.use_freestyle and not lines.use
-    # From the body's first frame (#108), the lines layer: its corrugated skin is there.
-    start = body_start(s)
-    assert sc['layered_from'] == start and bc['first'] < start < s.stop_frame['systems']
+    # From the glazing's first frame (#109), the lines layer, which leaves the glass out, as it
+    # leaves out the body's corrugated skin, there from later in the push in (#108).
+    start = glazing_start(s)
+    assert sc['layered_from'] == start and bc['first'] < start < body_start(s) < s.stop_frame['systems']
     aircraft.go_to(sc, start - 1)
     assert main.use_freestyle and not lines.use
-    for f in (start, s.stop_frame['systems']):
+    for f in (start, body_start(s), s.stop_frame['systems']):
         aircraft.go_to(sc, f)
         assert sc.render.use_freestyle and main.use and not main.use_freestyle and lines.use, f
     cd = next(m for m in s.moves if m['name'] == 'systems-skin')
@@ -446,14 +476,14 @@ def test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen(
     aircraft.go_to(sc, sc['lines_until'])
     assert not sc.render.use_freestyle and not main.use_freestyle and not lines.use
     assert aircraft.compositor(sc).nodes['lines over'].mute
-    # The scene's layer keeps the stand-ins: it draws the lines itself until the move into D.
+    # The scene's layer keeps the stand-ins: it draws the lines itself until the glazing is there.
     assert not find(main.layer_collection, 'skin stand-ins').exclude
 
 
 def test_no_frame_is_rendered_in_tiles():
     """Cycles' tile is larger than any frame the script will render. A frame larger than the tile is
-    rendered in tiles, and a tiled frame of two view layers, as single mode renders from the move
-    into D, is not denoised: the still at D at 2560 px was all noise (#35)."""
+    rendered in tiles, and a tiled frame of two view layers, as single mode renders from early in
+    the push in (#109), is not denoised: the still at D at 2560 px was all noise (#35)."""
     sc = scene('single').sc
     assert sc.cycles.tile_size == aircraft.TILE and aircraft.TILE > 2 * 2560
     argv = sys.argv[:]
@@ -551,6 +581,6 @@ run([test_profile, test_cabin_windows,
      test_systems_lines_show_through_the_flight_deck_skin, test_lines_at_a_and_b_are_whole,
      test_standins_cover_the_skin, test_structure_is_inside_the_skin,
      test_a_member_poking_through_the_skin_is_found,
-     test_single_mode_uses_the_lines_layer_only_once_the_corrugated_skin_is_seen,
+     test_glass_hides_no_lines, test_single_mode_uses_the_lines_layer_only_once_the_glazing_is_there,
      test_no_frame_is_rendered_in_tiles, test_view_transform_by_stop,
      test_build_stops_if_the_body_would_be_seen_fading_in])
