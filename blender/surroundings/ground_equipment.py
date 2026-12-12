@@ -3,10 +3,10 @@ and oil drums, to the other rolling steps, a fire extinguisher cart and an oil c
 main wheels; and a drain across the front of the hangar's doors.
 
 The wing hides what stands behind it from about 2 m to 4 m up, and the wing engines and the gear hide
-the middle, so the equipment stands low, behind the tail, between each wing engine and the frame's
-edge. The engines run at E, so nothing but the chocks stands from the wing forward. The pieces
-stand where they were last used, not in a row (Robert, 2026-12-11, #100): from just behind the tail
-back into the hangar's shadow, each at its own angle to the camera and to the others.
+the middle, so the equipment stands low, behind the tail, between each wing engine's propeller and
+the frame's edge. The engines run at E, so nothing but the chocks stands from the wing forward. The
+pieces stand where they were last used, not in a row (Robert, 2026-12-11, #100): from just behind
+the tail back towards the hangar's doors, each at its own angle to the camera and to the others.
 
 Each piece is built round the origin, facing +Y (camera E), and moved to its place in its mesh
 (common.moved()), so the materials read world metres.
@@ -23,18 +23,21 @@ from . import common, hangar
 
 # Where each piece stands: (x, y), and its turn about Z in degrees. No piece is within 10 degrees
 # of square to the camera, and no two are within 4 of parallel or square (test_surroundings.py).
-# On each side one piece stands close behind the wing, one a little further back and one out by
-# the doors, in the hangar's shadow, so their feet are not on one line in E's frame, nor the two
-# sides level with each other: the drums and the extinguisher close, the bowser (its pump end
-# towards the wing) and the steps (their platform towards the aircraft) further back, and a drum
-# and the oil cart by the doors, each clear of the others across the frame. The long pieces are
-# turned well off side on to the camera, since from E's height a turn of less than about 30
-# degrees does not show.
-BOWSER = ((-13.2, -21.0), 55.0)
-DRUMS = (((-8.7, -12.3), 8.0), ((-9.38, -12.72), -14.0), ((-12.4, -29.0), 25.0))
-STEPS = ((12.6, -15.5), 152.0)
-EXTINGUISHER = ((10.2, -13.6), 24.0)
-OIL_CART = ((12.0, -27.0), -70.0)
+# On each side one piece stands close behind the wing, one further back and one out towards the
+# doors, so their feet are not on one line in E's frame, nor the two sides level with each other:
+# the drums and the extinguisher close, the bowser (its pump end towards the wing) and the steps
+# (their platform towards the aircraft) further back, and a drum and the oil cart further back
+# still. All of them stand outboard of the propellers' discs in E's frame, where they are seen
+# whole and not through the blur of the blades (test_surroundings.py). That margin is narrow, so
+# the near and middle pieces stand in its inner half, inside the safe box, the near in front of the
+# middle one's foot, and the far ones in its outer half, where nothing stands in front of them. The
+# long pieces are turned well off side on to the camera, since from E's height a turn of less than
+# about 30 degrees does not show.
+BOWSER = ((-12.8, -21.5), 76.0)
+DRUMS = (((-9.5, -12.3), 8.0), ((-10.15, -12.75), -14.0), ((-17.5, -29.5), 25.0))
+STEPS = ((12.0, -18.5), 140.0)
+EXTINGUISHER = ((9.9, -12.6), 24.0)
+OIL_CART = ((17.6, -28.5), -55.0)
 DRAIN_Y = hangar.Y1 + 2.6  # in front of the door leaves' tracks
 
 # The apron's wear (common.asphalt()): its bays, the oil under the three engines, which drip at and

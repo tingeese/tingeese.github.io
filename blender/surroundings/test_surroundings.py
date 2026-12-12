@@ -392,6 +392,47 @@ def test_the_equipment_stands_in_view():
                     assert 0.575 < side * e_view(Vector((x, y, 0))) < 1.0, (o.name, e_view(Vector((x, y, 0))))
 
 
+# Camera E's turn, and the propellers' hubs at E, as a full build of aircraft.py has them (the
+# airframe's attitude lifts them): the discs they sweep are PROP_R about them, across Y.
+TURN_E = (1.5508, 0.0, math.pi)
+HUBS_E = ((-3.1, 2.667, 2.27), (0.0, 4.561, 2.486), (3.1, 2.667, 2.27))
+
+
+def e_frame(p):
+    """Where camera E sees p, (across, up) as shares of the frame's half width from its middle, and
+    how far ahead of the camera p is."""
+    from mathutils import Euler
+    q = Euler(TURN_E).to_matrix().transposed() @ (Vector(p) - EYE_E)
+    k = LENS_E / (aircraft.SENSOR / 2)
+    return Vector((q.x / -q.z * k, q.y / -q.z * k)), -q.z
+
+
+def disc_gaps(o):
+    """How far from each propeller's disc camera E sees o's nearest point, in the disc's radii from
+    its middle: under 1, o is seen through the blades' blur."""
+    from mathutils import Euler
+    k = LENS_E / (aircraft.SENSOR / 2)
+    turn = np.array(Euler(TURN_E).to_matrix())
+    pts = np.array([o.matrix_world @ v.co for v in o.data.vertices])
+    q = (pts - np.array(EYE_E)) @ turn  # in the camera's frame, as e_frame() has it
+    seen = q[:, :2] / -q[:, 2:] * k
+    gaps = []
+    for hub in HUBS_E:
+        centre, depth = e_frame(hub)
+        gaps.append((np.linalg.norm(seen - np.array(centre), axis=1) / (aircraft.PROP_R / depth * k)).min())
+    return gaps, seen
+
+
+def test_the_equipment_stands_clear_of_the_discs():
+    """No piece of the apron's equipment is seen through a propeller's disc from E (#100): each
+    stands in the frame's margin outboard of the discs, where the blades' blur does not make a ghost
+    of it in the loop."""
+    for prefix in ('fuel bowser', 'oil drum', 'steps', 'extinguisher cart', 'oil cart'):
+        for o in named('apron', prefix):
+            gaps, _ = disc_gaps(o)
+            assert min(gaps) > 1.04, (o.name, gaps)
+
+
 def test_clear_ahead_of_the_propellers():
     """Nothing but the chocks stands on the apron from the wing forward: the engines run at E."""
     for o in built()['apron'].objects:
@@ -746,7 +787,8 @@ if __name__ == '__main__':
          test_the_tree_line, test_the_markers, test_the_markers_are_closed_and_round, test_no_grass_stands_through_a_marker,
          test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
-         test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
+         test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_the_equipment_stands_clear_of_the_discs,
+         test_clear_ahead_of_the_propellers,
          test_the_hangar_is_at_work, test_nothing_stands_in_a_row, test_the_stains_lie_with_their_pieces,
          test_the_stores_battens_lie_on_their_crates, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,
          test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
