@@ -2731,12 +2731,14 @@ sheet along its rib and spar lines, as relief in the metal, strongest on the smo
   and 8 mm at D, F and the wing's close-up. 3 mm barely creased D's highlight; 8 mm read as folds.
   At D the highlight now kinks at every nose rib. From above in the sun, on the move from E to F,
   the ribs and spars show as a faint grid of lines. From straight overhead at F it hardly shows.
-  Robert has not yet seen it; a new issue adjusts it if it is not what he wants.
+  Robert has seen stills of D, F and the move from E to F at this depth, and said it is right as
+  built (2026-12-12).
 - **The tail and the fuselage are not quilted** (Claude's call). The fuselage already has rings of
   rivets at every frame, and the note is about the wing. The tail has rows over its spars but none
   along its ribs, so spar lines alone would not match the wing's grid, and at F it is too small
   for the difference to show. On the move from E to F the tail is plain beside the quilted wing.
-  **Robert's:** whether the tail gets rib rows and quilting too.
+  Asked whether the wing is right as built or the tail should be done as well, Robert chose as
+  built (2026-12-12): the tail stays plain.
 - **Not yet seen:** the quilting in the moves at full size. The next sweep renders D, E, F and the
   moves between them again.
 
