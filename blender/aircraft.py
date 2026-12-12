@@ -4291,7 +4291,7 @@ def move_shot(kind, a, b, t, ctx):
         pos = target - (rot @ Vector((0, 0, -1))) * dist
         pos.z -= ctx['duck'](e)  # under the wing root and in through the side, then up to C
         return Shot(pos, rot, lens=SENSOR / q, target=target)
-    if kind == 'path':  # through a control point, looking at a moving target
+    if kind == 'path':  # through a control point, looking at a moving target or turning on its own
         # A move may give its own pace along the curve, and a turn: then the view's heading and
         # pitch go from a's to b's, the horizon level, instead of following a target (C to D).
         ctrl = ctx['ctrl']
@@ -4683,7 +4683,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         # trailing edge and through the cabin wall, and is gone again at C's eye.
         'structure-systems': ('push', {'duck': lambda e: DUCK * math.sin(
             math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2}),
-        # Out of the flight deck through its port side window (#30) and back to D, slowly at
+        # Out of the flight deck through its port side window (#30) and on to D, slowly at
         # first, the view turning from C's heading to D's over the whole move (#104): looking at
         # a target that slid from the panel to the nose, it swung 70 degrees in six frames.
         'systems-skin': ('path', {'ctrl': att_m @ Vector(SYSTEMS_SKIN_CTRL),
