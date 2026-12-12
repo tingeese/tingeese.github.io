@@ -103,6 +103,39 @@ test('the registration reads NC2021 in Barlow on a clear ground', async () => {
   }
 });
 
+// The registration on the top of the starboard wing (#114): the fuselage's, in the same type and
+// black paint, at the wing's own size from its entry in instruments.json, whole inside its image.
+test('the wing\'s registration reads NC2021 as the fuselage\'s does, whole, at its own size', async () => {
+  const svg = drawings.registration_wing();
+  assert.match(svg, />NC2021</);
+  assert.match(svg, /font-family="Barlow"/);
+  assert.match(svg, /font-weight="600"/);
+  assert.doesNotMatch(svg, /<rect/, 'no ground');
+  // The same paint, and capitals the same share of the height, as the fuselage's.
+  const fill = (s) => /fill="([^"]+)"/.exec(s)[1];
+  assert.equal(fill(svg), fill(drawings.registration()));
+  const share = (s) => Number(/font-size="([^"]+)"/.exec(s)[1]) / Number(/viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(s)[1]);
+  assert.ok(Math.abs(share(svg) - share(drawings.registration())) < 1e-3);
+  const entry = list.placards.find((p) => p.id === 'registration_wing');
+  assert.equal(entry.where, 'skin');
+  const out = mkdtempSync(join(tmpdir(), 'faces-'));
+  try {
+    const manifest = await render(['registration_wing'], out);
+    const e = manifest.placards.registration_wing;
+    assert.deepEqual([e.file, e.paint], ['registration_wing.png', 'registration_wing-paint.png']);
+    assert.deepEqual(ihdr(join(out, e.file)), { width: 4096, height: Math.round((4096 * entry.h) / entry.w), colourType: 6 });
+    assert.equal((await pixel(join(out, e.file), 2, 2))[3], 0, 'the ground is clear');
+    // Along the letters' middle the paint starts and ends inside the image, with a margin at each end.
+    const span = await decode(join(out, e.paint),
+      `const d = g.getImageData(0, Math.round(c.height / 2), c.width, 1).data;
+       const r = [...d].filter((_, i) => i % 4 === 0);
+       return [r.findIndex((v) => v > 128) / c.width, r.findLastIndex((v) => v > 128) / c.width];`);
+    assert.ok(span[0] > 0.02 && span[1] < 0.98 && span[1] - span[0] > 0.8, `the letters are whole (paint from ${span})`);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 // The message painted on the runway (#33): GET IN TOUCH! above the address (Robert, 2026-12-11,
 // #100), two lines of the same letter height in Barlow Condensed (Robert, 2026-12-09), white on a
 // clear ground, each whole inside the image, so none of it is cut off.

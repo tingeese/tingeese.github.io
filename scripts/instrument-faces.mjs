@@ -648,6 +648,9 @@ const PLACARD_STYLE = {
   mark_nose_starboard: { ground: null, mark: 'line', mirrored: true },
   mark_hangar: { ground: null, mark: 'arc' },
 };
+// The registration on the top of the starboard wing (#114): the fuselage's type and paint, at the
+// wing's size (its entry's w and h in instruments.json).
+PLACARD_STYLE.registration_wing = PLACARD_STYLE.registration;
 
 // Barlow's capitals, as a share of the font size (its capHeight, 700 of 1000 units); Barlow
 // Condensed's are the same.

@@ -55,6 +55,14 @@ TAIL_POINT = 2.72  # the point's height
 REGISTRATION = (-6.2, 0.28)  # its centre along y, and how far its centre is below the band's foot
 # there; its width and height are its placard's in flight_deck/instruments.json, which the faces
 # script draws it from (one source)
+# The registration on the top of the starboard wing (#114; plan, "The registration on the right
+# wing"): its centre (x, y), projected straight down onto the wing's upper face. Across the span it
+# is centred on the aileron's notch; along the chord, midway between the smooth leading edge and the
+# cove at the box's outboard end, where the chord is shortest. Its size is its placard's,
+# registration_wing in flight_deck/instruments.json: capitals 0.92 m, the largest whose six letters
+# lie along the aileron with 0.3 m to spare at each end (Claude's call, for Robert to confirm).
+WING_REGISTRATION = (sum(aircraft.AILERON) / 2, 0.69)
+WING_UP = 0.5  # the face's normal points up at least this much: the wing's upper face, not its underside
 # The mark on the nose (#34; plan, "The mark"): the goose and the name, on both sides, under the side
 # windows and the windscreen, from behind the firewall aft. Its centre along y and its height; its
 # width and height are its placard's in flight_deck/instruments.json, as the registration's are.
@@ -144,6 +152,12 @@ def registration_box():
     return (y, piecewise(band_edges()[0], y) - below, *_placard('registration'))
 
 
+def wing_registration_box():
+    """The wing's registration's place on the top of the starboard wing (#114): (x, y) of its
+    centre, its width (across the span) and height (along the chord)."""
+    return (*WING_REGISTRATION, *_placard('registration_wing'))
+
+
 def _placard(name):
     """The width and height, in metres, of the paint called name in flight_deck/instruments.json,
     which the faces script draws it from (one source)."""
@@ -210,6 +224,33 @@ def registration_group():
     right seen from either side, never mirrored: u runs aft on the port side, forward on the
     starboard. Made once."""
     return _side_group('livery registration', registration_box)
+
+
+def wing_registration_group():
+    """The node group 'livery wing registration' (#114): from a point in the airframe's frame
+    ('Position') and the face's normal there, on the side seen ('Normal'), the image's coordinates
+    ('Vector') projected straight down onto the top of the starboard wing, and 'Inside', 1 on its
+    box on the wing's upper face. u runs outboard and v forward, so seen from above and behind, as
+    at F, it reads left to right, never mirrored, the letters' tops towards the leading edge. Not on
+    the underside (the normal points down there), the port wing (outside the box) or anything
+    below the wing. Made once."""
+    ng = bpy.data.node_groups.get('livery wing registration')
+    if ng:
+        return ng
+    ng, n, gin, gout = _group('livery wing registration', [('Position', 'Vector'), ('Normal', 'Vector')],
+                              [('Vector', 'Vector'), ('Inside', 'Float')])
+    xc, yc, w, h = wing_registration_box()
+    x, y, z = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Position']),)).outputs
+    nz = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Normal']),)).outputs[2]
+    u = n.math('ADD', 0.5, n.math('DIVIDE', n.math('SUBTRACT', x, xc), w))
+    v = n.math('ADD', 0.5, n.math('DIVIDE', n.math('SUBTRACT', y, yc), h))
+    inside = n.math('MULTIPLY', n.math('GREATER_THAN', z, aircraft.WING_LOW - 0.01), n.math('GREATER_THAN', nz, WING_UP))
+    for t in (u, v):
+        on = n.math('MULTIPLY', n.math('GREATER_THAN', t, 0.0), n.math('LESS_THAN', t, 1.0))
+        inside = n.math('MULTIPLY', inside, on)
+    ng.links.new(n.xyz(u, v, 0.0), gout.inputs['Vector'])
+    ng.links.new(inside, gout.inputs['Inside'])
+    return ng
 
 
 def mark_group():
@@ -526,6 +567,21 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True, quilt=True):
         n.put(ink.inputs['Vector'], reg.outputs['Vector'])
         n.put(mask.inputs['Vector'], reg.outputs['Vector'])
         letters = n.math('MULTIPLY', n.math('MULTIPLY', mask.outputs['Color'], reg.outputs['Inside']), outside)
+        colour = n.mix(colour, ink.outputs['Color'], letters)
+        rough = n.mix(rough, LETTER_ROUGH, letters)
+        metallic = n.mix(metallic, 0.0, letters)
+        anisotropic = n.mix(anisotropic, 0.0, letters)
+
+    # And on the top of the starboard wing (#114), in the same paint, over the finished metal as the
+    # fuselage's is. Its group tells the upper face by the normal, where outside, measured from the
+    # fuselage's middle line, does not.
+    wreg = n.new('ShaderNodeGroup', ((0, pos), (1, normal)), node_tree=wing_registration_group())
+    ink = _image(n, 'registration_wing.png', True, need_faces)
+    mask = _image(n, 'registration_wing-paint.png', False, need_faces)
+    if ink and mask:
+        n.put(ink.inputs['Vector'], wreg.outputs['Vector'])
+        n.put(mask.inputs['Vector'], wreg.outputs['Vector'])
+        letters = n.math('MULTIPLY', mask.outputs['Color'], wreg.outputs['Inside'])
         colour = n.mix(colour, ink.outputs['Color'], letters)
         rough = n.mix(rough, LETTER_ROUGH, letters)
         metallic = n.mix(metallic, 0.0, letters)
