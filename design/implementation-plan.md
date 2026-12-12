@@ -2568,8 +2568,8 @@ words are his, from his note). This replaces "the runway carries the address alo
 
 Built. Robert's note is on the move from C to D: "Have the body skin already be present, instead of
 fading it in. It's jarring to see the cockpit skin just end aft of the cockpit. Keep the fade of the
-engine cowl and wing skin" (Robert, 2026-12-11, issue #100). Robert reviews the still at C and the
-move from C to D.
+engine cowl and wing skin" (Robert, 2026-12-11, issue #100). Robert has seen the still at C and
+the move from C to D, and approved them as built (2026-12-12).
 
 - **The body fades in out of view,** over the last frames of the push in, and is whole at C
   (Claude's call, on the design chosen when this was proposed). Measured on the camera path after
@@ -2606,7 +2606,9 @@ move from C to D.
   on the way out (Claude's call).
 - **C is darker by about a third on the panel,** since the cabin closes behind the camera (mean luma
   of the panel region 8.84 to 6.04 of 255 at 1280 px and 64 samples; the whole frame 3% darker). No
-  light is added here: #110's light is chosen after this. The stills at A and B are unchanged.
+  light is added here: #110's light is chosen after this. Robert approved C as it is, darker,
+  over fading the body in on the move from C to D to keep C's light (2026-12-12). The stills at A
+  and B are unchanged.
 - **`single` goes to two layers earlier,** from the body's first frame, route 69, and not from the
   move into D (`sc['layered_from']`). Frames 70 and 71 rendered both ways differ only by line noise;
   `single` has not been run across the whole push in and move.
