@@ -715,7 +715,8 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     chose (Robert, 2026-12-07, in #30). #31 uses the same registration outside.
   - **The pen** tucked on the left between a frame and the skin is replicated: a pen on the sill
     ledge, tucked behind the left corner post of the windscreen where the post comes down to the
-    sill (Robert, 2026-12-07). It is seen only at C.
+    sill (Robert, 2026-12-07). It is seen only at C. Removed (Robert, 2026-12-11, issue #100):
+    once #76 had moved the sills and posts it lay nowhere that made sense.
   - **The cockpit's glazing and frames, as the photo has them** (read by Claude in Robert's review
     of the stills and confirmed by him, 2026-12-07):
     - A heavy riveted header beam across the top of the windscreen, the cockpit's full width, and
@@ -768,7 +769,6 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     and along the wing. **The cables are in no drawing** (Claude's call): drawn, they would sweep
     long lines past the camera through the cabin on the push in. Like the structure, they only
     fade in as material, on the systems' share of the push in.
-  - The pen.
   - The wing engines' gauges on their nacelle struts, read through the windscreen, are the
     engines' (#32).
 - **The flight deck is finished at C** (Robert, 2026-12-07). In C's view the cockpit is complete:
@@ -785,7 +785,8 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     but the camera sees the nose on every frame of the push in, through the drawn skin from outside
     and then the bulkhead from inside, so it would pop in. Until it fades in, the flight deck's skin
     is drawn in lines as part of the fuselage, as now. The drawn fuselage is split where the
-    finished part begins without drawing a line at the split.
+    finished part begins without drawing a line at the split. It draws the windscreen's centre
+    post as a narrow strip down the panes' crease (#101).
   - **Placeholder materials** (Robert, 2026-12-07): plain painted metal for the skin, inside and
     out, and clear glass. #31 replaces them with the corrugated skin and real glazing, with the
     rest of the skin. Glass is thin and lets the light in, so the flight deck is lit through it.
@@ -848,8 +849,11 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
     pattern forward. The two bays forward of the bulkhead have no diagonal braces; frames 3.70,
     2.75 and 1.80 are a shallower section (`DECK_FRAME`, 0.045 m by 0.030 m); frame 2.75 stops at
     the sill ledge, so its top is cut back out of the cheeks' way; and the sill longerons sit
-    flush under the sill ledges, their top level with the ledges' top. This changes the cockpit's
-    structure at B a little; nothing aft of the bulkhead changes.
+    under the sill ledges, their top in the middle of the ledges' thickness, so their leaning upper
+    corner is under the ledges' top (Claude's call, #101: at the top's level the corner stood up
+    to 5 mm proud of it); and the frames that end at the side windows stop under the ledges and at
+    the head rails (Robert, 2026-12-11, issue #100). This changes the cockpit's structure at B a
+    little; nothing aft of the bulkhead changes.
   - **The faces' sizes** (Claude, 2026-12-07): the faces and placards are drawn at 4096 px, and
     their masks and needles at 2048 px, since Blender holds every image as 8-bit RGBA: with all
     of them at 4096 the images took Blender about 10 GB, and with the masks and needles at 2048
@@ -2254,20 +2258,36 @@ not yet seen in a render, it says so.
 
 ### Flight deck fixes (#101)
 
-Proposed.
+Built. The windscreen's centre post is drawn at A, B and the push in; the frames at the side
+windows stop under the sill ledges and at the head rails; the pen is gone. Robert's three notes
+(issue #100, 2026-12-11) asked for these; the stills and frames are rendered for his review.
 
-- **The centre post is drawn, not structure.** The drawn fuselage has the windscreen's centre
-  crease as a loose edge with no faces, and Freestyle draws only edges that have faces, so the
-  two panes read as one opening at A, B and the push in. A narrow strip of faces down the crease,
-  in the whole mesh and the split one alike, draws the post and fades out with the drawn forward
-  fuselage as the real post fades in. As structure it would stand alone at B between the nose
-  deck and the header, neither of which is structure.
-- **The frames at the sills.** The frames that end at the side windows are lengthened by 6 mm at
-  each open end, like every frame, and since #76 raised the sills that puts their ends 3 to 5 mm
-  above the sill ledges' top. They are cut back to stop under the ledge and at the head rail,
-  and the sill longeron's corner comes under the ledge's top.
-- **The pen is deleted,** with the ledge helper and the lacquer only it used. It was Robert's
-  choice of 2026-12-07 (The flight deck, #30), withdrawn by his note.
+- **The centre post is drawn** (Robert, 2026-12-11, issue #100: "either as structure or line";
+  drawn rather than structure is Claude's call). The drawn fuselage had the windscreen's centre
+  crease as an edge with no faces, which Freestyle does not draw, so the two panes read as one
+  opening at A, B and the push in. `fuselage_mesh()` adds a strip of each pane beside the
+  crease, in the whole mesh and the split one alike. As structure it would stand alone at B
+  between the nose deck and the header, neither of which is structure.
+- **The strip's width** (Claude's call). Each side is as wide along its pane as the outside
+  angle's flange (`CENTRE_ANGLE`, 34 mm), so the drawing has the outline the finished windscreen
+  has there; the first proposal was 25 mm, half the post's inside width. Its ends lie along the
+  nose deck's and the header's borders and are edge marks, so those lines are drawn once. It
+  fades out with the drawn forward fuselage as the real post fades in.
+- **The frames stop under the sill ledges and at the head rails** (Robert, 2026-12-11, issue
+  #100). Every frame is lengthened 6 mm at each open end (`FRAME_EXTEND`). Since #76 raised the
+  sills, that put the ends of the frames at the side windows 3 to 5 mm above the ledges' top, and
+  their upper pieces 7 to 9 mm below the head rails.
+- **How they stop** (Claude's call). Each such end is taken back along its frame's line, so the
+  end face clears the ledge's underside and the rail's foot by 1 mm (`window_end()`), rather
+  than every frame being shortened by a fixed length. Only those ends change; the rings, gussets
+  and clips do not.
+- **The sill longerons drop** by half the ledge's thickness (Claude's call), so their leaning
+  upper corner, up to 5 mm proud before, is under the ledge's top.
+- **The pen is deleted** (Robert, 2026-12-11, issue #100), with the ledge helper, the lacquer and
+  the corner post's line in `layout.py` (`CORNER_POST`), which only it used (Claude's call). It
+  was Robert's choice of 2026-12-07 (The flight deck, #30), withdrawn by his note.
+- **A test file for the flight deck** (Claude's call): `blender/flight_deck/test_flight_deck.py`
+  checks the drawn post, and the frames and sill longerons against the ledges and head rails.
 
 ### Surroundings: the lamp, the hangar's wall, the kerbs, the equipment (#102)
 

@@ -1,5 +1,5 @@
-"""The seats, the floor and its step, the fittings on the port wall (the centre engine's fuel
-valve, the light switches) and the pen (#30).
+"""The seats, the floor and its step, and the fittings on the port wall (the centre engine's fuel
+valve, the light switches) (#30).
 
 From the photograph of NC8407 and the 1929 Ford book of instruction:
 
@@ -19,13 +19,9 @@ From the photograph of NC8407 and the 1929 Ford book of instruction:
   clear of the open side window, into the skin, and the outlet down and forward.
 - The light switches are on a black plate on a bracket at the port seat's outer rear post, facing
   aft, with their wire running to the wall.
-- The pen is a capped fountain pen (a dark barrel with a shine, a chrome clip and cap bands) left on
-  the sill ledge, as in the photograph: against the skin, its cap end tucked in behind the left
-  corner post where the post comes down to the sill (layout.CORNER_POST, SILL_LEDGE), so the post
-  hides it from camera C, its point forward along the ledge.
 
 Objects: 'seat left', 'seat right', 'seat belt left', 'seat belt right', 'deck floor', 'fuel
-valve', 'light switches' and 'pen'. Left is port, at -x.
+valve' and 'light switches'. Left is port, at -x.
 """
 
 import math
@@ -36,12 +32,11 @@ import bpy
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
-import aircraft
 from aircraft import BOLT, FIREWALL_Y, LEDGE, SKIN_GAP, Nodes, frame_ys, inset_ring
 
 from .controls import Mesh
 from . import controls, pedals
-from .layout import BULKHEAD_Y, COLUMN_FOOT, CORNER_POST, FLOOR_Z, PEDESTAL, SEAT, SEAT_W, SILL_LEDGE
+from .layout import BULKHEAD_Y, COLUMN_FOOT, FLOOR_Z, PEDESTAL, SEAT, SEAT_W, SILL_LEDGE
 from .materials import FINISHES, finish
 from .pedals import sweep
 
@@ -228,14 +223,6 @@ def extra_materials():
     out = {'floor': floor_material()}
     out['belt'] = _once('belt webbing', lambda: finish('belt webbing', (0.30, 0.26, 0.17), 0.85, 0.0, 0.12))
     out['brass'] = _once('brass', lambda: finish('brass', (0.55, 0.32, 0.08), 0.30, 1.0, 0.10))
-
-    def lacquer():
-        m = finish('pen lacquer', (0.010, 0.009, 0.012), 0.16, 0.0, 0.10)
-        b = m.node_tree.nodes['Principled BSDF']
-        b.inputs['Coat Weight'].default_value = 0.5
-        b.inputs['Coat Roughness'].default_value = 0.03
-        return m
-    out['lacquer'] = _once('pen lacquer', lacquer)
     return out
 
 
@@ -660,98 +647,6 @@ def light_switches(deck):
     return deck.add(o)
 
 
-# ---------------------------------------------------------------------------------------------
-# The pen.
-
-PEN_LENGTH = 0.135
-PEN_R = 0.0058
-PEN_YAW = math.radians(7)  # its point turned this far in from along the wall
-
-
-_ledge_tree = None
-
-
-def ledge(x, y):
-    """The height of the first upward-facing surface under (x, y) in the level airframe's frame
-    below SILL_LEDGE's height, by rays cast down from just above it: onto the scene as built so
-    far (the structure, whose sill longeron runs along the ledge), and onto the sill ledge's top
-    faces as aircraft.cockpit_frames() lays them out (box_section(*LEDGE) along each of its lines,
-    its depth inwards), since the ledge is built after the flight deck. None if both miss."""
-    global _ledge_tree
-    if _ledge_tree is None:
-        verts, faces = [], []
-        for a, b, towards in aircraft.cockpit_frames()['ledges']:
-            a, b = Vector(a), Vector(b)
-            mid = (a + b) / 2
-            inward = Vector(towards) - mid
-            inward = (inward - (b - a).normalized() * inward.dot((b - a).normalized())).normalized()
-            up = Vector((0, 0, LEDGE[0] / 2))
-            k = len(verts)
-            verts += [a + up, b + up, b + up + inward * LEDGE[1], a + up + inward * LEDGE[1]]
-            faces.append((k, k + 1, k + 2, k + 3))
-        _ledge_tree = BVHTree.FromPolygons(verts, faces)
-    start = Vector((x, y, SILL_LEDGE[0] + 0.05))
-    hits = []
-    hit, _, _, _ = _ledge_tree.ray_cast(start, Vector((0, 0, -1)), 0.12)
-    if hit is not None:
-        hits.append(hit.z)
-    att = bpy.data.objects['attitude'].matrix_world
-    bpy.context.view_layer.update()
-    deps = bpy.context.evaluated_depsgraph_get()
-    ok, loc, normal, _, _, _ = bpy.context.scene.ray_cast(deps, att @ start, att.to_3x3() @ Vector((0, 0, -1)), distance=0.12)
-    if ok and (att.to_3x3().inverted() @ normal).z > 0.3:
-        hits.append((att.inverted() @ loc).z)
-    return max(hits) if hits else None
-
-
-def pen(deck):
-    """A capped fountain pen: finial, cap with two bands and a clip, barrel and section tapering to
-    the tip. Built along +y with its middle at the origin, the clip end aft, then laid on the sill
-    ledge with its cap end behind the left corner post."""
-    LAC, CHROME = 0, 1
-    m = Mesh()
-    h = PEN_LENGTH / 2
-    r = PEN_R
-    o = Vector((0, -h, 0))
-    axis = (0, 1, 0)
-    profile = [(0.0, 0.0), (0.0030, 0.0004), (0.0050, 0.0026), (r + 0.0003, 0.0072), (r + 0.0004, 0.052),
-               (r - 0.0004, 0.0535), (r - 0.0004, 0.090), (r - 0.0014, 0.098), (r - 0.0030, 0.1105),
-               (0.0030, 0.1280), (0.0012, 0.1335), (0.0, 0.135)]
-    m.revolve(profile, o, axis, LAC, sharp=math.radians(70), segments=40)
-    for t, w in ((0.0075, 0.0022), (0.0505, 0.0030)):  # the cap's bands
-        m.revolve([(r + 0.0003, t - w / 2), (r + 0.0012, t - w / 2), (r + 0.0012, t + w / 2), (r + 0.0003, t + w / 2)],
-                  o, axis, CHROME, segments=40)
-    # the clip: a flat strip from near the finial, standing off the cap, with a rounded tip
-    m.prism([(-0.0017, r + 0.0003), (0.0017, r + 0.0003), (0.0017, r + 0.0016), (-0.0017, r + 0.0016)],
-            (o.y + 0.012, o.y + 0.046), CHROME)
-    m.revolve([(0.0, 0.0), (0.0021, 0.0), (0.0021, 0.0013), (0.0, 0.0013)], o + Vector((0, 0.046, r + 0.0016)),
-              (0, 1, 0), CHROME, segments=12)
-    m.prism([(-0.0017, r - 0.0004), (0.0017, r - 0.0004), (0.0017, r + 0.0016), (-0.0017, r + 0.0016)],
-            (o.y + 0.0085, o.y + 0.0135), CHROME)
-    # pushed in and left on the sill ledge, against the skin, its cap end against the left corner
-    # post where the post comes down to the sill, its point aft along the ledge, a little turned
-    # out and rolled. (Before #76 it lay forward of the post; the ledge now ends beside the panel,
-    # just ahead of the post.) Where the ledge's top is comes
-    # from rays cast down onto it at the pen's two ends, so it follows the ledge.
-    post, _, (post_w, _) = CORNER_POST
-    rear_y = post.y - post_w / 2 - 0.0015
-    tip_y = rear_y - 2 * h * math.cos(PEN_YAW)
-    rear_x = wall_x(rear_y, SILL_LEDGE[0] + r, r + 0.0015)
-    tip_x = rear_x + 2 * h * math.sin(PEN_YAW)
-    hits = [ledge(rear_x, rear_y), ledge(tip_x, tip_y)]
-    if None in hits:
-        raise RuntimeError(f'pen: no sill ledge under it at y {rear_y:.3f} to {tip_y:.3f}')
-    rear_z, tip_z = hits[0] + r, hits[1] + r
-    rear = Vector((rear_x, rear_y, rear_z))
-    tip = Vector((tip_x, tip_y, tip_z))
-    along = (tip - rear).normalized().to_track_quat('Y', 'Z').to_matrix().to_4x4()
-    at = Matrix.Translation((rear + tip) / 2) @ along @ Matrix.Rotation(math.radians(38), 4, 'Y')
-    bmesh.ops.transform(m.bm, matrix=at, verts=m.bm.verts)
-    p = m.finish('pen', deck.coll, [extra_materials()['lacquer'], deck.mats['polished']], deck.parent)
-    p.data.shade_smooth()
-    return deck.add(p)
-
-
 def floor_clearance(deck):
     """The names of the objects that cut into the floor: the columns, the pedals and their frame,
     and the pedestal, tested by BVH overlap against 'deck floor'. Their points are raised half a
@@ -784,5 +679,4 @@ def build(deck):
         lap_belt(deck, side, params, half, at, sag, rail_z)
     fuel_valve(deck)
     light_switches(deck)
-    pen(deck)
     floor_clearance(deck)
