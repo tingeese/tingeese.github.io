@@ -433,6 +433,27 @@ def test_the_equipment_stands_clear_of_the_discs():
             assert min(gaps) > 1.04, (o.name, gaps)
 
 
+def test_the_hangar_work_rises_out_of_its_band():
+    """From E the hangar's work does not read as one row under the wing (#100; Robert, 2026-12-11):
+    its feet all fall on about one line at that distance, so the pieces differ in height instead.
+    Each staging stands clear of the propellers' discs and inside the safe box's width in E's frame,
+    its uprights seen from the floor to above the wing, one each side; and the stores stand stacked
+    up to the wing's edge, above the benches and the trestles."""
+    sides = []
+    for o in named('apron', 'work staging'):
+        if o.name.split('.')[0] != 'work staging':
+            continue
+        gaps, seen = disc_gaps(o)
+        assert min(gaps) > 1.0, (o.name, gaps)
+        assert np.abs(seen[:, 0]).max() < aircraft.SAFE[0], (o.name, np.abs(seen[:, 0]).max())
+        sides.append(np.sign(seen[:, 0].mean()))
+    assert sorted(sides) == [-1, 1], sides
+    stores, = named('apron', 'work stores')
+    tops = {p: max(check.bounds(o)[1].z for o in named('apron', p)) for p in ('work bench', 'work spar')}
+    top = check.bounds(stores)[1].z
+    assert top > 1.6 and top > max(tops.values()) + 0.4, (top, tops)
+
+
 def test_clear_ahead_of_the_propellers():
     """Nothing but the chocks stands on the apron from the wing forward: the engines run at E."""
     for o in built()['apron'].objects:
@@ -587,10 +608,12 @@ def test_the_stains_lie_with_their_pieces():
 def test_the_stores_battens_lie_on_their_crates():
     """Each crate of the stores has its two battens round it, turned as it is (#100): they are joined
     as boxes of eight points each, a crate and then its battens."""
+    from surroundings import hangar_work
+    crates = len(hangar_work.CRATES)
     o, = named('apron', 'work stores')
     pts = np.array([(o.matrix_world @ v.co) for v in o.data.vertices])
-    assert len(pts) == 9 * 8, len(pts)
-    boxes = pts.reshape(9, 8, 3)
+    assert len(pts) == crates * 3 * 8, len(pts)
+    boxes = pts.reshape(crates * 3, 8, 3)
 
     def turn(box):
         """The angle of the box's longer level edge, 0 to 180 degrees."""
@@ -599,12 +622,12 @@ def test_the_stores_battens_lie_on_their_crates():
         return math.degrees(math.atan2(e[1], e[0])) % 180
 
     turns = set()
-    for crate, *battens in boxes.reshape(3, 3, 8, 3):
+    for crate, *battens in boxes.reshape(crates, 3, 8, 3):
         for b in battens:
             assert np.linalg.norm(b.mean(axis=0)[:2] - crate.mean(axis=0)[:2]) < 1e-4
             assert _apart(turn(b), turn(crate), 180.0) < 0.01, (turn(b), turn(crate))
         turns.add(round(turn(crate)))
-    assert len(turns) == 3, turns
+    assert len(turns) >= 3, turns  # the crates are not all turned alike
 
 
 def test_the_verge():
@@ -788,6 +811,7 @@ if __name__ == '__main__':
          test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
          test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_the_equipment_stands_clear_of_the_discs,
+         test_the_hangar_work_rises_out_of_its_band,
          test_clear_ahead_of_the_propellers,
          test_the_hangar_is_at_work, test_nothing_stands_in_a_row, test_the_stains_lie_with_their_pieces,
          test_the_stores_battens_lie_on_their_crates, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,

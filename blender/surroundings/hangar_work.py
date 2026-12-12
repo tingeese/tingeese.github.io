@@ -2,10 +2,14 @@
 under a chain hoist on a gantry, benches, trestles with a spar across them, tall staging, stores.
 No second aircraft (the brief: one aircraft, in one place).
 
-From E the aircraft's wing hides what stands here from about 1.5 m to 5 m up, and the engines and
-the fuselage hide three strips of the floor. So the low pieces stand in the gaps between them, from
-just inside the doors to 14 m in, and the gantry and the staging rise above the wing, against the
-dark. hangar.py's props() are older, against the far wall.
+From E the aircraft's wing hides what stands here from about 1.5 m to 5 m up, and the propellers'
+discs cover the floor under it from one wing engine's outboard edge to the other's. From 50 to 80 m
+off, with the camera 2.9 m up, the pieces' feet all fall within a few pixels of one line, however
+deep they stand, so what keeps them from reading as a row is their height: the low pieces stand in
+the strip under the wing, the stores stacked up to it, and the two stagings stand in the frame's
+margins outboard of the discs, where their uprights rise clear from the floor, through the strip
+and past the wing, against the dark. The gantry rises over the engine. hangar.py's props() are
+older, against the far wall.
 
 Each piece is built round the origin, facing the doors (+Y), and moved to its place in PLACES.
 """
@@ -136,10 +140,16 @@ def trestles(c, m, length=6.5):
     return [common.join('work trestles', wood), common.join('work spar', spar)]
 
 
+# The stores' crates: where each stands along the stores (x), how high its foot is (on the crate
+# under it) and its size. Two stacks, one up to the wing's edge in E's view.
+CRATES = ((0, 0, 0.95), (1.2, 0, 0.8), (0.2, 0.8, 0.5), (1.15, 0.66, 0.72), (1.25, 1.27, 0.55))
+
+
 def stores(c, m, rng):
-    """Crates and drums waiting to be put away, and an aircraft's tyre leaning on the drums."""
+    """Crates, two stacks of them, and drums waiting to be put away, and an aircraft's tyre leaning
+    on the drums."""
     crates = []
-    for dx, dz, s in ((0, 0, 0.95), (1.2, 0, 0.8), (0.2, 0.8, 0.5)):
+    for dx, dz, s in CRATES:
         crate = [aircraft.box('work stores', (s * 1.15, s, s * 0.82), (0, 0, dz + s * 0.41), c, m['crate'])]
         crate += [aircraft.box('work stores', (s * 1.18, s * 1.04, 0.07), (0, 0, dz + s * sz), c, m['crate'])
                   for sz in (0.12, 0.70)]  # its battens, round it
@@ -150,9 +160,10 @@ def stores(c, m, rng):
 
 
 # What stands where: the piece, its place (x, metres inside the doors), its turn about Z in degrees,
-# and what else its builder takes. The low pieces stand where E sees the floor, either side of the
-# fuselage and outboard of the wing engines; the gantry and the staging where they rise clear of
-# the wing. They stand as the work left them (Robert, 2026-12-11, #100: not in a row, nor square to
+# and what else its builder takes. The low pieces stand where E sees the floor under the wing; the
+# gantry rises over the engine, and the stagings stand outboard of the wing engines' discs in E's
+# frame and inside its safe box, where they are seen whole from the floor up (test_surroundings.py).
+# They stand as the work left them (Robert, 2026-12-11, #100: not in a row, nor square to
 # the doors and each other): at their own depths, each at its own angle, none within 10 degrees of
 # square to the doors and no two within 4 of parallel or square (test_surroundings.py).
 PLACES = (
@@ -160,8 +171,8 @@ PLACES = (
     (gantry, (6.3, 9.4), -21.0),
     (bench, (-5.7, 3.0), 48.0, 4.4),
     (trestles, (-20.0, 12.0), -66.0),
-    (staging, (-14.5, 18.0), 13.0, 6.6),
-    (staging, (17.0, 23.5), -12.0, 7.5),
+    (staging, (-22.5, 16.0), 13.0, 6.6, (2.3, 1.6)),
+    (staging, (23.7, 20.0), -12.0, 7.5, (2.3, 1.6)),
     (stores, (15.4, 2.6), 19.0),
     (bench, (23.5, 14.0), -60.0, 3.6),
 )
