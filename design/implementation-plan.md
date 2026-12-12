@@ -381,12 +381,13 @@ length runs from the nose to the fin, which the 10° attitude tips aft in plan v
 Written by Claude for issue #28 (2026-12-07); the choices marked are Robert's (Robert,
 2026-12-07). The code is in `blender/aircraft.py`.
 
-- **Build groups.** Each part belongs to one group, built at one stop: structure at B (the
-  frames and truss, #13, built by #29), systems at C (the panel, floor, seats and
-  control wheels), skin at D (fuselage, wing, tail, the lettering and nose-art areas, and the
-  landing gear, which is built with the skin: Robert's choice), engines at E (engines, nacelles,
-  propellers). A group's parts are in a collection of its name; the parts it draws are also in
-  `<group> lines`.
+- **Build groups.** Each part belongs to one group, built at one stop: structure at B (the frames
+  and truss, #13, built by #29), systems at C (the panel, floor, seats and control wheels), skin at
+  D (the wing, the lettering and nose-art areas, and the landing gear, which is built with the skin:
+  Robert's choice), engines at E (engines, nacelles, propellers). The fuselage's skin behind the
+  flight deck, its door and windows, the wing-root fairing and the tail are the skin group's parts
+  but are built at C, out of view at the end of the push in (Robert, 2026-12-11, issue #100; #108).
+  A group's parts are in a collection of its name; the parts it draws are also in `<group> lines`.
 - **Lines.** Blender's Freestyle draws the lines, after Cycles renders the frame, in the page's
   line colour `#dfe9fb`: visible edges solid, 1.4 px at the 1000-pixel frame height, as the
   dimension lines; hidden edges dashed, 1 px, at 70%. Widths and dashes scale with the render's
@@ -524,12 +525,13 @@ frames of the push in from B to C, and approved the finish, wear, edges and ligh
   with its faces kept flat. The rounded edges catch the light from most directions, so at B,
   where a member is a pixel or two wide, it shows as a lit edge on a grey face.
 - **Lighting** (Claude's call). A metal shows what it reflects, and the world's even grey gave the
-  structure nothing to show. Three soft area lights (high above B's side, overhead, and behind
-  from starboard) light only the structure, through Cycles' light linking, so A is unchanged to
-  the pixel and nothing else is lit differently. The key is high, so faces turned to B's
-  orthographic camera stay mid-grey and the structure reads as metal against the white lines
-  rather than as more lines. The lights fade out as the skin is built over the structure, on the
-  move from C to D: the skin is clear from inside and would not shade them. #33 owns the scene's
+  structure nothing to show. Three soft area lights (high above B's side, overhead, and behind from
+  starboard) light only the structure, through Cycles' light linking, so A is unchanged to the pixel
+  and nothing else is lit differently. The key is high, so faces turned to B's orthographic camera
+  stay mid-grey and the structure reads as metal against the white lines rather than as more lines.
+  The lights fade out as the wing's skin is built over its structure, on the move from C to D: the
+  wing's structure is still bare there, seen from the side windows on the way out. The cabin's skin
+  is whole from C (#108), and they stay on the wing's schedule (Claude's call). #33 owns the scene's
   lighting and may replace them.
 - **What changed elsewhere.** At D only the structure seen through the open windscreen differs,
   by its finish. E and A are unchanged. At 1280 px on the M1 Max, B's still takes 15.5 s (12.7 s
@@ -611,9 +613,9 @@ and approved them (Robert, 2026-12-07). The code is in `blender/aircraft.py` (`F
 - **Rows along the built-up members.** Two rows along the inner face of the heavy frames, the
   longerons and the door's frame, about 45 mm apart along them; a row along each face of the wing's
   spar chords. The bracing, floor beams and door stiffeners are riveted only at their ends. The
-  light frames are single formed channels, and the skin's rivets come with the skin at D (#31),
-  so they have none of their own; nor do the outer faces of the frames and longerons, which the
-  skin covers.
+  light frames are single formed channels, and the skin's rivets come with their skins (#31; the
+  body's at C and the wing's at D, #108), so they have none of their own; nor do the outer faces of
+  the frames and longerons, which the skin covers.
 - **Plates over the joints.** Where a longeron passes through a heavy frame, a plate on each face
   of the frame, riveted along the frame, which fills the bend at a corner as a gusset, and a clip
   from it along the longeron; where it passes through a light frame, a clip. These replace #29's
@@ -779,8 +781,9 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   and their frames, so nothing built hangs on a line drawing. This replaces the brief's "skin and
   glass still lines" at C, for the flight deck only.
   - **What it covers:** the fuselage's skin from the bulkhead behind the seats, with its door, to
-    the nose, and the glazing and frames in it. The rest of the skin (the cabin, the wing, the tail,
-    the gear and the markings) is still built over the move from C to D.
+    the nose, and the glazing and frames in it. The cabin's skin, its door and windows, the
+    wing-root fairing and the tail are built out of view at the end of the push in and are whole at
+    C (#108); the wing, the nacelles and the gear are built over the move from C to D.
   - **How it appears:** it fades in over most of the push in (0.25 to 0.90 of it; longer at Robert's
     request, 2026-12-11, issue #100, and the numbers Claude's call), as the flight deck's parts do,
     with their lines showing through it until they fade, and its lines fade out (Robert,
@@ -793,8 +796,9 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - **Placeholder materials** (Robert, 2026-12-07): plain painted metal for the skin, inside and
     out, and clear glass. #31 replaces them with the corrugated skin and real glazing, with the
     rest of the skin. Glass is thin and lets the light in, so the flight deck is lit through it.
-  - **From inside,** the flight deck's skin renders both faces, so its walls and roof are seen at
-    C; the rest of the skin stays clear from inside until D.
+  - **From inside,** the flight deck's skin renders both faces, so its walls and roof are seen at C;
+    the cabin's skin is whole from C (#108), so the cabin is closed behind the camera there; the
+    wing's skin stays clear until D.
   - **The move from C to D** leaves the flight deck through its port side window, not through the
     wall, so no frame shows the wall from inside at close range.
 - **Instrument faces** (Robert's choice of approach, 2026-12-07). The faces carry no makers'
@@ -877,8 +881,9 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - **The flight deck's screws** are painted with what they are driven into, black on the panel
     and switch box and grey on the hood and pedestal, as in the photograph, and bare elsewhere.
   - **The light.** The scene's light through the glazing alone left C dim, so the structure's key
-    and sky lights (#65) light the flight deck too; the rim light, which would reach it only
-    through the cabin's still-clear skin, does not. They go over the move from C to D, as before.
+    and sky lights (#65) light the flight deck too; the rim light does not, and since #108 it could
+    not: the cabin's skin is whole from C, so the cabin is closed behind the flight deck. They go
+    over the move from C to D, as before.
   - **Render times** on Robert's machine (Apple GPU, Metal), with the lines composited: the
     stills at 1280 px and 64 samples take 15 s at A, 93 s at B, 38 s at C, 61 s at D and 7 to 9 s
     at E, F and the contact; C at 2560 px and 128 samples takes 2 min 40 s; frames of the push in
@@ -1169,12 +1174,12 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     from `site/fonts/barlow/`, 2.4 m by 0.4 m (its placard in `flight_deck/instruments.json`, the
     one place its size is kept), centred at y −6.2, 0.28 m below the band's foot (z about 2.37), on
     both sides, projected from the side so the paint follows the ridges.
-  - **The lines in single mode.** The corrugated skin and its rivets are left out of the lines
-    layer in both modes; in single mode the scene's layer draws the lines itself until the move
-    into D, and from that move's first frame until the engines land the lines layer draws them,
-    with the fasteners, laid over the render (`sc['layered_from']`). The flight deck's
-    corrugated sheet stays in the lines layer: it lies inside its stand-in, so it hides only the
-    lines #30's sheet hid.
+  - **The lines in single mode.** The corrugated skin and its rivets are left out of the lines layer
+    in both modes; in single mode the scene's layer draws the lines itself until the body's
+    corrugated skin is first there, at route frame 69 late in the push in (#108), and from then
+    until the engines land the lines layer draws them, with the fasteners, laid over the render
+    (`sc['layered_from']`). The flight deck's corrugated sheet stays in the lines layer: it lies
+    inside its stand-in, so it hides only the lines #30's sheet hid.
   - **The seam at the bulkhead.** The cabin's sheets lap over the flight deck's at the bulkhead
     behind it: the flight deck's sheet lies 1 mm inside the smooth skin, as #30 had it, so the
     cabin's stands proud of it as a lap's edge does, with a ring of rivets on its troughs 15 mm aft
@@ -2147,14 +2152,15 @@ encoded both ways and measured (2026-12-11), and the frames are AVIF (Robert, 20
   from a saved build with one setting changed, to find the cause, and both are fixed in this PR
   (Robert, 2026-12-11), each with a test; rendered again through the pipeline at 2560 px, the
   still at D is denoised and the still at E has its apron.
-  - *The still at D was not denoised.* Cycles renders a frame larger than its tile size, 2048
-    px, in tiles. From the move into D until the engines land, `single` renders two view layers,
-    and the lines layer has denoising off; a tiled frame with both layers comes out with the
-    scene's layer not denoised either. With the tile size set above the frame the same frame is
-    denoised, and so is one 2048 px wide; turning `use_auto_tile` off did not help. The stills
-    at C and F, one layer each, were denoised at 2560 px as they were. It would have spoilt
-    every full-size frame from the move into D to the engines' landing in #38's render. The fix:
-    the tile size is 8192 px (`TILE`, set in `reset()`), and the script refuses a wider frame.
+  - *The still at D was not denoised.* Cycles renders a frame larger than its tile size, 2048 px, in
+    tiles. From the body's first frame, late in the push in (#108), until the engines land, `single`
+    renders two view layers, and the lines layer has denoising off; a tiled frame with both layers
+    comes out with the scene's layer not denoised either. With the tile size set above the frame the
+    same frame is denoised, and so is one 2048 px wide; turning `use_auto_tile` off did not help.
+    The stills at C and F, one layer each, were denoised at 2560 px as they were. (Since #108 C is
+    two layers in `single` too; `TILE` covers it.) It would have spoilt every full-size frame from
+    the move into D to the engines' landing in #38's render. The fix: the tile size is 8192 px
+    (`TILE`, set in `reset()`), and the script refuses a wider frame.
   - *The still at E had no ground.* The apron's relief was cut to faces one pixel across
     (`common.adaptive()`), so a frame twice as wide asked for four times the faces, and at 2560
     px the apron was left out of the render with no error. The same build used 27 GB at its
@@ -2204,9 +2210,9 @@ encoded both ways and measured (2026-12-11), and the frames are AVIF (Robert, 20
     hub rendered on the Studio, the still at D or `systems-skin` file 035, shows no dot.
 - **The review's render** (Claude's calls unless marked). The whole sweep, smaller (Robert,
   2026-12-11): stills and loops at 1280 px and moves at 960 px, the small tiers, at 64 samples.
-  - **Its lines mode: `single`** (Robert, 2026-12-11, on Claude's proposal). It is the mode #38
-    will use, and its switch to two layers from the move into D has never been run across a whole
-    sweep, so the review is the place to find out whether it holds. It costs time: Freestyle's
+  - **Its lines mode: `single`** (Robert, 2026-12-11, on Claude's proposal). It is the mode #38 will
+    use, and its switch to two layers from late in the push in (#108) has never been run across a
+    whole sweep, so the review is the place to find out whether it holds. It costs time: Freestyle's
     share does not shrink with the frame.
   - **Timed on this machine before it** (Apple M5, 10 GPU cores; Claude, 2026-12-11), stills at
     960 px and 64 samples: composited, B takes 58 s, C 25 s and D 62 s; in `single`, B takes
@@ -2560,24 +2566,55 @@ words are his, from his note). This replaces "the runway carries the address alo
 
 ### The fuselage's skin on at C (#108)
 
-Proposed. Robert's note is on the move from C to D: the finished cockpit ends at the bulkhead
-with bare frames behind it until the rest of the skin fades in.
+Built. Robert's note is on the move from C to D: "Have the body skin already be present, instead of
+fading it in. It's jarring to see the cockpit skin just end aft of the cockpit. Keep the fade of the
+engine cowl and wing skin" (Robert, 2026-12-11, issue #100). Robert reviews the still at C and the
+move from C to D.
 
-- **Chosen: fade the body in out of view,** over the last frames of the push in. By Claude's
-  reckoning from the camera path, no part of the fuselage aft of the bulkhead is in frame from
-  seven frames before C until nine frames after it, on the paths as they are today. A short
-  fade there, not a switch, lets any change it makes to the flight deck's light arrive
-  gradually. The build stops with an error if the fade is ever in frame.
+- **The body fades in out of view,** over the last frames of the push in, and is whole at C
+  (Claude's call, on the design chosen when this was proposed). Measured on the camera path after
+  #104 and #105, by projecting every vertex and face centre of the body and its stand-ins through
+  the camera at every frame: no part of it is in frame from four frames before C (route frame 69)
+  until nineteen after it (route 92). It fades in over route frames 69 to 72, `FADES['body']`,
+  0.8875 to 0.9875 of the push in (Claude's call). A short fade there, not a switch, lets the change
+  it makes to the flight deck's light arrive gradually.
+- **The build stops with an error** if any point of the body or of its stand-ins is in frame, or
+  within 5% of its edge, on a frame where the body is part built (`in_frame()`, `BODY_MARGIN`;
+  Claude's call). `test_skin.py` moves the fade to the push in's middle and checks that the build
+  stops and names the frames. The check is not run on `--check-split`'s whole fuselage, whose one
+  stand-in runs on to the nose and is in view at C; that check renders only A and B.
 - **Set aside:** fading the body with the cockpit's skin over the whole push in, which veils B's
-  subject and puts the camera inside a closing metal cabin; and fading it over the first frames
-  of the move from C to D, which changes the light while the camera is still inside.
-- **What counts as the body:** the fuselage aft of the bulkhead, the cabin door, the cabin
-  windows' frames and panes, the wing-root fairing and the tail. The wing, the nacelles and the
-  gear keep their fade on the move into D, as Robert asks.
-- **C gets darker,** since the cabin closes behind the camera. #110's light is chosen after this.
-- **`single` goes to two layers earlier,** from the body's first frame and not from the move
-  into D.
-- **The brief changes:** at C the rest of the skin is no longer all lines.
+  subject and puts the camera inside a closing metal cabin; and fading it over the first frames of
+  the move from C to D, which changes the light while the camera is still inside (Claude's call).
+- **What counts as the body:** the fuselage aft of the bulkhead, the cabin door and its fittings,
+  the cabin windows' frames and panes, the wing-root fairing and the tail, with their rivets and the
+  registration painted on the cabin's sides. The wing and its ailerons (#106), the nacelles, the
+  gear, the nose bay and the engine mounts keep the skin group's fade on the move into D (Robert,
+  2026-12-11, issue #100).
+- **How it is built** (Claude's call). The body's parts stay in the skin group's collections but
+  have materials of their own (`<name> (body)`) on a schedule of their own (`BODY_AT`, built at C),
+  its stand-ins in `body lines`, drawn by line sets of their own, and rivets of their own
+  (`skin_body_rivets`); the wing's and the ailerons' stay on the skin group's (`skin_rivets`). The
+  body's corrugated objects and rivets are hidden until route frame 69; their stand-ins stay, clear,
+  until the engines land, as the skin's always have.
+- **The skin's rivets now fade with their skins** (Claude's call). They had been on the structure's
+  material, whole from B, because a fastener object's instances take the material its geometry nodes
+  set, not its slot's; so the wing's rivets showed at full strength over the clear wing through the
+  move into D. Each rivet object's Set Material node now names its slot's material.
+- **The structure's lights stay on the wing's schedule,** going over the move into D: on the body's
+  they would go before C and darken the flight deck further, and the wing's structure is still bare
+  on the way out (Claude's call).
+- **C is darker by about a third on the panel,** since the cabin closes behind the camera (mean luma
+  of the panel region 8.84 to 6.04 of 255 at 1280 px and 64 samples; the whole frame 3% darker). No
+  light is added here: #110's light is chosen after this. The stills at A and B are unchanged.
+- **`single` goes to two layers earlier,** from the body's first frame, route 69, and not from the
+  move into D (`sc['layered_from']`). Frames 70 and 71 rendered both ways differ only by line noise;
+  `single` has not been run across the whole push in and move.
+- **The scene's text alternative at C** in `site/index.html` said the skin and windscreen were
+  lines, untrue since #30; it now says the flight deck is skinned and glazed. Its wording is
+  Claude's placeholder.
+- **To render again in the next sweep:** the end of the push in from route 69, the still at C and
+  the whole move from C to D.
 
 ### The nose propeller through the windscreen (#109)
 

@@ -145,32 +145,36 @@ before opening a PR and before each later push with new work, and say in the PR 
   the aircraft, its surroundings and the camera path, and renders a still at every stop with Cycles
   on the GPU. Parts not yet built at a stop are drawn as white lines by Freestyle, on blueprint blue
   at A and B; a new part goes in the build group of the stop where it is built (the plan, Drawn and
-  real). The one exception is the flight deck's finished skin and glazing: they are in a collection
+  real). There are two exceptions. The flight deck's finished skin and glazing are in a collection
   of their own outside the build groups (`BUILD`) and fade in on the systems group's schedule over
-  the push in, as the drawn fuselage's forward piece fades out. `npm run blockout` runs it headless
-  (Blender from `$BLENDER`, else `/Applications/Blender.app`) and writes to the git-ignored
-  `renders/blockout/`: `stills/<stop>.png`, and `timeline.json` with each stop's frame, each move's
-  and each loop's frame range and whether each stop's subject sits in the safe box. The lines are
+  the push in, as the drawn fuselage's forward piece fades out. The body (the fuselage's skin aft
+  of the flight deck, the cabin door and windows, the wing-root fairing and the tail) is the skin
+  group's but is built at C, out of view at the end of the push in, on a schedule of its own
+  (`BODY_AT`, `FADES['body']`); the build stops with an error if any of it is in frame while it
+  fades (#108). `npm run blockout` runs it headless (Blender from `$BLENDER`, else
+  `/Applications/Blender.app`) and writes to the git-ignored `renders/blockout/`:
+  `stills/<stop>.png`, and `timeline.json` with each stop's frame, each move's and each loop's
+  frame range and whether each stop's subject sits in the safe box. The lines are
   drawn one of two ways (`-- --lines`): `composite`, the default, for development renders, draws
   them on a view layer of their own without the rivets and bolts and lays them over the render
   (which leaves out the skin's stand-ins, #31), which is fast but lets the lines show through the
   fasteners; `single`, for the final render (#35, #38), draws them in the same render, as the design
   intends, and is slow from A to the push in (the plan, Lines for development and final renders). In
   both, the corrugated skin (#31) and its rivets, and the engines (#32), are in no line computation
-  (the flight deck's corrugated sheet stays in: it lies inside its stand-in): from the move into D,
-  where the corrugated skin is first seen, until the engines land, `single` renders two layers, as
-  `composite` does, drawing the lines on the lines layer, with the fasteners, and laying them over
-  the render. `-- --save` also saves the `.blend`. `-- --frames` renders the masters for the page's
-  frames instead (the render pipeline, below). The script's docstring lists the other options. Its design,
-  including why the camera cuts from orthographic to perspective after B, is in the plan (Blockout
-  model and camera path). Beyond the skin's and the engines' tests (below) and the camera's,
-  `blender/test_camera.py` (the move from C to D, the return and the near clip plane; run it
-  headless like those, before a PR that touches the camera), there is no automated check for it:
-  read its safe-box report and look at the stills. `-- --check-split` is the one test it runs on
-  itself: it renders A and B at 64 samples with the drawn fuselage whole and split at the
-  flight deck, the hidden lines unbroken (#76), and fails if their lines differ, line pixels in one
-  drawing with none of the other's beside them (#30; it compares the lines alone, since the rendered images vary a little from run to
-  run, #32).
+  (the flight deck's corrugated sheet stays in: it lies inside its stand-in): from late in the push
+  in, where the body's corrugated skin is first there (#108), until the engines land, `single`
+  renders two layers, as `composite` does, drawing the lines on the lines layer, with the fasteners,
+  and laying them over the render. `-- --save` also saves the `.blend`. `-- --frames` renders the
+  masters for the page's frames instead (the render pipeline, below). The script's docstring lists
+  the other options. Its design, including why the camera cuts from orthographic to perspective
+  after B, is in the plan (Blockout model and camera path). Beyond the skin's and the engines' tests
+  (below) and the camera's, `blender/test_camera.py` (the move from C to D, the return and the near
+  clip plane; run it headless like those, before a PR that touches the camera), there is no
+  automated check for it: read its safe-box report and look at the stills. `-- --check-split` is the
+  one test it runs on itself: it renders A and B at 64 samples with the drawn fuselage whole and
+  split at the flight deck, the hidden lines unbroken (#76), and fails if their lines differ, line
+  pixels in one drawing with none of the other's beside them (#30; it compares the lines alone,
+  since the rendered images vary a little from run to run, #32).
 - **The render pipeline** (#35, the plan, The render pipeline) makes the frames the page plays, in
   two commands. `npm run blockout -- --frames` renders lossless masters, 16-bit PNG, into
   `renders/blockout/masters/` (or `--out DIR`'s): the stills and the engine loops at `--width` and
@@ -231,7 +235,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   the skin group but in no drawing: the drawing keeps the smooth skins as clear stand-ins pushed
   out past the crests, in `skin stand-ins` under `lines`, and the lines layer leaves out
   `corrugated skin` and `skin fasteners`; the flight deck's finished skin
-  (`flight deck corrugated`) lies inside its stand-in and stays in.
+  (`flight deck corrugated`) lies inside its stand-in and stays in. The body's rivets are
+  `skin_body_rivets`, the wing's `skin_rivets` (#108).
   `blender/skin/preview.py` builds the scene with one part (or `--part all`) and renders it at D
   and in the part's close-up (`--close NAME` picks another, such as `registration`; `--stop NAME`
   renders at another stop instead, such as `complete` for the ailerons in the sun); `--check`
