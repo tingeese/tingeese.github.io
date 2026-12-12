@@ -73,7 +73,7 @@ def find(lc, name):
 def test_corrugated_skin_is_in_no_drawing():
     scene()
     objs = list(bpy.data.collections['corrugated skin'].all_objects)
-    assert {'skin fuselage', 'skin wing', 'skin tailplane', 'skin fin',
+    assert {'skin fuselage', 'skin wing', 'skin aileron_left', 'skin aileron_right', 'skin tailplane', 'skin fin',
             'skin elevator_left', 'skin elevator_right', 'skin rudder'} <= {o.name for o in objs}
     for o in objs:
         assert not [c.name for c in o.users_collection if c.name.endswith(' lines')], o.name
@@ -82,11 +82,14 @@ def test_corrugated_skin_is_in_no_drawing():
 def test_standins_are_drawn():
     scene()
     standins = list(bpy.data.collections['skin stand-ins'].objects)
-    assert {'fuselage', 'fuselage forward', 'wing', 'tailplane', 'fin', 'elevator_left',
-            'elevator_right', 'rudder'} <= {o.name for o in standins}
+    assert {'fuselage', 'fuselage forward', 'wing', 'aileron_left', 'aileron_right', 'tailplane', 'fin',
+            'elevator_left', 'elevator_right', 'rudder'} <= {o.name for o in standins}
     for o in standins:
         assert {c.name for c in o.users_collection} & {'skin lines', 'flight deck skin lines'}, o.name
         assert [m.name for m in o.data.materials] == ['drawn'], o.name
+    # The ailerons (#106) are drawn with the wing, whose trailing edge they are: in the skin's lines.
+    for name in ('wing', 'aileron_left', 'aileron_right'):
+        assert 'skin lines' in {c.name for c in bpy.data.objects[name].users_collection}, name
 
 
 def test_lines_layer_leaves_out_the_corrugated_skin():

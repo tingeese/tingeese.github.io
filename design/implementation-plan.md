@@ -462,7 +462,10 @@ is in `blender/aircraft.py`.
     (Robert, 2026-12-07).
   - Wing: four girder spars across the span, box chords with posts and one diagonal in each
     0.9 m bay; a truss rib at every bay; formed nose ribs; leading- and trailing-edge members, and
-    bows round the tips joining them. The centre section's spars pass through the cabin roof, where
+    bows round the tips joining them. Ahead of each aileron (#106) the ribs end at the rear spar
+    and there is no trailing-edge member; each aileron is framed by a flat strip set in from its
+    outline, with ribs across at the wing's rib stations, and hangs on three hinge lugs (Claude's
+    call, 2026-12-12). The centre section's spars pass through the cabin roof, where
     the camera sees them from inside on the way to C.
   - Luggage compartments: one in each wing, in the bay just outboard of the nacelle (Robert,
     2026-12-07), between the second and third spars. The spars and ribs round the bay are its
@@ -1122,7 +1125,9 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   - **Where the sheet is smooth**, as built: the nose deck, the roof and the strip over the side
     windows; the walls within 60 mm of the windscreen (ramping in over 50 mm); the leading edge of
     the wing and the tail's fixed surfaces, smooth ahead of 10% of the chord and fully corrugated
-    from 12%; a strip behind each control surface's hinge (to 4%); the trailing edges, from 97% to
+    from 12%; a strip behind each control surface's hinge (to 4%); round each aileron's nose
+    (#106), and along the edge of the cove ahead of it, ramping out from 2% to 0.6% of the chord
+    ahead of the cove's wall; the trailing edges, from 97% to
     99%; within 50 mm of a tip's outline, ramping in over 50 mm more; and the fuselage's top under
     the tailplane.
   - **The cabin windows**: five a side, one in each window bay from the door's bay forward to the
@@ -2490,13 +2495,37 @@ move stays 40 frames, the count Robert accepted (Robert, 2026-12-06).
 
 ### Ailerons (#106)
 
-Proposed. The wing had none; the cables already ran to where they would be. They are built as
-the tail's control surfaces are: separate surfaces with a gap, their own stand-ins, so A, B and
-the moves draw them, their own corrugated skin, and frames in the structure. They belong to the
-wing's fade. No dimension for them is in the repository. Hinged just behind the model's rear
-spar they are about 5.3 m long and 15% of the chord; broader ones mean moving the rear spar
-approved at B. **Robert's:** their span and chord, from the stills at A and F or from the Wylam
-plan.
+Built. The wing had none; the cables already ran to where they would be. Each outer panel has an
+aileron in its trailing edge, built as the tail's control surfaces are, and stills A, B and F and
+frames of the route are rendered for Robert's review. He has seen still F and a close view of
+the port aileron.
+
+- **Ailerons on the wings** (Robert, 2026-12-11, issue #100: his notes "Show ailerons on the
+  wings" at A and "Wings have no visible ailerons" at F's loop).
+- **How they are built** (Claude's call). Each is a separate surface with a 30 mm gap round it
+  (`AILERON_GAP`) and a stand-in of its own in the skin's lines, so A, B and the moves draw it; its
+  own corrugated skin, its ridges lined up with the wing's and smooth round its nose; a frame of
+  flat strips at mid-depth, set in from its outline, with a rib at each of the wing's rib
+  stations; and three hinge lugs, across the gap from the rear spar. They are neutral and belong
+  to the wing's fade.
+- **The cove** (Claude's call). Ahead of each aileron the wing ends in a cove, a wall at 85.4% of
+  the chord just behind the rear spar (`AILERON_CUT`), smooth along its edge. The loft, the
+  corrugated skin and the stand-in have the same notch (`aircraft.wing_fixed_point()`). Where the
+  wing is cut back its ribs end at the rear spar and it has no trailing-edge member.
+- **One hinge line at A** (Claude's call, 2026-12-12). The cove's lower edges, along its wall and
+  across the notch's ends, lie under its upper edges in plan, and drew a dashed hidden line a
+  fraction of a pixel off the solid hinge line, which read as a doubled, ragged line. They are
+  marked for Freestyle and drawn by no line set (`wing_mesh()`), as the tailplane's sharp trailing
+  edge has no lower edge to draw. So they are not drawn from below either; the drawn wing is seen
+  from above at A, B and the moves.
+- **Their size** (Claude's call; Robert kept it as built, 2026-12-12). No dimension for them is
+  in the repository or was found online, so the model's structure sets it: from |x| 5.56 m to
+  10.80 m, 5.24 m long, and about 15% of the chord. Broader ones mean moving the rear spar
+  (`SPARS`) approved at B.
+- **Close-ups** (Claude's call). `skin/preview.py` renders at any stop (`--stop`), and has two
+  close-ups of the port aileron at F, `aileron` and `cove`.
+- **Still to do.** The next sweep renders again every frame that shows the wing. No frame has yet
+  been rendered in `single` lines mode with the ailerons, nor the loops at F and the takeoff.
 
 ### GET IN TOUCH! on the runway (#107)
 

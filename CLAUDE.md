@@ -223,8 +223,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   goose or Josefin Sans changes.
 - **The skin** (#31, the plan, The skin) is built by the modules in `blender/skin/`, which
   `aircraft.py` imports: one per part (`fuselage`, with the flight deck's finished skin and the
-  cabin door; `wing`, with the tail and the wing-root fairing; `glazing`, the cabin windows'
-  frames and every pane), each with a `build(skin)`, and the shared `common.py` (the
+  cabin door; `wing`, with the ailerons (#106), the tail and the wing-root fairing; `glazing`, the
+  cabin windows' frames and every pane), each with a `build(skin)`, and the shared `common.py` (the
   corrugation, the stand-ins and the cabin windows' places), `materials.py` (the metal, the band,
   the registration, the glass and the windows' frames) and `check.py`. The corrugated skin is in
   the skin group but in no drawing: the drawing keeps the smooth skins as clear stand-ins pushed
@@ -232,7 +232,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   `corrugated skin` and `skin fasteners`; the flight deck's finished skin
   (`flight deck corrugated`) lies inside its stand-in and stays in.
   `blender/skin/preview.py` builds the scene with one part (or `--part all`) and renders it at D
-  and in the part's close-up (`--close NAME` picks another, such as `registration`); `--check`
+  and in the part's close-up (`--close NAME` picks another, such as `registration`; `--stop NAME`
+  renders at another stop instead, such as `complete` for the ailerons in the sun); `--check`
   also checks that the structure is inside the skin's inner face (but for the structure built
   outside it and the known pierces, `check.EXEMPT` and `check.KNOWN`) and that the stand-ins
   cover the skin. Its docstring lists the options. Its tests run headless, one file per module:
