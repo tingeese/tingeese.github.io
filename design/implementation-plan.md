@@ -1185,6 +1185,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
       sheet's tone varies by 1.5% (it was 6%), its roughness from 0.235 to 0.265 (it was 0.22 to
       0.32), and the dull patches darken by 1.2% and roughen by 0.035 at most (they were 5% and
       0.14). On the wing the sheets are strips across the span, half the chord long.
+      (Superseded in part by #112, 2026-12-12: the metal is now weathered by the finish; the
+      per-sheet tone and roughness spread above is unchanged under it.)
     - The glass reflects more, as glass does at grazing angles (Specular IOR Level 1.0, a coat
       on the cabin's panes as on the flight deck's, a little grey through), and its dust is a fine,
       faint film with fainter streaks, not drops (Robert). C's windscreen still reads clearly.
@@ -2263,16 +2265,20 @@ not yet seen in a render, it says so.
   - *First, needing no choice from Robert:* #101 to #107.
   - *Then:* #108, #109 and #110 in that order, since each builds on the one before; #111 after
     #109; #115.
-  - *Last, after Robert has chosen from stills:* #112, then #113, then #114; #116; #117; and
-    #118 last of all, since depth of field is judged on the final paths, skin and haze.
+  - *Last:* #112, whose strength Claude picks (Robert, 2026-12-12, issue #100); then, after
+    Robert has chosen from stills, #113, then #114; #116; #117; and #118 last of all, since depth
+    of field is judged on the final paths, skin and haze.
 - **Stills before renders.** A part whose look is Robert's to choose is shown as bracketed stills,
-  two or three strengths side by side, and its PR opens once he has chosen. A part that changes
+  two or three strengths side by side, and its PR opens once he has chosen. The skin's finish
+  (#112) is the exception: Claude picks one strength, shown beside the review's stills, the PR
+  opens with it, and Robert adjusts it in a later issue if it lacks the effect he wants (Robert,
+  2026-12-12, issue #100). A part that changes
   a move is shown as that move played in the page at a small size. When all eighteen are merged,
   the sweep is rendered again for a second review, at the review's size; that render is #100's
   own, and #38's follows it.
 - **What is Robert's to choose,** each from stills unless marked: the figures lettered at A and B
-  (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106); how far the skin's
-  finish goes, and whether the cowlings follow (#112); the brightness of the light at C (#110);
+  (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106); the brightness of
+  the light at C (#110);
   the wing number's size, and whether it is also under the port wing (#114); the haze's strength
   (#115); whether the smoke stays (#116); the depth of field at C, D and E (#118). If a retimed
   move still reads as rushed, lengthening it is his too: he accepted the frame counts on
@@ -2616,14 +2622,41 @@ Proposed.
 
 ### The skin's finish (#112)
 
-Proposed. The skin is pure metal at roughness about 0.25 with almost no variety, turned down on
-2026-12-08 so that F reads as one metal. The new finish is rougher, with a fine spangle, an oxide
-film, dirt in the troughs, staining at the laps and a slight waviness on the smooth sheet, all
-at centimetre scale, so F still reads as one aircraft. The nacelles follow; the cowlings go one
-step less. **The fin's shadow** (Robert's note at F) is cast today, onto the starboard
-tailplane, where polished metal shows only the sky; it should read on the duller finish, and
-that is this part's test. The sun is not moved: there is one sun from C to F, and turning it
-turns every shadow. **Robert's:** the strength, from D, E and F at three strengths.
+Built. The skin was pure metal at roughness about 0.25 with almost no variety, turned down on
+2026-12-08 so that F reads as one metal. Robert asked for it duller and less perfect, towards a
+galvanized look (Robert, 2026-12-11, issue #100). A node group, `skin finish`
+(`skin/materials.py`, `finish_group()`), now takes the metal as #31 left it and weathers it.
+
+- **What it does** (Claude's call). A fine spangle of 25 mm flakes, each its own tone, roughness
+  and turn of the grain. An oxide film, some everywhere and heavier in blotches a hand across and
+  finer, which dulls the metal mostly by darkening it, with a little added roughness (+0.08
+  overall) and little metallic taken off. Dirt in the corrugation's troughs, found by Cycles'
+  pointiness, and grime run 0.3 m aft from each sheet's forward seam. The rolling grain's sheen
+  cut by 60%, and a waviness of half a millimetre on every sheet, as a bump. All of it is at
+  centimetre scale, so F still reads as one aircraft. No image textures.
+- **A darker film, not a rougher one** (Claude's call, from stills). A rougher, paler film was
+  tried first: it made F read as white paint, its corrugation gone, and broke D's wing highlight
+  into crinkles. The bright glints along the ridges under D's wing are blurred by any duller
+  finish; they now read as faint streaks.
+- **One calm metal at F** is reopened by Robert's own note (his ruling of 2026-12-08; Robert,
+  2026-12-11, issue #100): F now reads as one grey, mottled metal. The per-sheet spread of tone
+  and roughness from 2026-12-08 is kept under the finish.
+- **The strength.** One constant, `FINISH`, sets it, and 0 is the #31 metal. Robert asked for no
+  bracket of strengths: Claude picks one, and a new issue adjusts it if it lacks the effect he
+  wants (Robert, 2026-12-12, issue #100). Claude picked `FINISH` 1; 1.6 went flat and chalky
+  (Claude's call). Robert has not yet seen it.
+- **The nacelles and cowlings** (Claude's call). The nacelles take the whole finish. The cowlings
+  take 0.6 of it (`COWL_FINISH`) and no spangle, as spun rings have none, read in each cowl's own
+  frame so that it slides with it.
+- **The paint** (Claude's call). The band, the registration and the mark are painted over the
+  finished metal unchanged, and the registration keeps a contrast above 4.5:1 against the darkest
+  metal (tested). The cabin windows' frames are dulled with the skin.
+- **The fin's shadow** (Robert's note at F, 2026-12-11). The sun is not moved (Claude's call):
+  there is one sun from C to F, and turning it turns every shadow. On the duller finish the fin's
+  shadow reads across the starboard tailplane and elevator, where the polished metal showed only
+  the sky.
+- **Not yet seen:** whether the spangle shimmers between frames of a move. The next sweep shows
+  it.
 
 ### The wing's dimples (#113)
 
@@ -2785,7 +2818,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #109 | The nose propeller's lines seen through the windscreen at C | Claude, Robert reviews | #108 |
 | #110 | A light on the instruments at C | Claude, Robert chooses its strength | #108 |
 | #111 | The sheet at A and B: camera A along the aircraft's own vertical, measurements in metres, a height at B, the view labels at the lower left, the ground line on the wheels | Claude, Robert confirms the figures | #109 |
-| #112 | The skin's finish, duller and less perfect; the fin's shadow at F | Claude, Robert chooses from stills | #35 |
+| #112 | The skin's finish, duller and less perfect; the fin's shadow at F | Claude, Robert reviews | #35 |
 | #113 | The wing's skin: dimples and rivet rows at the ribs and spars | Claude, Robert reviews | #106, #112 |
 | #114 | The registration on the right wing | Claude, Robert reviews | #106 |
 | #115 | Heat haze behind the running engines | Claude, Robert reviews | #35 |

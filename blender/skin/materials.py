@@ -61,6 +61,31 @@ REGISTRATION = (-6.2, 0.28)  # its centre along y, and how far its centre is bel
 MARK = (2.76, 1.94)
 MARK_ROUGH = 0.45  # its satin paint, as the band's
 MARK_SOOT = 0.7  # how much of the nose's exhaust staining lies over it, of what lies on the metal
+
+# The finish (#112; plan, "The skin's finish"): the bare metal weathered towards a galvanized look,
+# duller and less perfect, every part of it at centimetre scale so that F still reads as one metal.
+# FINISH is its strength, the one number to change to make it more or less so: 0 is the smooth
+# metal of #31 (2026-12-08), and every amount below is at FINISH 1 and in proportion to it. 1 was
+# Claude's pick from stills at 0, 1 and 1.6 (1.6 goes flat and chalky); Robert adjusts it by this
+# number (Robert, 2026-12-12). The film dulls the metal mostly by darkening it, with little added
+# roughness and little metallic taken off: a rougher bright sheet spreads the sun's highlight over
+# the whole of it and reads at F as white paint, its corrugation gone (Claude's call, from stills).
+FINISH = 1.0
+COWL_FINISH = 0.6  # the cowlings' share of it: one step less, and spun, so not spangled (Claude's call)
+ROUGHER = 0.08  # roughness added to every sheet
+SPANGLE = (40.0, 0.07, 0.05)  # its cells per metre (25 mm flakes), and each flake's tone and roughness, either way
+OXIDE_RGB = (0.40, 0.405, 0.40)  # the oxide film's grey, darker than the metal
+OXIDE = (0.60, 0.12, 0.04)  # at its thickest: its share of the colour, metallic taken off, roughness added
+OXIDE_FLOOR = 0.40  # the film's thinnest, as a share of its thickest: some everywhere, heavier in blotches
+OXIDE_FINE = 0.2  # the finer blotches' share of the film, the rest a hand across
+DIRT_RGB = (0.20, 0.19, 0.17)  # the dirt in the corrugation's troughs
+DIRT = (0.25, 0.15, 0.40)  # at the bottom of a trough: its share of the colour, roughness added, metallic taken off
+STAIN_RGB = (0.30, 0.27, 0.22)  # the grime run aft from each lap
+STAIN = (0.25, 0.10)  # at the lap's edge: its share of the colour, roughness added
+LAP_RUN = 0.30  # how far aft of its lap the staining runs out, in metres
+WAVE = (3.5, 0.0005)  # the smooth sheet's waviness: its waves per metre, and their height either way in metres
+ANISO_CUT = 0.6  # the rolling grain's sheen taken off, at its fullest: the long highlights it draws go
+TROUGH = (0.006, 0.03)  # the troughs by Cycles' pointiness, from this far below flat (0.5) to the bottom
 # The fuselage's middle height along it, (y, z), from which the paint tells the outside from the
 # inside of the sheet.
 MIDDLE = [(-9.8, 2.73), (-8.0, 2.57), (-5.6, 2.37), (-3.4, 2.20), (1.6, 2.15), (4.0, 2.09)]
@@ -210,6 +235,86 @@ def _side_group(name, box):
     return ng
 
 
+def finish_group():
+    """The node group 'skin finish' (#112): the bare metal weathered, from the metal as it was
+    ('Color', 'Roughness', 'Metallic', 'Anisotropic') to the same, finished, with the flakes'
+    turn for 'Anisotropic Rotation' ('Rotation') and the sheet's waviness in metres for a bump
+    ('Height'). 'Strength' sets it all, 0 leaving the metal as it was (the materials give it
+    FINISH); 'Spangle' is the share of the spangle (the cowls, spun, have none); 'Trough' is how
+    deep in a corrugation's trough the point is and 'Lap' how much of a lap's staining reaches it,
+    both 0 to 1, worked out by the material. 'Position' is where the noises are read. Every
+    noise is at centimetre scale, or finer, so that F, where a metre is some 36 pixels, still
+    reads as one metal. Made once."""
+    ng = bpy.data.node_groups.get('skin finish')
+    if ng:
+        return ng
+    ng, n, gin, gout = _group('skin finish', [('Color', 'Color'), ('Roughness', 'Float'), ('Metallic', 'Float'),
+                                              ('Anisotropic', 'Float'), ('Position', 'Vector'), ('Strength', 'Float'),
+                                              ('Spangle', 'Float'), ('Trough', 'Float'), ('Lap', 'Float')],
+                              [('Color', 'Color'), ('Roughness', 'Float'), ('Metallic', 'Float'),
+                               ('Anisotropic', 'Float'), ('Rotation', 'Float'), ('Height', 'Float')])
+    i = gin.outputs
+    pos, s = i['Position'], i['Strength']
+    # The spangle: flakes about 25 mm across, each its own tone, roughness and turn of the grain.
+    voro = n.new('ShaderNodeTexVoronoi', ((0, pos), (2, SPANGLE[0])), voronoi_dimensions='3D', name='spangle')
+    flake = n.new('ShaderNodeTexWhiteNoise', ((0, voro.outputs['Position']),), noise_dimensions='3D',
+                  name='spangle flake').outputs['Value']
+    flake = n.math('MULTIPLY', n.math('SUBTRACT', flake, 0.5), n.math('MULTIPLY', s, i['Spangle']))  # -0.5 to 0.5
+    # The oxide film: some everywhere, heavier in blotches a hand across and finer.
+    blot = n.math('ADD', n.math('MULTIPLY', n.new('ShaderNodeTexNoise', ((0, pos), (2, 6.0), (3, 3.0), (4, 0.6)),
+                                                    name='oxide').outputs[0], 1 - OXIDE_FINE),
+                  n.math('MULTIPLY', n.new('ShaderNodeTexNoise', ((0, pos), (2, 24.0), (3, 2.0)),
+                                           name='oxide fine').outputs[0], OXIDE_FINE))
+    film = n.math('MULTIPLY', n.mix(OXIDE_FLOOR, 1.0, n.ramp(blot, 0.42, 0.62)), s)
+    # The dirt in the troughs, patchy along them.
+    patchy = n.new('ShaderNodeTexNoise', ((0, pos), (2, 9.0), (3, 2.0)), name='dirt').outputs[0]
+    dirt = n.math('MULTIPLY', n.math('MULTIPLY', i['Trough'], n.mix(0.5, 1.0, n.ramp(patchy, 0.35, 0.65))), s)
+    lap = n.math('MULTIPLY', i['Lap'], s)
+
+    colour = n.scale(i['Color'], n.math('ADD', 1.0, n.math('MULTIPLY', flake, 2 * SPANGLE[1])))
+    colour = n.mix(colour, OXIDE_RGB, n.math('MULTIPLY', film, OXIDE[0]))
+    colour = n.mix(colour, STAIN_RGB, n.math('MULTIPLY', lap, STAIN[0]))
+    colour = n.mix(colour, DIRT_RGB, n.math('MULTIPLY', dirt, DIRT[0]))
+    rough = n.math('ADD', i['Roughness'], n.math('MULTIPLY', s, ROUGHER))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', flake, 2 * SPANGLE[2]))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', film, OXIDE[2]))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', lap, STAIN[1]))
+    rough = n.math('ADD', rough, n.math('MULTIPLY', dirt, DIRT[1]), clamp=True)
+    metallic = n.math('SUBTRACT', i['Metallic'], n.math('MULTIPLY', film, OXIDE[1]))
+    metallic = n.math('SUBTRACT', metallic, n.math('MULTIPLY', dirt, DIRT[2]), clamp=True)
+    # The rolling grain's sheen, which draws long sharp highlights along the leading edge, mostly
+    # goes under the film.
+    aniso = n.mix(i['Anisotropic'], 0.0, n.math('MULTIPLY', s, ANISO_CUT))
+    # The waviness: sheet beaten and riveted to shape is never quite flat.
+    wave = n.new('ShaderNodeTexNoise', ((0, pos), (2, WAVE[0]), (3, 1.0)), name='wave').outputs[0]
+    height = n.math('MULTIPLY', n.math('SUBTRACT', wave, 0.5), n.math('MULTIPLY', s, 2 * WAVE[1]))
+
+    for name, v in (('Color', colour), ('Roughness', rough), ('Metallic', metallic), ('Anisotropic', aniso),
+                    ('Rotation', flake), ('Height', height)):
+        ng.links.new(v, gout.inputs[name])
+    return ng
+
+
+def finish(n, pos, colour, rough, metallic, anisotropic, strength, spangle=1.0, trough=0.0, lap=0.0):
+    """The finish (finish_group()) on a material's metal, in its Nodes n: the group's node, whose
+    outputs are the finished metal. strength is a number (FINISH, or the cowls' share of it), so
+    the material says what it takes."""
+    node = n.new('ShaderNodeGroup', node_tree=finish_group())
+    for name, v in (('Color', colour), ('Roughness', rough), ('Metallic', metallic), ('Anisotropic', anisotropic),
+                    ('Position', pos), ('Strength', strength), ('Spangle', spangle), ('Trough', trough), ('Lap', lap)):
+        n.put(node.inputs[name], v)
+    return node
+
+
+def wave_bump(n, height, normal):
+    """A bump for the finish's waviness ('Height', in metres), after the bump normal if there is
+    one."""
+    bump = n.new('ShaderNodeBump', (('Strength', 1.0), ('Distance', 1.0), ('Height', height)))
+    if normal is not None:
+        n.put(bump.inputs['Normal'], normal)
+    return bump
+
+
 def _image(n, file, colour, need_faces):
     """An image node for a file in the faces folder (flight_deck.FACES, or PANEL_FACES), clipped
     outside the image. If the file is missing (the faces not drawn: npm run faces), an error with
@@ -234,8 +339,10 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
     its own (a cell noise at the sheets' size, PANEL), a faint rolling grain along the ridges (every
     ridge runs fore and aft, so along y), light wear (dull patches; fingerprints round the cabin
     door and its step; exhaust staining behind the wing engines on the wing's underside and behind
-    the nose engine on the nose's lower sides), the blue band, the registration and the mark on the
-    nose (#34), painted on the outside only. With inside_rgb, the inside of the sheet is that satin
+    the nose engine on the nose's lower sides), weathered by the finish (#112, finish_group(): a
+    spangle, an oxide film, dirt in the troughs, staining aft of the laps and a waviness, at
+    FINISH), and the blue band, the registration and the mark on the nose (#34), painted over it on
+    the outside only. With inside_rgb, the inside of the sheet is that satin
     paint instead. Without band, the band is left off: the windscreen's frame is bare metal to its
     ends (#76).
     need_faces makes a missing registration or mark image an error (_image())."""
@@ -302,14 +409,29 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
                                                                 n.math('MULTIPLY', tone, 0.01))))
     colour = n.scale(colour, n.math('SUBTRACT', 1.0, n.math('ADD', n.math('MULTIPLY', dull, DULL[0]),
                                                             n.math('MULTIPLY', prints, 0.04))))
-    colour = n.mix(colour, SOOT, soot)
     rough = n.math('ADD', ROUGH[0], n.math('MULTIPLY', sheet, ROUGH[1] - ROUGH[0]))
     rough = n.math('ADD', rough, n.math('MULTIPLY', n.math('SUBTRACT', grain, 0.5), 0.04))
     rough = n.math('ADD', rough, n.math('MULTIPLY', dull, DULL[1]))
     rough = n.mix(rough, 0.45, n.math('MULTIPLY', prints, 0.7))
-    rough = n.mix(rough, 0.55, soot)
-    metallic = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', soot, 0.4))
     anisotropic = n.math('MULTIPLY', n.math('SUBTRACT', 1.0, dull), 0.3)
+
+    # The finish (#112): the troughs by Cycles' pointiness, below 0.5 where the surface is hollow;
+    # and the laps' staining, run aft from each sheet's forward edge (the seams of the sheets
+    # above), in streaks.
+    point = n.new('ShaderNodeNewGeometry').outputs['Pointiness']
+    trough = n.ramp(n.math('SUBTRACT', 0.5, point), TROUGH[0], TROUGH[1])
+    step = n.mix(PANEL[1], WING_PANEL[1], n.math('GREATER_THAN', z, aircraft.WING_LOW - 0.01))
+    aft = n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.math('FRACT', n.math('DIVIDE', n.math('SUBTRACT', y, y0), step))),
+                 step)  # how far aft of the seam ahead
+    runs = n.noise(n.xyz(n.math('MULTIPLY', x, 40.0), n.math('MULTIPLY', y, 3.0), n.math('MULTIPLY', z, 40.0)),
+                   1.0, detail=3.0, roughness=0.55)
+    lap = n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.ramp(aft, 0.0, LAP_RUN)), n.ramp(runs, 0.4, 0.68))
+    done = finish(n, pos, colour, rough, 1.0, anisotropic, FINISH, trough=trough, lap=lap)
+    colour, rough, metallic, anisotropic = (done.outputs[k] for k in ('Color', 'Roughness', 'Metallic', 'Anisotropic'))
+    # The exhaust's staining over the finished metal.
+    colour = n.mix(colour, SOOT, soot)
+    rough = n.mix(rough, 0.55, soot)
+    metallic = n.math('SUBTRACT', metallic, n.math('MULTIPLY', soot, 0.4))
 
     # Outside or inside: the face seen faces away from the fuselage's middle line (and forward at
     # the nose), so paint lands on the outside of the sheet only.
@@ -371,8 +493,9 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
     along = n.new('ShaderNodeVectorTransform', ((0, (0.0, 1.0, 0.0)),), vector_type='VECTOR',
                   convert_from='OBJECT', convert_to='WORLD').outputs[0]
     n.put(bsdf.inputs['Tangent'], along)
+    n.put(bsdf.inputs['Anisotropic Rotation'], done.outputs['Rotation'])
     bump = n.new('ShaderNodeBump', (('Strength', 0.04), ('Distance', 0.0002), ('Height', grain)))
-    n.put(bsdf.inputs['Normal'], bump.outputs[0])
+    n.put(bsdf.inputs['Normal'], wave_bump(n, done.outputs['Height'], bump.outputs[0]).outputs[0])
     return m
 
 
@@ -445,8 +568,9 @@ def glass():
 
 
 def window_frame():
-    """The cabin windows' pressed frames: bare aluminium, pressed from sheet, a little duller than
-    the skin, each frame a little different in tone and finish."""
+    """The cabin windows' pressed frames: bare aluminium, pressed from sheet, each frame a little
+    different in tone and finish, and as dull as the skin's finished metal (#112: rougher by the
+    finish's ROUGHER), or they would be the shiniest thing on the side."""
     m = aircraft.material('skin window frame', (0.70, 0.71, 0.72))
     n = aircraft.Nodes(m.node_tree)
     bsdf = m.node_tree.nodes['Principled BSDF']
@@ -454,7 +578,7 @@ def window_frame():
     tone = n.math('ADD', 0.94, n.math('MULTIPLY', vary, 0.12))
     n.put(bsdf.inputs['Base Color'], n.scale((0.70, 0.71, 0.72, 1.0), tone))
     n.put(bsdf.inputs['Metallic'], 1.0)
-    n.put(bsdf.inputs['Roughness'], n.math('ADD', 0.26, n.math('MULTIPLY', vary, 0.12)))
+    n.put(bsdf.inputs['Roughness'], n.math('ADD', 0.26 + ROUGHER * FINISH, n.math('MULTIPLY', vary, 0.12)))
     return m
 
 

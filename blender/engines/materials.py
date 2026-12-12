@@ -18,7 +18,7 @@ import bpy
 
 import aircraft
 from aircraft import Nodes
-from skin.materials import ALCLAD, ROUGH
+from skin.materials import ALCLAD, COWL_FINISH, FINISH, ROUGH, finish, wave_bump
 
 
 def metal():
@@ -210,7 +210,10 @@ def cowl():
     """The ring cowls and the cowlings round the mounts: bare Alclad, as the skin's (#31:
     skin.materials' colour and roughness), each sheet's tone a little its own, with a faint grain
     round the ring as it was spun. Not the skin's own material, which paints the band and the
-    registration in the airframe's frame, where the engines' parts, which slide, are not."""
+    registration in the airframe's frame, where the engines' parts, which slide, are not. The skin's
+    finish (#112, skin.materials.finish_group()) one step less (COWL_FINISH of FINISH) and without
+    the spangle, as spun rings have none (Claude's call), read in each cowl's own frame, so it
+    slides with it."""
     m = bpy.data.materials.new('engine cowl')
     m.diffuse_color = (*ALCLAD, 1)
     n = Nodes(m.node_tree)
@@ -219,11 +222,13 @@ def cowl():
     rnd = n.new('ShaderNodeObjectInfo').outputs['Random']
     dull = n.ramp(n.noise(pos, 1.6, detail=4.0, roughness=0.6), 0.56, 0.72)
     tone = n.math('ADD', 0.985, n.math('ADD', n.math('MULTIPLY', rnd, 0.015), n.math('MULTIPLY', dull, -0.012)))
-    n.put(bsdf.inputs['Base Color'], n.scale((*ALCLAD, 1), tone))
-    n.put(bsdf.inputs['Roughness'], n.math('ADD', ROUGH[0], n.math('ADD', n.math('MULTIPLY', rnd, ROUGH[1] - ROUGH[0]),
-                                                                    n.math('MULTIPLY', dull, 0.035))))
-    n.put(bsdf.inputs['Metallic'], 1.0)
-    n.put(bsdf.inputs['Anisotropic'], n.math('MULTIPLY', n.math('SUBTRACT', 1.0, dull), 0.3))
+    rough = n.math('ADD', ROUGH[0], n.math('ADD', n.math('MULTIPLY', rnd, ROUGH[1] - ROUGH[0]), n.math('MULTIPLY', dull, 0.035)))
+    done = finish(n, pos, n.scale((*ALCLAD, 1), tone), rough, 1.0, n.math('MULTIPLY', n.math('SUBTRACT', 1.0, dull), 0.3),
+                  FINISH * COWL_FINISH, spangle=0.0)
+    for k in ('Base Color', 'Roughness', 'Metallic', 'Anisotropic'):
+        n.put(bsdf.inputs[k], done.outputs['Color' if k == 'Base Color' else k])
+    n.put(bsdf.inputs['Anisotropic Rotation'], done.outputs['Rotation'])
+    n.put(bsdf.inputs['Normal'], wave_bump(n, done.outputs['Height'], None).outputs[0])
     # The grain round the thrust line (each cowl's object's y axis), as the rings were spun.
     n.put(bsdf.inputs['Tangent'], n.new('ShaderNodeTangent', direction_type='RADIAL', axis='Y').outputs[0])
     return m
@@ -331,7 +336,8 @@ def steel():
 
 def nacelle():
     """The nacelles' fairings: smooth Alclad sheet, as the photographs of N9637 and NC9645 show it
-    behind the engines, beaten to shape, so a little less even than the cowls' spun rings."""
+    behind the engines, beaten to shape, so a little less even than the cowls' spun rings, with the
+    skin's whole finish (#112, skin.materials.finish_group(), at FINISH)."""
     m = bpy.data.materials.new('nacelle sheet')
     m.diffuse_color = (*ALCLAD, 1)
     n = Nodes(m.node_tree)
@@ -341,10 +347,12 @@ def nacelle():
     dull = n.ramp(n.noise(pos, 1.3, detail=4.0, roughness=0.6), 0.52, 0.74)
     dents = n.noise(pos, 7.0, detail=2.0)
     tone = n.math('ADD', 0.975, n.math('ADD', n.math('MULTIPLY', rnd, 0.02), n.math('MULTIPLY', dull, -0.018)))
-    n.put(bsdf.inputs['Base Color'], n.scale((*ALCLAD, 1), tone))
-    n.put(bsdf.inputs['Roughness'], n.math('ADD', ROUGH[0], n.math('ADD', n.math('MULTIPLY', dull, 0.05),
-                                                                    n.math('MULTIPLY', dents, 0.03))))
-    n.put(bsdf.inputs['Metallic'], 1.0)
+    rough = n.math('ADD', ROUGH[0], n.math('ADD', n.math('MULTIPLY', dull, 0.05), n.math('MULTIPLY', dents, 0.03)))
+    done = finish(n, pos, n.scale((*ALCLAD, 1), tone), rough, 1.0, 0.0, FINISH)
+    for k in ('Base Color', 'Roughness', 'Metallic', 'Anisotropic'):
+        n.put(bsdf.inputs[k], done.outputs['Color' if k == 'Base Color' else k])
+    n.put(bsdf.inputs['Anisotropic Rotation'], done.outputs['Rotation'])
+    n.put(bsdf.inputs['Normal'], wave_bump(n, done.outputs['Height'], None).outputs[0])
     return m
 
 
