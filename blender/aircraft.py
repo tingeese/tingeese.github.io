@@ -208,8 +208,14 @@ LIFT_OFF = 60.0  # metres of roll before the wheels leave the runway, while it i
 CLIMB = 0.12  # the climb's gradient once it is established
 DUCK = 0.9  # metres the push in from B drops at most, to pass under the wing root
 DUCK_PEAK = 0.78  # the push in's eased progress where it is lowest: under the wing's trailing edge
-# The move from C to D's control point: out through the port side window, which stands open (#30).
-SYSTEMS_SKIN_CTRL = (-4.36, 4.25, 2.56)
+# The move from C to D's control point (#104): C and two and a half times the step from it to the
+# middle of the port aft side window, which stands open (#30). So the camera leaves through the
+# window's middle and goes on to D on a shallow curve, only ever forward along the fuselage and
+# never forward of D: through the place of the port engine, which is only drawn until D to E.
+SYSTEMS_SKIN_CTRL = (-1.80, 2.83, 2.62)
+# Its pace: the camera's progress along the curve is smooth(t ** SYSTEMS_SKIN_SLOW), so it is slow
+# while it is in the flight deck and past the window's frames, and makes up the distance outside.
+SYSTEMS_SKIN_SLOW = 1.5
 # Engine-running loops (#61): frames played over and over while the page rests at E and F. They
 # follow the whole route on the timeline, one block each, so the route's frames are unchanged.
 LOOPS = [('engines', 24), ('complete', 24)]
@@ -4261,6 +4267,12 @@ def stops_shots(att_m, aircraft_pts):
     return shots, centre
 
 
+def bearing(v):
+    """A direction's heading, clockwise from +y seen from above, and its pitch above level, in
+    radians."""
+    return math.atan2(v.x, v.y), math.asin(v.z / v.length)
+
+
 def move_shot(kind, a, b, t, ctx):
     """The camera at progress t (0 to 1) of a move from shot a to shot b."""
     e = smooth(t)
@@ -4279,11 +4291,24 @@ def move_shot(kind, a, b, t, ctx):
         pos = target - (rot @ Vector((0, 0, -1))) * dist
         pos.z -= ctx['duck'](e)  # under the wing root and in through the side, then up to C
         return Shot(pos, rot, lens=SENSOR / q, target=target)
-    if kind == 'path':  # through a control point, looking at a moving target
+    if kind == 'path':  # through a control point, looking at a moving target or turning on its own
+        # A move may give its own pace along the curve, and a turn: then the view's heading and
+        # pitch go from a's to b's, the horizon level, instead of following a target (C to D).
         ctrl = ctx['ctrl']
+        e = ctx['pace'](t) if 'pace' in ctx else e
         pos = a.pos * (1 - e) ** 2 + ctrl * 2 * (1 - e) * e + b.pos * e * e
-        target = a.target.lerp(b.target, e)
-        return Shot.looking(pos, target, lens=loglerp(a.lens, b.lens, e))
+        lens = loglerp(a.lens, b.lens, e)
+        if 'turn' not in ctx:
+            return Shot.looking(pos, a.target.lerp(b.target, e), lens=lens)
+        g = ctx['turn'](t)
+        (h0, p0), (h1, p1) = bearing(a.forward), bearing(b.forward)
+        h = h0 + ((h1 - h0 + math.pi) % (2 * math.pi) - math.pi) * g  # the short way round
+        p = lerp(p0, p1, g)
+        gaze = Vector((math.sin(h) * math.cos(p), math.cos(h) * math.cos(p), math.sin(p)))
+        # What it looks at is as far off as a's target at first and b's at last (the near clip
+        # plane follows it), so the move starts and ends on the stops' own shots.
+        dist = loglerp((a.target - a.pos).length, (b.target - b.pos).length, e)
+        return Shot.looking(pos, pos + gaze * dist, lens=lens)
     if kind == 'orbit':  # round a vertical axis, rising or falling
         c = ctx['centre']
         da, db = a.pos - c, b.pos - c
@@ -4656,16 +4681,23 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         'drawing-structure': ('ortho', {}),
         # The drop rises from nothing far out, is deepest as the camera passes under the wing's
         # trailing edge and through the cabin wall, and is gone again at C's eye.
+        # Its near clip plane is a hundredth of the distance, not the usual three hundredths: as it
+        # enters the cabin the camera passes 5 cm from a brace and 7 cm from the sill longeron, and
+        # a plane farther out than they are cut them open, black inside (#104).
         'structure-systems': ('push', {'duck': lambda e: DUCK * math.sin(
-            math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2}),
-        # Out of the flight deck through its port side window (#30), then round to D.
-        'systems-skin': ('path', {'ctrl': att_m @ Vector(SYSTEMS_SKIN_CTRL)}),
+            math.pi * e ** (math.log(0.5) / math.log(DUCK_PEAK))) ** 2, 'near': 0.01}),
+        # Out of the flight deck through its port side window (#30) and on to D, slowly at
+        # first, the view turning from C's heading to D's over the whole move (#104): looking at
+        # a target that slid from the panel to the nose, it swung 70 degrees in six frames.
+        'systems-skin': ('path', {'ctrl': att_m @ Vector(SYSTEMS_SKIN_CTRL),
+                                  'pace': lambda t: smooth(t ** SYSTEMS_SKIN_SLOW), 'turn': smooth}),
         'skin-engines': ('orbit', {'centre': att_m @ Vector((0, 3.0, 2.2)), 'sweep': -1}),
         'engines-complete': ('orbit', {'centre': Vector((0, -2.0, 0)), 'sweep': 1}),
         'takeoff': ('takeoff', {'follow': follow}),
         'return': ('path', {'ctrl': Vector((0, MESSAGE_Y * 0.4, 34.0))}),
     }
     by_frame = {}
+    near = {}  # the frames of a move whose near clip plane is nearer than the usual, and how near
     for stop in STOPS:
         by_frame[stop_frame[stop]] = shots[stop]
     by_frame[stop_frame['complete (after return)']] = shots['complete']
@@ -4674,6 +4706,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         m = fr[name]
         for f in range(m['first'], m['last'] + 1):
             by_frame[f] = move_shot(kind, shots[src], shots[dst], progress(name, f), ctx)
+            if 'near' in ctx:
+                near[f] = ctx['near']
     # In the loops the camera holds the stop's view and shakes a little about it, from the view itself
     # at the loop's first frame.
     for lp in loop_ranges:
@@ -4702,7 +4736,9 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         else:
             dist = (s.target - s.pos).length if s.target is not None else 10.0
             cam_data.type, cam_data.lens = 'PERSP', s.lens
-            cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(0.03 * dist, 0.5)
+            # Near, three hundredths of the distance to what it looks at, but where a move asks for
+            # nearer (the push in, #104).
+            cam_data.clip_start = max(0.03, dist - 80.0) if dist > 200 else min(near.get(f, 0.03) * dist, 0.5)
             cam_data.clip_end = dist + 1200.0
             cam_data.keyframe_insert('lens', frame=f)
         cam_data.keyframe_insert('type', frame=f)
