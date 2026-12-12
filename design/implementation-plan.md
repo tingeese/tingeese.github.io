@@ -2369,8 +2369,8 @@ move stays 36 frames, the count Robert accepted (Robert, 2026-12-06).
   (`SYSTEMS_SKIN_CTRL`). The camera leaves through the window's middle, at least 12 cm from its
   frames, and its place along the fuselage rises steadily from 1.88 to D's 3.40 and never passes
   it. A dead straight line is not usable: it passes 8 cm from the window's frame.
-- **The path now passes through the port engine's drawing** (Claude's call, for Robert to
-  confirm). The engine lands only on the move from D to E, so on frames 94 to 98 its stand-in's
+- **The path now passes through the port engine's drawing** (Claude's call; Robert saw the
+  frame and kept it, 2026-12-12). The engine lands only on the move from D to E, so on frames 94 to 98 its stand-in's
   white lines cross the frame close to the lens. No curve with one control point that leaves
   through the window, moves only forward and stops at D's y keeps out of the engine's bounding
   box: 2,826 such points were tried and all enter it. Going round it would need a second control
