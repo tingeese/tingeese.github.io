@@ -1,7 +1,7 @@
 """Checks on the surroundings (#33, #80), run by aircraft.py on every build, before anything renders.
 
 camera_clear(): on every frame, the camera is inside each place shown at that frame (its
-INSIDE), and clear of every one of its smaller objects (their bounding boxes, with a margin), so
+INSIDE, but for the stand's, which is None: it has no space of its own), and clear of every one of its smaller objects (their bounding boxes, with a margin), so
 no move passes through a wall, a roof, a column or a lamp while a place is shown.
 fit_windows(): each cross-fade moved earlier until the camera is inside both places on every frame
 of it.
@@ -54,20 +54,20 @@ def camera_path(cam, frames):
 
 def camera_clear(cam, places, windows, route_end, loops, frame_end):
     """Problems, as strings: frames where the camera is outside a place that is shown, or inside
-    one of its objects. loops: [(first frame, last frame, place)]."""
+    one of its objects. loops: [(first frame, last frame, names of the places shown)]."""
     shown = {}
     for f in range(1, route_end + 1):
         shown[f] = [n for n, w in windows.items() if n in places and shown_at(w, f) > 0]
     for first, last, here in loops:
         for f in range(first, last + 1):
-            shown[f] = [here] if here in places else []
+            shown[f] = [n for n in here if n in places]
     path = camera_path(cam, range(1, frame_end + 1))
     boxes = {n: small_bounds(p) for n, p in places.items()}
     problems = []
     for f, names in shown.items():
         p = path[f]
         for n in names:
-            if not inside(places[n].inside, p):
+            if places[n].inside is not None and not inside(places[n].inside, p):
                 problems.append(f'frame {f}: the camera at {tuple(round(v, 2) for v in p)} is outside the {n}')
             for name, lo, hi in boxes[n]:
                 if all(lo[i] - MARGIN < p[i] < hi[i] + MARGIN for i in range(3)):

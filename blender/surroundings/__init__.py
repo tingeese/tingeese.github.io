@@ -1,6 +1,8 @@
 """The surroundings (#33): the workshop at C and D, the apron in front of the hangar at E (#80), and
 the runway at F and the takeoff, with the address painted on it, built round the aircraft, which
-stands at the origin in every one of them.
+stands at the origin in every one of them; and the aircraft's stand (#117), the chocks at its main
+wheels (stand.py), a place of its own that comes with the gear and stays while the floor under it
+changes.
 
 Each place is a module of its own here, with a build(place) that adds its objects and lamps
 through the Place, and an INSIDE box: the space the camera may be in while the place is shown,
@@ -10,7 +12,8 @@ design/implementation-plan.md, "The surroundings (#33)" and "Finishing the surro
 
 aircraft.py builds them (build()), lights them (sky(), SUN) and fades them in and out
 (animate()): every material of a place has a value node 'shown', 0 clear and 1 as it is (fade()), and
-its lamps fade with it. A place is rendered only while it is shown.
+its lamps fade with it. A place is rendered only while it is shown. The stand's fade is the gear's,
+held until the apron's fade out (held()).
 """
 
 import importlib
@@ -23,6 +26,9 @@ import aircraft
 
 # The places, in the order the camera meets them, and the stops each is seen at.
 PARTS = ('workshop', 'apron', 'runway')
+# The aircraft's stand (#117): built as a place, with no space the camera must be in (its INSIDE is
+# None) and no exposure of its own, shown on the main gear's schedule (held()).
+STAND = 'stand'
 
 # One sun for every place after B (Claude's call): from 30 degrees west of south, 38 degrees up, so
 # the aircraft's shadow falls ahead of it and to its right on the runway. TO_SUN points at it.
@@ -72,11 +78,11 @@ class Place:
 
 
 def build(parts=None):
-    """Builds every place in PARTS, or those in parts, in a collection 'surroundings'. Returns
-    {name: Place}, each with its materials' 'shown' sockets."""
+    """Builds every place in PARTS and the stand (STAND), or those in parts, in a collection
+    'surroundings'. Returns {name: Place}, each with its materials' 'shown' sockets."""
     top = aircraft.collection('surroundings')
     places = {}
-    for name in PARTS:
+    for name in PARTS + (STAND,):
         if parts is not None and name not in parts:
             continue
         module = importlib.import_module(f'{__name__}.{name}')
@@ -178,7 +184,9 @@ def sun_rotation():
 
 def shown_at(window, f):
     """How much a place with window (in_first, in_last, out_first, out_last) is shown at frame f, 0
-    to 1, eased; out_first None: it stays."""
+    to 1, eased; out_first None: it stays. A window may instead be {frame: shown} (held())."""
+    if isinstance(window, dict):
+        return window.get(f, 0.0)
     a0, a1, b0, b1 = window
     if f < a0:
         return 0.0
@@ -191,19 +199,26 @@ def shown_at(window, f):
     return 0.0
 
 
+def held(plan, window):
+    """A window that follows plan, {frame: shown}, until the fade out of the place with window,
+    and goes with that place from then on: the stand (#117), on the gear's plan, held in the apron."""
+    out_first = window[2]
+    return {f: v if out_first is None or f < out_first else shown_at(window, f) for f, v in plan.items()}
+
+
 def animate(sc, places, windows, route_end, loops, blueprint):
     """Keys each place's fades on the route (windows: {name: (in_first, in_last, out_first,
-    out_last)}, frames), and on each loop the state of its stop's place (loops: [(first frame,
-    place)]): its 'shown' sockets and lamps, its visibility (rendered only while shown), the world's
-    blueprint blue and sky, the sun, and the film's exposure."""
+    out_last)} or {name: {frame: shown}}, frames), and on each loop the state of its stop's places
+    (loops: [(first frame, names)]): their 'shown' sockets and lamps, their visibility (rendered
+    only while shown), the world's blueprint blue and sky, the sun, and the film's exposure."""
     def key(socket, f, v):
         socket.default_value = v
         socket.keyframe_insert('default_value', frame=f)
 
-    first = min(w[0] for w in windows.values())
     states = {}  # frame -> {name: shown}
     for f in range(1, route_end + 1):
         states[f] = {name: shown_at(w, f) for name, w in windows.items()}
+    first = min(f for f, st in states.items() if any(st.values()))
 
     def keep(seq, f):
         """Only frames where something changes, and either side of them."""
@@ -244,19 +259,20 @@ def animate(sc, places, windows, route_end, loops, blueprint):
         for kp in fc.keyframe_points:
             kp.interpolation = 'CONSTANT'
     # The exposure follows what is shown: each place's in proportion, from 0 at A and B, and the
-    # workshop's under Standard until its fade in ends, where the view turns to AgX.
+    # workshop's under Standard until its fade in ends, where the view turns to AgX. The stand has
+    # none of its own: it is always in another place.
     vs = sc.view_settings
     seq = {f: sum((WORKSHOP_STANDARD if n == 'workshop' and f <= win[1] else EXPOSURE[n]) * v
-                  for n, v in st.items()) for f, st in states.items()}
+                  for n, v in st.items() if n in EXPOSURE) for f, st in states.items()}
     for f, v in seq.items():
         if keep(seq, f):
             vs.exposure = v
             vs.keyframe_insert('exposure', frame=f)
 
-    # Each loop shows its stop's place alone, as it is at rest.
+    # Each loop shows its stop's places alone, as they are at rest.
     for f, here in loops:
         for name, place in places.items():
-            on = name == here
+            on = name in here
             aircraft.key_visible(place.objects, f, on)
             for socket in place.sockets:
                 key(socket, f, float(on))
@@ -265,7 +281,7 @@ def animate(sc, places, windows, route_end, loops, blueprint):
                 o.data.keyframe_insert('energy', frame=f)
         key(blueprint, f, 0.0)
         key(sky_v, f, 1.0)
-        vs.exposure = EXPOSURE[here]
+        vs.exposure = sum(EXPOSURE[n] for n in here if n in EXPOSURE)
         vs.keyframe_insert('exposure', frame=f)
     # From the route's end on, every value holds until its next key, so nothing eases from the
     # route into a loop or from one loop into the next.
