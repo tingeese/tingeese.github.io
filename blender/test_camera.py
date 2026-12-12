@@ -1,7 +1,8 @@
 """Tests of the camera's path as aircraft.py bakes it into the scene (#104): the move from C to D,
-out of the flight deck through its port side window and back to D without going forward of it,
+out of the flight deck through its port side window and on to D without going forward of it,
 turning a little each frame; the return, the other move of the `path` kind, as it was; and the
-near clip plane, which cuts nothing rendered of the aircraft as the camera passes close to it.
+near clip plane, which cuts nothing rendered of the aircraft as the camera passes close to it and is
+nearer than usual only on the push in.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
 
