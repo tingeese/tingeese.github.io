@@ -2288,8 +2288,8 @@ Proposed.
 ### Tyres, hub bolts and the axle (#103)
 
 Built. The main tyres have a cut tread and sidewalls and a rubber of their own, each main wheel's
-hub carries a circle of bolts, and the axle ends inside its nut. Robert has not yet seen it; the
-look is his to judge from the stills.
+hub carries a circle of bolts, and the axle ends inside its nut. Robert approved the tyre's
+tread and wear from the still at D and its wheel crop (Robert, 2026-12-12).
 
 - **More texture on the tyres, and bolts on the main wheels' hubs** (Robert, 2026-12-11, his
   notes "Tires need more texture" and "Add bolts to MLG hubs").
