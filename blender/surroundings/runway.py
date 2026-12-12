@@ -130,11 +130,53 @@ def marker_places():
     return out
 
 
+def whitewash(name):
+    """The kerbs' finish (#100): lime whitewash on concrete, years in the open. The coat lies thicker
+    and thinner, brushed on over older coats, and is worn through to the grey concrete in patches,
+    most on the top, where the rain and the sun reach it; rain has run grey streaks down the sides,
+    and dirt has drifted into it; lichen spots the top; and low down, where the grass keeps it damp,
+    it is splashed with soil and green with algae, to a ragged line. Matte, as lime is; the coat's
+    edges and the concrete's grain are bumped."""
+    n = common.Nodes(name)
+    M, ramp, mix, lin = n.math, n.ramp, n.mix, common.lin
+    p = n.coords('Object')  # world metres: each kerb is moved in its mesh (common.moved())
+    _, _, z = n._xyz(p)
+    seed = n.new('ShaderNodeObjectInfo').outputs['Random']
+    sp = n.vadd(p, n.vscale(n._combine(seed, M('FRACT', M('MULTIPLY', seed, 7.31)), 0.0), 173.0))  # each kerb its own
+    up = n.facing_up()
+
+    # The concrete under the coat, mottled.
+    grey = mix(n.fbm(sp, (1.5, 7.0), (1.0, 0.5)), lin((0.40, 0.39, 0.36)), lin((0.56, 0.55, 0.51)))
+    # The coat: how thick it lies, at three sizes; where it is thinner than the weather has taken
+    # (more on the top), the concrete shows, through a thin edge.
+    coat = n.fbm(n.vadd(sp, (4.1, 2.7, 0.0)), (2.5, 9.0, 34.0), (1.0, 0.6, 0.35))
+    worn = M('ADD', 0.40, M('MULTIPLY', up, 0.10))
+    cover = ramp(coat, worn, M('ADD', worn, 0.07))
+    lime = mix(n.fbm(sp, (0.8, 3.0), (1.0, 0.5)), lin((0.80, 0.79, 0.74)), lin((0.68, 0.67, 0.61)))
+    colour = mix(cover, grey, lime)
+    # Grey runs down the sides from the top, and dirt drifted over all.
+    runs = M('MULTIPLY', n.streaks(p, KERB[2] - 0.01, 0.22), M('SUBTRACT', 1.0, up))
+    colour = mix(M('MULTIPLY', runs, 0.45), colour, lin((0.36, 0.35, 0.32)))
+    drift = ramp(n.fbm(n.vadd(sp, (8.3, 1.2, 0.0)), (0.7, 2.6), (1.0, 0.5)), 0.48, 0.72)
+    colour = n.vscale(colour, M('SUBTRACT', 1.0, M('MULTIPLY', drift, 0.22)))
+    # Lichen on the top: small dark spots, a few pale ones.
+    spots = M('MULTIPLY', ramp(n.noise(n.vadd(sp, (2.3, 5.9, 0.0)), 22.0, 2.0, 0.5), 0.66, 0.70), up)
+    colour = mix(M('MULTIPLY', spots, 0.7), colour, lin((0.27, 0.28, 0.22)))
+    # The foot: soil splashed up and algae where it stays damp, to a ragged line 4 to 13 cm up.
+    line = M('ADD', 0.04, M('MULTIPLY', n.noise(sp, 3.0, 3.0, 0.6), 0.12))
+    foot = M('MULTIPLY', ramp(z, line, M('SUBTRACT', line, 0.06)), M('SUBTRACT', 1.0, M('MULTIPLY', up, 0.5)))
+    mud = mix(ramp(n.noise(n.vadd(sp, (6.6, 3.3, 0.0)), 5.0, 3.0, 0.5), 0.4, 0.6), lin((0.24, 0.20, 0.13)), lin((0.22, 0.27, 0.12)))
+    colour = mix(M('MULTIPLY', foot, 0.85), colour, mud)
+    rough = M('ADD', 0.86, M('MULTIPLY', cover, 0.08))
+    height = M('ADD', M('MULTIPLY', cover, 0.5), M('MULTIPLY', n.noise(sp, 70.0, 2.0, 0.5), 0.5))
+    return n.finish(n.principled(colour, rough, n.bump(height, 0.25, 0.002)))
+
+
 def markers(coll):
     """Kerbs along both edges, as fields of the late 1920s marked theirs: short lengths of concrete
-    laid in the grass, rounded at both ends and whitewashed, weathered, with no words on them
-    (Robert, 2026-12-11, #100; before that they were pairs of leant boards, whose open ends showed)."""
-    white = common.concrete('marker whitewash', (0.70, 0.69, 0.64), stains=0.45)
+    laid in the grass, rounded at both ends and whitewashed, weathered (whitewash()), with no words on
+    them (Robert, 2026-12-11, #100; before that they were pairs of leant boards, whose open ends showed)."""
+    white = whitewash('marker whitewash')
     return [common.moved([kerb('field marker', coll, white)], (x, y, 0.0), turn)[0] for x, y, turn in marker_places()]
 
 
