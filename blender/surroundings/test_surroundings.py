@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import aircraft  # noqa: E402
 import surroundings  # noqa: E402
@@ -153,8 +154,8 @@ def test_the_tree_line():
 
 
 def test_the_markers():
-    """The marker boards stand in the grass along both edges, clear of the wings, in view at F and by
-    the address but not level with it."""
+    """The kerbs stand in the grass along both edges, clear of the wings, in view at F and by the
+    address but not level with it."""
     built()
     at = [check.bounds(o) for o in bpy.data.objects if o.name.startswith('field marker')]
     assert len(at) >= 10
@@ -165,6 +166,63 @@ def test_the_markers():
         assert hi.y < plate[0][0].y - 1 or lo.y > plate[0][1].y + 1
     for y0, y1 in ((-15, 17), (137, 170)):
         assert {lo.x > 0 for lo, hi in at if y0 < lo.y and hi.y < y1} == {True, False}
+
+
+def _along(o):
+    """The points of a kerb in its own frame, (n, 3): along it from its middle, across it, and up."""
+    pts = np.array([o.matrix_world @ v.co for v in o.data.vertices])
+    xy = pts[:, :2] - pts[:, :2].mean(axis=0)
+    w, v = np.linalg.eigh(np.cov(xy.T))
+    return np.column_stack([xy @ v[:, 1], xy @ v[:, 0], pts[:, 2]])
+
+
+def test_the_markers_are_closed_and_round():
+    """Each kerb (#100) is one solid: every edge of its mesh joins two faces and every face looks
+    out from its middle, so it has no open end from any side. Its ends are rounded: seen from
+    above, and from the side, it comes to nothing over its last half width."""
+    built()
+    kerbs = [o for o in bpy.data.objects if o.name.startswith('field marker')]
+    assert len(kerbs) >= 10
+    for o in kerbs:
+        me = o.data
+        count = {}
+        for f in me.polygons:
+            for key in f.edge_keys:
+                count[key] = count.get(key, 0) + 1
+        assert len(count) == len(me.edges) and set(count.values()) == {2}, (o.name, sorted(set(count.values())))
+        centre = sum((o.matrix_world @ v.co for v in me.vertices), Vector()) / len(me.vertices)
+        for f in me.polygons:
+            assert (o.matrix_world @ f.center - centre).dot(f.normal) > -1e-6, (o.name, 'a face looks inwards')
+        pts = _along(o)
+        half, wide, high = np.abs(pts[:, 0]).max(), np.ptp(pts[:, 1]), pts[:, 2].max()
+        assert half > 2 * wide and wide > high, (o.name, half, wide, high)
+        middle = np.abs(pts[:, 0]) < half - wide / 2 + 1e-4  # between the rounded ends
+        assert middle.any() and np.ptp(pts[middle, 1]) > 0.99 * wide
+        for reach, share in ((0.05, 0.45), (0.25, 0.7)):  # of a half width from the tip: how wide and high it may be there
+            tip = np.abs(pts[:, 0]) > half - reach * wide / 2
+            for end in (pts[:, 0] < 0, pts[:, 0] > 0):
+                assert (tip & end).any()
+                assert np.ptp(pts[tip & end, 1]) < share * wide, (o.name, reach, np.ptp(pts[tip & end, 1]))
+                assert pts[tip & end, 2].max() < share * high, (o.name, reach, pts[tip & end, 2].max())
+
+
+def test_no_grass_stands_through_a_marker():
+    """The long grass grows round the kerbs, not up through them (#100): no tussock is rooted under
+    one. The kerbs lie where the leant boards did."""
+    built()
+    p = _points('long grass')[0]
+    places = runway.marker_places()
+    length, width, _ = runway.KERB
+    kerbs = [o for o in bpy.data.objects if o.name.startswith('field marker')]
+    assert len(places) == len(kerbs)
+    for x, y, turn in places:
+        assert any((sum(check.bounds(o), Vector()).xy / 2 - Vector((x, y))).length < 0.01 for o in kerbs), (x, y)
+        dx, dy = p[:, 0] - x, p[:, 1] - y
+        along, across = dy * math.cos(turn) - dx * math.sin(turn), dx * math.cos(turn) + dy * math.sin(turn)
+        under = (np.abs(along) < length / 2 - 0.02) & (np.abs(across) < width / 2 - 0.02)
+        assert not under.any(), f'the kerb at {x:.1f}, {y:.1f}: {under.sum()} tussocks under it'
+    # As placed for the boards (Robert, 2026-12-10): the first of each side.
+    assert [tuple(round(v, 2) for v in at[:2]) for at in (places[0], places[len(places) // 2])] == [(-16.97, -19.75), (16.99, -20.21)]
 
 
 def test_columns_clear_of_the_wing():
@@ -334,6 +392,68 @@ def test_the_equipment_stands_in_view():
                     assert 0.575 < side * e_view(Vector((x, y, 0))) < 1.0, (o.name, e_view(Vector((x, y, 0))))
 
 
+# Camera E's turn, and the propellers' hubs at E, as a full build of aircraft.py has them (the
+# airframe's attitude lifts them): the discs they sweep are PROP_R about them, across Y.
+TURN_E = (1.5508, 0.0, math.pi)
+HUBS_E = ((-3.1, 2.667, 2.27), (0.0, 4.561, 2.486), (3.1, 2.667, 2.27))
+
+
+def e_frame(p):
+    """Where camera E sees p, (across, up) as shares of the frame's half width from its middle, and
+    how far ahead of the camera p is."""
+    from mathutils import Euler
+    q = Euler(TURN_E).to_matrix().transposed() @ (Vector(p) - EYE_E)
+    k = LENS_E / (aircraft.SENSOR / 2)
+    return Vector((q.x / -q.z * k, q.y / -q.z * k)), -q.z
+
+
+def disc_gaps(o):
+    """How far from each propeller's disc camera E sees o's nearest point, in the disc's radii from
+    its middle: under 1, o is seen through the blades' blur."""
+    from mathutils import Euler
+    k = LENS_E / (aircraft.SENSOR / 2)
+    turn = np.array(Euler(TURN_E).to_matrix())
+    pts = np.array([o.matrix_world @ v.co for v in o.data.vertices])
+    q = (pts - np.array(EYE_E)) @ turn  # in the camera's frame, as e_frame() has it
+    seen = q[:, :2] / -q[:, 2:] * k
+    gaps = []
+    for hub in HUBS_E:
+        centre, depth = e_frame(hub)
+        gaps.append((np.linalg.norm(seen - np.array(centre), axis=1) / (aircraft.PROP_R / depth * k)).min())
+    return gaps, seen
+
+
+def test_the_equipment_stands_clear_of_the_discs():
+    """No piece of the apron's equipment is seen through a propeller's disc from E (#100): each
+    stands in the frame's margin outboard of the discs, where the blades' blur does not make a ghost
+    of it in the loop."""
+    for prefix in ('fuel bowser', 'oil drum', 'steps', 'extinguisher cart', 'oil cart'):
+        for o in named('apron', prefix):
+            gaps, _ = disc_gaps(o)
+            assert min(gaps) > 1.04, (o.name, gaps)
+
+
+def test_the_hangar_work_rises_out_of_its_band():
+    """From E the hangar's work does not read as one row under the wing (#100; Robert, 2026-12-11):
+    its feet all fall on about one line at that distance, so the pieces differ in height instead.
+    Each staging stands clear of the propellers' discs and inside the safe box's width in E's frame,
+    its uprights seen from the floor to above the wing, one each side; and the stores stand stacked
+    up to the wing's edge, above the benches and the trestles."""
+    sides = []
+    for o in named('apron', 'work staging'):
+        if o.name.split('.')[0] != 'work staging':
+            continue
+        gaps, seen = disc_gaps(o)
+        assert min(gaps) > 1.0, (o.name, gaps)
+        assert np.abs(seen[:, 0]).max() < aircraft.SAFE[0], (o.name, np.abs(seen[:, 0]).max())
+        sides.append(np.sign(seen[:, 0].mean()))
+    assert sorted(sides) == [-1, 1], sides
+    stores, = named('apron', 'work stores')
+    tops = {p: max(check.bounds(o)[1].z for o in named('apron', p)) for p in ('work bench', 'work spar')}
+    top = check.bounds(stores)[1].z
+    assert top > 1.6 and top > max(tops.values()) + 0.4, (top, tops)
+
+
 def test_clear_ahead_of_the_propellers():
     """Nothing but the chocks stands on the apron from the wing forward: the engines run at E."""
     for o in built()['apron'].objects:
@@ -355,6 +475,159 @@ def test_the_hangar_is_at_work():
         assert abs(lo.x) < hangar.HALF_W - 1 and abs(hi.x) < hangar.HALF_W - 1, o.name
         assert lo.z > -0.001 and hi.z < hangar.arch(max(abs(lo.x), abs(hi.x)), hangar.RIB_DEPTH + 0.3), o.name
     assert max(check.bounds(o)[1].z for o in objs) > 6.0, 'nothing stands above the wing in the view'
+
+
+def test_the_lamp_the_camera_comes_up_under_is_unseen():
+    """On the move from D to E the camera comes up under one pendant lamp, 7 m off, over the port
+    engine, which is in the frame only while the workshop fades (#100; Robert, 2026-12-11): the camera
+    does not see its rod, shade or bulb, and nothing else about them changes, so they still cast
+    their shadows and shine in the metal, and its light is as strong as every other lamp's. Every
+    other lamp is seen."""
+    place = built()['workshop']
+    here = Vector((-3.75, 4.0))
+    for prefix in ('lamp rod', 'lamp shade', 'lamp bulb'):
+        unseen = []
+        for o in shop(prefix):
+            lo, hi = check.bounds(o)
+            if ((lo + hi).xy / 2 - here).length < 0.01:
+                unseen.append(o)
+                assert not o.visible_camera, o.name
+                assert o.visible_shadow and o.visible_diffuse and o.visible_glossy and o.visible_transmission, o.name
+                assert not o.hide_render, o.name
+            else:
+                assert o.visible_camera, o.name
+        assert len(unseen) == 1, (prefix, len(unseen))
+    lights = [(o, watts) for o, watts in place.lamps if o.name.startswith('workshop lamp')]
+    assert len(lights) == workshop.TEETH * len(workshop.LAMP_X), len(lights)
+    assert {watts for _, watts in lights} == {60.0}
+    assert sum((o.location.xy - here).length < 0.01 for o, _ in lights) == 1
+
+
+def test_the_end_walls_meet_the_roof():
+    """No sky shows between the hangar's end walls and its roof (#100): the cladding of both ends
+    runs up through the roof sheet, by more than the sheet's corrugation can move it (the relief is
+    displaced at the mesh's corners, common.Nodes.displace()), and no ray from camera E, or from the
+    apron about it, that passes the south wall's top reaches the sky."""
+    objs = {o.name: o for o in built()['apron'].objects}
+    roof = BVHTree.FromPolygons(*_faces([objs['hangar roof'], objs['hangar skylights']]))
+    for name, y, foot in (('hangar south wall', hangar.Y0, 0.0), ('hangar north gable', hangar.Y1, hangar.DOOR_TOP + hangar.DOOR_GIRDER)):
+        wall = BVHTree.FromPolygons(*_faces([objs[name]]))
+        for i in range(-3395, 3396, 5):
+            x = i / 100
+            sheet = roof.ray_cast(Vector((x, y, 0.0)), Vector((0, 0, 1)))[0].z
+            if sheet < foot + 0.2:
+                continue  # the gable's cladding starts at the door girder's top, which stands above the eaves
+            for above, there in ((common.CORRUGATED_DEPTH / 2 + 0.005, True), (0.1, False)):  # through it, and not far
+                hit = wall.ray_cast(Vector((x, y - 1.0, sheet + above)), Vector((0, 1, 0)), 2.0)[0]
+                assert (hit is not None) == there, (name, x, sheet, above)
+    shell = BVHTree.FromPolygons(*_faces([o for n, o in objs.items() if n.startswith(('hangar roof', 'hangar skylights', 'hangar rib',
+                                                                                     'hangar south wall', 'hangar end framing'))]))
+    eyes = [EYE_E] + [Vector((x, y, z)) for x in (-12.0, 12.0) for y in (30.0, 5.0) for z in (1.6, 6.0)]
+    leaks = 0
+    for eye in eyes:
+        for i in range(-3390, 3391, 10):
+            x = i / 100 + 0.0037  # off the cladding's seams: a ray aimed at an edge can slip between the tree's faces
+            for k in range(-10, 90, 4):  # millimetres above the arch: the sheet is hangar.ROOF_LIFT above it
+                target = Vector((x, hangar.Y0 - 0.05, hangar.arch(x) + k / 1000))
+                leaks += shell.ray_cast(eye, (target - eye).normalized(), 500.0)[0] is None
+    assert leaks == 0, f'{leaks} rays reach the sky'
+
+
+def _faces(objs):
+    """The world points and the faces of objs together, for a BVH tree."""
+    verts, faces = [], []
+    for o in objs:
+        n = len(verts)
+        verts += [o.matrix_world @ v.co for v in o.data.vertices]
+        faces += [tuple(n + i for i in f.vertices) for f in o.data.polygons]
+    return verts, faces
+
+
+def _heading(o):
+    """The way a long object lies, seen from above: the angle of its points' long axis from X, in
+    degrees, 0 to 180."""
+    xy = np.array([(o.matrix_world @ v.co).xy for v in o.data.vertices])
+    w, v = np.linalg.eigh(np.cov((xy - xy.mean(axis=0)).T))
+    return math.degrees(math.atan2(v[1, 1], v[0, 1])) % 180
+
+
+def _apart(a, b, period):
+    """How far two angles are apart, in degrees, counting every period degrees as the same."""
+    d = (a - b) % period
+    return min(d, period - d)
+
+
+def test_nothing_stands_in_a_row():
+    """The equipment on the apron and the work in the hangar stand as they were left, not in two rows
+    square to the camera (#100; Robert, 2026-12-11). No piece stands square to the doors, by 10
+    degrees or more, and no two on the apron, or in the hangar, are parallel or square to each other,
+    by 4 degrees or more; the pieces on each side of the apron stand over 5 m or more of its depth,
+    and the work in the hangar over 12 m. Each long piece lies as its table says."""
+    from surroundings import ground_equipment as ge, hangar_work
+    apron_pieces = {'fuel bowser tank': ge.BOWSER, 'steps': ge.STEPS, 'extinguisher cart frame': ge.EXTINGUISHER,
+                    'oil cart': ge.OIL_CART}
+    work = [(make.__name__, (x, hangar_work.Y - inside), turn) for make, (x, inside), turn, *_ in hangar_work.PLACES]
+    for turns in ([turn for _, turn in apron_pieces.values()], [turn for _, _, turn in work]):
+        for i, a in enumerate(turns):
+            assert _apart(a, 0.0, 90.0) >= 10.0, f'{a} is square to the doors'
+            for b in turns[i + 1:]:
+                assert _apart(a, b, 90.0) >= 4.0, f'{a} and {b} are parallel or square'
+    for side in (-1, 1):
+        ys = [y for (x, y), _ in [*apron_pieces.values(), *ge.DRUMS] if x * side > 0]
+        assert len(ys) >= 3 and max(ys) - min(ys) >= 5.0, (side, ys)
+    ys = [y for _, (_, y), _ in work]
+    assert max(ys) - min(ys) >= 12.0, ys
+    # The long pieces, each found by where it stands.
+    for name, (at, turn) in apron_pieces.items():
+        if name != 'extinguisher cart frame':  # as deep as it is wide
+            o, = [o for o in named('apron', name) if o.name == name]
+            assert _apart(_heading(o), turn, 180.0) < 3.0, (name, _heading(o), turn)
+    lies = {'bench': 'work bench', 'gantry': 'work gantry', 'trestles': 'work spar', 'staging': 'work staging decks'}
+    for kind, at, turn in work:
+        if kind in lies:
+            objs = [o for o in named('apron', lies[kind]) if o.name.split('.')[0] == lies[kind]]
+            o = min(objs, key=lambda o: (sum(check.bounds(o), Vector()).xy / 2 - Vector(at)).length)
+            assert (sum(check.bounds(o), Vector()).xy / 2 - Vector(at)).length < 1.0, (kind, at)
+            assert _apart(_heading(o), turn, 180.0) < 3.0, (kind, at, _heading(o), turn)
+
+
+def test_the_stains_lie_with_their_pieces():
+    """The apron's oil is under the oil cart and its spilt fuel at the bowser's pump (#83), wherever
+    they stand (#100)."""
+    from surroundings import ground_equipment as ge
+
+    def near(places, prefix, reach):
+        lo, hi = check.bounds(named('apron', prefix)[0])
+        mid = (lo + hi).xy / 2
+        return any((Vector((x, y)) - mid).length < reach for x, y, _, _ in places)
+
+    assert near(ge.WEAR['oiled'], 'oil cart', 0.8)
+    assert near(ge.WEAR['spilt'], 'fuel bowser pump', 1.5)
+
+
+def test_the_stores_battens_lie_on_their_crates():
+    """Each crate of the stores has its two battens round it, turned as it is (#100): they are joined
+    as boxes of eight points each, a crate and then its battens."""
+    from surroundings import hangar_work
+    crates = len(hangar_work.CRATES)
+    o, = named('apron', 'work stores')
+    pts = np.array([(o.matrix_world @ v.co) for v in o.data.vertices])
+    assert len(pts) == crates * 3 * 8, len(pts)
+    boxes = pts.reshape(crates * 3, 8, 3)
+
+    def turn(box):
+        """The angle of the box's longer level edge, 0 to 180 degrees."""
+        level = sorted((b - box[0] for b in box[1:] if abs(b[2] - box[0][2]) < 1e-6), key=np.linalg.norm)
+        e = level[1]  # of the three other corners at its height: an edge, the longer edge, the diagonal
+        return math.degrees(math.atan2(e[1], e[0])) % 180
+
+    turns = set()
+    for crate, *battens in boxes.reshape(crates, 3, 8, 3):
+        for b in battens:
+            assert np.linalg.norm(b.mean(axis=0)[:2] - crate.mean(axis=0)[:2]) < 1e-4
+            assert _apart(turn(b), turn(crate), 180.0) < 0.01, (turn(b), turn(crate))
+        turns.add(round(turn(crate)))
+    assert len(turns) >= 3, turns  # the crates are not all turned alike
 
 
 def test_the_verge():
@@ -534,9 +807,14 @@ def test_the_sky():
 if __name__ == '__main__':
     run([test_every_place_builds, test_every_material_fades, test_no_material_shared_between_places,
          test_the_address, test_the_growth_stands_where_it_should, test_the_growth_is_instanced,
-         test_the_tree_line, test_the_markers, test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
+         test_the_tree_line, test_the_markers, test_the_markers_are_closed_and_round, test_no_grass_stands_through_a_marker,
+         test_columns_clear_of_the_wing, test_the_aircraft_fits, test_inside,
          test_the_hangar_is_behind_the_aircraft, test_clear_of_aircraft, test_the_chocks_meet_the_tyres,
-         test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_clear_ahead_of_the_propellers,
-         test_the_hangar_is_at_work, test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
+         test_only_chocks_at_the_aircraft, test_the_equipment_stands_in_view, test_the_equipment_stands_clear_of_the_discs,
+         test_the_hangar_work_rises_out_of_its_band,
+         test_clear_ahead_of_the_propellers,
+         test_the_hangar_is_at_work, test_nothing_stands_in_a_row, test_the_stains_lie_with_their_pieces,
+         test_the_stores_battens_lie_on_their_crates, test_the_lamp_the_camera_comes_up_under_is_unseen, test_the_end_walls_meet_the_roof,
+         test_the_verge, test_the_shop_is_at_work, test_every_belt_drives_something,
          test_the_shop_lettering, test_the_mark_on_the_gable, test_fades, test_a_fade_is_all_or_nothing_at_each_hit,
          test_the_sun, test_the_sky])

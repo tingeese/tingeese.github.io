@@ -38,6 +38,11 @@ SPRING = 8.0  # the side walls' height, where the arches spring
 CROWN = 18.0  # the arches' height at the middle
 RIBS = 11  # lattice arches, from end to end
 RIB_DEPTH = 0.9
+ROOF_LIFT = 0.05  # the roof sheet's height above the arch
+# The end walls' cladding runs this far up through the roof sheet (#100): stopped at the arch, it
+# left a slit under the sheet, and from E the sky showed through it along the south wall's top.
+# It is more than the sheets' corrugation moves either of them (common.CORRUGATED_DEPTH).
+ROOF_LAP = 0.03
 CLERESTORY = (5.0, 7.3)  # the side walls' window band
 DOOR_TOP = 12.0  # the door girder's underside
 DOOR_GIRDER = 2.0  # its depth
@@ -82,8 +87,8 @@ def roof(c, m, place):
             sky = any(a < mid < b for a, b in SKYLIGHTS)
             if sky != glazed:
                 continue
-            v = [bm.verts.new((x, y, arch(x) + 0.05)) for x, y in ((x0, Y0 - 0.3), (x1, Y0 - 0.3), (x1, Y1 + 0.3),
-                                                                  (x0, Y1 + 0.3))]
+            v = [bm.verts.new((x, y, arch(x) + ROOF_LIFT)) for x, y in ((x0, Y0 - 0.3), (x1, Y0 - 0.3), (x1, Y1 + 0.3),
+                                                                       (x0, Y1 + 0.3))]
             bm.faces.new(v)
         me = bpy.data.meshes.new('hangar roof')
         bm.to_mesh(me)
@@ -156,12 +161,15 @@ def sign_box():
 
 
 def end_cladding(name, y, c, mat, holes, z_from=0.0):
-    """Corrugated cladding across the end at y, from z_from up to the arch, in strips a metre wide,
-    leaving out the holes [(x0, x1, z0, z1)]."""
+    """Corrugated cladding across the end at y, from z_from up through the roof sheet (ROOF_LAP), in
+    strips a metre wide, leaving out the holes [(x0, x1, z0, z1)]."""
+    def edge(x):
+        return arch(x) + ROOF_LIFT + ROOF_LAP
+
     bm = bmesh.new()
     for i in range(int(2 * HALF_W)):
         x0, x1 = -HALF_W + i, -HALF_W + i + 1
-        top = min(arch(x0), arch(x1))
+        top = min(edge(x0), edge(x1))
         cuts = sorted((z0, z1) for hx0, hx1, z0, z1 in holes if hx0 <= x0 and x1 <= hx1)
         z = z_from
         for z0, z1 in cuts + [(top, top)]:
@@ -169,9 +177,9 @@ def end_cladding(name, y, c, mat, holes, z_from=0.0):
                 v = [bm.verts.new((xx, y, zz)) for xx, zz in ((x0, z), (x1, z), (x1, z0), (x0, z0))]
                 bm.faces.new(v)
             z = max(z, z1)
-        # Up to the arch's curve over this strip.
-        v = [bm.verts.new((xx, y, zz)) for xx, zz in ((x0, top), (x1, top), (x1, arch(x1)), (x0, arch(x0)))]
-        if arch(x0) - top > 1e-4 or arch(x1) - top > 1e-4:
+        # Up to its top edge's curve over this strip.
+        v = [bm.verts.new((xx, y, zz)) for xx, zz in ((x0, top), (x1, top), (x1, edge(x1)), (x0, edge(x0)))]
+        if edge(x0) - top > 1e-4 or edge(x1) - top > 1e-4:
             bm.faces.new(v)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
     me = bpy.data.meshes.new(name)

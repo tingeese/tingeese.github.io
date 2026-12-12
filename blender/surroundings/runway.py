@@ -1,14 +1,15 @@
 """The runway (#33), at F and the takeoff: an asphalt runway of the late 1920s, cracked, patched and
 rutted along the wheel tracks (common.asphalt(); Robert, 2026-12-09, #81), in a mown grass field,
-with grass, weeds and rubble as geometry along its edges (growth.py, #84), marker boards, and the
-tree line at the edge of the field (treeline.py). GET IN TOUCH! and, under it, the address are painted across it 150 m down
-(aircraft.MESSAGE_Y), where the takeoff comes to rest.
+with grass, weeds and rubble as geometry along its edges (growth.py, #84), whitewashed kerbs to
+mark them, and the tree line at the edge of the field (treeline.py). GET IN TOUCH! and, under it,
+the address are painted across it 150 m down (aircraft.MESSAGE_Y), where the takeoff comes to rest.
 """
 
 import math
 import os
 import random
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -19,7 +20,8 @@ from .treeline import trees  # the apron has the same ones, by this name
 WIDTH = 30.0  # the runway's width
 START, END = -200.0, 1200.0  # its ends along Y: behind camera F, and past the climb-out
 TRACKS = (2.8, 1.1)  # the main wheels' tracks: half their spacing, and half the worn width
-MARKER_OUT, MARKER_STEP, MARKER_Y = 1.9, 30.0, 10.0  # the marker boards: metres out from the edge, apart, and one's y
+MARKER_OUT, MARKER_STEP, MARKER_Y = 1.9, 30.0, 10.0  # the kerbs that mark the edges: metres out from the edge, apart, and one's y
+KERB = (2.4, 0.44, 0.24)  # each one's length, width and height above the ground
 
 # The address, painted across the runway (Robert, 2026-12-09), with GET IN TOUCH! above it (Robert,
 # 2026-12-11, #100): the two lines are one image (scripts/instrument-faces.mjs, 'address' in
@@ -79,28 +81,103 @@ def paint_material():
     return n.finish(mix)
 
 
-def markers(coll):
-    """Boards along both edges, as fields of the late 1920s marked theirs: two whitewashed planks
-    leant together on the grass, weathered, with no words on them (Robert, 2026-12-10). They are
-    MARKER_STEP apart, and stand so that none is level with the address."""
-    white = common.timber('marker boards', (0.46, 0.40, 0.32), grain='Y', painted=(0.66, 0.65, 0.60))
+def kerb(name, coll, mat, sunk=0.04, around=10, rounding=5):
+    """A kerb of KERB's size lying along Y on the origin, sunk into the ground by sunk: one closed
+    solid, its top an arch from side to side, a little flatter than round, and each end closed by a
+    quarter dome, so it is round from above and from the side."""
+    length, width, height = KERB
+    half, r, tall = length / 2, width / 2, height + sunk
+    # Each section: (its place along Y, its share of the full section's size).
+    turn = [math.pi / 2 * i / rounding for i in range(1, rounding + 1)]
+    sections = [(-half + r * (1 - math.cos(t)), math.sin(t)) for t in turn]
+    sections += [(-y, k) for y, k in reversed(sections)]
+    bm = bmesh.new()
+    rows = []
+    for y, k in sections:
+        row = []
+        for j in range(around + 1):
+            a = math.pi * j / around
+            # A superellipse of power 2.5: the sides stand a little more upright than an ellipse's.
+            x, z = (math.copysign(abs(f(a)) ** 0.8, f(a)) for f in (math.cos, math.sin))
+            row.append(bm.verts.new((r * k * x, y, tall * k * z - sunk)))
+        rows.append(row)
+    for p, q in zip(rows, rows[1:]):
+        for j in range(around):
+            bm.faces.new((p[j], p[j + 1], q[j + 1], q[j]))
+        bm.faces.new((p[0], q[0], q[-1], p[-1]))  # the underside
+    for row, y in ((rows[0], -half), (list(reversed(rows[-1])), half)):  # the two tips
+        tip = bm.verts.new((0.0, y, -sunk))
+        for j in range(around):
+            bm.faces.new((tip, row[j + 1], row[j]))
+        bm.faces.new((tip, row[0], row[-1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = common._object(name, bm, coll, mat)
+    o.data.shade_smooth()
+    o.data.set_sharp_from_angle(angle=math.radians(50.0))  # its foot, where the underside meets the arch
+    return o
+
+
+def marker_places():
+    """Where the kerbs lie: (x, y, the turn about Z in radians) of each. They are MARKER_STEP apart
+    along both edges, as far as the growth goes, and none is level with the address."""
     rng = random.Random(84)
-    length, foot, height, thick = 2.4, 0.22, 0.24, 0.025
     out = []
     for side in (-1, 1):
         for k in range(math.ceil((growth.Y[0] - MARKER_Y) / MARKER_STEP), math.floor((growth.Y[1] - MARKER_Y) / MARKER_STEP) + 1):
             x = side * (WIDTH / 2 + MARKER_OUT + rng.uniform(-0.15, 0.15))
             y = MARKER_Y + k * MARKER_STEP + rng.uniform(-0.3, 0.3)
-            skew = rng.uniform(-0.025, 0.025)
-            along = Vector((-math.sin(skew), math.cos(skew), 0.0))
-            across = Vector((along.y, -along.x, 0.0))
-            planks = []
-            for lean in (-1, 1):
-                a = Vector((x, y, -0.04)) - along * (length / 2) + across * (lean * foot)
-                up = Vector((0, 0, height + 0.04)) - across * (lean * foot)
-                planks.append(common.sheet('marker plank', a, along * length, up, thick, coll, white))
-            out.append(common.join('field marker', planks))
+            out.append((x, y, rng.uniform(-0.075, 0.075)))  # laid by eye, a few degrees off the edge's line
     return out
+
+
+def whitewash(name):
+    """The kerbs' finish (#100): lime whitewash on concrete, years in the open. The coat lies thicker
+    and thinner, brushed on over older coats, and is worn through to the grey concrete in patches,
+    most on the top, where the rain and the sun reach it; rain has run grey streaks down the sides,
+    and dirt has drifted into it; lichen spots the top; and low down, where the grass keeps it damp,
+    it is splashed with soil and green with algae, to a ragged line. Matte, as lime is; the coat's
+    edges and the concrete's grain are bumped."""
+    n = common.Nodes(name)
+    M, ramp, mix, lin = n.math, n.ramp, n.mix, common.lin
+    p = n.coords('Object')  # world metres: each kerb is moved in its mesh (common.moved())
+    _, _, z = n._xyz(p)
+    seed = n.new('ShaderNodeObjectInfo').outputs['Random']
+    sp = n.vadd(p, n.vscale(n._combine(seed, M('FRACT', M('MULTIPLY', seed, 7.31)), 0.0), 173.0))  # each kerb its own
+    up = n.facing_up()
+
+    # The concrete under the coat, mottled.
+    grey = mix(n.fbm(sp, (1.5, 7.0), (1.0, 0.5)), lin((0.40, 0.39, 0.36)), lin((0.56, 0.55, 0.51)))
+    # The coat: how thick it lies, at three sizes; where it is thinner than the weather has taken
+    # (more on the top), the concrete shows, through a thin edge.
+    coat = n.fbm(n.vadd(sp, (4.1, 2.7, 0.0)), (2.5, 9.0, 34.0), (1.0, 0.6, 0.35))
+    worn = M('ADD', 0.40, M('MULTIPLY', up, 0.10))
+    cover = ramp(coat, worn, M('ADD', worn, 0.07))
+    lime = mix(n.fbm(sp, (0.8, 3.0), (1.0, 0.5)), lin((0.80, 0.79, 0.74)), lin((0.68, 0.67, 0.61)))
+    colour = mix(cover, grey, lime)
+    # Grey runs down the sides from the top, and dirt drifted over all.
+    runs = M('MULTIPLY', n.streaks(p, KERB[2] - 0.01, 0.22), M('SUBTRACT', 1.0, up))
+    colour = mix(M('MULTIPLY', runs, 0.45), colour, lin((0.36, 0.35, 0.32)))
+    drift = ramp(n.fbm(n.vadd(sp, (8.3, 1.2, 0.0)), (0.7, 2.6), (1.0, 0.5)), 0.48, 0.72)
+    colour = n.vscale(colour, M('SUBTRACT', 1.0, M('MULTIPLY', drift, 0.22)))
+    # Lichen on the top: small dark spots, a few pale ones.
+    spots = M('MULTIPLY', ramp(n.noise(n.vadd(sp, (2.3, 5.9, 0.0)), 22.0, 2.0, 0.5), 0.66, 0.70), up)
+    colour = mix(M('MULTIPLY', spots, 0.7), colour, lin((0.27, 0.28, 0.22)))
+    # The foot: soil splashed up and algae where it stays damp, to a ragged line 4 to 13 cm up.
+    line = M('ADD', 0.04, M('MULTIPLY', n.noise(sp, 3.0, 3.0, 0.6), 0.12))
+    foot = M('MULTIPLY', ramp(z, line, M('SUBTRACT', line, 0.06)), M('SUBTRACT', 1.0, M('MULTIPLY', up, 0.5)))
+    mud = mix(ramp(n.noise(n.vadd(sp, (6.6, 3.3, 0.0)), 5.0, 3.0, 0.5), 0.4, 0.6), lin((0.24, 0.20, 0.13)), lin((0.22, 0.27, 0.12)))
+    colour = mix(M('MULTIPLY', foot, 0.85), colour, mud)
+    rough = M('ADD', 0.86, M('MULTIPLY', cover, 0.08))
+    height = M('ADD', M('MULTIPLY', cover, 0.5), M('MULTIPLY', n.noise(sp, 70.0, 2.0, 0.5), 0.5))
+    return n.finish(n.principled(colour, rough, n.bump(height, 0.25, 0.002)))
+
+
+def markers(coll):
+    """Kerbs along both edges, as fields of the late 1920s marked theirs: short lengths of concrete
+    laid in the grass, rounded at both ends and whitewashed, weathered (whitewash()), with no words on
+    them (Robert, 2026-12-11, #100; before that they were pairs of leant boards, whose open ends showed)."""
+    white = whitewash('marker whitewash')
+    return [common.moved([kerb('field marker', coll, white)], (x, y, 0.0), turn)[0] for x, y, turn in marker_places()]
 
 
 def build(place):
@@ -117,6 +194,7 @@ def build(place):
     common.quad('message', [(-w / 2, y - h / 2, 0.003), (w / 2, y - h / 2, 0.003), (w / 2, y + h / 2, 0.003),
                             (-w / 2, y + h / 2, 0.003)], c, paint_material())
     growth.build(c, ground, asphalt, WIDTH / 2, ((-WIDTH / 2, START, -0.25), (WIDTH, length, 0.25)),
-                 (-w / 2, y - h / 2, w / 2, y + h / 2), common.contacts(), TRACKS)
+                 (-w / 2, y - h / 2, w / 2, y + h / 2), common.contacts(), TRACKS,
+                 [(*at, *KERB[:2]) for at in marker_places()])
     markers(c)
     trees(c, rng)

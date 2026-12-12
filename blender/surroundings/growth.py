@@ -131,11 +131,13 @@ def _turns(rng, n, tip=0.0):
     return np.column_stack([rng.normal(0, 1, n) * tip, rng.normal(0, 1, n) * tip, rng.uniform(0, 2 * math.pi, n)])
 
 
-def build(coll, ground, asphalt, half, box, address, contacts, tracks):
+def build(coll, ground, asphalt, half, box, address, contacts, tracks, kerbs=()):
     """Adds the growth to coll. ground and asphalt are the field's and the runway's materials, half the
     runway's half width, box its asphalt's corner and size (scatter.sample()), address the painted
-    address's (x0, y0, x1, y1), which is kept clear, contacts where the tyres at rest touch, and
-    tracks runway.TRACKS, where the wheels run. Returns the objects."""
+    address's (x0, y0, x1, y1), which is kept clear, contacts where the tyres at rest touch,
+    tracks runway.TRACKS, where the wheels run, and kerbs the solid kerbs in the margin, each (x, y,
+    its turn about Z from lying along Y, length, width), which the long grass grows round and not
+    up through. Returns the objects."""
     rng = np.random.default_rng(84)
     out = []
     grass = blades('runway grass blades')
@@ -152,6 +154,15 @@ def build(coll, ground, asphalt, half, box, address, contacts, tracks):
         for x, _ in contacts:
             rolled |= np.abs(p[:, 0] - x) < 0.4
         return ~rolled
+
+    def off_kerbs(p):
+        off = np.ones(len(p), dtype=bool)
+        for x, y, turn, length, width in kerbs:
+            dx, dy = p[:, 0] - x, p[:, 1] - y
+            along = dy * math.cos(turn) - dx * math.sin(turn)
+            across = dx * math.cos(turn) + dy * math.sin(turn)
+            off &= (np.abs(along) > length / 2) | (np.abs(across) > width / 2)
+        return off
 
     def tones(colour, n, gain):
         """The ground's colour at each, evened towards its own hue (the painted shade of single
@@ -187,9 +198,12 @@ def build(coll, ground, asphalt, half, box, address, contacts, tracks):
     p = np.vstack([p, on])
     n = len(p)
     protos = [tuft(f'long {i}', rng, 90, 0.13, (0.14, 0.38), 0.008, 0.8, heads=0.14) for i in range(5)]
-    out.append(scatter.instances('long grass', protos, np.column_stack([p, z]), _turns(rng, n),
-                                 size * rng.uniform(0.7, 1.35, n), rng.integers(0, len(protos), n), coll, grass,
-                                 tones(c, n, 1.7)))
+    turns, size, which, tone = _turns(rng, n), size * rng.uniform(0.7, 1.35, n), rng.integers(0, len(protos), n), tones(c, n, 1.7)
+    # The tussocks rooted under a kerb go last, once every random number is drawn, so the rest of
+    # the growth is the same with or without the kerbs.
+    keep = off_kerbs(p)
+    out.append(scatter.instances('long grass', protos, np.column_stack([p, z])[keep], turns[keep], size[keep], which[keep], coll,
+                                 grass, tone[keep]))
 
     # Weeds in the cracks the asphalt's material grows them in, clear of the wheels and the paint.
     p = _spread(rng, -half + 0.3, half - 0.3, 260.0)
