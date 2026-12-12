@@ -2657,7 +2657,8 @@ since its loop starts there. A short puff from each exhaust fits; a lingering cl
 ### Chocks from D (#117)
 
 Built. The chocks were the apron's and came with it at E. They are now the aircraft's stand, a
-place of their own (`blender/surroundings/stand.py`), seen from D. Not yet seen by Robert.
+place of their own (`blender/surroundings/stand.py`), seen from D. Robert has seen still D and the
+moves either side of it, and kept them as built (2026-12-12).
 
 - **The chocks from D, fading in on the move** (Robert, 2026-12-11, issue #100).
 - **A place of their own, on the gear's schedule** (Claude's call). They fade in with the main
@@ -2678,10 +2679,10 @@ place of their own (`blender/surroundings/stand.py`), seen from D. Not yet seen 
 - **Not drawn** (Claude's call). They are surroundings, so they are in no line computation.
 - **The loops** (Claude's call). Each loop shows the places shown at its stop: E's the apron and
   the stand, F's the runway.
-- **D's framing is not changed** (Claude's call). At D only the far wheel's pair is in frame,
-  small, under the fuselage; the near wheel's foot is below the frame. On the move into D the far
-  wheel is behind the nose until about frame 100, when the chocks are already half shown, so only
-  the second half of their fade is seen.
+- **D's framing is not changed** (Claude's call; Robert kept it as built, 2026-12-12). At D only
+  the far wheel's pair is in frame, small, under the fuselage; the near wheel's foot is below the
+  frame. On the move into D the far wheel is behind the nose until about frame 100, when the
+  chocks are already half shown, so only the second half of their fade is seen.
 
 ### Depth of field (#118)
 
