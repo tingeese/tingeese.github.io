@@ -1437,6 +1437,11 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   - **The far wall:** a parts rack under its sign in place of one bench, rib templates and a notice board.
   - **Overhead:** the lamps' conduits, and line shafts with their pulleys, two of them belted
     down to grinders. The forward shaft is placed for C, against the north lights between two of their bars.
+    The lamp over the port engine (the truss at x -3.75, the third tooth from the south) is unseen
+    by the camera, its rod, shade and bulb only: the move from D to E came up 7 m under it, and it
+    came into the frame as the workshop began to fade and was gone with it twelve frames later.
+    Its light, its shade's shadow and its shine in the metal stay (Robert, 2026-12-11, issue #100;
+    which parts are hidden is Claude's call). `workshop.UNSEEN`.
   - **Brick to brick and pane to pane** the walls and windows already vary, since #81.
   - **The lettering** (approved, Robert, 2026-12-10), in Barlow Condensed: PELLOW & STRAKE / DURALUMIN
     RIVETS on the crate, TOOL STORES on the wall, SHOP NOTICES on the board and STA. 4 in chalk. The
@@ -1456,14 +1461,29 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   - **The apron stays asphalt** (Robert, 2026-12-09, #81), so it has no slabs: its bays have
     tar-sealed joints, with oil under the three engines, spilt fuel by the bowser, and a drain
     across the front of the doors. The ground ahead of the propellers is left clear.
-  - **The ground equipment** (`blender/surroundings/ground_equipment.py`) stands just behind the
-    wing, clear of the engines in the view: a hand-drawn fuel bowser and drums to one side, steps, a
-    fire extinguisher cart and an oil cart to the other; and timber chocks at the main wheels,
-    close to the tyres but not touching them.
+  - **The ground equipment** (`blender/surroundings/ground_equipment.py`) stands where it was last
+    used, not in a row (Robert, 2026-12-11, issue #100). On each side of the frame it stands
+    outboard of the propellers' discs, so that nothing is seen through the blades' blur: one piece
+    close behind the wing, one further back and one out towards the doors, each turned its own
+    way. The near and middle pieces stand in the margin's inner half, inside the safe box, and the
+    far ones in its outer half (Claude's call: from E's height a turn of less than about 30
+    degrees from side on does not show, and the margin outboard of the discs is only about a
+    seventh of the frame's width each side). A hand-drawn fuel bowser and drums to one side, steps,
+    a fire extinguisher cart and an oil cart to the other. The oil lies under the oil cart and the
+    spilt fuel at the bowser's pump, wherever they stand. Timber chocks at the main wheels, close
+    to the tyres but not touching them.
   - **Inside,** a working hangar in its front 35 m: benches, trestles, an engine on a stand, a chain
-    hoist on a gantry and tall staging, with some of the lamps lit. No second aircraft.
+    hoist on a gantry and tall staging, with some of the lamps lit. No second aircraft. The pieces
+    stand at their own depths, from about 3 m to 20 m inside the doors, and at their own angles,
+    none square to the doors or to each other (Robert, 2026-12-11, issue #100). From E their feet
+    fall on about one line however deep they stand, so they differ in height instead: the two
+    stagings stand in the frame's margins outboard of the discs, their uprights rising from the
+    floor past the wing, and the stores' crates are stacked up to the wing's edge (Claude's call;
+    the table is `hangar_work.PLACES`).
   - **Outside,** rust run down from the door girder's joints and bolts, more replaced sheets, and
-    lamps over the doors.
+    lamps over the doors. The end walls' cladding runs 3 cm up through the roof sheet, which is
+    5 cm above the arch. It used to stop at the arch, and from E the sky showed in a thin arc along
+    the south wall's top (Robert, 2026-12-11, issue #100; the fix is Claude's call).
   - **The verge** (`blender/surroundings/verge.py`): grass and weeds as geometry along the apron's edges
     and the hangar's foot, kept light.
   - **No lettering at E** (Robert, 2026-12-10). CORVANE on the bowser and the drums and NO SMOKING on the
@@ -1485,8 +1505,14 @@ calls otherwise. Status: **approved** (Robert, 2026-12-09).
   - **The plants stand where the materials paint them.** `scatter.sample()` copies the nodes behind a
     value in the ground's material into geometry nodes and reads it at points, so a weed is in the
     crack the asphalt draws and a clump has the colour of the grass under it.
-  - **Field markers with no words** (Robert, 2026-12-10): pairs of whitewashed boards leant together
-    in the grass, every 30 m along both edges, none level with the address.
+  - **Field markers with no words:** solid concrete kerbs laid in the grass, 2.4 m long, 0.44 m
+    wide and 0.24 m high, arched across the top and rounded at both ends, every 30 m along both
+    edges, none level with the address. They are whitewashed and weathered: the coat is worn
+    through in patches, with grey runs, lichen, and soil and algae at the foot. They replace the
+    pairs of whitewashed boards leant together that Robert chose on 2026-12-10, whose open ends
+    showed from F and the takeoff (Robert, 2026-12-11, issue #100: "Shape these like they're
+    rounded"; the solid kerb, its section and its finish are Claude's call). The boards' places
+    are kept, and the long grass grows round the kerbs, not through them.
   - **The horizon is the apron's.** On the move from E to F it is in frame only for frames 149 to 158,
     before the runway is shown. #33's trees were never seen: each was scaled about the world's origin,
     not its own centre, which put them kilometres off, past the camera's far clip. A hedge, trees and
@@ -2293,19 +2319,45 @@ windows stop under the sill ledges and at the head rails; the pen is gone. Rober
 
 ### Surroundings: the lamp, the hangar's wall, the kerbs, the equipment (#102)
 
-Proposed.
+Built, for Robert to review from stills of E, F, the contact stop and the frames of D to E that
+showed the lamp. The details are in Finishing the surroundings (#78), under issues 3, 4 and 5.
 
-- **The lamp above the port engine** is the workshop's nearest pendant to the camera on the move
-  from D to E. Its rod, shade and bulb are hidden from the camera only. Its light stays, and so
-  does the shade's shadow on the roof boards.
-- **The hangar's back wall.** The roof sheet is built 5 cm above the arch and the end cladding
-  stopped at the arch, so sky showed through the slit. The cladding now runs up through the sheet.
-- **Kerbs.** The field markers were pairs of whitewashed boards leant together, open at the ends
-  (Robert, 2026-12-10). Robert reads them as kerbs and asks for rounded ends, so they become
-  solid whitewashed kerbs, rounded at both ends, in the same places.
-- **The equipment** stood in two rows, every piece square to the doors. It is laid out again from
-  a table, with real angles and depth, inside the rules the tests already hold: behind the wing,
-  clear ahead of the propellers, in view at E.
+- **The lamp above the port engine** (Robert, 2026-12-11: not rendered, its light kept). It is the
+  workshop's nearest pendant to the camera on the move from D to E. Its rod, shade and bulb are
+  hidden from the camera only (`workshop.UNSEEN`); every other ray still meets them, so its light,
+  its shade's shadow and its shine in the metal stay (Claude's call). The three far workshop lamps
+  that also enter late on that move are still seen (Claude's call).
+- **The hangar's back wall** (Robert, 2026-12-11). The roof sheet is built 5 cm above the arch and
+  the end cladding stopped at the arch, so sky showed through the slit. Both end walls' cladding
+  now runs 3 cm up through the sheet (Claude's call: the fix and the 3 cm).
+- **Kerbs** (Robert, 2026-12-11: rounded ends). The field markers were pairs of whitewashed boards
+  leant together, open at the ends (Robert, 2026-12-10). They are now solid concrete kerbs,
+  arched across the top with a quarter dome at each end, in the boards' places, and the grass is
+  kept from growing through them (Claude's call: the solid kerb and its section). Their finish is
+  a weathered whitewash, worn through to grey concrete in patches, with runs, lichen and a dirty
+  foot (Claude's call, after a review found the first clean white read as plastic).
+- **The equipment** (Robert, 2026-12-11: not in rows, not square to each other). The apron's
+  pieces and the hangar's work are placed from tables (`ground_equipment.py`'s constants,
+  `hangar_work.PLACES`) at their own depths and angles, none within 10 degrees of square to the
+  camera or the doors, and no two within 4 degrees of parallel or square. The oil and fuel stains
+  move with their pieces, and the stores' crate battens now turn with their crates (Claude's
+  calls).
+  - The apron's pieces all stand outboard of the propellers' discs in E's frame, so none is seen
+    through the blades' blur (Claude's call, after a review found a drum and the oil cart behind
+    the discs).
+  - From E's height every piece's feet fall on about one line however deep it stands, so the
+    hangar's work is varied in height: the two stagings stand in the frame's margins and rise past
+    the wing, and the stores' crates are stacked up to the wing's edge (Claude's call). The low
+    work still sits in one strip under the wing; whether that is enough is for Robert to judge
+    from the still.
+- **Tests** (`blender/surroundings/test_surroundings.py`): the lamp unseen by the camera and seen
+  by every other ray, the end walls meeting the roof with no ray escaping, every kerb closed and
+  round with no grass rooted under it, nothing in a row, the stains with their pieces, the battens
+  on their crates, the apron's pieces clear of the discs and the hangar's work rising out of its
+  band. The kerbs' whitewash has no test of its own: it is judged from the stills.
+- **To render again in the next sweep:** the move from D to E, the still and loop at E, the moves
+  into and out of E (the apron and hangar), the still and loop at F, the takeoff and the contact
+  stop (the kerbs).
 
 ### Tyres, hub bolts and the axle (#103)
 
