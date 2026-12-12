@@ -2319,8 +2319,9 @@ windows stop under the sill ledges and at the head rails; the pen is gone. Rober
 
 ### Surroundings: the lamp, the hangar's wall, the kerbs, the equipment (#102)
 
-Built, for Robert to review from stills of E, F, the contact stop and the frames of D to E that
-showed the lamp. The details are in Finishing the surroundings (#78), under issues 3, 4 and 5.
+Built. Robert saw stills of E and F, a kerb close up and the lamp's frame of D to E, and
+accepted the equipment's layout and the kerbs' finish as built (Robert, 2026-12-12). The details
+are in Finishing the surroundings (#78), under issues 3, 4 and 5.
 
 - **The lamp above the port engine** (Robert, 2026-12-11: not rendered, its light kept). It is the
   workshop's nearest pendant to the camera on the move from D to E. Its rod, shade and bulb are
@@ -2335,7 +2336,8 @@ showed the lamp. The details are in Finishing the surroundings (#78), under issu
   arched across the top with a quarter dome at each end, in the boards' places, and the grass is
   kept from growing through them (Claude's call: the solid kerb and its section). Their finish is
   a weathered whitewash, worn through to grey concrete in patches, with runs, lichen and a dirty
-  foot (Claude's call, after a review found the first clean white read as plastic).
+  foot (Claude's call, after a review found the first clean white read as plastic; Robert kept
+  it, 2026-12-12).
 - **The equipment** (Robert, 2026-12-11: not in rows, not square to each other). The apron's
   pieces and the hangar's work are placed from tables (`ground_equipment.py`'s constants,
   `hangar_work.PLACES`) at their own depths and angles, none within 10 degrees of square to the
@@ -2348,8 +2350,7 @@ showed the lamp. The details are in Finishing the surroundings (#78), under issu
   - From E's height every piece's feet fall on about one line however deep it stands, so the
     hangar's work is varied in height: the two stagings stand in the frame's margins and rise past
     the wing, and the stores' crates are stacked up to the wing's edge (Claude's call). The low
-    work still sits in one strip under the wing; whether that is enough is for Robert to judge
-    from the still.
+    work still sits in one strip under the wing; Robert accepted it as built (2026-12-12).
 - **Tests** (`blender/surroundings/test_surroundings.py`): the lamp unseen by the camera and seen
   by every other ray, the end walls meeting the roof with no ray escaping, every kerb closed and
   round with no grass rooted under it, nothing in a row, the stains with their pieces, the battens
