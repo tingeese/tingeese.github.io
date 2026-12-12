@@ -29,7 +29,7 @@ N9637's front view and NC9645's side and three-quarter views. In the level airfr
   sheath short of its rod ends.
 - the wheel ('gear_<side>_wheel'): a pressed disc wheel on the axle, its rim under the tyre, its
   brake drum inboard; round its hub's boss a flat flange, with a circle of bolts through it into
-  the drum (HUB_BOLTS; Robert, 2026-12-11, #103; eight of them is Claude's call). They are
+  the drum (HUB_BOLTS; Robert, 2026-12-11, #103; eight of them, Robert, 2026-12-12). They are
   fasteners hung from the gear's anchor, so, like every bolt, they are in no drawing. The brake's
   backing plate ('gear_<side>_brake') is fixed on the axle inside the drum's open side.
 - the tyre ('gear_<side>_tyre', marked 'tyre', which tyres() finds): a 36 x 8 in tyre of the

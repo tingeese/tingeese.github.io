@@ -2315,10 +2315,11 @@ look is his to judge from the stills.
   `single` mode too, once nothing is drawn.
 - **The hub bolts** (Claude's call on the details). Each wheel's disc has a flat flange round its
   boss (`FLANGE`, radius 0.082 to 0.138 m) with eight bolts on a 0.110 m circle (`HUB_BOLTS`),
-  offset half a pitch so none is at the top, their nuts hidden inside the brake drum. Eight is a
-  guess: the reference photographs were not to hand to count them. They are fasteners hung from
-  the gear's anchor, so they stay with the wheel in the loops; like every bolt they are in no
-  drawing, and `single` mode's lines layer has them only as occluders.
+  offset half a pitch so none is at the top, their nuts hidden inside the brake drum. Eight was
+  Claude's guess, with the reference photographs not to hand to count them, and Robert accepted
+  it (Robert, 2026-12-12). They are fasteners hung from the gear's anchor, so they stay with the
+  wheel in the loops; like every bolt they are in no drawing, and `single` mode's lines layer has
+  them only as occluders.
 - **The axle** (Claude's call). The nut sits on a 6 mm washer, each let 2 mm into what it sits on,
   and the axle ends 5 mm inside the nut's outer face, so no two flat faces along the axle share a
   plane (The render pipeline, above). The wheel's disc and drum are turned 96 steps round, not 48.
