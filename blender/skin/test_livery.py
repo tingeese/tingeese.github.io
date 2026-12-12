@@ -9,6 +9,7 @@ Each test prints 'ok <name>' as it passes; a failing test prints its traceback a
 
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -346,6 +347,24 @@ def test_the_finish_scales_with_one_strength():
     assert abs((two['Roughness'] - 0.25) - 2 * (one['Roughness'] - 0.25)) < 1e-6, (one, two)
 
 
+def test_the_finish_stays_metal():
+    """Off the troughs and the laps, the finished sheet is still metal, mostly, and no lighter than
+    the bare: the oxide dulls it by roughness and a darker tone, and takes little of its metallic,
+    or the bright Alclad becomes a diffuse white in the sun, and F reads as white paint (#112's
+    review)."""
+    import random
+    group = materials.finish_group()
+    names = textures_of(group)
+    rnd = random.Random(1120)
+    for _ in range(60):
+        tex = {k: rnd.random() for k in names}
+        done = run_group(group, {**METAL_IN, 'Trough': 0.0, 'Lap': 0.0, 'Strength': materials.FINISH}, tex)
+        assert done['Metallic'] >= 0.85, done['Metallic']
+        # Brighter only by the spangle's own tone, at its brightest.
+        bare = luminance(METAL_IN['Color']) * (1 + materials.SPANGLE[1] * materials.FINISH)
+        assert luminance(done['Color']) <= bare + 1e-6, (luminance(done['Color']), bare)
+
+
 def test_the_finish_is_set_by_one_constant():
     """The skin's metals, the nacelles' sheet and the cowls all take their finish from FINISH, the
     cowls one step less (COWL_FINISH); none of them uses an image for it."""
@@ -386,6 +405,11 @@ def test_the_paint_keeps_its_contrast():
                   for t in itertools.product((0.0, 1.0), repeat=len(names)))
     paper = luminance(aircraft.srgb(aircraft.PAPER))
     assert (darkest + 0.05) / (paper + 0.05) > 3.0, (darkest, paper)
+    # The registration's black, as the faces script paints it, at ordinary text's 4.5.
+    with open(os.path.join(os.path.dirname(os.path.dirname(HERE)), 'scripts', 'instrument-faces.mjs')) as f:
+        ink = re.search(r"registration: \{[^}]*ink: '#([0-9a-fA-F]{3})'", f.read()).group(1)
+    letter = luminance(aircraft.srgb([int(c * 2, 16) / 255 for c in ink]))
+    assert (darkest + 0.05) / (letter + 0.05) > 4.5, (darkest, letter)
     # The paint's mixes are after the finish: the band's mix takes the finished metal as its A.
     m = materials.make()['skin']
     band = next(nd for nd in m.node_tree.nodes if nd.type == 'MIX' and not nd.inputs[7].is_linked
@@ -438,6 +462,7 @@ run([
     test_skins_are_in_the_airframes_frame,
     test_the_metal,
     test_the_finish_scales_with_one_strength,
+    test_the_finish_stays_metal,
     test_the_finish_is_set_by_one_constant,
     test_the_paint_keeps_its_contrast,
     test_a_missing_registration_fails_a_full_build,

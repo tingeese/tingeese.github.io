@@ -67,16 +67,19 @@ MARK_SOOT = 0.7  # how much of the nose's exhaust staining lies over it, of what
 # FINISH is its strength, the one number to change to make it more or less so: 0 is the smooth
 # metal of #31 (2026-12-08), and every amount below is at FINISH 1 and in proportion to it. 1 was
 # Claude's pick from stills at 0, 1 and 1.6 (1.6 goes flat and chalky); Robert adjusts it by this
-# number (Robert, 2026-12-12).
+# number (Robert, 2026-12-12). The film dulls the metal mostly by darkening it, with little added
+# roughness and little metallic taken off: a rougher bright sheet spreads the sun's highlight over
+# the whole of it and reads at F as white paint, its corrugation gone (Claude's call, from stills).
 FINISH = 1.0
 COWL_FINISH = 0.6  # the cowlings' share of it: one step less, and spun, so not spangled (Claude's call)
-ROUGHER = 0.17  # roughness added to every sheet
-SPANGLE = (40.0, 0.07, 0.08)  # its cells per metre (25 mm flakes), and each flake's tone and roughness, either way
-OXIDE_RGB = (0.56, 0.565, 0.56)  # the oxide film's grey-white
-OXIDE = (0.30, 0.40, 0.12)  # at its thickest: its share of the colour, metallic taken off, roughness added
-OXIDE_FLOOR = 0.45  # the film's thinnest, as a share of its thickest: some everywhere, heavier in blotches
+ROUGHER = 0.08  # roughness added to every sheet
+SPANGLE = (40.0, 0.07, 0.05)  # its cells per metre (25 mm flakes), and each flake's tone and roughness, either way
+OXIDE_RGB = (0.40, 0.405, 0.40)  # the oxide film's grey, darker than the metal
+OXIDE = (0.60, 0.12, 0.04)  # at its thickest: its share of the colour, metallic taken off, roughness added
+OXIDE_FLOOR = 0.40  # the film's thinnest, as a share of its thickest: some everywhere, heavier in blotches
+OXIDE_FINE = 0.2  # the finer blotches' share of the film, the rest a hand across
 DIRT_RGB = (0.20, 0.19, 0.17)  # the dirt in the corrugation's troughs
-DIRT = (0.35, 0.15, 0.40)  # at the bottom of a trough: its share of the colour, roughness added, metallic taken off
+DIRT = (0.25, 0.15, 0.40)  # at the bottom of a trough: its share of the colour, roughness added, metallic taken off
 STAIN_RGB = (0.30, 0.27, 0.22)  # the grime run aft from each lap
 STAIN = (0.25, 0.10)  # at the lap's edge: its share of the colour, roughness added
 LAP_RUN = 0.30  # how far aft of its lap the staining runs out, in metres
@@ -259,9 +262,9 @@ def finish_group():
     flake = n.math('MULTIPLY', n.math('SUBTRACT', flake, 0.5), n.math('MULTIPLY', s, i['Spangle']))  # -0.5 to 0.5
     # The oxide film: some everywhere, heavier in blotches a hand across and finer.
     blot = n.math('ADD', n.math('MULTIPLY', n.new('ShaderNodeTexNoise', ((0, pos), (2, 6.0), (3, 3.0), (4, 0.6)),
-                                                    name='oxide').outputs[0], 0.6),
+                                                    name='oxide').outputs[0], 1 - OXIDE_FINE),
                   n.math('MULTIPLY', n.new('ShaderNodeTexNoise', ((0, pos), (2, 24.0), (3, 2.0)),
-                                           name='oxide fine').outputs[0], 0.4))
+                                           name='oxide fine').outputs[0], OXIDE_FINE))
     film = n.math('MULTIPLY', n.mix(OXIDE_FLOOR, 1.0, n.ramp(blot, 0.42, 0.62)), s)
     # The dirt in the troughs, patchy along them.
     patchy = n.new('ShaderNodeTexNoise', ((0, pos), (2, 9.0), (3, 2.0)), name='dirt').outputs[0]
