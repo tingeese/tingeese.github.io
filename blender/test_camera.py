@@ -2,8 +2,9 @@
 out of the flight deck through its port side window and on to D without going forward of it,
 turning a little each frame; the return, the other move of the `path` kind, as it was; and the
 near clip plane, which cuts nothing rendered of the aircraft as the camera passes close to it and is
-nearer than usual only on the push in; the sheet's numbers at A and B, which measure the model and are
-the tracked blender/sheet.json (#111); and the cameras at A, B and F, which the propellers' rest
+nearer than usual only on the push in; camera A, which looks along the airframe's own vertical,
+the propellers edge-on, and the sheet's numbers at A and B, which measure the model and are the
+tracked blender/sheet.json (#111); and the cameras at A, B and F, which the propellers' rest
 angles do not move (#109).
 
     blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
@@ -229,17 +230,47 @@ def fit():
     return objs + list(bpy.data.collections['skin stand-ins'].objects)
 
 
+def test_a_looks_along_the_airframes_vertical():
+    """Camera A looks straight down the airframe's own vertical, not gravity's, nose up (Robert,
+    issue #100, #111): the aircraft sits about 11 degrees nose-up on its tailwheel, so A's view
+    is tipped that far aft of straight down, and the camera at A's frame is that shot."""
+    s = scene()
+    turn = s.att.matrix_world.to_3x3().normalized()
+    a = s.shots['drawing']
+    assert a.forward.angle(-(turn @ Vector((0, 0, 1)))) < 1e-6, tuple(a.forward)
+    assert (a.rot @ Vector((0, 1, 0))).angle(turn @ Vector((0, 1, 0))) < 1e-6
+    assert abs(math.degrees(a.forward.angle(Vector((0, 0, -1)))) - math.degrees(aircraft.PITCH)) < 1e-4
+    eye = keys(s.cam, 'location', 3, [1])[1]
+    rot = Quaternion(keys(s.cam, 'rotation_quaternion', 4, [1])[1])
+    assert (Vector(eye) - a.pos).length < 1e-4 and forward(rot).angle(a.forward) < 1e-6
+
+
+def test_the_propellers_are_edge_on_at_a():
+    """Every propeller's axis is square to A's view, so each is seen edge-on, as a line across the
+    nacelle, and its blades' rest angle shows no front face."""
+    s = scene()
+    a = s.shots['drawing']
+    for name, unit in s.engines.items():
+        if unit.prop is None:
+            continue
+        axis = unit.prop.matrix_world.to_3x3() @ Vector((0, 1, 0))
+        assert abs(axis.normalized().dot(a.forward)) < 1e-6, (name, axis.normalized().dot(a.forward))
+
+
 def test_the_sheet_is_the_models():
-    """The sheet's numbers (#111) measure the model: at A the span and the length, at B the
-    length over the ground and the height from the ground to the top, each at the frame's scale (1440 units across the camera's width); B's ground line is where the
+    """The sheet's numbers (#111) measure the model: at A the span and the length along the
+    airframe, at B the length over the ground and the height from the ground to the top, each at
+    the frame's scale (1440 units across the camera's width); B's ground line is where the
     wheels stand; and the tracked blender/sheet.json is what this build makes, so a change to the
     model that moves a line must carry the file, and with it the page (scripts/sheet.test.mjs)."""
     import json
     s = scene()
     numbers = s.sheet
+    to_level = s.att.matrix_world.inverted()
     pts = aircraft.points(fit())
-    span = max(p.x for p in pts) - min(p.x for p in pts)
-    length = max(p.y for p in pts) - min(p.y for p in pts)  # over the ground, from above
+    level_pts = [to_level @ p for p in pts]
+    span = max(p.x for p in level_pts) - min(p.x for p in level_pts)
+    length = max(p.y for p in level_pts) - min(p.y for p in level_pts)
     a, b = numbers['drawing'], numbers['structure']
     assert abs(a['span']['drawn'] - span) < 0.002, (a['span'], span)
     assert abs(a['length']['drawn'] - length) < 0.002, (a['length'], length)
@@ -292,4 +323,5 @@ def test_the_blades_move_no_framing():
 run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
      test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
      test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built,
-     test_the_nearer_clip_is_only_on_the_push_in, test_the_sheet_is_the_models, test_the_blades_move_no_framing])
+     test_the_nearer_clip_is_only_on_the_push_in, test_a_looks_along_the_airframes_vertical,
+     test_the_propellers_are_edge_on_at_a, test_the_sheet_is_the_models, test_the_blades_move_no_framing])

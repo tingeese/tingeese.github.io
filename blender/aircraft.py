@@ -4575,7 +4575,8 @@ def lens_to_fit(pos, target, width, share):
 def stops_shots(att_m, aircraft_pts):
     """Each stop's camera, the stop's Shot by name, and the centre of aircraft_pts's box: the
     aircraft's extent less its propellers' blades (build_scene(), #109), to which the cameras at A,
-    B and F are fitted."""
+    B and F are fitted. B and F are fitted to its box in the world; A, which looks along the
+    airframe's own vertical (#111), to its box in the level airframe's frame (att_m's)."""
     xs = [p.x for p in aircraft_pts]
     ys = [p.y for p in aircraft_pts]
     zs = [p.z for p in aircraft_pts]
@@ -4585,8 +4586,17 @@ def stops_shots(att_m, aircraft_pts):
     L = lambda v: att_m @ Vector(v)  # noqa: E731  the level airframe's frame to the world
 
     shots = {}
-    # A: from above, nose up, span 62.5% of the frame width (site/index.html's dimension lines).
-    shots['drawing'] = Shot.looking(centre + Vector((0, 0, ORTHO_DISTANCE)), centre, Vector((0, 1, 0)),
+    # A: a plan view along the airframe's own vertical, not gravity's (Robert, 2026-12-11, #111):
+    # the aircraft sits nose-up on its tailwheel, and every propeller's axis is the airframe's +Y,
+    # so from here the propellers are edge-on and the length drawn is the aircraft's own. Nose up,
+    # span 62.5% of the frame width (site/index.html's dimension lines), centred on the aircraft's
+    # extent in its own frame.
+    turn = att_m.to_3x3().normalized()
+    to_level = att_m.inverted()
+    level = [to_level @ p for p in aircraft_pts]
+    middle = Vector([(min(p[i] for p in level) + max(p[i] for p in level)) / 2 for i in range(3)])
+    plan = att_m @ middle
+    shots['drawing'] = Shot.looking(plan + turn @ Vector((0, 0, ORTHO_DISTANCE)), plan, turn @ Vector((0, 1, 0)),
                                     ortho=span / 0.625)
     # B: from the port side, nose left, length two-thirds of the frame width.
     shots['structure'] = Shot.looking(centre + Vector((-ORTHO_DISTANCE, 0, 0)), centre, ortho=length / (2 / 3))
