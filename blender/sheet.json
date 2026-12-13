@@ -1,0 +1,83 @@
+{
+  "about": "Written by blender/aircraft.py (sheet()) on every full build; scripts/sheet.test.mjs checks site/index.html against it. Do not edit.",
+  "lettered": {
+    "span": "23.72 m",
+    "length": "15.32 m",
+    "height": "3.86 m"
+  },
+  "drawing": {
+    "scale": 37.8996,
+    "span": {
+      "from": {
+        "at": [
+          270.0,
+          354.0
+        ],
+        "on": "wing"
+      },
+      "to": {
+        "at": [
+          1170.0,
+          354.0
+        ],
+        "on": "wing"
+      },
+      "drawn": 23.747
+    },
+    "length": {
+      "from": {
+        "at": [
+          720.0,
+          206.2
+        ],
+        "on": "prop_nose_hub"
+      },
+      "to": {
+        "at": [
+          720.3,
+          793.8
+        ],
+        "on": "rudder"
+      },
+      "drawn": 15.504
+    }
+  },
+  "structure": {
+    "scale": 61.2215,
+    "ground": 608.1,
+    "lowest": {
+      "at": [
+        408.7,
+        608.3
+      ],
+      "on": "drawn gear_left_tyre"
+    },
+    "length": {
+      "from": {
+        "at": [
+          240.0,
+          455.8
+        ],
+        "on": "prop_nose_hub"
+      },
+      "to": {
+        "at": [
+          1200.0,
+          490.0
+        ],
+        "on": "rudder"
+      },
+      "drawn": 15.681
+    },
+    "height": {
+      "top": {
+        "at": [
+          488.4,
+          391.9
+        ],
+        "on": "wing"
+      },
+      "drawn": 3.533
+    }
+  }
+}

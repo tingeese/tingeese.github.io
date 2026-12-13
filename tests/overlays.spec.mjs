@@ -3,7 +3,13 @@
 // caption names the camera, all of it follows the keyboard, and with reduced motion every change
 // is instant.
 
+import { readFileSync } from 'node:fs';
+
 import { test, expect } from '@playwright/test';
+
+// The figures lettered on the sheet at A and B (#111), as the model's build writes them.
+const { lettered } = JSON.parse(readFileSync(new URL('../blender/sheet.json', import.meta.url), 'utf8'));
+const figures = { drawing: [lettered.span, lettered.length], structure: [lettered.length, lettered.height] };
 
 const stops = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact'];
 const cameras = ['Camera A', 'Camera B', 'Camera C', 'Camera D', 'Camera E', 'Camera F', 'Camera F'];
@@ -60,6 +66,23 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
         expectStage(await overlays(page), i);
       });
     }
+
+    test('the sheet letters its figures at A and B, and each stop describes them', async ({ page }) => {
+      await page.goto('/');
+      for (const [i, id] of ['drawing', 'structure'].entries()) {
+        if (i) await page.keyboard.press('ArrowDown');
+        await expect(page.locator('.scene')).toHaveAttribute('data-rest', String(i));
+        const g = page.locator(`.dim-${'ab'[i]}`);
+        await expect.poll(async () => Number(await g.evaluate((el) => getComputedStyle(el).opacity)), { timeout: 5000 }).toBe(1);
+        // The figures are on the sheet, B's height with them, and the view label is there.
+        const texts = await g.locator('text').allTextContents();
+        expect(texts.filter((t) => /\d/.test(t)).sort()).toEqual([...figures[id]].sort());
+        expect(texts).toContain(i ? 'Side elevation' : 'Plan view');
+        if (i) await expect(g.locator('.height text')).toHaveText(lettered.height);
+        // The sheet is hidden from assistive technology: the stop's description gives the figures.
+        for (const f of figures[id]) await expect(page.locator(`#${id} .scene-alt`)).toContainText(f);
+      }
+    });
 
     test('the overlays follow the keyboard from stop to stop', async ({ page }) => {
       await page.goto('/');

@@ -66,7 +66,7 @@ the later stages are the build.
 
 | Stop | Camera | Aircraft | Content |
 |---|---|---|---|
-| A. Drawing | Plan view, from directly above | Lines only | Analysis and strategy |
+| A. Drawing | Plan view, looking straight down the aircraft's own vertical (Robert, 2026-12-11, issue #100) | Lines only | Analysis and strategy |
 | B. Structure | Side elevation. The camera drops and twists from A | Frames and truss built, in rendered material. Everything else still lines | Architecture: data model, backend |
 | C. Systems | Inside the flight deck, facing the instruments. The camera pushes in | Controls and instruments built, and the flight deck finished round them, with its skin and glass (Robert, 2026-12-07, issue #30). The fuselage's skin behind it, with the cabin door and windows, the wing-root fairing and the tail, is built too, out of view at the end of the push in, so the finished cockpit does not end at the bulkhead (Robert, 2026-12-11, issue #100). The wing, the nacelles and the gear still lines | Integrations, automated decisions |
 | D. Skin | The camera slides out of the side and pans back to face the forward fuselage | Corrugated skin on, with the mark (the goose and "Tin Geese") painted on the nose. Engines still lines | Interface: design, accessibility |
@@ -96,7 +96,9 @@ Robert writes the real copy.
   themselves are blueprint blue behind the lines, so the blue layer does not cover the lines
   there (Robert, 2026-12-07, issue #28).
 - **Dimension lines and view labels:** they appear when the camera rests at A and B and fade when it
-  moves.
+  moves. They carry the published figures in metres, span and length at A, length and height at
+  B, and the view label is at the lower left; the aircraft stands on B's ground line (Robert,
+  2026-12-11, issue #100).
 - **Surroundings** (Robert, 2026-12-06):
   - A and B: no surroundings. The scene is all blueprint.
   - C: the workshop, seen through the windscreen.
