@@ -128,3 +128,45 @@ test('keeps every focused link clear of the sheet', async ({ page, browserName }
     await expect.poll(clear, { message: `"${text}" is covered` }).toEqual({ text, clear: true });
   }
 });
+
+// The sheet at A and B (#111): the view label at the lower left of the safe box, and every figure
+// and label on the dimension lines whole inside the scene box, clear of the caption and of each
+// other, at every desktop size.
+test.describe('sheet', () => {
+  for (const viewport of desktops) {
+    for (const [stop, cls] of [['drawing', 'dim-a'], ['structure', 'dim-b']]) {
+      test(`#${stop}'s lettering is inside the scene box, the view label at the lower left, at ${size(viewport)}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(`/#${stop}`);
+        await page.evaluate(() => document.fonts.ready);
+        const { scene, cap, texts, view } = await page.evaluate((cls) => {
+          const box = (el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+          };
+          const g = document.querySelector(`.${cls}`);
+          return {
+            scene: box(document.querySelector('.scene')),
+            cap: box(document.querySelector('.cap')),
+            texts: [...g.querySelectorAll('text')].map((t) => ({ text: t.textContent, ...box(t) })),
+            view: box(g.querySelector('.view')),
+          };
+        }, cls);
+        const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        for (const t of texts) {
+          expect(t.left, t.text).toBeGreaterThanOrEqual(scene.left);
+          expect(t.right, t.text).toBeLessThanOrEqual(scene.right);
+          expect(t.top, t.text).toBeGreaterThanOrEqual(scene.top);
+          expect(t.bottom, t.text).toBeLessThanOrEqual(scene.bottom);
+          expect(overlap(t, cap), `${t.text} is clear of the caption`).toBe(false);
+          for (const u of texts) if (u !== t) expect(overlap(t, u), `${t.text} and ${u.text}`).toBe(false);
+        }
+        // Lower left: in the left quarter and the bottom fifth of the scene box.
+        const w = scene.right - scene.left;
+        const h = scene.bottom - scene.top;
+        expect(view.left - scene.left).toBeLessThan(w / 4);
+        expect(scene.bottom - view.bottom).toBeLessThan(h / 5);
+      });
+    }
+  }
+});
