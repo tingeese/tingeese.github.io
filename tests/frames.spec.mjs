@@ -11,27 +11,45 @@ const still = (id) => new RegExp(`^stills/\\d+/${id}\\.svg$`);
 // At rest at a stop: its still, or a frame of its loop (#61) at E and F.
 const rest = (id) => new RegExp(`^(stills/\\d+/${id}\\.svg|loops/\\d+/${id}/\\d+\\.svg)$`);
 
-// Records every value of the scene's data-frame from the start.
+// Records every value of the scene's data-frame and data-rest from the start, in order. The values
+// come from each change's old value where several changes arrive together, so none is missed.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    window.__frames = [];
+    window.__log = [];
     document.addEventListener('DOMContentLoaded', () => {
       const scene = document.querySelector('.scene');
-      new MutationObserver(() => window.__frames.push(scene.dataset.frame)).observe(scene, {
+      new MutationObserver((records) => {
+        records.forEach((record, i) => {
+          const name = record.attributeName;
+          const later = records.slice(i + 1).find((r) => r.attributeName === name);
+          window.__log.push([name, later ? later.oldValue : scene.getAttribute(name)]);
+        });
+      }).observe(scene, {
         attributes: true,
-        attributeFilter: ['data-frame'],
+        attributeFilter: ['data-frame', 'data-rest'],
+        attributeOldValue: true,
       });
     });
   });
 });
 
-const drawn = (page) => page.evaluate(() => window.__frames);
-const forget = (page) => page.evaluate(() => (window.__frames = []));
+const log = (page) => page.evaluate(() => window.__log);
+// The images drawn, by name, and undefined where data-frame was removed.
+const drawn = async (page) => (await log(page)).filter(([name]) => name === 'data-frame').map(([, v]) => v ?? undefined);
+// The values data-rest took from the first time the camera left a stop, with repeats dropped: null
+// while it rests nowhere. (Before that the player may set the stop it rests at again, as a better
+// image loads.)
+const rests = async (page) => {
+  const values = (await log(page)).filter(([name]) => name === 'data-rest').map(([, v]) => v);
+  const left = values.indexOf(null);
+  return left < 0 ? [] : values.slice(left).filter((v, i, all) => i === 0 || v !== all[i - 1]);
+};
+const forget = (page) => page.evaluate(() => (window.__log = []));
 // Forgets as the page receives the next key, before it acts on it. During a move the player can draw
 // more frames between forget() and the key.
 const forgetAtKey = (page) =>
   page.evaluate(() => {
-    window.addEventListener('keydown', () => (window.__frames = []), { capture: true, once: true });
+    window.addEventListener('keydown', () => (window.__log = []), { capture: true, once: true });
   });
 const frame = (page) => page.locator('.scene').getAttribute('data-frame');
 const expectStill = (page, id, timeout = 5000) => expect.poll(() => frame(page), { timeout }).toMatch(still(id));
@@ -46,6 +64,39 @@ const numbers = (names, move) =>
 
 const ascending = (list) => list.every((n, i) => i === 0 || n >= list[i - 1]);
 const descending = (list) => list.every((n, i) => i === 0 || n <= list[i - 1]);
+// Up and then down: a move turned back.
+const turned = (list) => {
+  const top = list.indexOf(Math.max(...list));
+  return ascending(list.slice(0, top + 1)) && descending(list.slice(top));
+};
+
+// Checks that since forget() the scene went to stop `to` by the camera move `move`, and not by a
+// cross-fade or a jump; `order` is ascending for its frames played forwards, descending backwards.
+// A move is paced by the clock, so a slow browser drops its frames (#138) and may draw a few of
+// them, one or none: these checks do not count them. The player clears data-rest as a move or a
+// cross-fade starts and sets it when the scene settles, where a jump settles at once; a cross-fade
+// draws a fade: frame at its first animation frame, however slow the browser. So one move is
+// data-rest cleared once and then set to `to`, with no fade: frame, and the frames drawn, if any,
+// all the move's and in its order. Two or more frames show the direction.
+async function expectMove(page, move, to, order) {
+  // Polled: the move's last frame can be the still of `to`, drawn before the scene settles.
+  await expect.poll(() => rests(page)).toEqual([null, String(stops.indexOf(to))]);
+  const names = await drawn(page);
+  expect(names.some((name) => name?.startsWith('fade:'))).toBe(false);
+  const played = numbers(names, move);
+  expect(names.filter((name) => name?.startsWith('moves/'))).toHaveLength(played.length);
+  expect(order(played)).toBe(true);
+}
+
+// Makes the named moves in the manifest last a minute, so a test can act during one however slowly
+// the browser draws.
+const slowMoves = (page, names) =>
+  page.route('**/frames/manifest.json', async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.json();
+    for (const move of manifest.moves) if (names.some((name) => move.src.includes(`/${name}/`))) move.ms = 60000;
+    await route.fulfill({ response, json: manifest });
+  });
 
 test.describe('without reduced motion', () => {
   test.beforeEach(async ({ page }) => {
@@ -75,10 +126,7 @@ test.describe('without reduced motion', () => {
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await expectStill(page, 'structure');
-    const played = numbers(await drawn(page), 'drawing-structure');
-    expect(played.length).toBeGreaterThanOrEqual(3);
-    expect(ascending(played)).toBe(true);
-    expect((await drawn(page)).some((name) => name?.startsWith('fade:'))).toBe(false);
+    await expectMove(page, 'drawing-structure', 'structure', ascending);
   });
 
   test('ends a move on time when the browser draws few frames a second', async ({ page }) => {
@@ -123,9 +171,7 @@ test.describe('without reduced motion', () => {
     await forget(page);
     await page.keyboard.press('ArrowUp');
     await expectStill(page, 'drawing');
-    const played = numbers(await drawn(page), 'drawing-structure');
-    expect(played.length).toBeGreaterThanOrEqual(3);
-    expect(descending(played)).toBe(true);
+    await expectMove(page, 'drawing-structure', 'drawing', descending);
   });
 
   test('takes off forwards, and comes back along the runway by a move of its own', async ({ page }) => {
@@ -134,18 +180,12 @@ test.describe('without reduced motion', () => {
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await expectStill(page, 'contact');
-    const takeoff = numbers(await drawn(page), 'takeoff');
-    expect(takeoff.length).toBeGreaterThanOrEqual(3);
-    expect(ascending(takeoff)).toBe(true);
+    await expectMove(page, 'takeoff', 'contact', ascending);
 
     await forget(page);
     await page.keyboard.press('ArrowUp');
     await expectRest(page, 'complete');
-    const names = await drawn(page);
-    expect(numbers(names, 'takeoff')).toEqual([]);
-    const back = numbers(names, 'return');
-    expect(back.length).toBeGreaterThanOrEqual(3);
-    expect(ascending(back)).toBe(true);
+    await expectMove(page, 'return', 'complete', ascending);
   });
 
   test('cross-fades on a jump with End, Home or the revision table', async ({ page }) => {
@@ -172,33 +212,43 @@ test.describe('without reduced motion', () => {
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
-    // Two moves, one after the other: in CI's WebKit, which draws few frames a second, they take about 5 s.
-    await expectStill(page, 'systems', 10000);
+    await expectStill(page, 'systems');
+    // Two moves, one after the other: at rest at B between them, however briefly, and no cross-fade.
+    await expect.poll(() => rests(page)).toEqual([null, '1', null, '2']);
     const names = await drawn(page);
-    expect(numbers(names, 'drawing-structure').length).toBeGreaterThan(0);
-    expect(numbers(names, 'structure-systems').length).toBeGreaterThan(0);
     expect(names.some((name) => name?.startsWith('fade:'))).toBe(false);
+    const first = names.findLastIndex((name) => /^moves\/\d+\/drawing-structure\//.test(name ?? ''));
+    const second = names.findIndex((name) => /^moves\/\d+\/structure-systems\//.test(name ?? ''));
+    if (first >= 0 && second >= 0) expect(first).toBeLessThan(second);
+    expect(ascending(numbers(names, 'drawing-structure'))).toBe(true);
+    expect(ascending(numbers(names, 'structure-systems'))).toBe(true);
   });
 
   test('turns a move back when the visitor goes back during it', async ({ page }) => {
+    // A minute's move, so the key comes during it however slowly the browser draws. The way back
+    // takes as long as the way there had taken.
+    await slowMoves(page, ['drawing-structure']);
     await page.goto('/');
     await expectStill(page, 'drawing');
     await forget(page);
     await page.keyboard.press('ArrowDown');
-    await expect.poll(async () => numbers(await drawn(page), 'drawing-structure').length).toBeGreaterThan(0);
+    await expect(page.locator('.scene')).not.toHaveAttribute('data-rest', /./);
+    await page.waitForTimeout(300);
     await page.keyboard.press('ArrowUp');
     await expectStill(page, 'drawing');
-    const names = await drawn(page);
-    expect(names.some((name) => name?.startsWith('fade:'))).toBe(false);
-    expect(names.some((name) => still('structure').test(name))).toBe(false);
+    await expectMove(page, 'drawing-structure', 'drawing', turned);
+    expect((await drawn(page)).some((name) => still('structure').test(name))).toBe(false);
   });
 
   test('does not play the takeoff backwards when the visitor goes back during it', async ({ page }) => {
+    // A minute's takeoff, so the key comes during it however slowly the browser draws.
+    await slowMoves(page, ['takeoff']);
     await page.goto('/#complete');
     await expectRest(page, 'complete');
     await forget(page);
     await page.keyboard.press('ArrowDown');
-    await expect.poll(async () => numbers(await drawn(page), 'takeoff').length).toBeGreaterThan(1);
+    await expect(page.locator('.scene')).not.toHaveAttribute('data-rest', /./);
+    await page.waitForTimeout(300);
     await forgetAtKey(page);
     await page.keyboard.press('ArrowUp');
     await expectRest(page, 'complete');
@@ -213,13 +263,19 @@ test.describe('without reduced motion', () => {
     const scene = page.locator('.scene');
     await expect(scene).toHaveAttribute('data-player', '');
     await expect(scene).toHaveAttribute('data-rest', '0');
+    await forget(page);
     await page.keyboard.press('ArrowDown');
-    await expect.poll(async () => numbers(await drawn(page), 'drawing-structure').length).toBeGreaterThan(0);
-    // Moving: the camera rests nowhere, so neither stop's lines show.
-    await expect(scene).not.toHaveAttribute('data-rest', /./);
     await expect(scene).toHaveAttribute('data-stage', '1');
     await expectStill(page, 'structure');
     await expect(scene).toHaveAttribute('data-rest', '1');
+    // Moving, the camera rested nowhere, so neither stop's lines showed: data-rest was cleared
+    // for every frame of the move that was drawn.
+    await expectMove(page, 'drawing-structure', 'structure', ascending);
+    let rest = '0';
+    for (const [name, value] of await log(page)) {
+      if (name === 'data-rest') rest = value;
+      else if (value?.startsWith('moves/')) expect(rest).toBeNull();
+    }
   });
 
   test('picks the smallest tier at least as wide as the frame is shown', async ({ page }) => {
@@ -426,7 +482,7 @@ test.describe('engine loops', () => {
     await page.keyboard.press('ArrowDown');
     await expectStill(page, 'complete');
     await expect(page.locator('#complete')).toBeFocused();
-    expect(numbers(await drawn(page), 'engines-complete').length).toBeGreaterThanOrEqual(3);
+    await expectMove(page, 'engines-complete', 'complete', ascending);
     await page.waitForTimeout(1000);
     expect(loopNumbers(await drawn(page), 'complete')).toEqual([]);
     await expect(toggle(page)).toHaveText('Play');
@@ -448,18 +504,14 @@ test.describe('engine loops', () => {
     await forget(page);
     await page.keyboard.press('ArrowUp');
     await expectStill(page, 'skin');
-    const back = numbers(await drawn(page), 'skin-engines');
-    expect(back.length).toBeGreaterThanOrEqual(3);
-    expect(descending(back)).toBe(true);
+    await expectMove(page, 'skin-engines', 'skin', descending);
 
     await page.keyboard.press('ArrowDown');
     await looped(page, 'engines');
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await expectRest(page, 'complete');
-    const on = numbers(await drawn(page), 'engines-complete');
-    expect(on.length).toBeGreaterThanOrEqual(3);
-    expect(ascending(on)).toBe(true);
+    await expectMove(page, 'engines-complete', 'complete', ascending);
 
     await looped(page, 'complete');
     await forget(page);
