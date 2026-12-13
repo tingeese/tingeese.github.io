@@ -890,7 +890,10 @@ the modules it imports from `blender/flight_deck/`, and the instrument faces are
   - **The light.** The scene's light through the glazing alone left C dim, so the structure's key
     and sky lights (#65) light the flight deck too; the rim light does not, and since #108 it could
     not: the cabin's skin is whole from C, so the cabin is closed behind the flight deck. They go
-    over the move from C to D, as before.
+    over the move from C to D, as before. Since #110 a light of the flight deck's own, just above
+    and behind camera C and unseen, lights the instruments (the plan, A light on the instruments at
+    C (#110)); it comes up with the flight deck over the push in and goes with the structure's
+    lights.
   - **Render times** on Robert's machine (Apple GPU, Metal), with the lines composited: the
     stills at 1280 px and 64 samples take 15 s at A, 93 s at B, 38 s at C, 61 s at D and 7 to 9 s
     at E, F and the contact; C at 2560 px and 128 samples takes 2 min 40 s; frames of the push in
@@ -2294,16 +2297,15 @@ not yet seen in a render, it says so.
     of field is judged on the final paths, skin and haze.
 - **Stills before renders.** A part whose look is Robert's to choose is shown as bracketed stills,
   two or three strengths side by side, and its PR opens once he has chosen. The skin's finish
-  (#112) and the haze (#115) are the exceptions: Claude picks one strength, the finish's shown
-  beside the review's stills and the haze's in test loops, the PR opens with it, and Robert
-  adjusts it in a later issue if it lacks the effect he wants (Robert, 2026-12-12, issues #100
-  and #115). A part that changes
+  (#112), the haze (#115) and the light at C (#110) are the exceptions: Claude picks one strength,
+  the finish's and the light's shown beside the review's stills and the haze's in test loops, the
+  PR opens with it, and Robert adjusts it in a later issue if it lacks the effect he wants
+  (Robert, 2026-12-12, issues #100 and #115). A part that changes
   a move is shown as that move played in the page at a small size. When all eighteen are merged,
   the sweep is rendered again for a second review, at the review's size; that render is #100's
   own, and #38's follows it.
 - **What is Robert's to choose,** each from stills unless marked: the figures lettered at A and B
-  (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106); the brightness of
-  the light at C (#110);
+  (a fact to confirm, not a look) (#111); the ailerons' span and chord (#106);
   the wing number's size, and whether it is also under the port wing (#114); whether the smoke
   stays (#116); the depth of field at C, D and E (#118). If a retimed
   move still reads as rushed, lengthening it is his too: he accepted the frame counts on
@@ -2623,9 +2625,9 @@ the move from C to D, and approved them as built (2026-12-12).
   on the way out (Claude's call).
 - **C is darker by about a third on the panel,** since the cabin closes behind the camera (mean luma
   of the panel region 8.84 to 6.04 of 255 at 1280 px and 64 samples; the whole frame 3% darker). No
-  light is added here: #110's light is chosen after this. Robert approved C as it is, darker,
-  over fading the body in on the move from C to D to keep C's light (2026-12-12). The stills at A
-  and B are unchanged.
+  light is added here: #110's light, added after this, brings the instruments back up (its
+  section). Robert approved C as it is, darker, over fading the body in on the move from C to D to
+  keep C's light (2026-12-12). The stills at A and B are unchanged.
 - **`single` goes to two layers earlier,** from the body's first frame, route 69, and not from the
   move into D (`sc['layered_from']`). Frames 70 and 71 rendered both ways differ only by line noise;
   `single` has not been run across the whole push in and move. Since #109 it goes to two layers
@@ -2687,11 +2689,43 @@ the glass hid every line behind it.
 
 ### A light on the instruments at C (#110)
 
-Proposed. One area light just above and behind the camera, aimed at the panel, unseen by the
-camera and in reflections, on the structure lights' schedule so it is off by D. A light at the
-eye puts every shadow behind the thing that casts it. Literally behind the seats it would burn
-out the bulkhead beside it and throw the wheels' shadows on the panel. **Robert's:** its
-strength, from three stills made after #108.
+Built. Robert asked for an invisible light behind the seats to make the instruments easier to
+see (Robert, 2026-12-11, issue #100). The panel faces aft and is lit only through the glazing
+ahead of it, and since #108 the cabin is closed behind the camera. Robert has not yet seen it.
+
+- **Where** (Claude's call, Claude's reading of the note's purpose). One area light, `panel light`
+  (`aircraft.panel_light()`), a soft box 0.40 m by 0.25 m just above and behind camera C, hung
+  from the attitude and aimed at the board's middle, its beam (spread 70°) taking in the panel and
+  the wheels. A light at the eye puts every shadow behind the thing that casts it. Literally
+  behind the seats it would burn out the bulkhead and the door's posts beside it and throw the
+  wheels' shadows on the panel.
+- **Unseen** (Claude's call). Hidden from the camera and from glossy rays, so it lights by diffuse
+  light alone and no lamp shows in the instruments' glass, the bezels or the hubs.
+- **What it lights** (Claude's call). By light linking, the flight deck's parts alone (the systems
+  group: the board, its hood and cheeks, the instruments, wheels, pedestal, pedals, seats and
+  floor), not the flight deck's skin, glazing or structure, the body, the engines or the
+  workshop, so the roof and walls stay as the daylight leaves them. Nor the panel's pale grey
+  sheet round the board (`PANEL_LIGHT_SKIPS`): lit, it stood out as a pale box brighter than the
+  daylit frames beside it, between walls the light leaves dark, which is the look of a lamp; left
+  to the daylight, it frames the lit board.
+- **When** (Claude's call). It comes up with the flight deck as it is built over the push in, so
+  A and B are unchanged, and goes with the structure's lights as the wing is built on the move
+  into D (route frames 92 to 108), and is off from D on, so D, E, F, the loops and the takeoff
+  render as before (D and E within noise of develop's at 1280 px). No hot spot or pop on the push
+  in's second half or on the move from C to D, where the camera passes it and looks back in
+  through the side window.
+- **The strength.** One constant, `PANEL_LIGHT_WATTS`. Robert asked for no bracket of strengths:
+  Claude picks one, and a new issue adjusts it if it lacks the effect he wants (Robert,
+  2026-12-12, issue #100). Claude picked 0.15 W (Claude's call). From stills at 0.1 to 3 W: the
+  dials read from 0.1 W; at 0.25 W, with the grey sheet lit, the sheet over the board and the
+  pedestal's grey box came up as bright as the daylit frames or brighter, and at 0.25 W without
+  the sheet the pedestal still did. At 0.15 W the dials, needles and placards read, the black
+  board stays black and the pedestal stays below the daylit frames. Mean luma (0 to 255, 1280 px,
+  64 samples) of a dial goes from 3.7 to about 24, the pedestal's box from 19 to about 62, against
+  65 for the daylit frame beside the windscreen; the grey sheet beside the pedestal is unchanged,
+  at about 9.
+- **Rendered again in the next sweep:** the frames where the light is on: the push in from the
+  flight deck's fade in, C, and the move into D to route 108. Nothing from D on changes.
 
 ### The sheet at A and B (#111)
 
@@ -3003,7 +3037,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #107 | GET IN TOUCH! painted above the address on the runway | Claude, Robert reviews | #35 |
 | #108 | The fuselage's skin on at C, before the camera leaves the flight deck | Claude, Robert reviews | #105 |
 | #109 | The nose propeller's lines seen through the windscreen at C | Claude, Robert reviews | #108 |
-| #110 | A light on the instruments at C | Claude, Robert chooses its strength | #108 |
+| #110 | A light on the instruments at C | Claude, Robert reviews | #108 |
 | #111 | The sheet at A and B: camera A along the aircraft's own vertical, measurements in metres, a height at B, the view labels at the lower left, the ground line on the wheels | Claude, Robert confirms the figures | #109 |
 | #112 | The skin's finish, duller and less perfect; the fin's shadow at F | Claude, Robert reviews | #35 |
 | #113 | The wing's skin: dimples and rivet rows at the ribs and spars | Claude, Robert reviews | #106, #112 |

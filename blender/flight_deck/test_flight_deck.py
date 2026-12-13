@@ -2,6 +2,8 @@
 post in the drawn fuselage (aircraft.fuselage_mesh()), whole and split; the frames that end at the
 open side windows (aircraft.fuselage_structure()), which stop under the sill ledges and at the head
 rails; the sill longerons, under the ledges' tops; and the ledges themselves, which carry nothing.
+And the light on the instruments at C (#110, aircraft.panel_light()): unseen, lighting the flight
+deck alone, and on only from the push in until the move into D.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/flight_deck/test_flight_deck.py
 
@@ -205,6 +207,91 @@ def test_sill_ledges_carry_nothing():
         assert not on, (o.name, len(on))
 
 
+def keyed(owner, path, frame):
+    """The value of owner's animation at frame, on the curve whose data path ends in path. Read
+    from the curve, so the scene stays at the frame it is on."""
+    ad = owner.animation_data
+    for layer in ad.action.layers:
+        for strip in layer.strips:
+            bag = strip.channelbag(ad.action_slot)
+            for curve in (bag.fcurves if bag else ()):
+                if curve.data_path.endswith(path):
+                    return curve.evaluate(frame)
+    raise KeyError(f'{owner.name}: no curve for {path}')
+
+
+def panel_light():
+    scene()
+    return bpy.data.objects['panel light']
+
+
+def test_panel_light_is_unseen_and_aimed_at_the_panel():
+    """The light on the instruments at C (#110) is an area light just above and behind camera C,
+    hung from the attitude so it stays with the aircraft, and aimed at the panel. It is hidden
+    from the camera and from glossy rays, so no lamp is mirrored in the instruments' glass, the
+    bezels or the hubs, which all face it."""
+    o = panel_light()
+    assert o.type == 'LIGHT' and o.data.type == 'AREA', (o.type, o.data.type)
+    assert o.parent is bpy.data.objects['attitude']
+    assert not o.visible_camera and not o.visible_glossy
+    assert o.visible_diffuse  # it lights by diffuse light alone
+    from flight_deck.layout import EYE_C, PANEL_UV, PANEL_W, PANEL_Y
+    pos = o.matrix_local.translation
+    assert pos.y < EYE_C.y and pos.z > EYE_C.z, tuple(pos)
+    assert (pos - EYE_C).length < 0.3, tuple(pos)  # by the eye, so every shadow falls behind its caster
+    # Its axis (its local -Z) passes within a few centimetres of the board's middle.
+    axis = o.matrix_local.to_quaternion() @ Vector((0, 0, -1))
+    t = (PANEL_Y - pos.y) / axis.y
+    hit = pos + axis * t
+    assert (hit - PANEL_UV(0, 0.5)).length < 0.05, tuple(hit)
+    # Its beam takes in the panel, across, and little more.
+    half = math.atan2(PANEL_W / 2, PANEL_Y - pos.y)
+    assert half < o.data.spread / 2 < half + math.radians(20), (math.degrees(o.data.spread), math.degrees(half))
+
+
+def test_panel_light_lights_only_the_flight_decks_parts():
+    """It lights the flight deck's parts (the systems group) and nothing else: not the flight deck's
+    skin and glazing, whose roof and walls it would light as a lamp does, the structure, the body,
+    the wing, the engines and propellers seen through the windscreen, or the workshop. Nor the
+    panel's pale grey sheet round the board, which it would light to a box brighter than the
+    daylit frames beside it."""
+    o = panel_light()
+    receivers = o.light_linking.receiver_collection
+    assert receivers is not None
+    lit = set(receivers.all_objects)
+    deck = set(bpy.data.collections['systems'].all_objects)
+    sheet = bpy.data.objects['panel sheet']
+    assert lit == deck - {sheet}, (sorted(x.name for x in lit - deck)[:10], sorted(x.name for x in deck - lit)[:10])
+    for name in ('panel', 'panel lower board', 'panel hood', 'panel cheeks', 'pedestal', 'throttles'):
+        assert bpy.data.objects[name] in lit, name
+    for name in ('flight deck skin', 'structure', 'corrugated skin', 'engine detail', 'skin stand-ins'):
+        assert not lit & set(bpy.data.collections[name].all_objects), name
+    assert not [x for x in lit if x.name.startswith('workshop')]
+
+
+def test_panel_light_is_on_at_c_and_off_by_d():
+    """It comes up with the flight deck as it is built over the push in, so A and B do not change;
+    is at its full strength at C; and goes with the structure's lights as the wing is built over
+    the move into D, so it is off at D and on every frame after it, the loops included."""
+    s = scene()
+    light = panel_light().data
+    energy = lambda f: keyed(light, 'energy', f)  # noqa: E731
+    stop = s.stop_frame
+    for f in range(1, stop['structure'] + 1):
+        assert energy(f) == 0.0, (f, energy(f))
+    assert abs(energy(stop['systems']) - aircraft.PANEL_LIGHT_WATTS) < 1e-6, energy(stop['systems'])
+    for f in range(stop['skin'], s.sc.frame_end + 1):
+        assert energy(f) == 0.0, (f, energy(f))
+    # The structure's key light, whose schedule it follows out, is off by D too.
+    key = bpy.data.lights['structure key']
+    assert keyed(key, 'energy', stop['skin']) == 0.0
+    cd = next(m for m in s.moves if m['name'] == 'systems-skin')
+    for f in range(cd['first'], cd['last'] + 1):  # never above its strength at C
+        assert -1e-6 <= energy(f) <= aircraft.PANEL_LIGHT_WATTS + 1e-6, (f, energy(f))
+
+
 run([test_centre_post_is_drawn_whole_and_split, test_centre_post_is_in_the_forward_drawing,
      test_frames_stop_under_the_sill_ledges_and_at_the_head_rails,
-     test_nothing_of_the_structure_shows_in_the_side_windows, test_sill_ledges_carry_nothing])
+     test_nothing_of_the_structure_shows_in_the_side_windows, test_sill_ledges_carry_nothing,
+     test_panel_light_is_unseen_and_aimed_at_the_panel, test_panel_light_lights_only_the_flight_decks_parts,
+     test_panel_light_is_on_at_c_and_off_by_d])
