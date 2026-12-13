@@ -487,7 +487,8 @@ function steer() {
     if (target === to) return;
     // Back where it came from: the same frames backwards, unless the way back is its own move.
     if (target === from && state.move.reversible) {
-      // The time since the last frame went forwards; from now on it goes back.
+      // The time since the last frame went forwards; from now on it goes back. If that time took
+      // the move to its end, it turns there without settling at the stop: the visitor has left.
       const at = performance.now();
       const gone = Math.max(0, at - then);
       state.p = Math.min(1, Math.max(0, state.p + (state.dir * gone) / state.move.ms));
@@ -514,7 +515,8 @@ function run() {
 // the frames it has no time for (#138). After a long gap, as when the tab was hidden, it has ended.
 // A loop or a fade goes on by at most 100 ms a frame, so it picks up where it was.
 function step(now) {
-  // The frame's time can be a little before the moment run() read the clock.
+  // The frame's time can be a little before the moment the clock was last read, in run(), in
+  // startMove() or at a turn back.
   const gap = Math.max(0, now - then);
   const elapsed = Math.min(100, gap);
   then = now;
