@@ -445,6 +445,8 @@ function settle(i) {
 function startMove(move) {
   delete scene.dataset.rest;
   state = { move, p: move.reversed ? 1 : 0, dir: move.reversed ? -1 : 1 };
+  // The move's time counts from now, even if a loop's frame was already asked for.
+  then = performance.now();
   run();
 }
 
@@ -485,6 +487,11 @@ function steer() {
     if (target === to) return;
     // Back where it came from: the same frames backwards, unless the way back is its own move.
     if (target === from && state.move.reversible) {
+      // The time since the last frame went forwards; from now on it goes back.
+      const at = performance.now();
+      const gone = Math.max(0, at - then);
+      state.p = Math.min(1, Math.max(0, state.p + (state.dir * gone) / state.move.ms));
+      then = at;
       state.dir = -state.dir;
       return;
     }
@@ -503,8 +510,13 @@ function run() {
   raf = requestAnimationFrame(step);
 }
 
+// A move is paced by the clock: it ends in its ms however few frames the browser draws, skipping
+// the frames it has no time for (#138). After a long gap, as when the tab was hidden, it has ended.
+// A loop or a fade goes on by at most 100 ms a frame, so it picks up where it was.
 function step(now) {
-  const elapsed = Math.min(100, Math.max(0, now - then));
+  // The frame's time can be a little before the moment run() read the clock.
+  const gap = Math.max(0, now - then);
+  const elapsed = Math.min(100, gap);
   then = now;
   raf = 0;
 
@@ -521,7 +533,7 @@ function step(now) {
     draw({ image: loaded(loopUrl(loop, n)) });
   } else if (state.move) {
     const { move } = state;
-    state.p = Math.min(1, Math.max(0, state.p + (state.dir * elapsed) / move.ms));
+    state.p = Math.min(1, Math.max(0, state.p + (state.dir * gap) / move.ms));
     const done = state.dir > 0 ? state.p >= 1 : state.p <= 0;
     if (done) {
       settle(index(heading(state)));

@@ -81,6 +81,42 @@ test.describe('without reduced motion', () => {
     expect((await drawn(page)).some((name) => name?.startsWith('fade:'))).toBe(false);
   });
 
+  test('ends a move on time when the browser draws few frames a second', async ({ page }) => {
+    await page.goto('/');
+    await expectStill(page, 'drawing');
+    // From here every animation frame costs 400 ms of main-thread work: a browser drawing about two
+    // frames a second, as CI's WebKit sometimes does (#138).
+    await page.evaluate(() => {
+      const tick = () => {
+        const end = performance.now() + 400;
+        while (performance.now() < end);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    // The time from the key to the still of B, read in the page, so the checks' own round trips to
+    // the busy page do not count.
+    await page.evaluate((pattern) => {
+      const scene = document.querySelector('.scene');
+      window.addEventListener('keydown', () => (window.__keyAt = performance.now()), { capture: true, once: true });
+      new MutationObserver(() => {
+        if (window.__took === undefined && new RegExp(pattern).test(scene.dataset.frame)) {
+          window.__took = performance.now() - window.__keyAt;
+        }
+      }).observe(scene, { attributes: true, attributeFilter: ['data-frame'] });
+    }, still('structure').source);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => page.evaluate(() => window.__took)).toBeDefined();
+    const took = await page.evaluate(() => window.__took);
+    console.log(`move on a slow main thread: ${Math.round(took)} ms`);
+    // The move is 960 ms. Paced by frames, at most 100 ms of it a frame, it needs ten frames or
+    // more: 4 s or more here, however fast the machine (4.4 s and over on a Mac in all three
+    // browsers). Paced by the clock it ends at the first frame after its 960 ms, drawn after that
+    // frame's 400 ms: 1.6 s on the Mac. 3 s fails only if the browser's own work grows past 0.6 s a
+    // frame on top of the 400 ms.
+    expect(took).toBeLessThan(3000);
+  });
+
   test('plays the same move backwards to the stop before', async ({ page }) => {
     await page.goto('/#structure');
     await expectStill(page, 'structure');
