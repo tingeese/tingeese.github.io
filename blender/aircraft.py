@@ -86,6 +86,12 @@ camera alone, in their own collection outside 'aircraft' and the lines. As each 
 exhausts puff smoke that is gone by E (#116, engines/smoke.py), in the same collection. The
 design is in the plan's "The engines, propellers and landing gear (#32)".
 
+Depth of field (issue #118): the camera focuses on the instrument panel at C, the mark on the nose
+at D and the engines at E, with an aperture far wider than a real lens's (DOF), so the workshop and
+the hangar behind them are soft; it comes up late in the push in, is pulled from stop to stop and
+goes on the way to F, keyed on every frame. A, B, F, the takeoff and the return have none. The
+drawn lines are not blurred. The design is in the plan's "Depth of field (#118)".
+
 Run it with `npm run blockout`, or directly:
 
     blender -b --factory-startup --python blender/aircraft.py -- [options]
@@ -4490,6 +4496,24 @@ def build_surroundings(sc):
 
 # --- Cameras ---------------------------------------------------------------------------------------
 
+# Depth of field (#118): the camera's focus and aperture, keyed on every frame (build_scene()). At C,
+# D and E it focuses on the stop's subject (the instrument panel, the mark on the nose, the three
+# engines with their propellers: the safe box's subjects), at the depth where the subject's nearest
+# and farthest points blur alike (focus_point()), with these f-numbers. They are far faster than any
+# real lens of these focal lengths, since at these distances a photographic f/2.8 blurs the
+# workshop and the hangar by under 2 px of a 1280 px frame, which does not read. Each stop's is
+# Claude's best guess, from stills, for Robert to confirm (the plan, "Depth of field (#118)"): one
+# number to nudge. None at A and B, which are orthographic drawings, nor at F, the takeoff or the
+# return, where nothing is far enough from the aircraft to separate from it.
+DOF = {'systems': 1.2, 'skin': 1.0, 'engines': 0.8}
+# Where a move goes from a stop without depth of field to one with it, or back: the share of the
+# move over which it comes up or goes, easing. On the push in it comes up over the last 30%, as the
+# workshop fades in round the flight deck, so the cut after B and the drawn approach are as they
+# were; on the move from E to F it goes over the first half, as the camera rises clear of the
+# apron. Between two stops that have it, the aperture and the focus move with the camera over the
+# whole move (build_scene()).
+DOF_RAMPS = {'structure-systems': (0.7, 1.0), 'engines-complete': (0.0, 0.5)}
+
 
 class Shot:
     """A camera state: position, rotation, and either an orthographic width or a lens in mm."""
@@ -4565,6 +4589,21 @@ def prop_disc(prop, n=32):
     m = prop.matrix_world
     turns = [2 * math.pi * i / n for i in range(n)]
     return [m @ Vector((PROP_R * math.cos(a), 0, PROP_R * math.sin(a))) for a in turns]
+
+
+def focus_point(shot, pts):
+    """Where shot focuses on a subject, pts (#118): the subject's middle, moved along the view to the
+    depth at which its nearest and farthest points blur alike, the harmonic mean of their depths. At
+    C and D the panel and the mark are a few centimetres deep, so this is their middle; at E it is
+    nearer the nose propeller than the wing engines' backs. Without points (a preview that builds no
+    panel), the shot's target."""
+    if not pts:
+        return shot.target.copy()
+    ahead = shot.forward
+    depths = [(p - shot.pos).dot(ahead) for p in pts]
+    near, far = min(depths), max(depths)
+    mid = sum(pts, Vector()) / len(pts)
+    return mid + ahead * (2 * near * far / (near + far) - (mid - shot.pos).dot(ahead))
 
 
 def lens_to_fit(pos, target, width, share):
@@ -5190,6 +5229,47 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
             by_frame[lp['first'] + i] = Shot(s0.pos, (s0.rot.to_matrix() @ turn).to_quaternion(), ortho=s0.ortho,
                                              lens=s0.lens, target=s0.target)
 
+    # Depth of field (#118): each frame's blur at infinity, the width in metres on the sensor of
+    # the circle a point at infinity blurs to, and the distance the camera focuses at, or none. At
+    # C, D and E the stop's own (DOF, focus_point()). Between two stops that have it the focus is
+    # pulled from one's subject to the other's, as far from the moving camera as each is, and the
+    # blur at infinity goes from one's to the other's, at the move's eased progress: carried over
+    # as an aperture it would swell while the camera is still focused close, leaving the flight
+    # deck (14 px at 1280 px, against C's 5 and D's 6). Into a stop without it, or out of one, the
+    # blur comes up or goes over its share of the move (DOF_RAMPS), focused on the stop's subject.
+    # Each loop holds its stop's exactly, so E's starts on its still. The f-number on each frame
+    # follows from the two and the lens (below).
+    focus = {stop: focus_point(shots[stop], subject_pts[stop][1]) for stop in DOF}
+
+    def depth(shot, stop):
+        return max((focus[stop] - shot.pos).dot(shot.forward), 0.1)
+
+    def spread(shot, n, dist):
+        """The blur at infinity of shot at f-number n, focused at dist."""
+        f = shot.lens / 1000
+        return (f / n) * f / (dist - f)
+
+    blurs = {stop: spread(shots[stop], n, depth(shots[stop], stop)) for stop, n in DOF.items()}
+    dof = {stop_frame[stop]: (blurs[stop], depth(shots[stop], stop)) for stop in DOF}
+    for src, dst, name, n in MOVES:
+        m = fr[name]
+        for f in range(m['first'], m['last'] + 1):
+            t, s = progress(name, f), by_frame[f]
+            if src in DOF and dst in DOF:
+                e = smooth(t)
+                dof[f] = (lerp(blurs[src], blurs[dst], e), loglerp(depth(s, src), depth(s, dst), e))
+            elif name in DOF_RAMPS:
+                start, end = DOF_RAMPS[name]
+                stop = dst if dst in DOF else src
+                share = smooth((t - start) / (end - start))
+                share = share if stop == dst else 1 - share
+                if share > 0:
+                    dof[f] = (blurs[stop] * share, depth(s, stop))
+    for lp in loop_ranges:
+        for f in range(lp['first'], lp['last'] + 1):
+            if stop_frame[lp['stop']] in dof:
+                dof[f] = dof[stop_frame[lp['stop']]]
+
     prev = None
     for f in range(1, sc.frame_end + 1):
         s = by_frame[f]
@@ -5215,6 +5295,14 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         cam_data.keyframe_insert('type', frame=f)
         cam_data.keyframe_insert('clip_start', frame=f)
         cam_data.keyframe_insert('clip_end', frame=f)
+        # Off, not a small aperture, where there is none, so those frames render as they did.
+        cam_data.dof.use_dof = f in dof
+        if f in dof:
+            blur, cam_data.dof.focus_distance = dof[f]
+            lens = s.lens / 1000
+            cam_data.dof.aperture_fstop = lens * lens / (blur * (cam_data.dof.focus_distance - lens))
+        for path in ('use_dof', 'focus_distance', 'aperture_fstop'):
+            cam_data.keyframe_insert(f'dof.{path}', frame=f)
 
     # The body is built out of view (#108): no point of it, or of its stand-ins, which carry its
     # lines, is in frame, or within BODY_MARGIN of it, on any frame where it is part built. A change

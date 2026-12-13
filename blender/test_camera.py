@@ -4,8 +4,10 @@ turning a little each frame; the return, the other move of the `path` kind, as i
 near clip plane, which cuts nothing rendered of the aircraft as the camera passes close to it and is
 nearer than usual only on the push in; camera A, which looks along the airframe's own vertical,
 the propellers edge-on, and the sheet's numbers at A and B, which measure the model and are the
-tracked blender/sheet.json (#111); and the cameras at A, B and F, which the propellers' rest
-angles do not move (#109).
+tracked blender/sheet.json (#111); the cameras at A, B and F, which the propellers' rest
+angles do not move (#109); and the depth of field (#118): none at A and B, through the cut after B
+or from F on, focused on the panel at C, the mark at D and the engines at E, coming and going
+without a step, and held through E's loop.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
 
@@ -29,6 +31,14 @@ from skin.testing import run  # noqa: E402
 TURN = 6.0  # degrees the view may turn in a frame on the way from C to D
 STEP_INSIDE = 0.18  # metres the camera may move in a frame while it is in the flight deck
 WINDOW_MARGIN = 0.12  # metres the camera keeps from the side window's frames as it leaves
+# Depth of field (#118), in pixels at a 1280 px frame: the subject's nearest and farthest points
+# blur by no more than SHARP_PX at C, D and E, and a point at infinity by at least SOFT_PX; from one
+# frame to the next the blur at infinity changes by no more than STEP_PX, and the focus distance by
+# no more than STEP_FOCUS of itself beyond what the camera's own move does to it.
+SHARP_PX = 1.0
+SOFT_PX = 3.0
+STEP_PX = 0.8
+STEP_FOCUS = 0.25
 
 SCENE = []
 
@@ -320,8 +330,119 @@ def test_the_blades_move_no_framing():
             assert (x is None) == (y is None) and (x is None or abs(x - y) < 1e-5 * x), (stop, x, y)
 
 
+# --- Depth of field (#118) -------------------------------------------------------------------------
+
+
+def dof(frames):
+    """The camera's depth of field at each of the frames: (on, focus distance in metres, f-number,
+    lens in mm)."""
+    s = scene()
+    on = keys(s.cam.data, 'dof.use_dof', 1, frames)
+    dist = keys(s.cam.data, 'dof.focus_distance', 1, frames)
+    stop = keys(s.cam.data, 'dof.aperture_fstop', 1, frames)
+    lens = keys(s.cam.data, 'lens', 1, frames)
+    return {f: (on[f][0] > 0.5, dist[f][0], stop[f][0], lens[f][0]) for f in frames}
+
+
+def blur(state, d):
+    """The circle a point d metres deep blurs to, as pixels of a 1280 px frame: 0 with no depth of
+    field. d None is a point at infinity."""
+    on, s, n, lens = state
+    if not on:
+        return 0.0
+    f = lens / 1000
+    spread = 1.0 if d is None else abs(d - s) / d
+    return (f / n) * f / (s - f) * spread * 1000 / aircraft.SENSOR * 1280
+
+
+def route_end():
+    s = scene()
+    return max(m['last'] for m in s.moves) + 1
+
+
+def test_no_depth_of_field_at_a_b_the_cut_or_from_f():
+    """Depth of field is off, not merely slight, on every frame from A through the first 60% of the
+    push in, so the cut to perspective after B renders as it did, and on every frame from F on:
+    the move's second half, F, the takeoff, the address, the return and F's loop."""
+    s = scene()
+    push = next(m for m in s.moves if m['name'] == 'structure-systems')
+    ef = next(m for m in s.moves if m['name'] == 'engines-complete')
+    upto = push['first'] + int(0.6 * (push['last'] - push['first'] + 2))
+    off = list(range(1, upto + 1)) + list(range(ef['first'] + (ef['last'] - ef['first'] + 2) // 2, route_end() + 1))
+    f_loop = next(lp for lp in s.loops if lp['stop'] == 'complete')
+    off += list(range(f_loop['first'], f_loop['last'] + 1))
+    on = [f for f, st in dof(off).items() if st[0]]
+    assert not on, f'depth of field at frames {on}'
+
+
+def test_depth_of_field_at_c_d_e_on_the_subject():
+    """At C, D and E the subject, measured from the scene (the panel, the mark on the nose, the
+    three engines with their propellers), is sharp at both its nearest and farthest points, and a
+    point at infinity is plainly soft."""
+    import bpy
+    s = scene()
+    subjects = {
+        'systems': [bpy.data.objects['panel']],
+        'skin': [bpy.data.objects['nose mark']],
+        'engines': [o for u in s.engines.values() for o in u.parts if o.type == 'MESH'],
+    }
+    for stop, objs in subjects.items():
+        f = s.stop_frame[stop]
+        s.sc.frame_set(f)
+        eye = s.cam.matrix_world.translation
+        ahead = s.cam.matrix_world.to_3x3() @ Vector((0, 0, -1))
+        depths = [(o.matrix_world @ v.co - eye).dot(ahead) for o in objs for v in o.data.vertices]
+        near, far = min(depths), max(depths)
+        state = dof([f])[f]
+        assert state[0], f'no depth of field at {stop}'
+        assert near - 0.03 <= state[1] <= far + 0.03, (stop, state[1], near, far)
+        worst = max(blur(state, near), blur(state, far))
+        assert worst <= SHARP_PX, f'{stop}: the subject blurs by {worst:.2f} px'
+        assert blur(state, None) >= SOFT_PX, f'{stop}: the background blurs by only {blur(state, None):.2f} px'
+
+
+def test_depth_of_field_comes_and_goes_without_a_step():
+    """From one frame of the route to the next the blur at infinity changes by STEP_PX at most, so
+    the depth of field comes up late in the push in, changes from stop to stop and goes on the way
+    to F with no pop, forwards or backwards; and while it is on the focus distance changes by no
+    more than STEP_FOCUS of itself."""
+    states = dof(range(1, route_end() + 1))
+    for f in range(1, route_end()):
+        a, b = states[f], states[f + 1]
+        step = abs(blur(b, None) - blur(a, None))
+        assert step <= STEP_PX, f'frames {f} to {f + 1}: the blur at infinity steps {step:.2f} px'
+        if a[0] and b[0]:
+            pull = abs(math.log(b[1] / a[1]))
+            assert pull <= STEP_FOCUS, f'frames {f} to {f + 1}: the focus moves {pull:.2f} of itself'
+
+
+def test_the_loops_hold_their_stops_depth_of_field():
+    """Each loop's frames have their stop's depth of field exactly, so E's loop starts on E's still
+    and its last frame leads into its first; F's has none."""
+    s = scene()
+    for lp in s.loops:
+        still = dof([s.stop_frame[lp['stop']]])[s.stop_frame[lp['stop']]]
+        for f, state in dof(range(lp['first'], lp['last'] + 1)).items():
+            assert state[0] == still[0], (lp['stop'], f)
+            if still[0]:
+                assert abs(state[1] - still[1]) < 1e-6 and abs(state[2] - still[2]) < 1e-6, (lp['stop'], f, state, still)
+
+
+def test_depth_of_field_only_where_both_lines_modes_lay_the_lines_over():
+    """Every frame with depth of field is one where both lines modes draw the lines on the lines
+    layer and lay them over the render (sc['layered_from'], go_to()), so the lines stay sharp and
+    the two modes agree: before it, single mode draws them in the scene's own layer."""
+    s = scene()
+    on = [f for f, st in dof(range(1, route_end() + 1)).items() if st[0]]
+    assert on and min(on) >= s.sc['layered_from'], (min(on), s.sc['layered_from'])
+
+
 run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
      test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
      test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built,
      test_the_nearer_clip_is_only_on_the_push_in, test_a_looks_along_the_airframes_vertical,
-     test_the_propellers_are_edge_on_at_a, test_the_sheet_is_the_models, test_the_blades_move_no_framing])
+     test_the_propellers_are_edge_on_at_a, test_the_sheet_is_the_models,
+     test_no_depth_of_field_at_a_b_the_cut_or_from_f,
+     test_depth_of_field_at_c_d_e_on_the_subject, test_depth_of_field_comes_and_goes_without_a_step,
+     test_the_loops_hold_their_stops_depth_of_field, test_depth_of_field_only_where_both_lines_modes_lay_the_lines_over,
+     test_the_blades_move_no_framing])
