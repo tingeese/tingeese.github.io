@@ -166,7 +166,11 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
   stop's id in the page. `{w}` is a tier's width; `{n}` is the frame number, from 1 to `frames`,
   padded to three digits. A move's frames are the ones between its two stills, not the stills
   themselves, and play in `ms` milliseconds; the camera's easing is in the render, and playback
-  is even in time.
+  is even in time. A move is paced by the clock: a browser that draws few frames a second skips
+  the frames it has no time for, and the move ends at the first frame after its `ms`. Until #138
+  the player moved on by at most 100 ms a frame, so a move on a slow browser played as a slow
+  slideshow and CI's WebKit timed out on it; Claude changed the player to keep to this rule
+  (Claude, 2026-12-13).
 - **Loops** (#61). `loops` is optional. A loop belongs to one stop and plays while the scene rests
   there, over and over: its frames 1 to `frames`, evenly in `ms`, then 1 again. The engine-running
   loops at E and F are the only ones. Loop frames are seen at rest, so they use the still tiers,

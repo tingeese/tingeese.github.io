@@ -129,11 +129,12 @@ dependencies.
     the sheet and in each stop's description, that they follow the keys,
     that arriving by link or reload fades nothing, and that changes are instant with reduced
     motion. `tests/frames.spec.mjs` checks the frame player against the test frames:
-    stills on arrival, moves forwards and backwards, the takeoff and its own return, cross-fades
-    on jumps, the newest stop during a move, the tier chosen, stills only with reduced motion, an
-    empty scene box with no manifest, the dimension lines waiting for a move to end, and the
-    engine loops at E and F: the loop, waiting for the stop's still before it starts, the Pause
-    button by keyboard and with axe, reduced motion, and leaving a loop.
+    stills on arrival, moves forwards and backwards, a move ending on time, in fewer animation
+    frames than a frame-paced move needs, when every frame costs 400 ms (#138), the takeoff and its
+    own return, cross-fades on jumps, the newest stop during a move, the tier chosen, stills only
+    with reduced motion, an empty scene box with no manifest, the dimension lines waiting for a
+    move to end, and the engine loops at E and F: the loop, waiting for the stop's still before it
+    starts, the Pause button by keyboard and with axe, reduced motion, and leaving a loop.
     `tests/loading.spec.mjs` checks the loading order: the first still in the HTML matches the
     manifest, shows without script and is taken over by the player, the stills load nearest
     first, then every fourth frame, then the rest, then the loops, and the nearest loaded frame is drawn.
