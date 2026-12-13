@@ -34,7 +34,12 @@ cove's wall, so the wall is closed as a trailing edge is, and the notch is the s
 and in its stand-in. The ailerons' ridges line up with the wing's, as all are placed by span.
 
 Seams: a row of rivets over each spar (aircraft.SPARS, TAIL_SPARS), on both faces, one in each
-trough, where the sheet lies on the spar's cap.
+trough, where the sheet lies on the spar's cap; and on the wing a row along each rib
+(aircraft.wing_rib_xs(), #113), on both faces, in the trough nearest it, every RIVET_PITCH from
+the front spar back to where the rib ends (the rear spar, ahead of an aileron, so no row crosses
+the cove), with a closer row (NOSE_PITCH) round the smooth leading edge along the nose rib. The
+ailerons' sheet has a row along each of their own ribs, at the same stations. The sheet's slight
+dip along these lines is the metal's quilting (materials.quilting_group()), not geometry.
 
 The wing-root fairing, 'skin wing fairing' (fairing_mesh()): ahead of the cabin roof the wing's
 underside curves up to its leading edge while the flight deck's roof curves down to its rails, so
@@ -69,6 +74,8 @@ OUTLINE_STEP = 0.002  # metres: the tips' outlines are sampled this finely
 TAIL_BAND = 0.30  # metres: a tail surface's tip rounds off within this of its end, as the wing's within TIP_ROUND
 RIVET_MARGIN = 0.10  # metres: no rivet nearer a line's end than this
 RIVET = aircraft.SMALL_RIVET
+NOSE_PITCH = 0.030  # metres: the rows along the nose ribs, round the smooth leading edge, closer than RIVET_PITCH
+RIB_END = 0.92  # the chord share a whole rib ends at, as aircraft.wing_structure() builds it
 SPAR_END = 0.25  # metres: the tail's spars end this short of a surface's end (aircraft.tail_structure())
 # The wing-root fairing: its aft end, its front's foot on the roof and its front's head under the
 # wing (y), its corners' radius in plan, and how far its edges tuck into the fuselage and the wing.
@@ -133,11 +140,15 @@ class Surface:
     HINGE); spars are the chord shares its rows of rivets run along, and reach the ranges of u,
     (lo, hi), the spars run across (the structure's: aircraft.wing_structure(),
     tail_structure()). cove(u) is how far its section at u is cut back to an aileron's cove
-    (aircraft.aileron_notch()), where its sheet ends smooth (COVE)."""
+    (aircraft.aileron_notch()), where its sheet ends smooth (COVE). ribs are the rows of rivets
+    along its ribs (#113), each (u, runs): the rib at u, its row in the trough nearest it, and
+    runs, each (a, b, pitch), the chord shares a row runs between, on both faces, and the
+    rivets' spacing along it."""
 
-    def __init__(self, name, stations, point, ends, band, nose=True, spars=(), reach=(), lead=None, cove=None):
+    def __init__(self, name, stations, point, ends, band, nose=True, spars=(), reach=(), lead=None, cove=None,
+                 ribs=()):
         self.name, self.stations, self.point, self.ends, self.band = name, list(stations), point, ends, band
-        self.nose, self.spars, self.reach = nose, tuple(spars), tuple(reach)
+        self.nose, self.spars, self.reach, self.ribs = nose, tuple(spars), tuple(reach), tuple(ribs)
         self.lead = lead or (NOSE if nose else HINGE)
         self.cove = cove
         self.ring = _ring(set(self.spars) | (set(NOSE) if nose else set()) | (set(COVE) if cove else set()))
@@ -158,6 +169,17 @@ class Surface:
             i = min(max(bisect.bisect_right(st, u) - 1, 0), len(st) - 2)
             out.append(at[i].lerp(at[i + 1], (u - st[i]) / (st[i + 1] - st[i])))
         return out
+
+    def at(self, u, share, surface):
+        """base() at a single u: from the two sections either side of it alone."""
+        st, cs = self.stations, aircraft.CHORD_SAMPLES
+        i = min(max(bisect.bisect_right(st, u) - 1, 0), len(st) - 2)
+        k = min(max(bisect.bisect_right(cs, share) - 1, 0), len(cs) - 2)
+        t = (share - cs[k]) / (cs[k + 1] - cs[k])
+
+        def on(x):
+            return self.point(x, cs[k], surface).lerp(self.point(x, cs[k + 1], surface), t)
+        return on(st[i]).lerp(on(st[i + 1]), (u - st[i]) / (st[i + 1] - st[i]))
 
     def tip_outline(self, us):
         """The tips' outlines in plan, as a KD-tree of (u, y, 0) points no more than OUTLINE_STEP
@@ -237,7 +259,7 @@ class Surface:
 
     def rivets(self, fast, us, lines, normals):
         """A rivet in each trough over each spar, on both faces, facing out, where the spar runs
-        (reach)."""
+        (reach); and the rows along the ribs (ribs, #113), in the trough nearest each rib."""
         lo, hi = us[0] + RIVET_MARGIN, us[-1] - RIVET_MARGIN
         for line, row, (share, _) in zip(lines, normals, self.ring):
             if share in self.spars:
@@ -246,6 +268,46 @@ class Surface:
                         continue
                     if lo <= u <= hi and abs(u / PITCH - round(u / PITCH)) < 1e-6:
                         fast.rivet(p, nv, RIVET)
+        for x, runs in self.ribs:
+            u = round(x / PITCH) * PITCH  # a trough, where the sheet lies on the rib's cap
+            j = min(range(len(us)), key=lambda k: abs(us[k] - u))
+            assert abs(us[j] - u) < 1e-6, (self.name, x)
+            if not lo <= u <= hi:
+                continue
+            for surface in ('upper', 'lower'):
+                for a, b, pitch in runs:
+                    for share in self.along(u, a, b, surface, pitch):
+                        fast.rivet(self.at(u, share, surface), self.normal(normals, j, share, surface), RIVET)
+
+    def along(self, u, a, b, surface, pitch):
+        """The chord shares from a to b on surface at u, both included, about pitch apart along
+        the surface (round the leading edge too)."""
+        steps = 200
+        shares = [a + (b - a) * k / steps for k in range(steps + 1)]
+        pts = [self.at(u, s, surface) for s in shares]
+        dist = [0.0]
+        for p, q in zip(pts, pts[1:]):
+            dist.append(dist[-1] + (q - p).length)
+        n = max(1, round(dist[-1] / pitch))
+        out, i = [], 0
+        for k in range(n + 1):
+            want = dist[-1] * k / n
+            while i < steps - 1 and dist[i + 1] < want:
+                i += 1
+            t = (want - dist[i]) / (dist[i + 1] - dist[i]) if dist[i + 1] > dist[i] else 0.0
+            out.append(shares[i] + (shares[i + 1] - shares[i]) * min(max(t, 0.0), 1.0))
+        return out
+
+    def normal(self, normals, j, share, surface):
+        """The outward normal at us[j], at share on surface: between those of the ring's lines
+        either side of it on that surface (the leading and trailing edges' lines are the upper
+        surface's, and both surfaces')."""
+        lines = sorted((s, i) for i, (s, f) in enumerate(self.ring)
+                       if f == surface or s in (0.0, 1.0))
+        k = max(0, min(bisect.bisect_right([s for s, _ in lines], share) - 1, len(lines) - 2))
+        (s0, i0), (s1, i1) = lines[k], lines[k + 1]
+        t = min(max((share - s0) / (s1 - s0), 0.0), 1.0)
+        return normals[i0][j].lerp(normals[i1][j], t).normalized()
 
 
 def surfaces():
@@ -253,14 +315,28 @@ def surfaces():
     aircraft.aileron_meshes() and tail_meshes()."""
     half = aircraft.SPAN / 2
     end = half - aircraft.TIP_ROUND  # the wing's spars end where its tips round off
+    # The rows along the wing's ribs (#113): round the smooth leading edge along the nose rib,
+    # closer, and from the front spar back to where the rib ends, the rear spar ahead of an
+    # aileron, so that no row crosses the cove.
+    front = aircraft.SPARS[0]
+    ribs = [(x, [(0.0, front, NOSE_PITCH),
+                 (front, aircraft.SPARS[-1] if aircraft.aileron_notch(round(x / PITCH) * PITCH) else RIB_END,
+                  aircraft.RIVET_PITCH)])
+            for x in aircraft.wing_rib_xs()]
     out = [Surface('wing', aircraft.wing_stations(), aircraft.wing_fixed_point, (-half, half), aircraft.TIP_ROUND,
-                   spars=aircraft.SPARS, reach=[(-end, end)], cove=aircraft.aileron_notch)]
+                   spars=aircraft.SPARS, reach=[(-end, end)], cove=aircraft.aileron_notch, ribs=ribs)]
     # The ailerons (#106), each in its notch: smooth at their square ends, with no rounding to follow.
+    # Their sheet is riveted along their own ribs, at the wing's rib stations, between their
+    # frame's strips (aircraft.wing_structure(), AILERON_FRAME), as the wing's is (#113).
     a_lo, a_hi = aircraft.aileron_span()
     xs = aircraft.aileron_stations()
+    f_front, f_back = aircraft.AILERON_FRAME
+    a_ribs = [(x, [(f_front / aircraft.aileron_chord(x), 1 - f_back / aircraft.aileron_chord(x), aircraft.RIVET_PITCH)])
+              for x in aircraft.wing_rib_xs() if a_lo + f_front + 0.1 < x < a_hi - f_front - 0.1]
     out.append(Surface('aileron_left', [-x for x in reversed(xs)], aircraft.aileron_point, (-a_hi, -a_lo), 0.0,
-                       nose=False, lead=ROUND))
-    out.append(Surface('aileron_right', xs, aircraft.aileron_point, (a_lo, a_hi), 0.0, nose=False, lead=ROUND))
+                       nose=False, lead=ROUND, ribs=[(-x, runs) for x, runs in a_ribs]))
+    out.append(Surface('aileron_right', xs, aircraft.aileron_point, (a_lo, a_hi), 0.0, nose=False, lead=ROUND,
+                       ribs=a_ribs))
     # The tail's spars run to SPAR_END short of a surface's end, and the fin's from above the
     # tailplane, which it sits in (aircraft.tail_structure()).
     t_lo, t_hi = aircraft.tail_span('tailplane')

@@ -61,6 +61,9 @@ CLOSE = {
     # The ailerons (#106): the wing's top is in the sun at F (--stop complete).
     'aileron': ((-9.3, -2.9, 5.9), (-8.0, -0.8, 3.3), 40.0),  # the port aileron, from above and behind
     'cove': ((-8.6, -1.5, 4.3), (-8.18, -0.70, 3.33), 50.0),  # its gap and nose at a hinge, close
+    # The registration on the top of the starboard wing (#114), from above and behind, as at F
+    # (--stop complete for the sun).
+    'registration_wing': ((7.25, -8.0, 10.5), (7.25, 0.6, 3.5), 35.0),
 }
 
 

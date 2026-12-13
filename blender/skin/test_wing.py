@@ -366,10 +366,124 @@ def test_the_fairing_closes_the_wing_root():
         assert 0 < under - aircraft.roof_z(0.0, y) < 0.02, (y, under, aircraft.roof_z(0.0, y))
 
 
+def test_one_source_of_rib_stations():
+    """The wing's rib stations come from one place, aircraft.wing_rib_xs() (#113), and are where
+    the ribs were: one at each end of the panels' straight part, where the tips start to round off,
+    and every SPAR_BAY or so between, one on the centreline. The structure's ribs, the cables'
+    fairleads in them and the nacelles' frames take them from it, as the skin's rows do."""
+    xs = aircraft.wing_rib_xs()
+    end = aircraft.SPAN / 2 - aircraft.TIP_ROUND
+    n = max(2, round(2 * end / aircraft.SPAR_BAY))
+    assert xs == [-end + 2 * end * i / n for i in range(n + 1)], xs  # as wing_structure() spaced them
+    assert len(xs) == 25 and abs(xs[12]) < 1e-9, xs
+    from engines import nacelle
+    assert nacelle.wing_xs() == xs
+    for f in aircraft.cable_route_points()['rib_fairleads']:
+        assert min(abs(f.x - x) for x in xs) < 1e-5, tuple(f)
+    scene()
+    caps = [v.co.x for v in bpy.data.objects['wing_rib_caps'].data.vertices]
+    for x in xs:
+        assert any(abs(c - x) < 0.03 for c in caps), x
+    assert all(min(abs(c - x) for x in xs) < 0.05 for c in caps)
+
+
+def wing_rivets():
+    """The skin's rivets, in the level airframe's frame."""
+    s = scene()
+    r = bpy.data.objects['skin_rivets']
+    inv = s.att.matrix_world.inverted()
+    return [inv @ (r.matrix_world @ v.co) for v in r.data.vertices]
+
+
+def off_line(p, line):
+    """How far p is from a polyline."""
+    best = float('inf')
+    for a, b in zip(line, line[1:]):
+        d = b - a
+        t = min(max((p - a).dot(d) / d.length_squared, 0.0), 1.0)
+        best = min(best, (a + d * t - p).length)
+    return best
+
+
+def faces_of(pts, x):
+    """The wing's and the ailerons' rivets at span x, by face, as (chord share, point), in order
+    of share; those on the leading edge's line in both."""
+    y_le, chord, _, _ = aircraft.wing_at(x)
+    out = {'upper': [], 'lower': []}
+    sections = {f: [loft_point(x, s, f) for s in aircraft.CHORD_SAMPLES] for f in out}
+    for p in pts:
+        if abs(p.x - x) < 0.001:
+            share = (y_le - p.y) / chord
+            if not -0.01 < share < 1.01:  # not the wing's: the tail's, or the fuselage's
+                continue
+            if share < 1e-4:  # on the leading edge's line, which is both faces'
+                out['upper'].append((share, p))
+                out['lower'].append((share, p))
+                continue
+            # On the loft's facets, which round the nose cut well inside the curve: the face
+            # whose section, as the loft has it, the rivet is on.
+            out[min(sections, key=lambda f: off_line(p, sections[f]))].append((share, p))
+    return {k: sorted(v, key=lambda t: t[0]) for k, v in out.items()}
+
+
+def test_rows_along_the_ribs():
+    """A row of rivets along every rib (#113), as over every spar, in the trough nearest it, where
+    the sheet lies on the rib's cap: on both faces, from the front spar back to where the rib ends,
+    every RIVET_PITCH or so; and a closer row round the smooth leading edge, along the nose rib.
+    Ahead of an aileron the rib ends at the rear spar, and so does its row: none crosses the cove.
+    Between the ribs, the spars' rows alone."""
+    pts = wing_rivets()
+    spars, pitch = aircraft.SPARS, aircraft.RIVET_PITCH
+    assert wing.NOSE_PITCH < pitch
+    xs = aircraft.wing_rib_xs()
+    for x in xs:
+        u = round(x / wing.PITCH) * wing.PITCH
+        assert abs(u - x) <= wing.PITCH / 2 + 1e-9, (x, u)
+        notched = aircraft.aileron_notch(u) > 0
+        back = spars[-1] if notched else wing.RIB_END
+        chord = aircraft.wing_at(u)[1]
+        for face, row in faces_of(pts, u).items():
+            main = [p for s, p in row if spars[0] - 0.005 <= s <= back + 0.005]
+            gaps = [(b - a).length for a, b in zip(main, main[1:])]
+            assert len(main) >= 0.9 * (back - spars[0]) * chord / pitch, (x, face, len(main))
+            assert max(gaps) < 1.5 * pitch, (x, face, max(gaps))
+            nose = [p for s, p in row if s < spars[0] - 0.005]
+            gaps = [(b - a).length for a, b in zip(nose, nose[1:])]
+            assert len(nose) >= 4 and max(gaps) < 1.5 * wing.NOSE_PITCH, (x, face, len(nose), gaps)
+            assert not [s for s, _ in row if back + 0.01 < s < aircraft.AILERON_CUT + 0.02], (x, face)
+            if not notched:
+                assert not [s for s, _ in row if s > back + 0.01], (x, face)
+    # Between the ribs, the spars' rows alone.
+    bay = xs[1] - xs[0]
+    for x in (xs[13] + bay / 2, xs[19] + bay / 2, -xs[16] - bay / 2):
+        u = round(x / wing.PITCH) * wing.PITCH
+        for face, row in faces_of(pts, u).items():
+            shares = [s for s, _ in row]
+            assert shares and all(min(abs(s - t) for t in spars) < 0.005 for s in shares), (x, face, shares)
+
+
+def test_rows_along_the_ailerons_ribs():
+    """Each aileron's sheet is riveted along its own ribs, at the wing's rib stations (#113), on
+    both faces, along its frame from its nose's to its trailing edge's strip."""
+    pts = wing_rivets()
+    lo, hi = aircraft.aileron_span()
+    front, back = aircraft.AILERON_FRAME
+    for _, sign in AILERONS:
+        ribs = [x for x in aircraft.wing_rib_xs() if lo + front + 0.1 < x < hi - front - 0.1]
+        assert len(ribs) >= 4, ribs
+        for x in ribs:
+            u = sign * round(x / wing.PITCH) * wing.PITCH
+            c = aircraft.aileron_chord(x)
+            for face, row in faces_of(pts, u).items():
+                mine = [p for s, p in row if s > aircraft.AILERON_CUT]
+                assert len(mine) >= 0.9 * (c - front - back) / aircraft.RIVET_PITCH, (u, face, len(mine))
+
+
 run([test_built_with_the_skin_metal, test_size, test_inside_the_standins, test_structure_inside,
      test_corrugation_depth, test_leading_edge_and_tips_smooth,
      test_the_ailerons_are_surfaces_of_their_own, test_a_ray_down_through_the_gap_meets_no_skin,
      test_the_wing_ends_at_the_cove, test_the_coves_hidden_edges_are_not_drawn,
      test_the_structure_stops_at_the_cove,
      test_the_ailerons_frames_are_inside_them, test_the_ailerons_hang_on_hinges,
-     test_the_fairing_closes_the_wing_root])
+     test_the_fairing_closes_the_wing_root, test_one_source_of_rib_stations, test_rows_along_the_ribs,
+     test_rows_along_the_ailerons_ribs])

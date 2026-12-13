@@ -1,5 +1,5 @@
-"""The skin's materials (#31): the outside metal with the blue band, the registration and the mark
-on the nose (#34) (skin()),
+"""The skin's materials (#31): the outside metal with the blue band, the registration (on the aft
+fuselage, and on the top of the starboard wing, #114) and the mark on the nose (#34) (skin()),
 the flight deck's skin, the same outside and #30's grey paint inside (deck_skin()), the glass of
 every pane (glass()) and the cabin windows' pressed frames (window_frame()). One function per key,
 so each can be worked on alone; make() builds them once per scene and returns them by key. The
@@ -55,6 +55,16 @@ TAIL_POINT = 2.72  # the point's height
 REGISTRATION = (-6.2, 0.28)  # its centre along y, and how far its centre is below the band's foot
 # there; its width and height are its placard's in flight_deck/instruments.json, which the faces
 # script draws it from (one source)
+# The registration on the top of the starboard wing (#114; plan, "The registration on the right
+# wing"): its centre (x, y), projected straight down onto the wing's upper face. Its size is its
+# placard's, registration_wing in flight_deck/instruments.json: 7.0 m by 1.4 m, capitals 1.29 m,
+# large as the period's wing numbers were (Claude's call, for Robert to confirm). The chord's room
+# is least at the box's outboard end, which is just inside the aileron's (x 10.75), short of the
+# tip's rounding; there it is midway between the smooth leading edge and the cove, with about
+# 0.13 m to spare each side. It runs inboard past the aileron's inboard end, over the centre
+# section, where the chord is longer and there is no cove.
+WING_REGISTRATION = (7.25, 0.69)
+WING_UP = 0.5  # the face's normal points up at least this much: the wing's upper face, not its underside
 # The mark on the nose (#34; plan, "The mark"): the goose and the name, on both sides, under the side
 # windows and the windscreen, from behind the firewall aft. Its centre along y and its height; its
 # width and height are its placard's in flight_deck/instruments.json, as the registration's are.
@@ -86,6 +96,12 @@ LAP_RUN = 0.30  # how far aft of its lap the staining runs out, in metres
 WAVE = (3.5, 0.0005)  # the smooth sheet's waviness: its waves per metre, and their height either way in metres
 ANISO_CUT = 0.6  # the rolling grain's sheen taken off, at its fullest: the long highlights it draws go
 TROUGH = (0.006, 0.03)  # the troughs by Cycles' pointiness, from this far below flat (0.5) to the bottom
+# The wing's quilting (#113; plan, "The wing's dimples"): the sheet dips a little along every rib
+# and spar it is riveted to, and lies flat between them. QUILT is its depth on a line, the one
+# number to change to make it more or less so; it is a bump, in the material, not geometry.
+QUILT = 0.004  # metres, on the smooth leading edge: Claude's pick from stills at D and F at 0, 3, 5 and 8 mm
+QUILT_WIDTH = 0.06  # metres: it falls to nothing this far either side of a line
+QUILT_CORRUGATED = 0.5  # its share of QUILT on the corrugated sheet, which is stiffer across the ridges
 # The fuselage's middle height along it, (y, z), from which the paint tells the outside from the
 # inside of the sheet.
 MIDDLE = [(-9.8, 2.73), (-8.0, 2.57), (-5.6, 2.37), (-3.4, 2.20), (1.6, 2.15), (4.0, 2.09)]
@@ -136,6 +152,12 @@ def registration_box():
     """The registration's place on each side: (y, z) of its centre, its width and height."""
     y, below = REGISTRATION
     return (y, piecewise(band_edges()[0], y) - below, *_placard('registration'))
+
+
+def wing_registration_box():
+    """The wing's registration's place on the top of the starboard wing (#114): (x, y) of its
+    centre, its width (across the span) and height (along the chord)."""
+    return (*WING_REGISTRATION, *_placard('registration_wing'))
 
 
 def _placard(name):
@@ -204,6 +226,33 @@ def registration_group():
     right seen from either side, never mirrored: u runs aft on the port side, forward on the
     starboard. Made once."""
     return _side_group('livery registration', registration_box)
+
+
+def wing_registration_group():
+    """The node group 'livery wing registration' (#114): from a point in the airframe's frame
+    ('Position') and the face's normal there, on the side seen ('Normal'), the image's coordinates
+    ('Vector') projected straight down onto the top of the starboard wing, and 'Inside', 1 on its
+    box on the wing's upper face. u runs outboard and v forward, so seen from above and behind, as
+    at F, it reads left to right, never mirrored, the letters' tops towards the leading edge. Not on
+    the underside (the normal points down there), the port wing (outside the box) or anything
+    below the wing. Made once."""
+    ng = bpy.data.node_groups.get('livery wing registration')
+    if ng:
+        return ng
+    ng, n, gin, gout = _group('livery wing registration', [('Position', 'Vector'), ('Normal', 'Vector')],
+                              [('Vector', 'Vector'), ('Inside', 'Float')])
+    xc, yc, w, h = wing_registration_box()
+    x, y, z = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Position']),)).outputs
+    nz = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Normal']),)).outputs[2]
+    u = n.math('ADD', 0.5, n.math('DIVIDE', n.math('SUBTRACT', x, xc), w))
+    v = n.math('ADD', 0.5, n.math('DIVIDE', n.math('SUBTRACT', y, yc), h))
+    inside = n.math('MULTIPLY', n.math('GREATER_THAN', z, aircraft.WING_LOW - 0.01), n.math('GREATER_THAN', nz, WING_UP))
+    for t in (u, v):
+        on = n.math('MULTIPLY', n.math('GREATER_THAN', t, 0.0), n.math('LESS_THAN', t, 1.0))
+        inside = n.math('MULTIPLY', inside, on)
+    ng.links.new(n.xyz(u, v, 0.0), gout.inputs['Vector'])
+    ng.links.new(inside, gout.inputs['Inside'])
+    return ng
 
 
 def mark_group():
@@ -295,6 +344,69 @@ def finish_group():
     return ng
 
 
+def quilting_group():
+    """The node group 'skin quilting' (#113): from a point in the airframe's frame ('Position'),
+    'Height', in metres, for a bump: -QUILT * the line's share on a rib's or a spar's line, rising
+    to 0 QUILT_WIDTH either side of it as (1 - distance / QUILT_WIDTH) squared, so steepest on the
+    line itself, and 0 everywhere else. On the wing only, as
+    aircraft.wing_at() lays it out: its leading edge and chord by span, so the chord share of the
+    point; the spars at their shares (aircraft.SPARS) out to where the tips round off, and the ribs
+    at aircraft.wing_rib_xs(), on the ailerons too, whose ribs are at the same stations. Full on
+    the smooth leading edge, where the nose ribs pull the sheet in, and QUILT_CORRUGATED of it on
+    the corrugation. Not on the wing-root fairing, the same metal, under the wing's root. Made
+    once."""
+    ng = bpy.data.node_groups.get('skin quilting')
+    if ng:
+        return ng
+    ng, n, gin, gout = _group('skin quilting', [('Position', 'Vector')], [('Height', 'Float')])
+    xyz = n.new('ShaderNodeSeparateXYZ', ((0, gin.outputs['Position']),))
+    x, y, z = xyz.outputs
+    ax = n.math('ABSOLUTE', x)
+    half = aircraft.SPAN / 2
+    ribs = aircraft.wing_rib_xs()
+    end, bay = ribs[-1], ribs[1] - ribs[0]
+    # The chord and its share, as wing_at() has them inboard of the tips' rounding.
+    chord = piecewise_node(n, ax, [(aircraft.CENTRE, aircraft.WING_CHORD), (half, aircraft.TIP_CHORD)])
+    y_le = n.math('ADD', aircraft.WING_LE - aircraft.STRAIGHT * aircraft.WING_CHORD,
+                  n.math('MULTIPLY', chord, aircraft.STRAIGHT))
+    share = n.math('DIVIDE', n.math('SUBTRACT', y_le, y), chord)
+    # How near the spars' and the ribs' lines, in metres, and each line's pull.
+    spar = None
+    for s in aircraft.SPARS:
+        d = n.math('ABSOLUTE', n.math('SUBTRACT', share, s))
+        spar = d if spar is None else n.math('MINIMUM', spar, d)
+    spar = n.math('MULTIPLY', spar, chord)
+    rib = n.math('ADD', n.math('DIVIDE', n.math('SUBTRACT', x, ribs[0]), bay), 0.5)
+    rib = n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', rib), 0.5)), bay)
+    def crease(d):
+        # (1 - d / QUILT_WIDTH) squared: steepest on the line, where the rivets pull the sheet
+        # down, so the highlight kinks there, and flattening out to nothing at QUILT_WIDTH.
+        t = n.new('ShaderNodeMapRange', ((0, d), (1, 0.0), (2, QUILT_WIDTH)), clamp=True).outputs[0]
+        return n.math('POWER', n.math('SUBTRACT', 1.0, t), 2.0)
+
+    pull = n.math('MAXIMUM', n.math('MULTIPLY', crease(spar), n.math('LESS_THAN', ax, end)),
+                  n.math('MULTIPLY', crease(rib), n.math('LESS_THAN', ax, end + bay / 2)))
+    # Full on the smooth leading edge, less on the corrugation, where the skin's corrugation ramps in.
+    from skin.wing import FAIRING, NOSE, _fairing_outline  # here, not at the top, as band_edges() imports
+    lead = n.new('ShaderNodeMapRange', ((0, share), (1, NOSE[0]), (2, NOSE[1]), (3, 1.0), (4, QUILT_CORRUGATED)),
+                 clamp=True).outputs[0]
+    # On the wing alone: above the cabin roof (as the metal's wing sheets are), across its chord
+    # and inside its span.
+    on = n.math('MULTIPLY', n.math('GREATER_THAN', z, aircraft.WING_LOW - 0.01), n.math('LESS_THAN', ax, half))
+    on = n.math('MULTIPLY', on, n.math('GREATER_THAN', share, -0.05))
+    on = n.math('MULTIPLY', on, n.math('LESS_THAN', share, 1.05))
+    # But not on the wing-root fairing, which is the same metal: it lies under the wing over the
+    # fuselage, below the leading edge's height, where the wing's own underside is hidden by it
+    # and the cabin roof.
+    side = max(abs(px) for px, _ in _fairing_outline(FAIRING[1])) + 0.02
+    under = n.math('MULTIPLY', n.math('LESS_THAN', ax, side),
+                   n.math('LESS_THAN', z, aircraft.wing_point(0.0, 0.0, 'upper').z))
+    on = n.math('MULTIPLY', on, n.math('SUBTRACT', 1.0, under))
+    height = n.math('MULTIPLY', n.math('MULTIPLY', pull, lead), n.math('MULTIPLY', on, -QUILT))
+    ng.links.new(height, gout.inputs['Height'])
+    return ng
+
+
 def finish(n, pos, colour, rough, metallic, anisotropic, strength, spangle=1.0, trough=0.0, lap=0.0):
     """The finish (finish_group()) on a material's metal, in its Nodes n: the group's node, whose
     outputs are the finished metal. strength is a number (FINISH, or the cowls' share of it), so
@@ -333,7 +445,7 @@ def _image(n, file, colour, need_faces):
     return node
 
 
-def _metal(name, inside_rgb=None, need_faces=True, band=True):
+def _metal(name, inside_rgb=None, need_faces=True, band=True, quilt=True):
     """The skin's metal and its livery, as material name (plan, "The metal"): Alclad, a little
     brighter and smoother than the structure's duralumin, each sheet's tone and roughness a little
     its own (a cell noise at the sheets' size, PANEL), a faint rolling grain along the ridges (every
@@ -342,10 +454,11 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
     the nose engine on the nose's lower sides), weathered by the finish (#112, finish_group(): a
     spangle, an oxide film, dirt in the troughs, staining aft of the laps and a waviness, at
     FINISH), and the blue band, the registration and the mark on the nose (#34), painted over it on
-    the outside only. With inside_rgb, the inside of the sheet is that satin
+    the outside only, and the registration again on the top of the starboard wing (#114). With inside_rgb, the inside of the sheet is that satin
     paint instead. Without band, the band is left off: the windscreen's frame is bare metal to its
-    ends (#76).
-    need_faces makes a missing registration or mark image an error (_image())."""
+    ends (#76). With quilt, the wing's sheet dips along its ribs and spars (#113,
+    quilting_group()); the flight deck's skin and the windscreen's frame are never on the wing.
+    need_faces makes a missing registration (either) or mark image an error (_image())."""
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*ALCLAD, 1)
     nt = m.node_tree
@@ -461,6 +574,21 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
         metallic = n.mix(metallic, 0.0, letters)
         anisotropic = n.mix(anisotropic, 0.0, letters)
 
+    # And on the top of the starboard wing (#114), in the same paint, over the finished metal as the
+    # fuselage's is. Its group tells the upper face by the normal, where outside, measured from the
+    # fuselage's middle line, does not.
+    wreg = n.new('ShaderNodeGroup', ((0, pos), (1, normal)), node_tree=wing_registration_group())
+    ink = _image(n, 'registration_wing.png', True, need_faces)
+    mask = _image(n, 'registration_wing-paint.png', False, need_faces)
+    if ink and mask:
+        n.put(ink.inputs['Vector'], wreg.outputs['Vector'])
+        n.put(mask.inputs['Vector'], wreg.outputs['Vector'])
+        letters = n.math('MULTIPLY', mask.outputs['Color'], wreg.outputs['Inside'])
+        colour = n.mix(colour, ink.outputs['Color'], letters)
+        rough = n.mix(rough, LETTER_ROUGH, letters)
+        metallic = n.mix(metallic, 0.0, letters)
+        anisotropic = n.mix(anisotropic, 0.0, letters)
+
     # The mark on the nose (#34): each side's own image, the exhaust's staining over its paint.
     mark = n.new('ShaderNodeGroup', ((0, pos),), node_tree=mark_group())
     sides = [(_image(n, f'{name}.png', True, need_faces), _image(n, f'{name}-paint.png', False, need_faces))
@@ -495,7 +623,12 @@ def _metal(name, inside_rgb=None, need_faces=True, band=True):
     n.put(bsdf.inputs['Tangent'], along)
     n.put(bsdf.inputs['Anisotropic Rotation'], done.outputs['Rotation'])
     bump = n.new('ShaderNodeBump', (('Strength', 0.04), ('Distance', 0.0002), ('Height', grain)))
-    n.put(bsdf.inputs['Normal'], wave_bump(n, done.outputs['Height'], bump.outputs[0]).outputs[0])
+    # The finish's waviness and, on the wing, its quilting (#113), both in metres, in one bump.
+    height = done.outputs['Height']
+    if quilt:
+        quilting = n.new('ShaderNodeGroup', ((0, pos),), node_tree=quilting_group())
+        height = n.math('ADD', height, quilting.outputs['Height'])
+    n.put(bsdf.inputs['Normal'], wave_bump(n, height, bump.outputs[0]).outputs[0])
     return m
 
 
@@ -510,13 +643,13 @@ def skin(need_faces=True):
 def deck_skin(need_faces=True):
     """The flight deck's skin: the same metal and band outside, and inside the flight deck's grey
     paint (#30, flight_deck.materials 'grey_paint'), as the reference photograph's walls are."""
-    return _metal('skin deck metal', inside_rgb=aircraft.deck_paint(), need_faces=need_faces)
+    return _metal('skin deck metal', inside_rgb=aircraft.deck_paint(), need_faces=need_faces, quilt=False)
 
 
 def frame_metal(need_faces=True):
     """The windscreen's frame outside (#76): the skin's metal without the band, so the header is
     one bare piece out to the ends of the panes' overhangs, which stand in the band's height."""
-    return _metal('skin frame metal', need_faces=need_faces, band=False)
+    return _metal('skin frame metal', need_faces=need_faces, band=False, quilt=False)
 
 
 def glass():

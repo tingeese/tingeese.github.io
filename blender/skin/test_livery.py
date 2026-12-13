@@ -1,5 +1,6 @@
-"""Tests of the skin's livery (#31): the blue band, the registration and the mark on the nose
-(#34), as the skin's material paints them (materials.py), read from the shader's own node groups.
+"""Tests of the skin's livery (#31): the blue band, the registration, on the fuselage and on the
+top of the starboard wing (#114), and the mark on the nose (#34), as the skin's material paints
+them (materials.py), read from the shader's own node groups.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/skin/test_livery.py
 
@@ -19,7 +20,7 @@ import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import aircraft  # noqa: E402
-from skin import common, materials  # noqa: E402
+from skin import common, materials, wing  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 MATH = {
@@ -30,8 +31,9 @@ MATH = {
 }
 
 
-def evaluate(group, output, position):
-    """The value of a node group's output for the input 'Position', worked out from its nodes: the
+def evaluate(group, output, position, normal=(0.0, 0.0, 1.0)):
+    """The value of a node group's output for the input 'Position' (and 'Normal', for the groups
+    that take the face's normal: the wing's registration, #114), worked out from its nodes: the
     few kinds the livery's groups use (separate and combine XYZ, math, clamped linear map range)."""
     out = group.nodes['Group Output'].inputs[output]
 
@@ -45,7 +47,7 @@ def evaluate(group, output, position):
     def node(nd, out_socket):
         ins = [socket(s) for s in nd.inputs]
         if nd.type == 'GROUP_INPUT':
-            return Vector(position)
+            return Vector(normal if out_socket.name == 'Normal' else position)
         if nd.type == 'SEPXYZ':
             return ins[0]['XYZ'.index(out_socket.name)]
         if nd.type == 'COMBXYZ':
@@ -131,7 +133,7 @@ def test_the_mark_is_each_sides_own_image():
     """The metal paints the mark from two images and their masks, the port side's and the
     starboard's, which the faces script draws with the goose flying forward on each."""
     import tempfile
-    names = ['registration', 'mark_nose', 'mark_nose_starboard']
+    names = ['registration', 'registration_wing', 'mark_nose', 'mark_nose_starboard']
     old = os.environ.get('PANEL_FACES')
     with tempfile.TemporaryDirectory() as faces:
         for name in names:
@@ -306,6 +308,8 @@ def run_group(group, inputs, textures):
             return a.lerp(b, f)
         if nd.type == 'COMBINE_COLOR':
             return Vector(socket(nd.inputs[i]) for i in range(3))
+        if nd.type == 'SEPXYZ':
+            return socket(nd.inputs[0])['XYZ'.index(sock.name)]
         raise AssertionError(f'run_group() does not know {nd.type}')
 
     gout = group.nodes['Group Output']
@@ -449,6 +453,213 @@ def test_a_missing_registration_fails_a_full_build():
                 os.environ['PANEL_FACES'] = old
 
 
+def quilt_at(p):
+    """The quilting's height (#113) at a point, as the skin's metal has it: metres, 0 or less."""
+    return run_group(materials.quilting_group(), {'Position': tuple(p)}, {})['Height']
+
+
+def test_the_wing_is_quilted_along_its_ribs_and_spars():
+    """The wing's sheet dips a little along every rib and spar (#113), where it is riveted down,
+    and is flat between them: deepest on the smooth leading edge, where the nose ribs pull it in,
+    and nowhere but on the wing. On both faces, on the centre section and the outer panels, and on
+    the ailerons, whose ribs are at the wing's rib stations."""
+    xs = aircraft.wing_rib_xs()
+    bay = xs[1] - xs[0]
+    deep = materials.QUILT
+    assert 0 < deep <= 0.010, 'slight: a few millimetres at most'
+    for x in (xs[13], xs[15], xs[19], -xs[18], xs[21]):  # the centre section, inboard of a nacelle, outer panels
+        mid = x + bay / 2
+        for face in ('upper', 'lower'):
+            for share in (0.235, 0.475, 0.71):  # between the spars
+                assert quilt_at(aircraft.wing_point(mid, share, face)) == 0, (x, face, share)
+            for share in aircraft.SPARS:
+                h = quilt_at(aircraft.wing_point(mid, share, face))
+                assert -deep <= h < -0.25 * deep, (x, face, share, h)
+            for share in (0.235, 0.475, 0.71):
+                h = quilt_at(aircraft.wing_point(x, share, face))
+                assert -deep <= h < -0.25 * deep, (x, face, share, h)
+            nose = quilt_at(aircraft.wing_point(x, 0.03, face))
+            assert abs(nose + deep) < 1e-6, (x, face, nose)  # the full depth on the smooth leading edge
+            assert nose < quilt_at(aircraft.wing_point(x, 0.475, face)), (x, face)
+            # it falls off within a hand's width of the line
+            assert quilt_at(aircraft.wing_point(x + materials.QUILT_WIDTH + 0.001, 0.475, face)) == 0, (x, face)
+            # and is steepest at the line, where the rivets pull the sheet in, so the highlight
+            # kinks there rather than rolling gently over a broad hollow
+            w = materials.QUILT_WIDTH
+            near = quilt_at(aircraft.wing_point(x + 0.1 * w, 0.03, face)) - nose
+            half = quilt_at(aircraft.wing_point(x + 0.6 * w, 0.03, face)) - quilt_at(aircraft.wing_point(x + 0.5 * w, 0.03, face))
+            assert near > half > 0, (x, face, near, half)
+    lo, hi = aircraft.aileron_span()
+    x = next(v for v in xs if lo + 0.2 < v < hi - 0.2)
+    for face in ('upper', 'lower'):
+        on = quilt_at(aircraft.aileron_point(x, 0.5, face))
+        off = quilt_at(aircraft.aileron_point(x + bay / 2, 0.5, face))
+        assert on < -0.25 * deep and off == 0, (face, on, off)
+    # Nowhere but the wing: the fuselage's side and roof, the tail, the tips beyond the ribs, and
+    # the wing-root fairing (the same metal), under the wing over the fuselage.
+    half = aircraft.SPAN / 2
+    fairing = wing.fairing_mesh()
+    points = [v.co.copy() for v in fairing.vertices]
+    bpy.data.meshes.remove(fairing)
+    bad = [tuple(round(c, 3) for c in p) for p in points if quilt_at(p) != 0]
+    assert not bad, f'{len(bad)} of the fairing\'s {len(points)} points quilted, as {bad[:3]}'
+    for p in [(0.6, -2.0, 2.0), (-0.6, 1.0, 2.6), (0.0, -1.0, aircraft.WING_LOW - 0.05),
+              aircraft.tail_point('fin', 1.0, 0.25, 'upper'), aircraft.tail_point('tailplane', 1.5, 0.25, 'upper'),
+              aircraft.wing_point(half - 0.3, 0.35, 'upper'), aircraft.wing_point(-(half - 0.3), 0.35, 'lower')]:
+        assert quilt_at(p) == 0, tuple(p)
+
+
+def test_the_quilting_is_in_the_skin_metal():
+    """The skin's metal takes the quilting's height into its bump, with the finish's waviness and
+    the grain's: one group, set by one depth, QUILT, and no image."""
+    m = materials.make()['skin']
+    nodes = [nd for nd in m.node_tree.nodes if nd.type == 'GROUP' and nd.node_tree.name == 'skin quilting']
+    assert len(nodes) == 1
+    assert nodes[0].outputs['Height'].is_linked
+    bsdf = m.node_tree.nodes['Principled BSDF']
+
+    def upstream(nd, seen):
+        for s in nd.inputs:
+            for link in s.links:
+                if link.from_node.name not in seen:
+                    seen.add(link.from_node.name)
+                    upstream(link.from_node, seen)
+        return seen
+    before = upstream(bsdf, set())
+    assert nodes[0].name in before
+    assert not [nd for nd in materials.quilting_group().nodes if nd.type.startswith('TEX')]
+
+
+# The registration on the top of the starboard wing (#114): projected straight down onto the wing's
+# upper face, between the smooth leading edge and the aileron, tops of the letters forward.
+
+def wing_share_y(x, share):
+    """The y of the wing's upper surface at span x and chord share."""
+    return aircraft.wing_point(x, share, 'upper').y
+
+
+def test_the_wing_registration_is_between_the_leading_edge_and_the_aileron():
+    """Its box is on the starboard wing, short of the tip's rounding (the next test keeps it off the
+    fuselage and the wing-root fairing), and along its whole width aft of the smooth leading edge (where the
+    corrugation is at its full depth) and ahead of where the sheet smooths for the aileron's cove
+    beside the aileron, or for the trailing edge inboard of it. It runs inboard past the aileron's
+    inboard end: it is not held to the aileron's length."""
+    xc, yc, w, h = materials.wing_registration_box()
+    half = aircraft.SPAN / 2
+    assert 0 < xc - w / 2 < aircraft.AILERON[0], 'inboard past the aileron'
+    assert xc + w / 2 < half - aircraft.TIP_ROUND, 'short of the tip\'s rounding'
+    for i in range(41):
+        x = xc - w / 2 + w * i / 40
+        assert yc + h / 2 < wing_share_y(x, wing.NOSE[1]), (x, 'aft of the smooth leading edge')
+        aft = wing.COVE[0] if aircraft.aileron_notch(x) else wing.TRAIL[0]
+        assert yc - h / 2 > wing_share_y(x, aft), (x, 'ahead of the cove or the trailing edge')
+    # Large, as the period's were: its capitals (92% of the box) span more than half the room
+    # between the smooth leading edge and the cove at its middle, and most of it at its outboard end.
+    def room(x):
+        return wing_share_y(x, wing.NOSE[1]) - wing_share_y(x, wing.COVE[0])
+    assert 0.92 * h > 0.5 * room(xc), (h, room(xc))
+    assert 0.92 * h > 0.7 * room(xc + w / 2), (h, room(xc + w / 2))
+
+
+def test_the_wing_registration_reads_from_behind_tops_forward():
+    """Seen from above and behind, as at F, it reads left to right, never mirrored: u rises
+    outboard (to the right, seen from behind), v rises forward, so the letters' tops are towards
+    the leading edge."""
+    group = materials.wing_registration_group()
+    xc, yc, w, h = materials.wing_registration_box()
+    z = aircraft.wing_point(xc, 0.5, 'upper').z
+    centre = evaluate(group, 'Vector', (xc, yc, z))
+    assert abs(centre.x - 0.5) < 1e-9 and abs(centre.y - 0.5) < 1e-9
+    assert evaluate(group, 'Vector', (xc - w / 4, yc, z)).x < 0.5 < evaluate(group, 'Vector', (xc + w / 4, yc, z)).x
+    assert evaluate(group, 'Vector', (xc, yc - h / 4, z)).y < 0.5 < evaluate(group, 'Vector', (xc, yc + h / 4, z)).y
+    # From above, with y up the page, x runs to the right: u's left-to-right is the page's.
+    du = Vector(evaluate(group, 'Vector', (xc + 0.1, yc, z))) - centre
+    dv = Vector(evaluate(group, 'Vector', (xc, yc + 0.1, z))) - centre
+    assert du.x > 0 and abs(du.y) < 1e-9 and dv.y > 0 and abs(dv.x) < 1e-9
+    assert du.x * dv.y - du.y * dv.x > 0, 'not mirrored'
+
+
+def test_the_wing_registration_is_on_the_top_of_the_starboard_wing_only():
+    """Painted across its box on the starboard wing's upper face; nowhere on its underside, the port
+    wing, the aileron, the smooth leading edge, the wing-root fairing, the fuselage or the tail."""
+    group = materials.wing_registration_group()
+    xc, yc, w, h = materials.wing_registration_box()
+    up, down = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0)
+
+    def inside(p, normal=up):
+        return evaluate(group, 'Inside', tuple(p), normal)
+    for i in range(1, 10):
+        x = xc - w / 2 + w * i / 10
+        for j in range(1, 6):
+            y = yc - h / 2 + h * j / 6
+            share = (aircraft.wing_point(x, 0.0, 'upper').y - y) / aircraft.wing_at(x)[1]
+            top = aircraft.wing_fixed_point(x, share, 'upper')
+            assert abs(top.y - y) < 1e-6
+            assert inside(top) == 1, (x, y)
+            # The upper face's normal, a little tilted by its camber, still counts as the top.
+            assert inside(top, (0.0, 0.2, 0.98)) == 1, (x, y)
+            assert inside(top, down) == 0, ('seen from below', x, y)
+            assert inside(aircraft.wing_fixed_point(x, share, 'lower'), down) == 0, ('underside', x, y)
+            assert inside(aircraft.wing_fixed_point(-x, share, 'upper')) == 0, ('port', x, y)
+            assert inside(aircraft.wing_fixed_point(-x, share, 'lower'), down) == 0, ('port underside', x, y)
+        for share in (0.0, 0.03, 0.06, wing.NOSE[0]):  # the smooth leading edge
+            assert inside(aircraft.wing_point(x, share, 'upper')) == 0, (x, share)
+        for share in (0.1, 0.5, 0.9):  # the aileron
+            assert inside(aircraft.aileron_point(x, share, 'upper')) == 0, (x, share)
+    fairing = wing.fairing_mesh()
+    bad = [tuple(v.co) for v in fairing.vertices if inside(v.co) or inside(v.co, down)]
+    bpy.data.meshes.remove(fairing)
+    assert not bad, bad[:3]
+    ry, rz, _, _ = materials.registration_box()
+    for p in [(0.5, ry, rz), (-0.5, ry, rz), (0.0, 0.0, 3.4), (0.0, yc, aircraft.WING_LOW + 0.3),
+              aircraft.tail_point('tailplane', 1.5, 0.25, 'upper'), aircraft.tail_point('fin', 1.0, 0.25, 'upper')]:
+        assert inside(p) == 0, tuple(p)
+
+
+def test_the_wing_registration_is_painted_from_its_own_image():
+    """The metal paints the wing's number from its own image and mask, mapped by the wing's group,
+    which takes the face's normal so that only the upper face is painted."""
+    import tempfile
+    names = ['registration', 'registration_wing', 'mark_nose', 'mark_nose_starboard']
+    old = os.environ.get('PANEL_FACES')
+    with tempfile.TemporaryDirectory() as faces:
+        for name in names:
+            for file in (f'{name}.png', f'{name}-paint.png'):
+                img = bpy.data.images.new(file, 8, 2, alpha=True)
+                img.filepath_raw, img.file_format = os.path.join(faces, file), 'PNG'
+                img.save()
+                bpy.data.images.remove(img)
+        os.environ['PANEL_FACES'] = faces
+        try:
+            m = materials._metal('test wing registration metal')
+            group = next(nd for nd in m.node_tree.nodes
+                         if nd.type == 'GROUP' and nd.node_tree.name == 'livery wing registration')
+            assert group.inputs['Position'].is_linked and group.inputs['Normal'].is_linked
+            images = [nd for nd in m.node_tree.nodes if nd.type == 'TEX_IMAGE'
+                      and os.path.basename(nd.image.filepath).startswith('registration_wing')]
+            assert sorted(os.path.basename(nd.image.filepath) for nd in images) == \
+                ['registration_wing-paint.png', 'registration_wing.png']
+            for nd in images:
+                assert nd.inputs['Vector'].links[0].from_node == group, nd.name
+                assert nd.outputs['Color'].is_linked, nd.name
+            assert group.outputs['Inside'].is_linked
+            os.remove(os.path.join(faces, 'registration_wing-paint.png'))
+            try:
+                materials._metal('test wing registration metal 2')
+            except RuntimeError as e:
+                assert 'registration_wing-paint.png' in str(e), e
+            else:
+                raise AssertionError('no error for a missing wing registration')
+            m = materials._metal('test wing registration metal 3', need_faces=False)
+            assert not any(nd.type == 'TEX_IMAGE' and 'registration_wing' in nd.image.filepath
+                           and nd.outputs['Color'].is_linked for nd in m.node_tree.nodes), 'a preview paints none'
+        finally:
+            if old is None:
+                del os.environ['PANEL_FACES']
+            else:
+                os.environ['PANEL_FACES'] = old
+
+
 run([
     test_the_band_matches_its_description,
     test_the_mark_is_on_the_nose_clear_of_the_band,
@@ -459,11 +670,17 @@ run([
     test_the_band_is_only_on_the_fuselage,
     test_the_registration_reads_left_to_right_on_both_sides,
     test_the_registration_is_on_the_side_clear_of_the_band,
+    test_the_wing_registration_is_between_the_leading_edge_and_the_aileron,
+    test_the_wing_registration_reads_from_behind_tops_forward,
+    test_the_wing_registration_is_on_the_top_of_the_starboard_wing_only,
+    test_the_wing_registration_is_painted_from_its_own_image,
     test_skins_are_in_the_airframes_frame,
     test_the_metal,
     test_the_finish_scales_with_one_strength,
     test_the_finish_stays_metal,
     test_the_finish_is_set_by_one_constant,
     test_the_paint_keeps_its_contrast,
+    test_the_wing_is_quilted_along_its_ribs_and_spars,
+    test_the_quilting_is_in_the_skin_metal,
     test_a_missing_registration_fails_a_full_build,
 ])

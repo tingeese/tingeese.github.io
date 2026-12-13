@@ -97,8 +97,8 @@ used only for development checks and for making the frames; the page has no runt
   three checks:
   - `npm run check:faces`: Node's test runner on `scripts/*.test.mjs`. It checks the instrument
     faces script (below): every instrument and placard in `instruments.json` has a drawing, a face
-    renders at 4096 px with alpha, the plate reads NC2021, the runway reads GET IN TOUCH! above
-    its address, both lines whole, the
+    renders at 4096 px with alpha, the plate and the registration, the fuselage's and the wing's,
+    read NC2021, the runway reads GET IN TOUCH! above its address, both lines whole, the
     workshop's lettering is the approved wording, the mark (#34) is the published goose with TIN
     GEESE in Josefin Sans, and no face carries a maker's name. It also checks the frame encoder
     (below) against small sets of masters it makes: the tiers chosen, every tier of every frame at
@@ -210,12 +210,14 @@ before opening a PR and before each later push with new work, and say in the PR 
   `renders/faces/`, with masks and `faces.json`; `npm run faces` makes them (`-- --sheet FILE` also
   writes a contact sheet), and `npm run blockout` makes them first when they are missing or older
   than the script, `instruments.json`, `layout.py` or the fonts it uses. The same script draws the
-  registration painted on the skin (#31), NC2021, with its mask, and the mark (#34, below). Their
+  registration painted on the skin (#31), NC2021, with its mask, on the aft fuselage
+  (`registration`) and, at a size of its own, on the top of the starboard wing
+  (`registration_wing`, #114), and the mark (#34, below). Their
   type is Barlow Condensed, the registration's Barlow SemiBold
   (`site/fonts/barlow/Barlow-600.woff2`) and the mark's Josefin Sans, all from `site/fonts/`; a font
   used only in renders would go in `blender/fonts/`, one folder per family with its licence, but
-  none is yet. A full build of `aircraft.py` stops with an error when the registration's or the
-  mark's image is missing too; the previews paint none.
+  none is yet. A full build of `aircraft.py` stops with an error when either registration's or
+  the mark's image is missing too; the previews paint none.
 - **The mark** (#34, the plan, The mark) is the goose and the name TIN GEESE, as Robert chose them
   from `design/mark-options.html`. The goose is a person's drawing, `blender/brand/goose.svg`
   (source and licence in `blender/brand/SOURCE.md`): scale, place and mirror it, and change nothing
@@ -230,22 +232,24 @@ before opening a PR and before each later push with new work, and say in the PR 
   cabin door; `wing`, with the ailerons (#106), the tail and the wing-root fairing; `glazing`, the
   cabin windows' frames and every pane), each with a `build(skin)`, and the shared `common.py` (the
   corrugation, the stand-ins and the cabin windows' places), `materials.py` (the metal and its
-  weathered finish, #112, whose strength is the one constant `FINISH`; the band, the
-  registration, the glass and the windows' frames) and `check.py`. The corrugated skin is in
-  the skin group but in no drawing: the drawing keeps the smooth skins as clear stand-ins pushed
-  out past the crests, in `skin stand-ins` under `lines`, and the lines layer leaves out
-  `corrugated skin` and `skin fasteners`; the flight deck's finished skin
+  weathered finish, #112, whose strength is the one constant `FINISH`; the wing's quilting along
+  its ribs and spars, #113, whose depth is `QUILT`; the band, the registration, on the fuselage
+  and the starboard wing's top (#114), the glass and the windows' frames) and `check.py`. The
+  corrugated skin is in the skin group but in no drawing: the drawing keeps the smooth skins as
+  clear stand-ins pushed out past the crests, in `skin stand-ins` under `lines`, and the lines
+  layer leaves out `corrugated skin` and `skin fasteners`; the flight deck's finished skin
   (`flight deck corrugated`) lies inside its stand-in and stays in. The body's rivets are
   `skin_body_rivets`, the wing's `skin_rivets` (#108).
   `blender/skin/preview.py` builds the scene with one part (or `--part all`) and renders it at D
-  and in the part's close-up (`--close NAME` picks another, such as `registration`; `--stop NAME`
-  renders at another stop instead, such as `complete` for the ailerons in the sun); `--check`
-  also checks that the structure is inside the skin's inner face (but for the structure built
-  outside it and the known pierces, `check.EXEMPT` and `check.KNOWN`) and that the stand-ins
-  cover the skin. Its docstring lists the options. Its tests run headless, one file per module:
+  and in the part's close-up (`--close NAME` picks another, such as `registration`, or
+  `registration_wing` with `--stop complete`; `--stop NAME` renders at another stop instead, such
+  as `complete` for the ailerons in the sun); `--check` also checks that the structure is inside
+  the skin's inner face (but for the structure built outside it and the known pierces,
+  `check.EXEMPT` and `check.KNOWN`) and that the stand-ins cover the skin. Its docstring lists the
+  options. Its tests run headless, one file per module:
   `test_skin.py` (common.py and the plumbing in `aircraft.py`), `test_fuselage.py`,
-  `test_wing.py`, `test_glazing.py` and `test_livery.py` (the band, the registration and the
-  metal's finish), each
+  `test_wing.py`, `test_glazing.py` and `test_livery.py` (the band, both registrations, the
+  metal's finish and the wing's quilting), each
   with `$BLENDER -b --factory-startup --python-exit-code 1 --python blender/skin/test_NAME.py`;
   each prints `ok <name>` per test and exits 1 on a failure. They are not part of
   `npm run check`: run them all before a PR that touches `blender/`.

@@ -14,8 +14,8 @@ range the scale's ends (null for one with no scale), where the module that place
 each {"id", "w", "h", "text", "where"}, w and h in metres, and u and v for those on the panel. In
 text and legend, a line break starts a new line and "|" separates the cells of a row of labels;
 where "aircraft" means aircraft.py places it (the hatch's, with the glazing), "skin" the
-skin's material (#31: the registration painted on the aft fuselage, skin/materials.py, which takes
-its w and h from here), and "nacelle" the engines' nacelles (#32: the wing engines' gauges on their
+skin's material (#31: the registration painted on the aft fuselage, and on the top of the
+starboard wing (#114), skin/materials.py, which takes their w and h from here), and "nacelle" the engines' nacelles (#32: the wing engines' gauges on their
 struts, engines/nacelle.py).
 """
 

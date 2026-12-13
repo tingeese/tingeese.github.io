@@ -2812,6 +2812,18 @@ def lattice(upper, lower):
     return chords, web
 
 
+def wing_rib_xs():
+    """The span positions of the wing's ribs, the one source for every part that is placed by
+    them (#113): the structure's ribs (wing_structure()), the cables' fairleads in them
+    (cable_route_points()), the nacelles' frames (engines.nacelle) and the skin's rows of rivets
+    along them and its quilting (skin.wing, skin.materials). One at each end of the panels'
+    straight part, where the tips start to round off and their bows take over, and evenly between,
+    about SPAR_BAY apart, one on the centreline."""
+    end = SPAN / 2 - TIP_ROUND
+    n = max(2, round(2 * end / SPAR_BAY))
+    return [-end + 2 * end * i / n for i in range(n + 1)]
+
+
 def wing_structure(coll, mat, parent, fast):
     """Four girder spars across the span, truss ribs across them at every bay, a leading-edge
     member and formed nose ribs, and a trailing-edge member: box sections throughout. With them
@@ -2825,8 +2837,7 @@ def wing_structure(coll, mat, parent, fast):
     assert SPARS[-1] < AILERON_CUT, 'the cove is behind the rear spar'
     half = SPAN / 2
     end = half - TIP_ROUND  # the tips' bows take over where they round off
-    n = max(2, round(2 * end / SPAR_BAY))
-    xs = [-end + 2 * end * i / n for i in range(n + 1)]
+    xs = wing_rib_xs()
     inset = SKIN_GAP + SPAR_CHORD / 2
     chords, web = [], []
 
@@ -3256,10 +3267,7 @@ def cable_route_points():
     # each side under the front spar's lower chord, over the cabin, turned so its sheave's plane
     # holds both the cable rising to it from behind the bulkhead and the cable leaving outboard to
     # the first rib's fairlead (#30).
-    half = SPAN / 2 - TIP_ROUND
-    n = max(2, round(2 * half / SPAR_BAY))
-    for i in range(n + 1):
-        x = -half + 2 * half * i / n
+    for x in wing_rib_xs():
         if not 1.5 < abs(x) < 10.5:
             continue
         cap = wing_point(x, 0.71, 'lower') + up * (SKIN_GAP + SPAR_CHORD / 2)  # the rib's lower cap (wing_structure)
