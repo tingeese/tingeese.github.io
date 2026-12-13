@@ -115,14 +115,12 @@ stop's scene text alternative describes the scene.
 **Brief:** dimension lines and view labels while the camera rests at A and B; a caption naming
 the camera at every stop.
 
-**To confirm:**
-
-- Whether the dimension lines carry the measurements (span 77 ft 10 in, length 50 ft 3 in, as
-  commonly published and not yet checked against the drawings) or only their names, as now.
+**Decided:** the dimension lines carry the measurements in metres, the type's published figures:
+span 23.72 m and length 15.32 m at A; length 15.32 m and height 3.86 m at B (Robert, 2026-12-11,
+issue #100, #111). They are figures, not copy.
 
 **Placeholder:** from the mockup, written by Claude.
 
-- Dimension lines: SPAN and LENGTH at A; LENGTH at B.
 - View labels: PLAN VIEW at A; SIDE ELEVATION at B.
 - Captions:
   - Camera A: Plan view. Lines only
@@ -132,6 +130,10 @@ the camera at every stop.
   - Camera E: Front view. Engines in place and turning
   - Camera F: On the runway. Finished aircraft
   - Takeoff, Camera F: Takeoff roll. The camera stops on the painted address
+- The sentences that give the figures in the scene descriptions at A and B ("Dimension lines
+  give its span, 23.72 m, and its length, 15.32 m."; "It stands on a ground line, with dimension
+  lines giving its length, 15.32 m, and its height, 3.86 m."), and A's "in plan view, looking
+  straight down along its own vertical" (#111).
 
 **Copy:**
 
