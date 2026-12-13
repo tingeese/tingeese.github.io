@@ -397,6 +397,13 @@ body:has(main > .stop:target:not(:first-child)) .first {
   font-size: 24px;
 }
 
+/* A figure on a dimension line is set as the title block's values are: mixed case, so the metre
+   is "m", with their spacing (#111). */
+.dim .val {
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
 /* The camera caption, in the scene box's lower left corner. */
 .cap {
   inset: auto auto 10px 14px;

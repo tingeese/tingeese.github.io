@@ -86,23 +86,29 @@
                 <path class="ext" d="M270 148V346 M1170 148V346"/>
                 <path class="line" d="M270 160H1170"/>
                 <path class="head" d="M270 160l14 -5v10z M1170 160l-14 -5v10z"/>
-                <text x="720" y="146" text-anchor="middle">Span</text>
+                <text class="val" x="720" y="146" text-anchor="middle">23.72 m</text>
               </g>
               <g class="length">
                 <path class="ext" d="M760 206.2H1252 M800 793.8H1252"/>
                 <path class="line" d="M1240 206.2V793.8"/>
                 <path class="head" d="M1240 206.2l-5 14h10z M1240 793.8l-5 -14h10z"/>
-                <text transform="translate(1228 500) rotate(-90)" text-anchor="middle">Length</text>
+                <text class="val" transform="translate(1228 500) rotate(-90)" text-anchor="middle">15.32 m</text>
               </g>
               <text class="view" x="1290" y="852" text-anchor="end">Plan view</text>
             </g>
             <g class="dim dim-b">
               <path class="datum" d="M170 608.1H1270"/>
               <g class="length">
-                <path class="ext" d="M240 588V740 M1200 548V740"/>
-                <path class="line" d="M240 728H1200"/>
-                <path class="head" d="M240 728l14 -5v10z M1200 728l-14 -5v10z"/>
-                <text x="720" y="714" text-anchor="middle">Length</text>
+                <path class="ext" d="M240 552V712 M1200 612V712"/>
+                <path class="line" d="M240 700H1200"/>
+                <path class="head" d="M240 700l14 -5v10z M1200 700l-14 -5v10z"/>
+                <text class="val" x="720" y="686" text-anchor="middle">15.32 m</text>
+              </g>
+              <g class="height">
+                <path class="ext" d="M560 391.9H1264"/>
+                <path class="line" d="M1252 391.9V608.1"/>
+                <path class="head" d="M1252 391.9l-5 14h10z M1252 608.1l-5 -14h10z"/>
+                <text class="val" transform="translate(1240 500) rotate(-90)" text-anchor="middle">3.86 m</text>
               </g>
               <text class="view" x="1290" y="852" text-anchor="end">Side elevation</text>
             </g>
@@ -123,7 +129,7 @@
         <div class="note">
           <p class="eyebrow">Rev A · Drawing <i>Placeholder copy</i></p>
           <h2 id="h-a">Analysis and strategy</h2>
-          <p class="scene-alt">Scene: the aircraft, a Ford Trimotor, in plan view from directly above, drawn in white lines on blueprint blue.</p>
+          <p class="scene-alt">Scene: the aircraft, a Ford Trimotor, in plan view, looking straight down along its own vertical, drawn in white lines on blueprint blue. Dimension lines give its span, 23.72 m, and its length, 15.32 m.</p>
           <p>Every job starts with the problem written down. We study how the operation runs today and the data it already produces, then say what should change and what the change is worth. This work began in airline operations and applies to any business with a process that costs more than it should.</p>
           <p class="gets"><span>Deliverable(s)</span> A written finding and a recommendation. Some clients stop here.</p>
           <a class="next" href="#structure">Next: B, Structure</a>
@@ -134,7 +140,7 @@
         <div class="note">
           <p class="eyebrow">Rev B · Structure <i>Placeholder copy</i></p>
           <h2 id="h-b">Architecture</h2>
-          <p class="scene-alt">Scene: the aircraft from the side. The fuselage frames and truss are built in metal; the rest is still white lines.</p>
+          <p class="scene-alt">Scene: the aircraft from the side. The fuselage frames and truss are built in metal; the rest is still white lines. It stands on a ground line, with dimension lines giving its length, 15.32 m, and its height, 3.86 m.</p>
           <p>Before anything is built, we decide what the system must hold and how its parts connect: the data model, the backend, and what runs where. The design is sized to the business. A studio with a few hundred members should not pay for the system an airline hub needs.</p>
           <p class="gets"><span>Deliverable(s)</span> A system design you can read, with the reason for each choice.</p>
           <a class="next" href="#systems">Next: C, Systems</a>

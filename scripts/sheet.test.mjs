@@ -4,10 +4,11 @@
 // times, and the ground line was missed each time. Run with `npm run check:faces`
 // (`node --test "scripts/*.test.mjs"`), part of `npm run check`.
 //
-// Each dimension in the SVG is a <g> named for what it measures (span, length), holding its
-// extension lines (.ext), its dimension line (.line), its arrowheads (.head) and its lettering.
-// The extension lines stand at the model's extreme points, the dimension line runs between them
-// and the arrowheads' tips are on its ends. At B the ground line (.datum) stands at the ground.
+// Each dimension in the SVG is a <g> named for what it measures (span, length, height), holding
+// its extension lines (.ext), its dimension line (.line), its arrowheads (.head) and its figure.
+// The extension lines stand at the model's extreme points, the dimension line runs between them,
+// the arrowheads' tips are on its ends and the figure is the one lettered. At B the ground line
+// (.datum) stands at the ground, and is also the height's lower extension line.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -125,16 +126,18 @@ test('the sheet\'s numbers are the model\'s, for every line', () => {
   assert.ok(Number.isFinite(sheet.structure.ground));
 });
 
-test('A\'s span runs between the wingtips', () => {
+test('A\'s span runs between the wingtips, lettered with the span', () => {
   const { g } = group('a', 'span');
   const s = sheet.drawing.span;
   dimension(g, s.from.at, s.to.at, 0, 'A\'s span');
+  assert.equal(text(g), sheet.lettered.span);
 });
 
-test('A\'s length runs from the nose to the tail', () => {
+test('A\'s length runs from the nose to the tail, lettered with the length', () => {
   const { g } = group('a', 'length');
   const s = sheet.drawing.length;
   dimension(g, s.from.at, s.to.at, 1, 'A\'s length');
+  assert.equal(text(g), sheet.lettered.length);
 });
 
 test('A\'s centreline is the aircraft\'s', () => {
@@ -154,8 +157,21 @@ test('B\'s ground line is at the wheels', () => {
   assert.ok(Math.abs(sheet.structure.lowest.at[1] - sheet.structure.ground) <= 1, 'the wheels are on the ground');
 });
 
-test('B\'s length runs from the nose to the tail', () => {
+test('B\'s length runs from the nose to the tail, lettered with the length', () => {
   const { g } = group('b', 'length');
   const s = sheet.structure.length;
   dimension(g, s.from.at, s.to.at, 0, 'B\'s length');
+  assert.equal(text(g), sheet.lettered.length);
+});
+
+test('B\'s height runs from the ground line to the top, lettered with the height', () => {
+  const { dim, g } = group('b', 'height');
+  const top = sheet.structure.height.top.at;
+  const ground = [top[0], sheet.structure.ground];
+  // Its lower extension line is the ground line, which must reach past its dimension line.
+  const c = dimension(g, top, ground, 1, 'B\'s height', [top]);
+  const datum = paths(dim, 'datum')[0];
+  const xs = datum.map((p) => p[0]).sort((a, b) => a - b);
+  assert.ok(xs[0] <= c && c <= xs[1], 'the ground line reaches the height\'s dimension line');
+  assert.equal(text(g), sheet.lettered.height);
 });
