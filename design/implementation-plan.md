@@ -2810,9 +2810,10 @@ left of the sheet and for the aircraft to stand on B's ground line (Robert, 2026
   since #12. The Smithsonian's record of its own 5-AT-B, NC9683, differs, at 49 ft 10 in and
   13 ft 8 in (Claude's search, 2026-12-11); Robert chose the type's.
 
-- **Robert's:** A and B as they look in the page, including whether the height's line, drawn
-  to 3.53 m and lettered 3.86 m, reads right beside the length's, and the extension lines' gaps.
-  Not yet seen by him.
+- **Robert's:** A and B as they look in the page. Shown the page at A and B before and after,
+  with crops of the lines' ends and the wheels, and told that the height's line is drawn to
+  3.53 m and lettered 3.86 m, is measured to the wing's top, and that the extension lines' gaps
+  are as built, he said they are right as built (Robert, 2026-12-13).
 - **To render again in the next sweep:** the still at A and the move from A to B. B, the push in
   and everything after are unchanged by this.
 
