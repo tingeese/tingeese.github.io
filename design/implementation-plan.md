@@ -394,7 +394,9 @@ Written by Claude for issue #28 (2026-12-07); the choices marked are Robert's (R
   height. Freestyle draws the same with the orthographic camera and the perspective camera 10 km
   out: B and the frame after it differ in 0.09% of their pixels, along the lines. Unbuilt faces
   render clear and cast no shadow, but still hide the lines behind them, so the drawing reads as a
-  solid. The lettering and nose-art areas are paint, not drawn.
+  solid. The flight deck's glass is the one clear surface that hides none: it is in no line
+  computation (#109), so the nose propeller's lines are seen through the windscreen at C. The
+  lettering and nose-art areas are paint, not drawn.
 - **Hidden edges belong to the general drawings** at A and B (Robert's choice). They fade out over
   the first half of the push in, so from C on no dashed line crosses a built part or the scene.
 - **The flight deck is left out of the general drawings** (Robert's choice). Its lines fade in
@@ -649,16 +651,21 @@ Written by Claude for issue #71 (2026-12-07). The choice of two ways is Robert's
 - **Why.** Freestyle builds its view of every surface in view on each frame that draws lines, from A
   until the engines land at E, and the fasteners of #66 slow that down tenfold wherever much of the
   structure is in view. C, and every frame from E on, are not affected.
-- **`composite`, the default, for development renders.** The scene's view layer renders
-  everything with Freestyle off. A second view layer, `lines`, has Freestyle on with the line sets,
-  its strokes saved as a pass of their own, one Cycles sample and no denoising, since only the
-  strokes are kept. It holds everything but the `fasteners` collection (inside `structure`), so the
-  members, plates and unbuilt faces still hide the lines behind them. The compositor lays the
-  strokes over the render with their alpha, so the line styles' animated fades work as in one pass,
-  and stills, move frames and loops come from the same render call. `go_to()` turns the lines
-  layer off, and mutes the compositor's node that lays them over, once nothing is drawn.
-- **`single`, for the final render** (#35, #38): one view layer, drawn on in the same render, as
-  before #71. The release frames are drawn exactly as the design intends.
+- **`composite`, the default, for development renders.** The scene's view layer renders everything
+  with Freestyle off. A second view layer, `lines`, has Freestyle on with the line sets, its strokes
+  saved as a pass of their own, one Cycles sample and no denoising, since only the strokes are kept.
+  It holds everything but the fasteners (the `fasteners` collection inside `structure`, and the
+  flight deck's and the engines'), the corrugated skin and its rivets (#31), the engines' detail
+  (#32) and the flight deck's glass (#109). So the members, plates, stand-ins and unbuilt faces
+  still hide the lines behind them, and the glass hides none. The compositor lays the strokes over
+  the render with their alpha, so the line styles' animated fades work as in one pass, and stills,
+  move frames and loops come from the same render call. `go_to()` turns the lines layer off, and
+  mutes the compositor's node that lays them over, once nothing is drawn.
+- **`single`, for the final render** (#35, #38): the scene's layer is drawn on in the same render,
+  as before #71, until the flight deck's glazing is first there, at route 44 early in the push in.
+  From then until the engines land it renders the two layers as `composite` does, with the
+  fasteners in the lines layer, so only the corrugated skin and its rivets, the engines' detail and
+  the flight deck's glass are left out of the lines (`sc['layered_from']`; #31, #108, #109).
 - **The known difference.** With `composite` the rivets and bolts hide no lines in front of them,
   and the strokes' edges may blend a shade differently. Accepted for review renders only, and why
   the final render switches back (Robert, 2026-12-07).
@@ -1178,12 +1185,14 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     both sides, projected from the side so the paint follows the ridges. The same number, at a
     size of its own (`registration_wing`, 7.0 m by 1.4 m), is painted on the top of the starboard
     wing (#114).
-  - **The lines in single mode.** The corrugated skin and its rivets are left out of the lines layer
-    in both modes; in single mode the scene's layer draws the lines itself until the body's
-    corrugated skin is first there, at route frame 69 late in the push in (#108), and from then
-    until the engines land the lines layer draws them, with the fasteners, laid over the render
-    (`sc['layered_from']`). The flight deck's corrugated sheet stays in the lines layer: it lies
-    inside its stand-in, so it hides only the lines #30's sheet hid.
+  - **The lines in single mode.** The corrugated skin and its rivets are left out of the lines
+    layer in both modes; in single mode the scene's layer draws the lines itself until the flight
+    deck's glazing is first there, at route frame 44 early in the push in (#109; from #108 it was
+    the body's corrugated skin, at route 69). From then until the engines land the lines layer draws
+    them, with the fasteners, laid over the render (`sc['layered_from']`). The lines layer also
+    leaves out the flight deck's glass, which hides no lines. The flight deck's corrugated sheet
+    stays in the lines layer: it lies inside its stand-in, so it hides only the lines #30's sheet
+    hid.
   - **The seam at the bulkhead.** The cabin's sheets lap over the flight deck's at the bulkhead
     behind it: the flight deck's sheet lies 1 mm inside the smooth skin, as #30 had it, so the
     cabin's stands proud of it as a lap's edge does, with a ring of rivets on its troughs 15 mm aft
@@ -1645,7 +1654,10 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
     second, a ground idle. A two-blade propeller looks the same every half turn, so each frame
     reads as the blades having moved back 7.5°: they seem to creep backwards half a turn a second.
     A 24-frame loop turns them 23 half-turns, so it repeats without a jump. All three engines turn
-    alike, as the discs did (Robert, 2026-12-06, in the review of #61), each from its own angle.
+    alike, as the discs did (Robert, 2026-12-06, in the review of #61), each from its own angle:
+    65° (nose), 165° (port) and 115° (starboard) from level, at least 50° apart by the half turn.
+    The nose's is set so its blade is seen through the windscreen at C (`spin.STARTS`, #109;
+    Claude's call).
   - **The shutter: 0.20 of a frame** (Robert, 2026-12-08), about 34° of smear at idle: a third
     longer than the test's short shutter (0.15), which Robert preferred, towards its long one (0.5),
     which a viewer with less aviation experience preferred. At 0.15 the blades read as blurred
@@ -2156,15 +2168,16 @@ encoded both ways and measured (2026-12-11), and the frames are AVIF (Robert, 20
   from a saved build with one setting changed, to find the cause, and both are fixed in this PR
   (Robert, 2026-12-11), each with a test; rendered again through the pipeline at 2560 px, the
   still at D is denoised and the still at E has its apron.
-  - *The still at D was not denoised.* Cycles renders a frame larger than its tile size, 2048 px, in
-    tiles. From the body's first frame, late in the push in (#108), until the engines land, `single`
-    renders two view layers, and the lines layer has denoising off; a tiled frame with both layers
-    comes out with the scene's layer not denoised either. With the tile size set above the frame the
-    same frame is denoised, and so is one 2048 px wide; turning `use_auto_tile` off did not help.
-    The stills at C and F, one layer each, were denoised at 2560 px as they were. (Since #108 C is
-    two layers in `single` too; `TILE` covers it.) It would have spoilt every full-size frame from
-    the move into D to the engines' landing in #38's render. The fix: the tile size is 8192 px
-    (`TILE`, set in `reset()`), and the script refuses a wider frame.
+  - *The still at D was not denoised.* Cycles renders a frame larger than its tile size, 2048 px,
+    in tiles. From the body's first frame, late in the push in (#108; since #109 from the flight
+    deck's glazing's, route 44), until the engines land, `single` renders two view layers, and the
+    lines layer has denoising off; a tiled frame with both layers comes out with the scene's layer
+    not denoised either. With the tile size set above the frame the same frame is denoised, and so
+    is one 2048 px wide; turning `use_auto_tile` off did not help. The stills at C and F, one layer
+    each, were denoised at 2560 px as they were. (Since #108 C is two layers in `single` too, and
+    since #109 everything from route 44; `TILE` covers it.) It would have spoilt every full-size
+    frame from the move into D to the engines' landing in #38's render. The fix: the tile size is
+    8192 px (`TILE`, set in `reset()`), and the script refuses a wider frame.
   - *The still at E had no ground.* The apron's relief was cut to faces one pixel across
     (`common.adaptive()`), so a frame twice as wide asked for four times the faces, and at 2560
     px the apron was left out of the render with no error. The same build used 27 GB at its
@@ -2615,7 +2628,8 @@ the move from C to D, and approved them as built (2026-12-12).
   and B are unchanged.
 - **`single` goes to two layers earlier,** from the body's first frame, route 69, and not from the
   move into D (`sc['layered_from']`). Frames 70 and 71 rendered both ways differ only by line noise;
-  `single` has not been run across the whole push in and move.
+  `single` has not been run across the whole push in and move. Since #109 it goes to two layers
+  earlier still, from the flight deck's glazing's first frame, route 44.
 - **The scene's text alternative at C** in `site/index.html` said the skin and windscreen were
   lines, untrue since #30; it now says the flight deck is skinned and glazed. Its wording is
   Claude's placeholder.
@@ -2624,17 +2638,52 @@ the move from C to D, and approved them as built (2026-12-12).
 
 ### The nose propeller through the windscreen (#109)
 
-Proposed. Turning it is not enough, for two reasons Claude checked without a render.
+Built. Robert asked for the centre propeller to be turned so its lines are seen through the
+windscreen at C (Robert, 2026-12-11, issue #100). Turning it was not enough on its own, because
+the glass hid every line behind it.
 
-- **The angle.** At its rest angle, 17° from level, no part of a blade is in either pane from
-  camera C; from 25° to 155° the upper blade is. At 45° it crosses the port pane corner to
-  corner.
-- **The glass.** Freestyle treats a clear face as solid, so lines behind the windscreen's panes
-  are not drawn at all. The flight deck's glazing is left out of the lines' computation: glass
-  hides no lines.
-- **The cameras at A, B and F are fitted to the aircraft without its blades,** so a propeller's
-  rest angle never again moves a framing or a dimension line.
-- **Not yet known:** whether a white line reads against the workshop's bright windows.
+- **The angle: 65° from level, the port blade standing steeply across the port pane**
+  (`spin.STARTS`; Claude's call). At the old rest angle, 17°, no part of a blade was in either
+  pane from camera C. Ray-cast from camera C, some of the port blade is seen from 25° to 155°.
+  45° shows the most, 0.62 m, but up to about 60° the blade's edges run at the slope of one of
+  the workshop's diagonal braces behind the pane, and at 45° an edge lay right on it, reading as
+  the brace's own lit edge. At 65° the blade crosses the pane's lower band at about 65° in the
+  frame, across the girders and the X-bracing: 0.56 m is seen, and its tip shows above the
+  windscreen's header. A test asks that it stand at least 55° from level in the frame at C. The
+  starboard pane is the mirror image, with the braces mirrored, so it gains nothing. At 65° the
+  blade's upper tip is the aircraft's highest point (z 3.83, against the wing's top at 3.53) and
+  its lower tip the foremost. Neither moves a camera (below).
+- **The wing propellers turn too, to 165° (port) and 115° (starboard)** (they were 63° and 115°;
+  Claude's call). The three stand at least 50° apart by the half turn, so they are not in step
+  at E, in the loops or at F; 60° spacing would have put one at 5°, nearly level. With the port
+  one nearly level, its drawn blades at D are a short upright stroke, clear of the mark and the
+  floor lamp. At A and B every drawn propeller is at its new angle.
+- **The glass hides no lines** (Claude's call). Freestyle takes a clear face for a solid one.
+  The flight deck's glazing now has a collection of its own, `flight deck glass`, which the
+  lines layer leaves out in both modes (`line_layers()`). In `single` the panes must render in
+  the scene's layer, where they would hide the lines it draws, so `single` renders two layers
+  from the glazing's first frame, route 44 early in the push in, not from the body's, route 69
+  (`sc['layered_from']`; before frame 44 there is no glazing). Frames 43 and 44 rendered in
+  `single` look the same either side of the switch. The blade is seen through the glass at C
+  and on the way in and out (route 70, 78 and 86 rendered). Nothing else at C changes.
+- **The cameras at A, B and F are fitted to the aircraft without its propellers' blades**
+  (`build_scene()`, `stops_shots()`; Claude's call), so a rest angle never again moves a framing
+  or a dimension line. The hubs stay in the fit, and the safe box still holds the blades. A did
+  not move. At B the fit had reached a wing propeller's tip, so B's camera dropped 0.041 m and
+  the aircraft now stands 2.5 frame px higher in it. F moved by 1.2 px or less. The push in
+  starts from B, so its frames shift with it. The page's dimension lines at B were not moved:
+  #111 owns the sheet.
+- **How the line reads** (from the still at C, 1280 px, 64 samples). The blade is drawn as two
+  thin white edges converging up the pane, about 60 px each at 1280 px, with the hook of its tip
+  above the header. The edges read where they cross the dark girders and bracing and are faint
+  against the white glazing between them. **Robert's:** whether that is enough, in his review of
+  the still at C.
+- **To render again in the next sweep:** in effect the whole sweep, A through the return. Every
+  propeller's rest angle and phase changed, so every frame that shows a propeller changes: A and
+  B, the push in (B's camera moved, and in `single` frames 44 to 68 are now two layers), C, the
+  move from C to D, D, the move from D to E, E and its loop, the move from E to F, F and its
+  loop, the takeoff and the return. Only the contact still is unchanged, if no propeller is in
+  its frame.
 
 ### A light on the instruments at C (#110)
 

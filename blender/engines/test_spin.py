@@ -1,6 +1,6 @@
 """Tests of the propellers' spin and motion blur (#32, spin.py): the turn a frame, the loops that
 close, the spin-up and its per-engine offsets, the blur on the blades and hubs alone, the blades
-shown before the shutter opens, and the three engines turning alike.
+shown before the shutter opens, and the three engines turning alike but out of step.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/engines/test_spin.py
 
@@ -22,6 +22,7 @@ from engines import spin  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 SCENE = []
+APART = math.radians(40)  # the least the three propellers stand apart at E, by the half turn
 
 
 def scene():
@@ -158,5 +159,20 @@ def test_only_the_turn_blurs():
     assert (at(takeoff['last'])[0] - at(takeoff['first'])[0]).length > 50
 
 
+def test_out_of_step():
+    """The three propellers are not in step (spin.STARTS): at E each two stand at least APART apart,
+    as a two-blade propeller looks the same every half turn, and so through E's loop and F's, which
+    keep the differences E has (test_same_turn()). The nose propeller's angle is set for C (#109),
+    so it is the wing propellers' that keep them apart."""
+    s = scene()
+    f = s.stop_frame['engines']
+    turned = {name: angle(u, f) for name, u in s.engines.items()}
+    names = sorted(turned)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            d = (turned[a] - turned[b]) % math.pi
+            assert min(d, math.pi - d) >= APART, (a, b, math.degrees(min(d, math.pi - d)))
+
+
 run([test_step, test_loop_closes, test_spin_up, test_only_blades_blur, test_visible_before_shutter,
-     test_same_turn, test_loop_follows_the_still, test_only_the_turn_blurs])
+     test_same_turn, test_loop_follows_the_still, test_only_the_turn_blurs, test_out_of_step])

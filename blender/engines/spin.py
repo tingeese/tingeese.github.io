@@ -23,8 +23,19 @@ import aircraft
 STEP = math.radians(172.5)  # the turn a frame at idle: 690 rpm at 24 fps, apparently -7.5 degrees
 SHUTTER = 0.20  # of a frame: about 34 degrees of smear at idle (Robert, 2026-12-08)
 STEPS = 7  # motion steps on the blades and hubs, so the smear follows the arc
-# Each propeller's angle as the engines appear, so the three are not in step (Claude's call).
-STARTS = {'nose': 0.3, 'left': 1.1, 'right': 2.0}
+# Each propeller's angle as the engines appear, turned about the thrust line from level, the
+# starboard blade going down: the angle the drawn blades keep until the engines land, and the one
+# the turn starts from. The nose propeller's stands its port blade across the windscreen's port pane
+# from camera C, clear of the centre post and the compass, so its line is seen through the glass
+# (#109: from 25 to 155 degrees some of it is). At 65 it stands steeply across the pane, crossing
+# the workshop's girders and braces behind it, with its tip seen above the windscreen's header; at
+# 45, which showed the most, its edges lay along one of the workshop's diagonal braces and read as
+# the brace's. At 65 its upper tip is the aircraft's highest point and its lower tip the foremost:
+# the cameras are fitted without the blades, so neither moves a framing (#109). The wing
+# propellers' keep the three at least 50 degrees apart by the half turn, so they are not in step
+# at E, in the loops or at F; the port one's nearly level, so at D its drawn blades are short
+# (Claude's calls).
+STARTS = {'nose': math.radians(65), 'left': math.radians(165), 'right': math.radians(115)}
 # Frames each engine's spin-up starts after the others', so a later detail pass can start them one
 # after another by setting numbers (Robert, 2026-12-08). Each must still reach idle by E.
 OFFSETS = {'nose': 0, 'left': 0, 'right': 0}

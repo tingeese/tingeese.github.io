@@ -2,12 +2,14 @@
 out of the flight deck through its port side window and on to D without going forward of it,
 turning a little each frame; the return, the other move of the `path` kind, as it was; and the
 near clip plane, which cuts nothing rendered of the aircraft as the camera passes close to it and is
-nearer than usual only on the push in.
+nearer than usual only on the push in; and the cameras at A, B and F, which the propellers' rest
+angles do not move (#109).
 
     blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
 
 Each test prints 'ok <name>' as it passes; a failing test prints its traceback and the run exits 1
-(skin/testing.run()). They read the camera's keys, so they build the scene once and render nothing.
+(skin/testing.run()). They read the camera's keys, so they build the scene once (the last, twice)
+and render nothing.
 """
 
 import math
@@ -214,7 +216,31 @@ def test_the_nearer_clip_is_only_on_the_push_in():
     assert not nearer, f'the near clip changed outside the push in, at (frame, clip, was): {nearer}'
 
 
+def test_the_blades_move_no_framing():
+    """The cameras at A, B and F are fitted to the aircraft without its propellers' blades (#109),
+    so turning every propeller's rest angle (spin.STARTS) moves none of them: a wing propeller's
+    upper tip was the top of B's fit, and the nose propeller's lower tip can be the foremost point.
+    Builds the scene again, so it runs last."""
+    from engines import spin
+    before = scene().shots
+    saved = dict(spin.STARTS)
+    try:
+        spin.STARTS.update({name: a + 1.2 for name, a in saved.items()})
+        after = aircraft.build_scene(320, 1, need_faces=False).shots
+    finally:
+        spin.STARTS.update(saved)
+        SCENE.clear()
+    # The hubs turn with the blades and stay in the fit: their nuts' corners move the box by a few
+    # microns, far under a hundredth of a pixel, so the shots agree to a tenth of a millimetre.
+    for stop in ('drawing', 'structure', 'complete'):
+        a, b = before[stop], after[stop]
+        assert (a.pos - b.pos).length < 1e-4 and (a.target - b.target).length < 1e-4, stop
+        assert a.rot.rotation_difference(b.rot).angle < 1e-5, stop
+        for x, y in ((a.ortho, b.ortho), (a.lens, b.lens)):
+            assert (x is None) == (y is None) and (x is None or abs(x - y) < 1e-5 * x), (stop, x, y)
+
+
 run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
      test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
      test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built,
-     test_the_nearer_clip_is_only_on_the_push_in])
+     test_the_nearer_clip_is_only_on_the_push_in, test_the_blades_move_no_framing])

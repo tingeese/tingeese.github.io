@@ -110,16 +110,16 @@ Options (after the `--`):
                     loop frames are rendered at --width, the still tier (issue #61). To render
                     the loops alone: --frames --stops "" --moves ""
     --lines MODE    how the blueprint lines are drawn (issues #71, #31); in both, the corrugated
-                    skin (#31) is in no line computation, and its smooth stand-ins hide the lines:
+                    skin (#31) is in no line computation, its smooth stand-ins hiding the lines in
+                    its place, and neither is the flight deck's glass (#109), which hides none:
                     composite (the default, for development renders): Freestyle draws them on a
                         view layer of their own without the rivets and bolts, and the compositor
                         lays them over the render. Fast, but the fasteners hide no lines.
                     single (for the final render, #35 and #38): Freestyle draws them in the same
                         render, so every surface hides the lines behind it, as the design intends.
                         Slow wherever much of the structure is in view (A to the push in). From
-                        the frame the corrugated skin is first there, late in the push in, as
-                        the body fades in (#108), they are drawn on the lines layer, with the
-                        fasteners.
+                        the frame the flight deck's glazing is first there, early in the push in
+                        (#109), they are drawn on the lines layer, with the fasteners.
     --check-split   test the drawn fuselage's split at the flight deck (#30): render A and B at
                     640 px with the fuselage whole and split into OUT, and exit 1 unless they
                     draw the same lines (check_split())
@@ -588,7 +588,9 @@ def line_layers(sc, mode):
     finished skin ('flight deck corrugated') stays in: it lies inside its stand-in, so it hides
     only the lines #30's sheet hid, as it fades in over the push in (2026-12-08). It leaves out the
     engines likewise ('engine detail', #32): a bare radial would draw every fin, and their
-    stand-ins ('engine stand-ins') draw them instead.
+    stand-ins ('engine stand-ins') draw them instead. And it leaves out the flight deck's glazing
+    ('flight deck glass', #109): Freestyle takes a clear face for a solid one, so the panes would
+    hide every line behind the windscreen, the nose propeller's at C among them.
 
     composite: the scene's layer renders everything without Freestyle, but the skin's and the
     engines' stand-ins, which there would only be clear layers to trace through, and the lines
@@ -597,10 +599,11 @@ def line_layers(sc, mode):
     slow Freestyle down tenfold where much of the structure is in view. Without them they hide no lines
     in front of them: accepted for development renders only (Robert, 2026-12-07).
     single, as the final render is: the scene's layer is rendered and drawn on in one pass, as
-    before #71, until the corrugated skin is first there, as the body fades in late in the push in
-    (#108, sc['layered_from']);
-    from then until nothing is drawn, the lines layer draws them, with the fasteners, so only the
-    corrugated skin and its rivets are left out (go_to()).
+    before #71, until the flight deck's glazing is first there, as its finished skin starts to fade
+    in early in the push in (#109, sc['layered_from']): the panes must render in the scene's layer,
+    where they would hide the lines. From then until nothing is drawn, the lines layer draws them,
+    with the fasteners, so only the corrugated skin and its rivets, the engines and the glass are
+    left out (go_to()).
     """
     sc.render.use_freestyle = True  # before the compositor's nodes, which offer its pass only then
     main = sc.view_layers[0]
@@ -618,6 +621,8 @@ def line_layers(sc, mode):
         return next((hit for c in lc.children if (hit := find(c, name))), None)
 
     left_out = ['corrugated skin', 'skin fasteners', 'engine detail']
+    if 'flight deck glass' in bpy.data.collections:  # check_split() builds no finished flight deck
+        left_out.append('flight deck glass')
     if mode == 'composite':
         left_out += ['fasteners', 'flight deck fasteners', 'engine fasteners']
     for name in left_out:
@@ -3774,8 +3779,9 @@ def flight_deck_skin(coll, parent, fast, faces, skin):
     doorway and the forward bulkhead (FIREWALL_Y) under the panel, both faces seen, inside the drawn
     fuselage so its lines are not hidden as it fades in, in a collection of its own, 'flight deck
     corrugated', which, unlike the rest of the corrugated skin, the lines layer keeps
-    (line_layers()); 'flight deck glazing', the panes; the frames (cockpit_frames()): 'flight deck
-    header', 'flight deck posts' (the windscreen's corner posts and the side windows'), 'flight deck window frames' (the windscreen's sill and the side windows' heads and aft
+    (line_layers()); 'flight deck glazing', the panes, in a collection of their own, 'flight deck
+    glass', which the lines layer leaves out, so the glass hides no lines (#109); the frames
+    (cockpit_frames()): 'flight deck header', 'flight deck posts' (the windscreen's corner posts and the side windows'), 'flight deck window frames' (the windscreen's sill and the side windows' heads and aft
     posts), 'flight deck sill ledges', 'flight deck roof frames' (the arch, the rails and the back
     member), 'flight deck spine' (the pull ring's), 'flight deck hatch frame', 'flight deck centre
     post', and outside the windscreen's surround; and the hatch's placards on the arch, their
@@ -3855,7 +3861,7 @@ def flight_deck_skin(coll, parent, fast, faces, skin):
     me = bpy.data.meshes.new('flight deck glazing')
     bm.to_mesh(me)
     bm.free()
-    out.append(mesh_object('flight deck glazing', me, coll, mats['glass'], parent))
+    out.append(mesh_object('flight deck glazing', me, collection('flight deck glass', coll), mats['glass'], parent))
 
     # The frames, as the photograph has them (cockpit_frames()), inside the glazing and the skin,
     # painted grey, and riveted.
@@ -4507,6 +4513,9 @@ def lens_to_fit(pos, target, width, share):
 
 
 def stops_shots(att_m, aircraft_pts):
+    """Each stop's camera, the stop's Shot by name, and the centre of aircraft_pts's box: the
+    aircraft's extent less its propellers' blades (build_scene(), #109), to which the cameras at A,
+    B and F are fitted."""
     xs = [p.x for p in aircraft_pts]
     ys = [p.y for p in aircraft_pts]
     zs = [p.z for p in aircraft_pts]
@@ -4611,9 +4620,9 @@ def move_shot(kind, a, b, t, ctx):
 
 def go_to(sc, frame):
     """Sets the scene to frame for a render: Freestyle, and the lines layer, only while some part
-    is drawn. In single mode the scene's layer draws the lines itself until the corrugated skin is
-    first there (sc['layered_from'], the body's first frame, #108), and the lines layer from then
-    on (line_layers()). The view
+    is drawn. In single mode the scene's layer draws the lines itself until the flight deck's
+    glazing is first there (sc['layered_from'], early in the push in, #109), and the lines layer
+    from then on (line_layers()). The view
     transform: Standard until the blueprint is gone (sc['film_from']), FILM_VIEW from then on."""
     sc.frame_set(frame)
     film_view(sc, frame >= sc.get('film_from', frame + 1))
@@ -4659,8 +4668,10 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     corrugated |= set(bpy.data.collections['skin fasteners'].all_objects)
     standins = list(bpy.data.collections['skin stand-ins'].objects)
     aircraft_objs = [o for o in coll.all_objects if o.type == 'MESH' and o not in corrugated] + standins
-    aircraft_pts = points(aircraft_objs)
-    shots, centre = stops_shots(att_m, aircraft_pts)
+    # The cameras at A, B and F are fitted to it without the propellers' blades, so a blade's rest
+    # angle (spin.STARTS) never moves a framing or a dimension line (#109); the safe box holds them.
+    blades = {u.blades for u in engines.values()}
+    shots, centre = stops_shots(att_m, points([o for o in aircraft_objs if o not in blades]))
 
     # Subjects that must sit inside the safe box at each stop (Frame format's table).
     obj = bpy.data.objects
@@ -4940,7 +4951,8 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     key_visible(body, 1, False)
     key_visible(body, body_from, True)
     # Where single mode's lines move to the lines layer, which leaves the corrugated skin out
-    # (go_to()): from the body's first frame.
+    # (go_to()): from the body's first frame, or the flight deck's glazing's, which is earlier
+    # (below, #109).
     sc['layered_from'] = body_from
     key_visible(standins, 1, True)
     key_visible(standins, landed, False)
@@ -5125,6 +5137,10 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
         key_visible(finished, 1, False)
         key_visible(finished, start, True)
         key_visible([forward], done, False)
+        # The glazing is in the scene's layer, where it would hide the lines behind it, such as the
+        # nose propeller's at C: from its first frame single mode draws them on the lines layer,
+        # which leaves it out (go_to(), #109).
+        sc['layered_from'] = min(sc['layered_from'], start)
 
     # Motion blur on the propellers alone, set last, once every object is made (the camera too).
     spin.flags(sc)

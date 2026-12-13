@@ -1,5 +1,6 @@
 """Tests of the engines package's plumbing in aircraft.py (#32): its collections and build groups,
-the lines layer, the engines' stand-ins, the nose engine's size, the propeller discs' retirement,
+the lines layer, the engines' stand-ins, the nose propeller's drawn blade seen through the
+windscreen at C (#109), the nose engine's size, the propeller discs' retirement,
 the checks (check.py), building one part with the others as placeholders, and the parts together
 in the scene: each engine clear of the airframe once landed (it may pass through it on the way), its
 cowling coming down open and shutting, its landing frame and offset, E's subject
@@ -19,12 +20,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # blender/, where aircraft.py is
 
 import bpy  # noqa: E402
+from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import aircraft  # noqa: E402
 from skin.testing import run  # noqa: E402
 
 SCENES = {}
+THROUGH_WINDSCREEN = 0.5  # metres of the nose propeller's upper blade seen through the windscreen at C
+# The least the nose propeller's upper blade stands from level in the frame at C, so that it crosses
+# the workshop's girders and diagonal braces seen through the pane, not along a brace (#109)
+STEEP = math.radians(55)
 
 
 def scene(mode='composite'):
@@ -106,6 +113,91 @@ def test_standins():
             assert o in drawn, o.name
             assert o.name in bpy.data.collections['engine stand-ins'].objects, o.name
             assert [slot.material.name for slot in o.material_slots] == ['drawn'], o.name
+
+
+def drawn_in_view(layer, obj, cam):
+    """The lines layer's view of obj's long edges (its blades' edges, for a propeller's stand-in)
+    from cam, as Freestyle would draw them, by ray-casting: for each point on them every centimetre
+    of radius from obj's own axis (its local y), whether it is in frame and nothing the layer holds
+    lies between it and the camera. Returns {(blade, through the glazing): {radius in cm: (x, y)}},
+    blade +1 or -1 along obj's local x, the point's place in a 1440 by 1000 frame, and through the
+    glazing True where the ray passes a pane of the flight deck's glazing, whether or not the layer
+    holds it."""
+    dg = layer.depsgraph
+    dg.update()
+    eye = cam.matrix_world.translation.copy()
+
+    def mesh(o):
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        out = ([ev.matrix_world @ v.co for v in me.vertices], [tuple(f.vertices) for f in me.polygons],
+               [tuple(e.vertices) for e in me.edges])
+        ev.to_mesh_clear()
+        return out
+
+    def held(lc):
+        if lc.exclude:
+            return []
+        return [*lc.collection.objects, *(o for c in lc.children for o in held(c))]
+    pts, _, edges = mesh(obj)
+    lo = Vector([min(min(p[i] for p in pts), eye[i]) - 0.2 for i in range(3)])
+    hi = Vector([max(max(p[i] for p in pts), eye[i]) + 0.2 for i in range(3)])
+    verts, faces = [], []
+    for o in set(held(layer.layer_collection)):
+        if o.type != 'MESH' or o.hide_render or o == obj:
+            continue
+        box = [o.evaluated_get(dg).matrix_world @ Vector(c) for c in o.evaluated_get(dg).bound_box]
+        if any(max(p[i] for p in box) < lo[i] or min(p[i] for p in box) > hi[i] for i in range(3)):
+            continue
+        v, f, _ = mesh(o)
+        faces += [tuple(len(verts) + i for i in face) for face in f]
+        verts += v
+    tree = BVHTree.FromPolygons(verts, faces)
+    panes = BVHTree.FromPolygons(*mesh(bpy.data.objects['flight deck glazing'])[:2])
+    local = obj.evaluated_get(dg).matrix_world.inverted()
+    sc = bpy.context.scene
+    seen = {}
+    for a, b in edges:
+        if (pts[a] - pts[b]).length < 0.1:  # across a blade, not along it
+            continue
+        for i in range(101):
+            p = pts[a].lerp(pts[b], i / 100)
+            q = local @ p
+            uv = world_to_camera_view(sc, cam, p)
+            if not (0 <= uv.x <= 1 and 0 <= uv.y <= 1 and uv.z > 0):
+                continue
+            ray = p - eye
+            if tree.ray_cast(eye, ray.normalized(), ray.length - 0.01)[0] is not None:
+                continue
+            glazed = panes.ray_cast(eye, ray.normalized(), ray.length)[0] is not None
+            at = (round(uv.x * aircraft.FRAME[0]), round((1 - uv.y) * aircraft.FRAME[1]))
+            seen.setdefault((1 if q.x > 0 else -1, glazed), {})[round(math.hypot(q.x, q.z) * 100)] = at
+    return seen
+
+
+def test_nose_propeller_through_the_windscreen():
+    """At C the nose propeller's drawn upper blade is seen through a pane of the windscreen (#109),
+    clear of the centre post and the compass: its rest angle (spin.STARTS) stands it across the
+    port pane, and the glass, left out of the lines layer, hides no lines. Ray-cast from camera C
+    against what the lines layer holds. The blade stands steeply in the frame (STEEP): at 45 degrees
+    its edges lay along one of the workshop's diagonal braces behind the pane and read as the
+    brace's own."""
+    s = scene()
+    aircraft.go_to(s.sc, s.stop_frame['systems'])
+    try:
+        blades = bpy.data.objects['drawn prop_nose_blades']
+        seen = drawn_in_view(s.sc.view_layers['lines'], blades, s.cam)
+        glazed = {k: v for k, v in seen.items() if k[1]}
+        assert (-1, True) in glazed, sorted(seen)  # the port blade, which stands up
+        radii = sorted(glazed[(-1, True)])
+        assert len(radii) >= THROUGH_WINDSCREEN * 100, (len(radii), radii[0], radii[-1])
+        assert radii[-1] >= 140, radii[-1]  # out to the tip, or nearly
+        m = blades.matrix_world
+        hub, out = (world_to_camera_view(s.sc, s.cam, m @ Vector(p)) for p in ((0, 0, 0), (-1, 0, 0)))
+        rise = math.atan2(abs(out.y - hub.y) * aircraft.FRAME[1], abs(out.x - hub.x) * aircraft.FRAME[0])
+        assert rise >= STEEP, math.degrees(rise)
+    finally:
+        aircraft.go_to(s.sc, 1)
 
 
 def test_nose_full_size():
@@ -515,7 +607,8 @@ def test_cowl_meets_the_firewall():
         assert near < 1e-4, (x, z, near)
 
 
-run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_full_size, test_checks,
+run([test_groups, test_no_disc, test_detail_left_out, test_standins, test_nose_propeller_through_the_windscreen,
+     test_nose_full_size, test_checks,
      test_one_part_with_the_others_as_placeholders, test_landed_clear, test_cowls_come_down_open_and_shut,
      test_landing_frame, test_lands_on_mount, test_slide_offset, test_cowl_offset_cap,
      test_subjects, test_staining_behind_outlets, test_exhausts, test_cowl_meets_the_firewall])
