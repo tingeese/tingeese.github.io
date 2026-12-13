@@ -3692,23 +3692,29 @@ def structure_lights(structure):
 # shadow falls behind the thing that casts it, so the wheels and columns throw none on the panel.
 # Literally behind the seats, at the bulkhead, it would burn out the bulkhead and the door's posts
 # beside it and throw the wheels' shadows on the panel (Claude's reading of the note's purpose). It
-# lights the flight deck's parts alone (the systems group: the panel and its hood and cheeks, the
+# lights the flight deck's parts alone (the systems group: the board and its hood and cheeks, the
 # instruments, wheels, pedestal, pedals, seats and floor), not its skin, glazing or structure, so
 # the roof and walls stay as the daylight leaves them but for what the lit parts throw back; and its
-# beam (spread) takes in the panel and the wheels and little more. It is unseen by the camera and by
+# beam (spread) takes in the panel and the wheels and little more. Nor does it light the panel's
+# pale grey sheet round the board ('panel sheet', PANEL_LIGHT_SKIPS): lit, it stood out as a pale
+# box brighter than the daylit frames beside it, between walls the light leaves dark, as a lamp
+# lights a thing; left to the daylight it frames the lit board. It is unseen by the camera and by
 # glossy rays, so it lights by diffuse light alone and no lamp is mirrored in the glass, bezels and
 # hubs that face it.
 # (position, aimed at, size, spread)
 PANEL_LIGHT = (Vector((0.0, 1.76, 2.84)), Vector((0.0, 3.05, 2.426)), (0.40, 0.25), math.radians(70.0))
-# Its strength (Claude's call, #110): a quarter of a watt. Under the workshop's exposure the panel
-# reads from a tenth; at 0.2 to 0.3 W the dials, needles and placards read and the black board
-# stays black; from half a watt the grey hood and the facia below the board look lamp-lit.
-PANEL_LIGHT_WATTS = 0.25
+PANEL_LIGHT_SKIPS = ('panel sheet',)
+# Its strength (Claude's call, #110): 0.15 W. Under the workshop's exposure the dials read from a
+# tenth of a watt. At 0.25 W the pedestal's grey box was as bright as the daylit frames, and so
+# was the panel's grey sheet before it was left out; at 0.15 W the dials, needles and placards
+# read, the black board stays black and the pedestal stays below the frames.
+PANEL_LIGHT_WATTS = 0.15
 
 
-def panel_light(receivers, att):
-    """The light on the instruments at C (#110), hung from the attitude, lighting only what is in
-    receivers. Its energy is keyed by build_scene(). Returns the light object."""
+def panel_light(systems, att):
+    """The light on the instruments at C (#110), hung from the attitude, lighting the objects in
+    systems but for PANEL_LIGHT_SKIPS, which must all be built by then. Its energy is keyed by
+    build_scene(). Returns the light object."""
     pos, at, (w, h), spread = PANEL_LIGHT
     light = bpy.data.lights.new('panel light', 'AREA')
     light.shape = 'RECTANGLE'
@@ -3722,6 +3728,12 @@ def panel_light(receivers, att):
     o.rotation_euler = look(pos, at).to_euler()
     o.visible_camera = False
     o.visible_glossy = False
+    # The receivers are a collection of their own, outside the scene, holding the flight deck's
+    # parts but the skipped ones.
+    receivers = bpy.data.collections.new('panel light receivers')
+    for part in systems.all_objects:
+        if part.name not in PANEL_LIGHT_SKIPS:
+            receivers.objects.link(part)
     o.light_linking.receiver_collection = receivers
     return o
 
@@ -4408,8 +4420,9 @@ def build_aircraft(deck_parts=None, split=True, need_faces=True, skin_parts=None
     lit.children.link(groups['systems'])
     if split:
         lit.children.link(bpy.data.collections['flight deck skin'])
-    # The light on the instruments at C (#110) lights the flight deck's parts alone: not its skin
-    # and glazing, the structure, the body, the engines or the workshop.
+    # The light on the instruments at C (#110) lights the flight deck's parts alone, but the
+    # panel's grey sheet: not its skin and glazing, the structure, the body, the engines or the
+    # workshop.
     panel_light(groups['systems'], att)
 
     # Where the mark is painted on the nose, on the port side (#34): a sheet just off the side over

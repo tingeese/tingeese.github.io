@@ -252,14 +252,17 @@ def test_panel_light_is_unseen_and_aimed_at_the_panel():
 def test_panel_light_lights_only_the_flight_decks_parts():
     """It lights the flight deck's parts (the systems group) and nothing else: not the flight deck's
     skin and glazing, whose roof and walls it would light as a lamp does, the structure, the body,
-    the wing, the engines and propellers seen through the windscreen, or the workshop."""
+    the wing, the engines and propellers seen through the windscreen, or the workshop. Nor the
+    panel's pale grey sheet round the board, which it would light to a box brighter than the
+    daylit frames beside it."""
     o = panel_light()
     receivers = o.light_linking.receiver_collection
     assert receivers is not None
     lit = set(receivers.all_objects)
     deck = set(bpy.data.collections['systems'].all_objects)
-    assert lit and lit <= deck, sorted(x.name for x in lit - deck)[:10]
-    for name in ('panel', 'panel hood', 'panel cheeks'):
+    sheet = bpy.data.objects['panel sheet']
+    assert lit == deck - {sheet}, (sorted(x.name for x in lit - deck)[:10], sorted(x.name for x in deck - lit)[:10])
+    for name in ('panel', 'panel lower board', 'panel hood', 'panel cheeks', 'pedestal', 'throttles'):
         assert bpy.data.objects[name] in lit, name
     for name in ('flight deck skin', 'structure', 'corrugated skin', 'engine detail', 'skin stand-ins'):
         assert not lit & set(bpy.data.collections[name].all_objects), name
