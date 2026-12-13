@@ -180,17 +180,21 @@ before opening a PR and before each later push with new work, and say in the PR 
   layer, with the fasteners, and laying them over the render. `-- --save` also saves the `.blend`.
   `-- --frames` renders the masters for the page's frames instead (the render pipeline, below). The
   script's docstring lists the other options. Its design, including why the camera cuts from
-  orthographic to perspective after B, is in the plan (Blockout model and camera path). Beyond the
-  skin's and the engines' tests (below) and the camera's, `blender/test_camera.py` (the move from C
-  to D, the return, the near clip plane, the cameras at A, B and F, which are fitted without the
-  propellers' blades, #109, camera A along the airframe's vertical with the propellers edge-on, and
-  the sheet's numbers and the tracked file, #111; run it headless like those, before a PR that
-  touches the camera or the propellers' angles), there is no automated check for it: read its
-  safe-box report and look at the stills. `-- --check-split` is the one test it runs on itself: it
-  renders A and B at 64 samples with the drawn fuselage whole and split at the flight deck, the
-  hidden lines unbroken (#76), and
-  fails if their lines differ, line pixels in one drawing with none of the other's beside them (#30;
-  it compares the lines alone, since the rendered images vary a little from run to run, #32).
+  orthographic to perspective after B, is in the plan (Blockout model and camera path). The camera
+  has depth of field at C, D and E, keyed on every frame and focused on the panel, the mark and the
+  engines, with one f-number per stop (`DOF`), and none at A, B, F, the takeoff or the return; the
+  drawn lines are not blurred (#118). Beyond the skin's and the engines' tests (below) and the
+  camera's, `blender/test_camera.py` (the move from C to D, the return, the near clip plane, the
+  cameras at A, B and F, which are fitted without the propellers' blades, #109, camera A along the
+  airframe's vertical with the propellers edge-on, the sheet's numbers and the tracked file, #111,
+  and the depth of field: off through the cut after B and from F on, on the subject at C, D and E,
+  without a step from frame to frame, held through E's loop; run it headless like those, before a
+  PR that touches the camera or the propellers' angles), there is no automated check for it: read
+  its safe-box report and look at the stills. `-- --check-split` is the one test it runs on itself:
+  it renders A and B at 64 samples with the drawn fuselage whole and split at the flight deck, the
+  hidden lines unbroken (#76), and fails if their lines differ, line pixels in one drawing with
+  none of the other's beside them (#30; it compares the lines alone, since the rendered images vary
+  a little from run to run, #32).
 - **The render pipeline** (#35, the plan, The render pipeline) makes the frames the page plays, in
   two commands. `npm run blockout -- --frames` renders lossless masters, 16-bit PNG, into
   `renders/blockout/masters/` (or `--out DIR`'s): the stills and the engine loops at `--width` and
@@ -302,8 +306,9 @@ before opening a PR and before each later push with new work, and say in the PR 
   than 10 frames (`smoke.FRAMES`). `blender/engines/preview.py` builds the scene with one part (or
   `--part all`) and renders it at E (D for the airframe's parts, or `--stop`) and in the part's
   close-up (`--close NAME`); `--check` runs the parts' own checks, `--sharp` renders without the
-  blur, `--hide` leaves objects out (a cowling, a fairing) and `--frame N` renders a frame of a move
-  instead. Its docstring lists the options. Its tests run headless, one file per module:
+  blur (the propellers' motion blur and the camera's depth of field, #118), `--hide` leaves objects
+  out (a cowling, a fairing) and `--frame N` renders a frame of a move instead. Its docstring lists
+  the options. Its tests run headless, one file per module:
   `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject), `test_spin.py`,
   `test_haze.py`, `test_smoke.py`, `test_radial.py`, `test_propeller.py`, `test_nacelle.py`,
   `test_gear.py` and `test_nose.py`, each with `$BLENDER -b --factory-startup --python-exit-code 1
