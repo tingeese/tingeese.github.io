@@ -303,8 +303,9 @@ script: later issues replace its blockout parts and keep its cameras.
   instead of cutting through it. Blockout lengths at 24 frames a second: A–B 32, B–C 40, C–D 36,
   D–E 40, E–F 40, takeoff 72, return 48. The page plays every frame, at 24 a second
   (Robert, 2026-12-06, issue #27).
-- **Cameras.** A: orthographic from above, nose up, span 62.5% of the frame width, as the
-  dimension lines in `site/index.html` assume. B: orthographic from the port side, nose left,
+- **Cameras.** A: orthographic, looking down the aircraft's own vertical (PITCH aft of
+  gravity, #111), nose up, span 62.5% of the frame width, as the dimension lines in
+  `site/index.html` assume. B: orthographic from the port side, nose left,
   length two-thirds of the frame width. C: inside the flight deck on the centreline, facing the
   panel. D: off the port side, facing the forward fuselage. E: in front, facing aft at the three
   engines. F: above and a little behind the tail, looking down the runway. Takeoff: the camera
@@ -346,7 +347,10 @@ script: later issues replace its blockout parts and keep its cameras.
   `renders/blockout/stills/`, a `timeline.json` with each stop's frame and each move's frame range,
   and with `--save` the `.blend` for scrubbing in Blender. For each stop the script checks that
   the subject in Frame format's table lies inside the 3:2 safe box and writes its extent in frame
-  coordinates (1440 × 1000) to `timeline.json`, for #27 to place the dimension lines.
+  coordinates (1440 × 1000) to `timeline.json`, for #27 to place the dimension lines. Since
+  #111 it also writes the sheet's numbers (the dimension lines' extreme points and B's ground)
+  to `timeline.json` and the tracked `blender/sheet.json`, which `scripts/sheet.test.mjs` checks
+  the page against.
   With `--frames` it also rendered every move's frames and the stills as WebP into
   `renders/blockout/frames/` with a manifest, for the page (#27); since #35 it renders masters,
   which `npm run frames:encode` encodes into that folder (The render pipeline).
@@ -357,7 +361,8 @@ The blockout frames were played in the page locally (`npm run serve -- --frames
 renders/blockout/frames --bare`, which leaves the overlays off) and reviewed by Robert on
 2026-12-06. Every move plays all its frames in its time, the return from the takeoff plays its own
 frames, and every stop's subject is inside the safe box. The dimension lines are set to the blockout aircraft's extent at A and B; at A the
-length runs from the nose to the fin, which the 10° attitude tips aft in plan view.
+length runs from the nose to the fin, which the 10° attitude tips aft in plan view (until
+#111, which turned camera A to the aircraft's own vertical).
 
 - **Changed in review** (Robert, 2026-12-06): the push in from B ducks under the wing root and
   enters through the mid-fuselage; the takeoff accelerates faster, lifts off in view and the camera
@@ -2733,20 +2738,68 @@ ahead of it, and since #108 the cabin is closed behind the camera. Robert has no
 
 ### The sheet at A and B (#111)
 
-Proposed.
+Built. Robert asked for the plan view at A to look down the aircraft's own vertical, for the
+dimension lines to carry values in metres, for a height at B, for the view labels at the lower
+left of the sheet and for the aircraft to stand on B's ground line (Robert, 2026-12-11, issue
+#100).
 
-- **Camera A looks along the airframe's own vertical,** 11° aft of gravity, since all three
-  thrust lines are parallel to the airframe's axis. The propellers are then edge-on and the
-  length drawn is the aircraft's true length; before, it was the tail-down aircraft's shadow on
-  the ground, 15.68 m.
-- **Values in place of names** on the dimension lines, in metres, set as the title block's
-  values are; a height dimension at B, from the ground line to the wing's top; the view labels
-  at the lower left of the safe box.
-- **The ground line is the page's,** and has sat 39 frame pixels below the wheels since it was
-  placed before any render. It goes to the wheels.
-- **The numbers come from the build.** `timeline.json` gains the dimension lines' points and the
-  ground line, a small tracked file holds them, and a check compares the page's SVG with it.
-  They were copied by hand three times and the ground line was missed each time.
+- **Camera A looks along the airframe's own vertical** (Robert, 2026-12-11, issue #100), PITCH
+  (11.0°) aft of gravity, taken from the attitude in `stops_shots()`: it looks down the
+  attitude's Z, nose up along its Y, centred on the aircraft's extent in its own frame, at the
+  same width as before (span / 0.625) (Claude's call for how). Every propeller's axis is the
+  airframe's +Y, so all three are edge-on, straight lines across their nacelles, and the length
+  drawn is the aircraft's own, 15.50 m (it was the tail-down aircraft's shadow, 15.68 m). A's box
+  went from [270, 203, 1170, 797] to [270, 206, 1170, 794], inside the safe box. B, F and every
+  frame count are unchanged; B's still renders identically (0 pixels over 8/255), so the cut
+  after B and the push in are as they were. The move from A to B still reads as one drop and
+  twist (six of its frames looked at, at 640 px). Nothing of the surroundings shows at A.
+  `--check-split` passes (0 stray line pixels at A and B). `blender/test_camera.py` checks A's
+  direction and up against the attitude and that each propeller's axis is square to the view.
+- **The numbers come from the build** (Claude's call for how). `sheet()` in `aircraft.py`
+  measures, from the points the cameras are fitted to (without the propellers' blades, #109), at
+  rest: A's span (the wingtips) and length (the nose propeller's hub to the rudder), B's length
+  (the same two, over the ground), B's top (the wing's top), B's ground (z = 0) and the
+  drawing's lowest point at B (the port tyre's stand-in, 0.2 units below the ground). They are
+  in frame coordinates to 0.1 unit, with the object each extreme is on and what each line
+  measures in metres. Every full build writes them into `timeline.json` (`sheet`) and into the
+  tracked `blender/sheet.json`, beside the script that writes it, so a change to the model that
+  moves a line shows in the diff (no rendered frame is in it), and prints what each line
+  measures beside its figure. `scripts/sheet.test.mjs`, in `npm run check:faces`, checks the
+  page's SVG against the file: each extension line at its extreme point, stopping 3 to 140 units
+  short of it; the dimension line between them; the arrowheads' tips on its ends; A's
+  centreline; B's ground line; and the lettered figures. Run on the page as it was, it failed on
+  B's ground line (650 against 608.1, 41.9 units low: the 39 the review found and #109's 2.5),
+  A's length (199 against 202.9) and both stops' extension lines. `blender/test_camera.py`
+  checks the numbers against the model and that the tracked file is what the build makes.
+- **The aircraft stands on the ground line** (Robert, 2026-12-11, issue #100): it is at frame y
+  608.1 at B, where z = 0 projects, and the tyres' lowest point is 0.2 units below it. It is
+  also the height's lower extension line.
+- **Values in place of names** (Robert, 2026-12-11, issue #100): 23.72 m and 15.32 m at A,
+  15.32 m and 3.86 m at B, set as the title block's values are, Barlow Condensed 500 at 21
+  units, mixed case so the metre is "m", 0.04em (`.dim .val`) (Claude's call for the setting).
+  No other word was added to the sheet.
+- **The height at B** (Robert, 2026-12-11, issue #100) runs from the ground line to the top of
+  the aircraft without its blades, which is the wing's top (z 3.533, frame (488.4, 391.9)):
+  216.2 units, 3.53 m, lettered 3.86 m, so its line is 8.5% shorter than its figure says. Its
+  dimension line is on the right, at x 1252, its upper extension line from x 560 to 1264, clear
+  of the aircraft and of the length (Claude's call). The nose propeller's upper tip, 3.83 m at
+  65° (#109), is higher, but is left out with the blades, so a rest angle never moves the line
+  (Claude's call).
+- **B's length** runs from the nose propeller's hub (x 240) to the rudder (x 1200): 15.68 m over
+  the ground, tail-down, lettered 15.32 m. Its dimension line rose with the ground, to y 700; its
+  extension lines start below the nose propeller's lower tip and below the rudder's foot
+  (Claude's call). **A's length** is 15.50 m along the airframe, A's span 23.75 m (the wing's
+  stand-ins, 13 mm outside the skin each side).
+- **The view labels are at the lower left** (Robert, 2026-12-11, issue #100): at the safe box's
+  left edge, x 150, start-aligned, at the same height as before, y 852 (Claude's call for the
+  place). `tests/layout.spec.mjs` checks at every desktop size that the lettering is inside the
+  scene box, clear of the caption and of itself, and the label at the lower left.
+- **The figures are not lost to a screen reader** (Claude's call). The SVG stays hidden from
+  assistive technology, as the scene is, so each stop's scene description (placeholder) gives
+  them: span and length at A, length and height at B. A's description now says it looks
+  straight down along the aircraft's own vertical. `tests/overlays.spec.mjs` checks that the
+  figures are on the sheet and in the descriptions, by link and by keyboard, with and without
+  reduced motion.
 - **The published figures are lettered, not the model's** (Robert, 2026-12-11). The model is
   15.50 m long and stands 3.53 m to the wing's top, and the lines are drawn to the model, so a
   line is a little longer or shorter than its figure says. That is within "realism first": the
@@ -2756,6 +2809,12 @@ Proposed.
   the type's listed figures, 77 ft 10 in, 50 ft 3 in and 12 ft 8 in, which this plan has used
   since #12. The Smithsonian's record of its own 5-AT-B, NC9683, differs, at 49 ft 10 in and
   13 ft 8 in (Claude's search, 2026-12-11); Robert chose the type's.
+
+- **Robert's:** A and B as they look in the page, including whether the height's line, drawn
+  to 3.53 m and lettered 3.86 m, reads right beside the length's, and the extension lines' gaps.
+  Not yet seen by him.
+- **To render again in the next sweep:** the still at A and the move from A to B. B, the push in
+  and everything after are unchanged by this.
 
 ### The skin's finish (#112)
 

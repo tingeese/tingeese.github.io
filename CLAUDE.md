@@ -81,9 +81,11 @@ assistive technology); with reduced motion it shows neither.
 `site/js/overlays.js` drives the overlays on the scene (the blue and grid feathering by stage, the
 dimension lines and view labels at A and B, the camera caption) by setting `data-stage`,
 `data-rest` and `data-fade` on `.scene`; their look and fades are CSS, and the dimension lines
-are SVG in frame coordinates in `site/index.html`. `site/fonts/` holds the self-hosted fonts, one folder
-per family with its `OFL.txt`; keep each licence next to its files. Node (version in `.nvmrc`) is
-used only for development checks and for making the frames; the page has no runtime dependencies.
+are SVG in frame coordinates in `site/index.html`, grouped by what each measures, set to the
+model's numbers in `blender/sheet.json` (below). `site/fonts/` holds the self-hosted fonts, one
+folder per family with its `OFL.txt`; keep each licence next to its files. Node (version in
+`.nvmrc`) is used only for development checks and for making the frames; the page has no runtime
+dependencies.
 
 - **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash
@@ -103,7 +105,10 @@ used only for development checks and for making the frames; the page has no runt
     GEESE in Josefin Sans, and no face carries a maker's name. It also checks the frame encoder
     (below) against small sets of masters it makes: the tiers chosen, every tier of every frame at
     its size, the manifest, the stop on a master that is missing or the wrong size, and the
-    measured sizes.
+    measured sizes. And `scripts/sheet.test.mjs` checks the sheet at A and B (#111): the dimension
+    lines, A's centreline and B's ground line in `site/index.html` against `blender/sheet.json`,
+    and the figures lettered. A change to the model that moves a line fails it until the page
+    follows.
   - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
   - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
     Firefox and WebKit. For each page it checks that axe passes in light and dark and with
@@ -113,12 +118,15 @@ used only for development checks and for making the frames; the page has no runt
     added to `pages` in `tests/site.spec.mjs`; a new feature adds its own keyboard and
     reduced-motion tests in the same PR. `tests/layout.spec.mjs` checks the layout at desktop
     sizes from 1280 × 640 to 3440 × 1000: the scene box stays between 1.2:1 and 1.8:1, each stop's
-    text fits beside the sheet, every stop describes its scene, and no focused link is hidden
-    under the sheet. Copy that no longer fits fails it. `tests/scroll.spec.mjs` checks the scroll
+    text fits beside the sheet, every stop describes its scene, no focused link is hidden
+    under the sheet, and the lettering at A and B is inside the scene box, clear of the caption,
+    with the view label at the lower left. Copy that no longer fits fails it.
+    `tests/scroll.spec.mjs` checks the scroll
     behaviour with and without reduced motion: the page settles on stops, the current stop is
     marked (on arriving by a link, without waiting for a scroll event), the keys move between
     stops and take focus with them, and moves are instant with reduced motion. `tests/overlays.spec.mjs` checks the overlays at every stop: the blue and
-    grid by stage, the dimension lines only at A and B, the caption, that they follow the keys,
+    grid by stage, the dimension lines only at A and B, the caption, the figures at A and B, on
+    the sheet and in each stop's description, that they follow the keys,
     that arriving by link or reload fades nothing, and that changes are instant with reduced
     motion. `tests/frames.spec.mjs` checks the frame player against the test frames:
     stills on arrival, moves forwards and backwards, the takeoff and its own return, cross-fades
@@ -154,7 +162,11 @@ before opening a PR and before each later push with new work, and say in the PR 
   fades (#108). `npm run blockout` runs it headless (Blender from `$BLENDER`, else
   `/Applications/Blender.app`) and writes to the git-ignored `renders/blockout/`:
   `stills/<stop>.png`, and `timeline.json` with each stop's frame, each move's and each loop's frame
-  range and whether each stop's subject sits in the safe box. The lines are drawn one of two ways
+  range and whether each stop's subject sits in the safe box. It also writes the sheet's numbers
+  (#111: the extreme points the dimension lines at A and B stand at, B's ground, and what each line
+  measures beside its figure) into `timeline.json` and into the tracked `blender/sheet.json`, on
+  every full build, and prints them: commit the file with the change that moved it, and set the
+  page's SVG to it. The lines are drawn one of two ways
   (`-- --lines`): `composite`, the default, for development renders, draws them on a view layer of
   their own without the rivets and bolts and lays them over the render (which leaves out the skin's
   stand-ins, #31), which is fast but lets the lines show through the fasteners; `single`, for the
@@ -169,11 +181,13 @@ before opening a PR and before each later push with new work, and say in the PR 
   script's docstring lists the other options. Its design, including why the camera cuts from
   orthographic to perspective after B, is in the plan (Blockout model and camera path). Beyond the
   skin's and the engines' tests (below) and the camera's, `blender/test_camera.py` (the move from C
-  to D, the return, the near clip plane, and the cameras at A, B and F, which are fitted without the
-  propellers' blades, #109; run it headless like those, before a PR that touches the camera or the
-  propellers' angles), there is no automated check for it: read its safe-box report and look at the
-  stills. `-- --check-split` is the one test it runs on itself: it renders A and B at 64 samples
-  with the drawn fuselage whole and split at the flight deck, the hidden lines unbroken (#76), and
+  to D, the return, the near clip plane, the cameras at A, B and F, which are fitted without the
+  propellers' blades, #109, camera A along the airframe's vertical with the propellers edge-on, and
+  the sheet's numbers and the tracked file, #111; run it headless like those, before a PR that
+  touches the camera or the propellers' angles), there is no automated check for it: read its
+  safe-box report and look at the stills. `-- --check-split` is the one test it runs on itself: it
+  renders A and B at 64 samples with the drawn fuselage whole and split at the flight deck, the
+  hidden lines unbroken (#76), and
   fails if their lines differ, line pixels in one drawing with none of the other's beside them (#30;
   it compares the lines alone, since the rendered images vary a little from run to run, #32).
 - **The render pipeline** (#35, the plan, The render pipeline) makes the frames the page plays, in
