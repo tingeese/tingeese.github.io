@@ -4503,9 +4503,12 @@ def build_surroundings(sc):
 # real lens of these focal lengths, since at these distances a photographic f/2.8 blurs the
 # workshop and the hangar by under 2 px of a 1280 px frame, which does not read. Each stop's is
 # Claude's best guess, from stills, for Robert to confirm (the plan, "Depth of field (#118)"): one
-# number to nudge. None at A and B, which are orthographic drawings, nor at F, the takeoff or the
-# return, where nothing is far enough from the aircraft to separate from it.
-DOF = {'systems': 1.2, 'skin': 1.0, 'engines': 0.8}
+# number to nudge. Each blurs a point at infinity by about 5 px of a 1280 px frame (C's 4.9, D's
+# 5.1, E's 5.5). D's is held there, not opened to f/1.0, since the near wing, nacelle and wheel
+# stand nearer the lens than the mark, and blur more than the room behind it: wider, the aircraft
+# begins to look like a model. None at A and B, which are orthographic drawings, nor at F, the
+# takeoff or the return, where nothing is far enough from the aircraft to separate from it.
+DOF = {'systems': 1.2, 'skin': 1.2, 'engines': 0.8}
 # Where a move goes from a stop without depth of field to one with it, or back: the share of the
 # move over which it comes up or goes, easing. On the push in it comes up over the last 30%, as the
 # workshop fades in round the flight deck, so the cut after B and the drawn approach are as they
@@ -5235,8 +5238,9 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # pulled from one's subject to the other's, as far from the moving camera as each is, and the
     # blur at infinity goes from one's to the other's, at the move's eased progress: carried over
     # as an aperture it would swell while the camera is still focused close, leaving the flight
-    # deck (14 px at 1280 px, against C's 5 and D's 6). Into a stop without it, or out of one, the
-    # blur comes up or goes over its share of the move (DOF_RAMPS), focused on the stop's subject.
+    # deck (14 px at 1280 px, tried with D at f/1.0, against the stops' 5 or 6). Into a stop
+    # without it, or out of one, the blur comes up or goes over its share of the move (DOF_RAMPS),
+    # focused on the stop's subject.
     # Each loop holds its stop's exactly, so E's starts on its still. The f-number on each frame
     # follows from the two and the lens (below).
     focus = {stop: focus_point(shots[stop], subject_pts[stop][1]) for stop in DOF}
