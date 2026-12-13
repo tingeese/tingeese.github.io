@@ -318,7 +318,10 @@ script: later issues replace its blockout parts and keep its cameras.
   painted address, while the aircraft leaves the top of the frame about three-quarters of the way
   through (Robert, 2026-12-06, issue #27). Return: the aircraft is back at the start of the roll, out of view
   behind the camera, which travels back along the runway past it and settles on the F view, so the
-  aircraft comes into view from the bottom of the frame.
+  aircraft comes into view from the bottom of the frame. From #118 the camera also has depth of
+  field at C, D and E, focused on the panel, the mark and the engines, coming up late in the push
+  in and going on the way to F; none at A, B, F, the takeoff or the return (Depth of field
+  (#118)).
 - **The aircraft moves only in the takeoff.** It accelerates evenly over 240 m, lifts off after
   60 m while in view, so its shadow separates from it, and climbs gently, to about 10 m as it
   leaves the frame (Robert, 2026-12-06, issue #27). The engines are hidden until the move from D to E,
@@ -2308,19 +2311,23 @@ not yet seen in a render, it says so.
     #109; #115.
   - *Last:* #112, whose strength Claude picks (Robert, 2026-12-12, issue #100); then, after
     Robert has chosen from stills, #113, then #114; #116; #117; and #118 last of all, since depth
-    of field is judged on the final paths, skin and haze.
+    of field is judged on the final paths, skin and haze; it was built stacked on #109 before
+    #110, #111, #113, #114 and #116 had merged (Robert, 2026-12-12: no waiting for merges).
 - **Stills before renders.** A part whose look is Robert's to choose is shown as bracketed stills,
   two or three strengths side by side, and its PR opens once he has chosen. The skin's finish
-  (#112), the haze (#115) and the light at C (#110) are the exceptions: Claude picks one strength,
-  the finish's and the light's shown beside the review's stills and the haze's in test loops, the
-  PR opens with it, and Robert adjusts it in a later issue if it lacks the effect he wants
-  (Robert, 2026-12-12, issues #100 and #115). A part that changes
+  (#112), the haze (#115), the light at C (#110) and the depth of field (#118) are the exceptions:
+  Claude picks one strength, the finish's and the light's shown beside the review's stills, the
+  haze's in test loops and the depth of field's beside the base's stills with the apertures tried,
+  the PR opens with it, and Robert adjusts it in a later issue if it lacks the effect he wants
+  (Robert, 2026-12-12, issues #100 and #115; for #118 Claude's reading of that ruling, Robert's to
+  confirm). A part that changes
   a move is shown as that move played in the page at a small size. When all eighteen are merged,
   the sweep is rendered again for a second review, at the review's size; that render is #100's
   own, and #38's follows it.
 - **What is Robert's to choose,** each from stills: the ailerons' span and chord (#106);
   the wing number's size, and whether it is also under the port wing (#114); whether the smoke
-  stays (#116); the depth of field at C, D and E (#118). If a retimed
+  stays (#116); to confirm the depth of field at C, D and E, which Claude picked (#118). If a
+  retimed
   move still reads as rushed, lengthening it is his too: he accepted the frame counts on
   2026-12-06, and no part of #100 changes one.
 - **Decisions of his that #100 reopens,** each by his own note: the pen on the sill (2026-12-07,
@@ -3039,12 +3046,65 @@ moves either side of it, and kept them as built (2026-12-12).
 
 ### Depth of field (#118)
 
-Proposed. The camera's focus and aperture are keyed on every frame: on the panel at C, the mark
-at D, the engines at E. None at A, B, F or the takeoff, and none until late in the push in, so
-the cut after B is as it was. At these lenses a photographic f/2.8 blurs the background by under
-2 px on a 1280 px still; a blur that reads needs about f/0.8 to f/1.2. The drawn lines are not
-blurred. **Robert's:** the strength at each of C, D and E, from bracketed stills with the haze
-on at E.
+Built. Robert asked for depth of field, "especially in the workshop and outside the hangar"
+(Robert, 2026-12-11, issue #100). The camera's focus and aperture are keyed on every frame
+(`aircraft.build_scene()`; `DOF`, `DOF_RAMPS`, `focus_point()`). It was judged from renders made
+without #110, #111, #113, #114 and #116, which had not merged then.
+
+- **On the subject** (the plan's design; the focus point is Claude's call). The camera focuses on
+  the instrument panel at C, on the mark on the nose at D, and on the three engines with their
+  propellers at E: the stops' safe-box subjects. It focuses at the depth where the subject's
+  nearest and farthest points blur alike, the harmonic mean of their depths: 1.20 m at C (the
+  panel is 1.17 to 1.23 m away), 8.30 m at D (the mark 8.21 to 8.38 m) and 15.18 m at E (the
+  engines and their discs 13.82 to 17.02 m). A test measures these from the scene.
+- **None elsewhere** (the plan's design). Depth of field is off, not merely small, at A, B and the
+  move between them, and over the first 70% of the push in, so the cut after B renders exactly as
+  it did. It is also off from halfway through the move from E to F, at F, in the takeoff, at the
+  address, in the return and in F's loop. At F nothing is far enough from the aircraft to separate
+  from it.
+- **Between stops** (Claude's call). On the push in it comes up over the last 30%, route frames 62
+  to 73, as the workshop fades in (63 to 70). From C to D the focus is pulled from the panel to the
+  mark, and from D to E from the mark to the engines: each subject's depth is measured from the
+  moving camera, and the focus is eased between them on a log scale. What is eased is the blur at
+  infinity, from one stop's to the other's. Eased as an aperture (tried with D at f/1.0), it opened
+  to f/0.75 while the camera was still focused about 1 m away leaving the flight deck, and the
+  workshop blurred 14 px of a 1280 px frame halfway through the move. From E to F it goes over the
+  move's first half (150 to 168). E's loop holds E's values exactly, so it starts on E's still.
+  From frame to frame the blur at infinity changes by at most 0.61 px of a 1280 px frame (on the
+  push in) and the focus by at most 17% of itself (as the camera leaves the flight deck), so a move
+  played backwards changes just as gently. A test bounds both.
+- **The strength: f/1.2 at C, f/1.2 at D, f/0.8 at E** (Claude's best guess, Robert's to confirm).
+  Each blurs a point at infinity by about 5 px of a 1280 px frame (4.9, 5.1 and 5.5). Each is one
+  number in `DOF` for a later issue to nudge. Robert ruled on 2026-12-12 that Claude picks a look's
+  strength and a later issue adjusts it (he said so of the finish, the haze and the light);
+  applying that to depth of field is Claude's reading, not his ruling. Tried, from stills at 960 px
+  (blur at infinity at 1280 px): C at f/2.0, 1.2 and 0.8 (2.9, 4.9, 7.4 px); D at f/1.4, 1.0 and
+  0.7 (4.4, 6.1, 8.7 px); E at f/1.2, 0.8 and 0.55 (3.7, 5.5, 8.1 px). At C, f/2.0 hardly showed
+  and f/0.8 smeared the near frames, 0.3 to 0.5 m from the lens. At D the near wing, nacelle and
+  wheel stand nearer the lens than the mark and blur more than the workshop wall behind it: at
+  f/1.0 the wheel's tread was lost and the aircraft began to look like a model, so D is held to
+  f/1.2. At E, f/0.55 blurred the hangar's painted mark heavily. These f-numbers are far faster
+  than any real lens of these focal lengths. The plan's estimate holds on the code as built: f/2.8
+  blurs infinity by 2.1 px at C, 2.2 at D and 1.6 at E.
+- **The lines stay sharp** (Claude's call). Cycles does not defocus Freestyle's strokes, and
+  wherever the camera has depth of field both lines modes draw the lines on the lines layer and lay
+  them over the render (from route 44 on, `sc['layered_from']`; a test asks for this). The lines
+  pass is the same with depth of field on and off, and the same in both modes at C. A line over a
+  blurred edge is a sharp white edge beside a soft one. At C the nose propeller's line through the
+  windscreen (#109) reads better than before, against soft girders. At D the engines' drawings sit
+  sharp beside the slightly soft lip of the near nacelle.
+- **The haze at E still reads** (Claude's call). It bends mostly what lies near the engines, which
+  is in focus: it changes 23 700 pixels of E's still with depth of field and 26 800 without (by
+  more than 2/255).
+- **Cost.** None in render time: C 53 s against 57 s, D 120 s against 131 s, E 78 s against 82 s,
+  at 1280 px and 64 samples. No blotches from the denoiser were seen in the blurred workshop or
+  hangar at 64 samples, and the sweep's sample counts are unchanged.
+- **Previews.** The previews' stop views (flight_deck, skin and engines `preview.py`) show the
+  depth of field; their close-ups use cameras of their own and do not. The engines preview's
+  `--sharp` turns it off along with the propellers' motion blur (Claude's call).
+- **To render again in the next sweep:** C, D and E; the push in from route 62; the moves from C
+  to D and from D to E; the first half of the move from E to F; and E's loop. Nothing else
+  changes.
 
 ## Milestones and issues
 
@@ -3144,7 +3204,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #115 | Heat haze behind the running engines | Claude, Robert reviews | #35 |
 | #116 | Smoke as the engines start, if it fits | Claude, Robert decides | #115 |
 | #117 | Chocks at the wheels from D | Claude, Robert reviews | #102, #105 |
-| #118 | Depth of field at C, D and E | Claude, Robert chooses from stills | #101 to #117 |
+| #118 | Depth of field at C, D and E | Claude picks, Robert confirms | #101 to #117 |
 | #38 | The production render with #35's pipeline, at full size: the stills, the camera-move frames between stops, including the takeoff and its scroll-back, and the loops; part of the first release (#16) (Robert, 2026-12-11) | Claude | #35, #100 |
 | #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35, #38 |
 | #37 | First release: Robert's copy from `design/copy.md` in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |
