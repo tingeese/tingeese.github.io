@@ -1027,7 +1027,8 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   - The registration, **NC2021, painted large on the aft fuselage** (Robert, 2026-12-08), on both
     sides, since F and the takeoff see the starboard side too (Claude's call). It is the only
     lettering on the outside in this issue (Robert, 2026-12-08). No aircraft carrying NC2021 was
-    found (Claude, 2026-12-08).
+    found (Claude, 2026-12-08). Issue #100 adds it on the top of the starboard wing (Robert,
+    2026-12-11, issue #100; The registration on the right wing (#114), below).
   - The cabin door's outside: its skin, hinges and handle, on the starboard side.
 - **Left for later:**
   - **The brand:** the "Tin Geese" lettering and the nose art wait for a future pass (Robert,
@@ -1174,7 +1175,9 @@ are Robert's where marked and Claude's calls otherwise. Status: **approved** (Ro
   - **The registration** as built: NC2021 in black satin paint, set in Barlow SemiBold (600)
     from `site/fonts/barlow/`, 2.4 m by 0.4 m (its placard in `flight_deck/instruments.json`, the
     one place its size is kept), centred at y −6.2, 0.28 m below the band's foot (z about 2.37), on
-    both sides, projected from the side so the paint follows the ridges.
+    both sides, projected from the side so the paint follows the ridges. The same number, at a
+    size of its own (`registration_wing`, 7.0 m by 1.4 m), is painted on the top of the starboard
+    wing (#114).
   - **The lines in single mode.** The corrugated skin and its rivets are left out of the lines layer
     in both modes; in single mode the scene's layer draws the lines itself until the body's
     corrugated skin is first there, at route frame 69 late in the push in (#108), and from then
@@ -2690,9 +2693,10 @@ galvanized look (Robert, 2026-12-11, issue #100). A node group, `skin finish`
 - **The nacelles and cowlings** (Claude's call). The nacelles take the whole finish. The cowlings
   take 0.6 of it (`COWL_FINISH`) and no spangle, as spun rings have none, read in each cowl's own
   frame so that it slides with it.
-- **The paint** (Claude's call). The band, the registration and the mark are painted over the
-  finished metal unchanged, and the registration keeps a contrast above 4.5:1 against the darkest
-  metal (tested). The cabin windows' frames are dulled with the skin.
+- **The paint** (Claude's call). The band, the registration (on the fuselage and, since #114, on
+  the starboard wing's top) and the mark are painted over the finished metal unchanged, and the
+  registration keeps a contrast above 4.5:1 against the darkest metal (tested). The cabin windows'
+  frames are dulled with the skin.
 - **The fin's shadow** (Robert's note at F, 2026-12-11). The sun is not moved (Claude's call):
   there is one sun from C to F, and turning it turns every shadow. On the duller finish the fin's
   shadow reads across the starboard tailplane and elevator, where the polished metal showed only
@@ -2744,10 +2748,40 @@ sheet along its rib and spar lines, as relief in the metal, strongest on the smo
 
 ### The registration on the right wing (#114)
 
-Proposed. NC2021 on the top of the starboard wing, between the smooth leading edge and the
-aileron, tops of the letters forward, painted by the skin's material from an image of its own.
-**Robert's:** its size, and whether the port wing's underside carries it too, as was the
-practice.
+Built. NC2021 on the top of the starboard wing, between the smooth leading edge and the aileron,
+tops of the letters forward, reading left to right from above and behind as at F. It is painted by
+the skin's metal (`skin/materials.py`, `wing_registration_group()`, `WING_REGISTRATION`) from an
+image and mask of its own, `registration_wing`, which `scripts/instrument-faces.mjs` draws in the
+fuselage registration's type and paint (Barlow SemiBold, black satin) at the size of its entry in
+`flight_deck/instruments.json`. It is projected straight down onto the wing's upper face, over the
+finished and quilted metal, so the paint follows the ridges and weathers with the sheet as the
+fuselage's does. A full build stops when its image is missing; a preview paints it only when the
+image is there, as for the fuselage's. `skin/preview.py` has a close-up of it,
+`--close registration_wing` (with `--stop complete` for the sun). Paint is in no line computation,
+so A and B are unchanged. It is seen at F, in the loop at F and on the move from E to F; at D the
+camera sees the port wing's underside and at E the wing is edge-on.
+
+- **The number on the right wing** (Robert, 2026-12-11, issue #100, his note on the loop at F).
+- **Projected straight down, the upper face told by its normal** (Claude's call). The group's box
+  lies over the starboard wing only, so the port wing is bare; a face counts as the top only where
+  its normal points up (`WING_UP`, 0.5) and it is above the cabin roof (`aircraft.WING_LOW`), so
+  the underside, the aileron (aft of the box), the smooth leading edge (ahead of it), the wing-root
+  fairing, the fuselage and the tail are bare (tested, `test_livery.py`). The fuselage's test,
+  measured from the fuselage's middle line, is not used: it cannot tell the top from the underside.
+- **Its size and place** (Claude's best guess; Robert has not yet seen it): a box 7.0 m by 1.4 m,
+  capitals 1.29 m (about 51 in), centred at x 7.25, y 0.69, from x 3.75 to 10.75. The chord's room
+  is least at its outboard end, just inside the aileron's and short of the tip's rounding, where it
+  is midway between the smooth leading edge (`wing.NOSE`) and the sheet's smoothing for the cove
+  (`wing.COVE`), about 0.13 m clear of each. It runs inboard past the aileron's inboard end over
+  the centre section, where the chord is longer and the trailing edge is the limit. The capitals
+  fill more than half the room between the smooth leading edge and the cove at its middle and
+  most of it at its outboard end (tested), as the period's large wing numbers did. A first try
+  held the number to the aileron's length (5.0 m by 1.0 m, capitals 0.92 m); it read small for
+  the period.
+- **The top of the starboard wing only** (Claude's best guess; Robert has not yet seen it). The
+  practice of the period also put the number under the port wing; that is not built. It would
+  show only at a grazing angle, at E and on the moves either side of D, and would cost one more
+  image and mask, one more node group and its tests.
 
 ### Heat haze (#115)
 
