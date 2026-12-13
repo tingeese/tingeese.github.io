@@ -197,13 +197,16 @@ before opening a PR and before each later push with new work, and say in the PR 
   `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
   `controls`, `pedals`, `pedestal`, `seats`, `overhead`, `cables`), each with a `build(deck)`, and
   the shared `layout.py` (where every part goes, and camera C), `instruments.json` (the instruments
-  and placards), `materials.py` and `check.py`. `blender/flight_deck/preview.py` builds the scene
-  with one component (or `--part all`) and renders it at C and in a close-up; `--check` also
-  checks that its parts are inside the fuselage and clear of camera C. Its docstring lists the
-  options. Its tests run headless: `$BLENDER -b --factory-startup --python-exit-code 1 --python
-  blender/flight_deck/test_flight_deck.py` (the windscreen's drawn centre post, and the frames and
-  sill longerons against the sill ledges and head rails, #101). It prints `ok <name>` per test and
-  exits 1 on a failure. It is not part of `npm run check`: run it with the skin's before a PR that
+  and placards), `materials.py` and `check.py`. A light of the flight deck's own by camera C,
+  unseen and lighting the flight deck's parts but the panel's grey sheet, lights the instruments
+  from the push in to the move into D (`aircraft.panel_light()`, #110).
+  `blender/flight_deck/preview.py` builds the scene with one component (or `--part all`) and
+  renders it at C and in a close-up; `--check` also checks that its parts are inside the fuselage
+  and clear of camera C. Its docstring lists the options. Its tests run headless: `$BLENDER -b
+  --factory-startup --python-exit-code 1 --python blender/flight_deck/test_flight_deck.py` (the
+  windscreen's drawn centre post, and the frames and sill longerons against the sill ledges and
+  head rails, #101; the light on the instruments, #110). It prints `ok <name>` per test and exits
+  1 on a failure. It is not part of `npm run check`: run it with the skin's before a PR that
   touches `blender/`. The preview does not draw the faces: run `npm run faces` first, or it leaves
   the parts whose images are missing plain, where a full build of `aircraft.py` stops with an error.
   The environment variable `PANEL_FACES` names another folder of faces. The instrument faces,
