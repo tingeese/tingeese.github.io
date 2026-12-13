@@ -29,6 +29,9 @@ from skin.testing import run  # noqa: E402
 
 SCENES = {}
 THROUGH_WINDSCREEN = 0.5  # metres of the nose propeller's upper blade seen through the windscreen at C
+# The least the nose propeller's upper blade stands from level in the frame at C, so that it crosses
+# the workshop's girders and diagonal braces seen through the pane, not along a brace (#109)
+STEEP = math.radians(55)
 
 
 def scene(mode='composite'):
@@ -176,7 +179,9 @@ def test_nose_propeller_through_the_windscreen():
     """At C the nose propeller's drawn upper blade is seen through a pane of the windscreen (#109),
     clear of the centre post and the compass: its rest angle (spin.STARTS) stands it across the
     port pane, and the glass, left out of the lines layer, hides no lines. Ray-cast from camera C
-    against what the lines layer holds."""
+    against what the lines layer holds. The blade stands steeply in the frame (STEEP): at 45 degrees
+    its edges lay along one of the workshop's diagonal braces behind the pane and read as the
+    brace's own."""
     s = scene()
     aircraft.go_to(s.sc, s.stop_frame['systems'])
     try:
@@ -187,6 +192,10 @@ def test_nose_propeller_through_the_windscreen():
         radii = sorted(glazed[(-1, True)])
         assert len(radii) >= THROUGH_WINDSCREEN * 100, (len(radii), radii[0], radii[-1])
         assert radii[-1] >= 140, radii[-1]  # out to the tip, or nearly
+        m = blades.matrix_world
+        hub, out = (world_to_camera_view(s.sc, s.cam, m @ Vector(p)) for p in ((0, 0, 0), (-1, 0, 0)))
+        rise = math.atan2(abs(out.y - hub.y) * aircraft.FRAME[1], abs(out.x - hub.x) * aircraft.FRAME[0])
+        assert rise >= STEEP, math.degrees(rise)
     finally:
         aircraft.go_to(s.sc, 1)
 
