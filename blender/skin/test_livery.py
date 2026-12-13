@@ -539,21 +539,26 @@ def wing_share_y(x, share):
 
 
 def test_the_wing_registration_is_between_the_leading_edge_and_the_aileron():
-    """Its box is on the starboard outer panel, along the aileron's notch and short of the tip's
-    rounding, and along its whole width aft of the smooth leading edge (where the corrugation is at
-    its full depth) and ahead of where the sheet smooths for the aileron's cove."""
+    """Its box is on the starboard wing, short of the tip's rounding (the next test keeps it off the
+    fuselage and the wing-root fairing), and along its whole width aft of the smooth leading edge (where the
+    corrugation is at its full depth) and ahead of where the sheet smooths for the aileron's cove
+    beside the aileron, or for the trailing edge inboard of it. It runs inboard past the aileron's
+    inboard end: it is not held to the aileron's length."""
     xc, yc, w, h = materials.wing_registration_box()
     half = aircraft.SPAN / 2
-    assert aircraft.AILERON[0] < xc - w / 2 and xc + w / 2 < aircraft.AILERON[1], 'along the aileron'
+    assert 0 < xc - w / 2 < aircraft.AILERON[0], 'inboard past the aileron'
     assert xc + w / 2 < half - aircraft.TIP_ROUND, 'short of the tip\'s rounding'
-    for i in range(21):
-        x = xc - w / 2 + w * i / 20
+    for i in range(41):
+        x = xc - w / 2 + w * i / 40
         assert yc + h / 2 < wing_share_y(x, wing.NOSE[1]), (x, 'aft of the smooth leading edge')
-        assert yc - h / 2 > wing_share_y(x, wing.COVE[0]), (x, 'ahead of the cove')
-    # Large, as the period's were: its capitals (92% of the box) span much of the chord there.
-    x = xc + w / 2
-    room = wing_share_y(x, wing.NOSE[1]) - wing_share_y(x, wing.COVE[0])
-    assert 0.92 * h > 0.5 * room, (h, room)
+        aft = wing.COVE[0] if aircraft.aileron_notch(x) else wing.TRAIL[0]
+        assert yc - h / 2 > wing_share_y(x, aft), (x, 'ahead of the cove or the trailing edge')
+    # Large, as the period's were: its capitals (92% of the box) span more than half the room
+    # between the smooth leading edge and the cove at its middle, and most of it at its outboard end.
+    def room(x):
+        return wing_share_y(x, wing.NOSE[1]) - wing_share_y(x, wing.COVE[0])
+    assert 0.92 * h > 0.5 * room(xc), (h, room(xc))
+    assert 0.92 * h > 0.7 * room(xc + w / 2), (h, room(xc + w / 2))
 
 
 def test_the_wing_registration_reads_from_behind_tops_forward():

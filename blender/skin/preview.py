@@ -63,7 +63,7 @@ CLOSE = {
     'cove': ((-8.6, -1.5, 4.3), (-8.18, -0.70, 3.33), 50.0),  # its gap and nose at a hinge, close
     # The registration on the top of the starboard wing (#114), from above and behind, as at F
     # (--stop complete for the sun).
-    'registration_wing': ((8.2, -5.0, 8.0), (8.18, 0.6, 3.5), 35.0),
+    'registration_wing': ((7.25, -8.0, 10.5), (7.25, 0.6, 3.5), 35.0),
 }
 
 

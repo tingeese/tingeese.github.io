@@ -56,12 +56,14 @@ REGISTRATION = (-6.2, 0.28)  # its centre along y, and how far its centre is bel
 # there; its width and height are its placard's in flight_deck/instruments.json, which the faces
 # script draws it from (one source)
 # The registration on the top of the starboard wing (#114; plan, "The registration on the right
-# wing"): its centre (x, y), projected straight down onto the wing's upper face. Across the span it
-# is centred on the aileron's notch; along the chord, midway between the smooth leading edge and the
-# cove at the box's outboard end, where the chord is shortest. Its size is its placard's,
-# registration_wing in flight_deck/instruments.json: capitals 0.92 m, the largest whose six letters
-# lie along the aileron with 0.3 m to spare at each end (Claude's call, for Robert to confirm).
-WING_REGISTRATION = (sum(aircraft.AILERON) / 2, 0.69)
+# wing"): its centre (x, y), projected straight down onto the wing's upper face. Its size is its
+# placard's, registration_wing in flight_deck/instruments.json: 7.0 m by 1.4 m, capitals 1.29 m,
+# large as the period's wing numbers were (Claude's call, for Robert to confirm). The chord's room
+# is least at the box's outboard end, which is just inside the aileron's (x 10.75), short of the
+# tip's rounding; there it is midway between the smooth leading edge and the cove, with about
+# 0.13 m to spare each side. It runs inboard past the aileron's inboard end, over the centre
+# section, where the chord is longer and there is no cove.
+WING_REGISTRATION = (7.25, 0.69)
 WING_UP = 0.5  # the face's normal points up at least this much: the wing's upper face, not its underside
 # The mark on the nose (#34; plan, "The mark"): the goose and the name, on both sides, under the side
 # windows and the windscreen, from behind the firewall aft. Its centre along y and its height; its
