@@ -34,7 +34,7 @@ WINDOW_MARGIN = 0.12  # metres the camera keeps from the side window's frames as
 # Depth of field (#118), in pixels at a 1280 px frame: the subject's nearest and farthest points
 # blur by no more than SHARP_PX at C, D and E, and a point at infinity by at least SOFT_PX; from one
 # frame to the next the blur at infinity changes by no more than STEP_PX, and the focus distance by
-# no more than STEP_FOCUS of itself beyond what the camera's own move does to it.
+# no more than STEP_FOCUS of itself.
 SHARP_PX = 1.0
 SOFT_PX = 3.0
 STEP_PX = 0.8

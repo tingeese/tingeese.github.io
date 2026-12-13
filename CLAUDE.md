@@ -307,7 +307,8 @@ before opening a PR and before each later push with new work, and say in the PR 
   `--part all`) and renders it at E (D for the airframe's parts, or `--stop`) and in the part's
   close-up (`--close NAME`); `--check` runs the parts' own checks, `--sharp` renders without the
   blur (the propellers' motion blur and the camera's depth of field, #118), `--hide` leaves objects
-  out (a cowling, a fairing) and `--frame N` renders a frame of a move instead. Its docstring lists the options. Its tests run headless, one file per module:
+  out (a cowling, a fairing) and `--frame N` renders a frame of a move instead. Its docstring lists
+  the options. Its tests run headless, one file per module:
   `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject), `test_spin.py`,
   `test_haze.py`, `test_smoke.py`, `test_radial.py`, `test_propeller.py`, `test_nacelle.py`,
   `test_gear.py` and `test_nose.py`, each with `$BLENDER -b --factory-startup --python-exit-code 1

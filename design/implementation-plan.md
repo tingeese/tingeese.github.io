@@ -2319,17 +2319,15 @@ not yet seen in a render, it says so.
   Claude picks one strength, the finish's and the light's shown beside the review's stills, the
   haze's in test loops and the depth of field's beside the base's stills with the apertures tried,
   the PR opens with it, and Robert adjusts it in a later issue if it lacks the effect he wants
-  (Robert, 2026-12-12, issues #100 and #115; for #118 Claude's reading of that ruling, Robert's to
-  confirm). A part that changes
-  a move is shown as that move played in the page at a small size. When all eighteen are merged,
+  (Robert, 2026-12-12, issues #100 and #115; for #118, Robert, 2026-12-13). A part that changes a
+  move is shown as that move played in the page at a small size. When all eighteen are merged,
   the sweep is rendered again for a second review, at the review's size; that render is #100's
   own, and #38's follows it.
 - **What is Robert's to choose,** each from stills: the ailerons' span and chord (#106);
   the wing number's size, and whether it is also under the port wing (#114); whether the smoke
-  stays (#116); to confirm the depth of field at C, D and E, which Claude picked (#118). If a
-  retimed
-  move still reads as rushed, lengthening it is his too: he accepted the frame counts on
-  2026-12-06, and no part of #100 changes one.
+  stays (#116); the depth of field at C, D and E, which Claude picked and he approved (#118,
+  Robert, 2026-12-13). If a retimed move still reads as rushed, lengthening it is his too: he
+  accepted the frame counts on 2026-12-06, and no part of #100 changes one.
 - **Decisions of his that #100 reopens,** each by his own note: the pen on the sill (2026-12-07,
   #101); the field markers as leant boards (2026-12-10, #102); the runway carrying the address
   alone (2026-12-09, #107); the rest of the skin still lines at C (the brief's stops table,
@@ -3073,11 +3071,12 @@ without #110, #111, #113, #114 and #116, which had not merged then.
   From frame to frame the blur at infinity changes by at most 0.61 px of a 1280 px frame (on the
   push in) and the focus by at most 17% of itself (as the camera leaves the flight deck), so a move
   played backwards changes just as gently. A test bounds both.
-- **The strength: f/1.2 at C, f/1.2 at D, f/0.8 at E** (Claude's best guess, Robert's to confirm).
+- **The strength: f/1.2 at C, f/1.2 at D, f/0.8 at E** (Claude's pick; approved by Robert from
+  the stills beside the base's, 2026-12-13, to adjust in a later issue if it lacks the effect).
   Each blurs a point at infinity by about 5 px of a 1280 px frame (4.9, 5.1 and 5.5). Each is one
   number in `DOF` for a later issue to nudge. Robert ruled on 2026-12-12 that Claude picks a look's
-  strength and a later issue adjusts it (he said so of the finish, the haze and the light);
-  applying that to depth of field is Claude's reading, not his ruling. Tried, from stills at 960 px
+  strength and a later issue adjusts it (he said so of the finish, the haze and the light), and
+  on 2026-12-13 that this covers the depth of field too. Tried, from stills at 960 px
   (blur at infinity at 1280 px): C at f/2.0, 1.2 and 0.8 (2.9, 4.9, 7.4 px); D at f/1.4, 1.0 and
   0.7 (4.4, 6.1, 8.7 px); E at f/1.2, 0.8 and 0.55 (3.7, 5.5, 8.1 px). At C, f/2.0 hardly showed
   and f/0.8 smeared the near frames, 0.3 to 0.5 m from the lens. At D the near wing, nacelle and
@@ -3204,7 +3203,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #115 | Heat haze behind the running engines | Claude, Robert reviews | #35 |
 | #116 | Smoke as the engines start, if it fits | Claude, Robert decides | #115 |
 | #117 | Chocks at the wheels from D | Claude, Robert reviews | #102, #105 |
-| #118 | Depth of field at C, D and E | Claude picks, Robert confirms | #101 to #117 |
+| #118 | Depth of field at C, D and E | Claude picked, Robert approved (2026-12-13) | #101 to #117 |
 | #38 | The production render with #35's pipeline, at full size: the stills, the camera-move frames between stops, including the takeoff and its scroll-back, and the loops; part of the first release (#16) (Robert, 2026-12-11) | Claude | #35, #100 |
 | #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35, #38 |
 | #37 | First release: Robert's copy from `design/copy.md` in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |
