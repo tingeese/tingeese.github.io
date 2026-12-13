@@ -12,17 +12,28 @@ const still = (id) => new RegExp(`^stills/\\d+/${id}\\.svg$`);
 const rest = (id) => new RegExp(`^(stills/\\d+/${id}\\.svg|loops/\\d+/${id}/\\d+\\.svg)$`);
 
 // Records every value of the scene's data-frame and data-rest from the start, in order. The values
-// come from each change's old value where several changes arrive together, so none is missed.
+// come from each change's old value where several changes arrive together, so none is missed. Each
+// entry also holds the number of animation frames the browser had run by then, and the time. The
+// log has the keys pressed too, as 'keydown'.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__log = [];
+    window.__ticks = 0;
+    const tick = () => {
+      window.__ticks += 1;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    window.addEventListener('keydown', () => window.__log.push(['keydown', null, window.__ticks, performance.now()]), {
+      capture: true,
+    });
     document.addEventListener('DOMContentLoaded', () => {
       const scene = document.querySelector('.scene');
       new MutationObserver((records) => {
         records.forEach((record, i) => {
           const name = record.attributeName;
           const later = records.slice(i + 1).find((r) => r.attributeName === name);
-          window.__log.push([name, later ? later.oldValue : scene.getAttribute(name)]);
+          window.__log.push([name, later ? later.oldValue : scene.getAttribute(name), window.__ticks, performance.now()]);
         });
       }).observe(scene, {
         attributes: true,
@@ -64,21 +75,31 @@ const numbers = (names, move) =>
 
 const ascending = (list) => list.every((n, i) => i === 0 || n >= list[i - 1]);
 const descending = (list) => list.every((n, i) => i === 0 || n <= list[i - 1]);
-// Up and then down: a move turned back.
-const turned = (list) => {
-  const top = list.indexOf(Math.max(...list));
-  return ascending(list.slice(0, top + 1)) && descending(list.slice(top));
-};
+
+// The log's entries for the camera leaving its stop (data-rest cleared, the first time since
+// forget()) and for its arrival at stop `to` after that.
+async function span(page, to) {
+  const entries = (await log(page)).filter(([name]) => name === 'data-rest');
+  const left = entries.findIndex(([, v]) => v === null);
+  const arrived = entries.findIndex(([, v], i) => i > left && v === String(stops.indexOf(to)));
+  return { left: entries[left], arrived: entries[arrived] };
+}
 
 // Checks that since forget() the scene went to stop `to` by the camera move `move`, and not by a
 // cross-fade or a jump; `order` is ascending for its frames played forwards, descending backwards.
-// A move is paced by the clock, so a slow browser drops its frames (#138) and may draw a few of
-// them, one or none: these checks do not count them. The player clears data-rest as a move or a
-// cross-fade starts and sets it when the scene settles, where a jump settles at once; a cross-fade
-// draws a fade: frame at its first animation frame, however slow the browser. So one move is
-// data-rest cleared once and then set to `to`, with no fade: frame, and the frames drawn, if any,
-// all the move's and in its order. Two or more frames show the direction.
-async function expectMove(page, move, to, order) {
+// The player clears data-rest as a move or a cross-fade starts and sets it when the scene settles,
+// where a jump settles at once; a cross-fade draws a fade: frame at its first animation frame,
+// however slow the browser. So one move is data-rest cleared once and then set to `to`, with no
+// fade: frame, and the frames drawn all the move's and in its order.
+// A move is paced by the clock, so a slow browser drops its frames (#138): with one long stall it
+// draws none, and in the few frames it draws a frame may not have loaded yet. So the frames it
+// must draw follow the animation frames the browser ran during the move, not a frame rate: none
+// on a slow browser, and three of them once it ran thirty, by when the move's 960 ms have gone at
+// least a quarter of the way even at 120 frames a second (`most` lowers that for a move made to
+// last longer).
+const least = (ticks, most = 3) => (ticks >= 30 ? most : 0);
+
+async function expectMove(page, move, to, order, most = 3) {
   // Polled: the move's last frame can be the still of `to`, drawn before the scene settles.
   await expect.poll(() => rests(page)).toEqual([null, String(stops.indexOf(to))]);
   const names = await drawn(page);
@@ -86,6 +107,9 @@ async function expectMove(page, move, to, order) {
   const played = numbers(names, move);
   expect(names.filter((name) => name?.startsWith('moves/'))).toHaveLength(played.length);
   expect(order(played)).toBe(true);
+  const { left, arrived } = await span(page, to);
+  const ticks = arrived[2] - left[2];
+  expect(new Set(played).size, `${move} in ${ticks} animation frames`).toBeGreaterThanOrEqual(least(ticks, most));
 }
 
 // Makes the named moves in the manifest last a minute, so a test can act during one however slowly
@@ -142,27 +166,39 @@ test.describe('without reduced motion', () => {
       };
       requestAnimationFrame(tick);
     });
-    // The time from the key to the still of B, read in the page, so the checks' own round trips to
-    // the busy page do not count.
+    // The animation frames from the key to the still of B, counted in the page, and the time.
     await page.evaluate((pattern) => {
       const scene = document.querySelector('.scene');
-      window.addEventListener('keydown', () => (window.__keyAt = performance.now()), { capture: true, once: true });
+      window.addEventListener('keydown', () => (window.__key = [window.__ticks, performance.now()]), {
+        capture: true,
+        once: true,
+      });
       new MutationObserver(() => {
         if (window.__took === undefined && new RegExp(pattern).test(scene.dataset.frame)) {
-          window.__took = performance.now() - window.__keyAt;
+          window.__took = [window.__ticks - window.__key[0], performance.now() - window.__key[1]];
         }
       }).observe(scene, { attributes: true, attributeFilter: ['data-frame'] });
     }, still('structure').source);
     await page.keyboard.press('ArrowDown');
-    await expect.poll(() => page.evaluate(() => window.__took)).toBeDefined();
-    const took = await page.evaluate(() => window.__took);
-    console.log(`move on a slow main thread: ${Math.round(took)} ms`);
+    // Until B's still, or until the move has had eight frames without it.
+    let result;
+    await expect
+      .poll(async () => {
+        result = await page.evaluate(() => {
+          const ticks = window.__ticks - window.__key[0];
+          return window.__took ?? (ticks >= 8 ? [ticks, undefined] : undefined);
+        });
+        return result;
+      })
+      .toBeDefined();
+    const [ticks, took] = result;
+    console.log(`move on a slow main thread: ${ticks} animation frames, ${took === undefined ? 'no still of B yet' : `${Math.round(took)} ms`}`);
     // The move is 960 ms. Paced by frames, at most 100 ms of it a frame, it needs ten frames or
-    // more: 4 s or more here, however fast the machine (4.4 s and over on a Mac in all three
-    // browsers). Paced by the clock it ends at the first frame after its 960 ms, drawn after that
-    // frame's 400 ms: 1.6 s on the Mac. 3 s fails only if the browser's own work grows past 0.6 s a
-    // frame on top of the 400 ms.
-    expect(took).toBeLessThan(3000);
+    // more, however fast or slow the machine. Paced by the clock it ends at the first frame after
+    // its 960 ms, and every frame here takes 400 ms or more: four frames, five as counted, at most,
+    // and fewer the slower the browser or the longer a stall. Counted, not timed, so slowness
+    // cannot fail it.
+    expect(ticks).toBeLessThan(8);
   });
 
   test('plays the same move backwards to the stop before', async ({ page }) => {
@@ -212,8 +248,11 @@ test.describe('without reduced motion', () => {
     await forget(page);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
-    await expectStill(page, 'systems');
-    // Two moves, one after the other: at rest at B between them, however briefly, and no cross-fade.
+    // Two moves, one after the other: about 2 s, and each ends at the first frame after its 960 ms,
+    // so at one frame a second, as CI's WebKit can draw, they take about 4 s before the checks'
+    // round trips to the busy page.
+    await expectStill(page, 'systems', 10000);
+    // At rest at B between them, however briefly, and no cross-fade.
     await expect.poll(() => rests(page)).toEqual([null, '1', null, '2']);
     const names = await drawn(page);
     expect(names.some((name) => name?.startsWith('fade:'))).toBe(false);
@@ -222,6 +261,20 @@ test.describe('without reduced motion', () => {
     if (first >= 0 && second >= 0) expect(first).toBeLessThan(second);
     expect(ascending(numbers(names, 'drawing-structure'))).toBe(true);
     expect(ascending(numbers(names, 'structure-systems'))).toBe(true);
+    // Each move drew its frames as expectMove() requires, for the animation frames it ran.
+    const entries = (await log(page)).filter(([name]) => name === 'data-rest');
+    const at = (value, after) => entries.findIndex(([, v], i) => i > after && v === value);
+    const left1 = at(null, -1);
+    const arrived1 = at('1', left1);
+    const left2 = at(null, arrived1);
+    const arrived2 = at('2', left2);
+    for (const [move, from, to] of [
+      ['drawing-structure', left1, arrived1],
+      ['structure-systems', left2, arrived2],
+    ]) {
+      const ticks = entries[to][2] - entries[from][2];
+      expect(new Set(numbers(names, move)).size, `${move} in ${ticks} animation frames`).toBeGreaterThanOrEqual(least(ticks));
+    }
   });
 
   test('turns a move back when the visitor goes back during it', async ({ page }) => {
@@ -232,12 +285,23 @@ test.describe('without reduced motion', () => {
     await expectStill(page, 'drawing');
     await forget(page);
     await page.keyboard.press('ArrowDown');
-    await expect(page.locator('.scene')).not.toHaveAttribute('data-rest', /./);
+    // Not asked of the page, which on a slow browser would make the way there, and so the way
+    // back, a round trip longer: the move started as the page took the key.
     await page.waitForTimeout(300);
     await page.keyboard.press('ArrowUp');
     await expectStill(page, 'drawing');
-    await expectMove(page, 'drawing-structure', 'drawing', turned);
+    // Only the move's first frames: a minute's move went less than half way, and came back.
+    await expectMove(page, 'drawing-structure', 'drawing', (list) => list.every((n) => n <= 6), 1);
     expect((await drawn(page)).some((name) => still('structure').test(name))).toBe(false);
+    // Played backwards, paced by the clock, the way back takes as long as the way there had taken:
+    // 300 ms or more. A jump back would settle at once. The way there can lose part of the frame it
+    // starts in, where the frame's time is before the key's.
+    const { left, arrived } = await span(page, 'drawing');
+    const keyAt = (await log(page)).filter(([name]) => name === 'keydown').at(-1)[3];
+    const there = keyAt - left[3];
+    const back = arrived[3] - keyAt;
+    console.log(`turned back: ${Math.round(there)} ms there, ${Math.round(back)} ms back`);
+    expect(back).toBeGreaterThan(0.8 * there);
   });
 
   test('does not play the takeoff backwards when the visitor goes back during it', async ({ page }) => {
@@ -251,6 +315,9 @@ test.describe('without reduced motion', () => {
     await page.waitForTimeout(300);
     await forgetAtKey(page);
     await page.keyboard.press('ArrowUp');
+    // Until the scene settles at F again: the takeoff may not have drawn a frame yet, so F's still
+    // can be on screen before the cross-fade has drawn anything.
+    await expect.poll(async () => (await log(page)).some(([name, v]) => name === 'data-rest' && v === '5')).toBe(true);
     await expectRest(page, 'complete');
     const names = await drawn(page);
     expect(names.some((name) => name?.startsWith('fade:'))).toBe(true);
