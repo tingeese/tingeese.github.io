@@ -2,7 +2,8 @@
 out of the flight deck through its port side window and on to D without going forward of it,
 turning a little each frame; the return, the other move of the `path` kind, as it was; and the
 near clip plane, which cuts nothing rendered of the aircraft as the camera passes close to it and is
-nearer than usual only on the push in; and the cameras at A, B and F, which the propellers' rest
+nearer than usual only on the push in; the sheet's numbers at A and B, which measure the model and are
+the tracked blender/sheet.json (#111); and the cameras at A, B and F, which the propellers' rest
 angles do not move (#109).
 
     blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
@@ -216,6 +217,54 @@ def test_the_nearer_clip_is_only_on_the_push_in():
     assert not nearer, f'the near clip changed outside the push in, at (frame, clip, was): {nearer}'
 
 
+def fit():
+    """The mesh objects the cameras at A, B and F are fitted to (build_scene()): the aircraft, its
+    smooth skins' stand-ins in place of the corrugated skin, less the propellers' blades."""
+    import bpy
+    s = scene()
+    skip = set(bpy.data.collections['corrugated skin'].all_objects)
+    skip |= set(bpy.data.collections['skin fasteners'].all_objects)
+    skip |= {u.blades for u in s.engines.values()}
+    objs = [o for o in bpy.data.collections['aircraft'].all_objects if o.type == 'MESH' and o not in skip]
+    return objs + list(bpy.data.collections['skin stand-ins'].objects)
+
+
+def test_the_sheet_is_the_models():
+    """The sheet's numbers (#111) measure the model: at A the span and the length, at B the
+    length over the ground and the height from the ground to the top, each at the frame's scale (1440 units across the camera's width); B's ground line is where the
+    wheels stand; and the tracked blender/sheet.json is what this build makes, so a change to the
+    model that moves a line must carry the file, and with it the page (scripts/sheet.test.mjs)."""
+    import json
+    s = scene()
+    numbers = s.sheet
+    pts = aircraft.points(fit())
+    span = max(p.x for p in pts) - min(p.x for p in pts)
+    length = max(p.y for p in pts) - min(p.y for p in pts)  # over the ground, from above
+    a, b = numbers['drawing'], numbers['structure']
+    assert abs(a['span']['drawn'] - span) < 0.002, (a['span'], span)
+    assert abs(a['length']['drawn'] - length) < 0.002, (a['length'], length)
+    assert abs(a['scale'] - aircraft.FRAME[0] / s.shots['drawing'].ortho) < 1e-3
+    # A's span is 62.5% of the frame, centred.
+    assert abs(a['span']['from']['at'][0] - 270) <= 0.1 and abs(a['span']['to']['at'][0] - 1170) <= 0.1, a['span']
+    ys = [p.y for p in pts]
+    zs = [p.z for p in pts]
+    assert abs(b['length']['drawn'] - (max(ys) - min(ys))) < 0.002, b['length']
+    assert abs(b['height']['drawn'] - max(zs)) < 0.002, (b['height'], max(zs))
+    # B's ground, z = 0, through the camera: the wheels stand on it, within a hundredth of a metre.
+    # The render's height is a whole number of pixels, so its frame is not quite 1.44:1 (320 by 222
+    # here): the sheet's numbers are for the exact frame, the page's, a few tenths of a unit off.
+    from bpy_extras.object_utils import world_to_camera_view
+    s.sc.frame_set(s.stop_frame['structure'])
+    ground = (1 - world_to_camera_view(s.sc, s.cam, Vector((0, 0, 0))).y) * aircraft.FRAME[1]
+    assert abs(b['ground'] - ground) <= 0.5, (b['ground'], ground)
+    assert abs(b['lowest']['at'][1] - b['ground']) <= 0.01 * b['scale'], b['lowest']
+    with open(aircraft.SHEET) as fh:
+        tracked = json.load(fh)
+    tracked.pop('about')
+    assert tracked == json.loads(json.dumps(numbers)), \
+        'blender/sheet.json is not what the model makes: run a full build (npm run blockout -- --no-render)'
+
+
 def test_the_blades_move_no_framing():
     """The cameras at A, B and F are fitted to the aircraft without its propellers' blades (#109),
     so turning every propeller's rest angle (spin.STARTS) moves none of them: a wing propeller's
@@ -243,4 +292,4 @@ def test_the_blades_move_no_framing():
 run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
      test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
      test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built,
-     test_the_nearer_clip_is_only_on_the_push_in, test_the_blades_move_no_framing])
+     test_the_nearer_clip_is_only_on_the_push_in, test_the_sheet_is_the_models, test_the_blades_move_no_framing])

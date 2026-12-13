@@ -4611,6 +4611,77 @@ def stops_shots(att_m, aircraft_pts):
     return shots, centre
 
 
+HEIGHT = 3.86  # 12 ft 8 in: lettered at B (#111); LENGTH and SPAN are lettered too
+# The sheet's numbers (#111): where the dimension lines and the ground line at A and B go, in frame
+# coordinates, written by every full build (main()) and checked against site/index.html by
+# scripts/sheet.test.mjs, which runs in `npm run check`. Tracked, so a change to the model that
+# moves a line shows in the diff, and the check fails until the page follows it.
+SHEET = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sheet.json')
+
+
+def sheet(shots, fit, drawn):
+    """The sheet's numbers at A and B (#111), in frame coordinates (FRAME, as the page's SVG), to
+    a tenth of a unit: the extreme points of fit (the aircraft without its propellers' blades, as
+    the cameras are fitted, build_scene()) that the dimension lines measure, the ground at B
+    (z = 0, where the wheels stand), the lowest point of drawn (fit with the drawing's stand-ins
+    for the engines, the propellers and the main tyres) at B, which is a wheel's, and what each
+    line measures on the model beside the published figure it is lettered with (Robert,
+    2026-12-11): span and length at A, along the airframe; length and height at B, over the
+    ground, the height from the ground to the highest point of fit. Each extreme says which
+    object it is on."""
+    import numpy as np
+
+    def world(objs):
+        chunks, owners = [], []
+        for o in objs:
+            if o.type != 'MESH' or not o.data.vertices:
+                continue
+            co = np.empty(3 * len(o.data.vertices))
+            o.data.vertices.foreach_get('co', co)
+            m = np.array(o.matrix_world)
+            chunks.append(co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3])
+            owners.append((o.name, len(co) // 3))
+        names = [n for n, k in owners for _ in range(k)]
+        return np.concatenate(chunks), names
+
+    def frame(shot, w):
+        """The points w in frame coordinates for an orthographic shot, and its units per metre."""
+        r = shot.rot.to_matrix()
+        k = FRAME[0] / shot.ortho
+        d = w - np.array(shot.target)
+        return np.c_[FRAME[0] / 2 + d @ np.array(r.col[0]) * k, FRAME[1] / 2 - d @ np.array(r.col[1]) * k], k
+
+    def at(xy, names, i):
+        return {'at': [round(float(xy[i, 0]), 1), round(float(xy[i, 1]), 1)], 'on': names[i]}
+
+    def measure(xy, names, axis, k):
+        lo, hi = int(np.argmin(xy[:, axis])), int(np.argmax(xy[:, axis]))
+        return {'from': at(xy, names, lo), 'to': at(xy, names, hi),
+                'drawn': round(float(xy[hi, axis] - xy[lo, axis]) / k, 3)}
+
+    w, names = world(fit)
+    numbers = {'lettered': {'span': f'{SPAN:.2f} m', 'length': f'{LENGTH:.2f} m', 'height': f'{HEIGHT:.2f} m'}}
+    a = shots['drawing']
+    xy, k = frame(a, w)
+    numbers['drawing'] = {'scale': round(k, 4), 'span': measure(xy, names, 0, k),
+                          'length': measure(xy, names, 1, k)}
+    b = shots['structure']
+    xy, k = frame(b, w)
+    ground = frame(b, np.array([[b.target.x, b.target.y, 0.0]]))[0][0, 1]
+    top = int(np.argmin(xy[:, 1]))
+    dw, dnames = world(drawn)
+    dxy = frame(b, dw)[0]
+    low = int(np.argmax(dxy[:, 1]))
+    numbers['structure'] = {
+        'scale': round(k, 4),
+        'ground': round(float(ground), 1),
+        'lowest': at(dxy, dnames, low),
+        'length': measure(xy, names, 0, k),
+        'height': {'top': at(xy, names, top), 'drawn': round(float(ground - xy[top, 1]) / k, 3)},
+    }
+    return numbers
+
+
 def bearing(v):
     """A direction's heading, clockwise from +y seen from above, and its pitch above level, in
     radians."""
@@ -4731,7 +4802,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
     # The cameras at A, B and F are fitted to it without the propellers' blades, so a blade's rest
     # angle (spin.STARTS) never moves a framing or a dimension line (#109); the safe box holds them.
     blades = {u.blades for u in engines.values()}
-    shots, centre = stops_shots(att_m, points([o for o in aircraft_objs if o not in blades]))
+    fit = [o for o in aircraft_objs if o not in blades]
+    shots, centre = stops_shots(att_m, points(fit))
+    # The sheet's numbers at A and B (#111), from the same points, everything at rest.
+    drawn_engines = bpy.data.collections.get('engine stand-ins')
+    numbers = sheet(shots, fit, fit + (list(drawn_engines.all_objects) if drawn_engines else []))
 
     # Subjects that must sit inside the safe box at each stop (Frame format's table).
     obj = bpy.data.objects
@@ -5223,7 +5298,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
 
     return SimpleNamespace(sc=sc, cam=cam, att=att, shots=shots, groups=build_groups, stop_frame=stop_frame,
                            moves=move_ranges, loops=loop_ranges, subjects=subject_pts,
-                           finished=finished, engines=engines)
+                           finished=finished, engines=engines, sheet=numbers)
 
 
 def main():
@@ -5265,7 +5340,20 @@ def main():
             'moves': move_ranges,
             'loops': loop_ranges,
             'subjects': report,
+            'sheet': scene.sheet,
         }, fh, indent=2)
+    # The sheet's numbers (#111), for the page's check, and what each line measures on the model
+    # beside the figure it is lettered with.
+    with open(SHEET, 'w') as fh:
+        json.dump({'about': 'Written by blender/aircraft.py (sheet()) on every full build; '
+                            'scripts/sheet.test.mjs checks site/index.html against it. Do not edit.',
+                   **scene.sheet}, fh, indent=2)
+        fh.write('\n')
+    lettered = scene.sheet['lettered']
+    for stop, lines in (('drawing', ('span', 'length')), ('structure', ('length', 'height'))):
+        for line in lines:
+            print(f'{stop:10} {line:7} drawn {scene.sheet[stop][line]["drawn"]:.2f} m, lettered {lettered[line]}')
+    print(f'wrote {SHEET}')
 
     if not a.no_render and not a.frames:
         stills = os.path.join(a.out, 'stills')
