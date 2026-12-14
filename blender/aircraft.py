@@ -89,8 +89,10 @@ design is in the plan's "The engines, propellers and landing gear (#32)".
 Depth of field (issue #118): the camera focuses on the instrument panel at C, the mark on the nose
 at D and the engines at E, with an aperture far wider than a real lens's (DOF), so the workshop and
 the hangar behind them are soft; it comes up late in the push in, is pulled from stop to stop and
-goes on the way to F, keyed on every frame. A, B, F, the takeoff and the return have none. The
-drawn lines are not blurred. The design is in the plan's "Depth of field (#118)".
+goes on the way to F, keyed on every frame. A, B, F, the takeoff and the return have none. At E
+the render is also softened a little, as a fast lens is even where it is focused (SOFTNESS), so the
+engines do not look cut out against the soft hangar. The drawn lines are not blurred. The design
+is in the plan's "Depth of field (#118)".
 
 Run it with `npm run blockout`, or directly:
 
@@ -647,9 +649,17 @@ def line_layers(sc, mode):
     under.layer = main.name
     strokes = nt.nodes.new('CompositorNodeRLayers')
     strokes.layer = lines.name
+    # The lens's softness (SOFTNESS), on the render alone, under the lines: go_to() sets its size
+    # on every frame and mutes it where there is none.
+    soft = nt.nodes.new('CompositorNodeBlur')
+    soft.name = soft.label = 'softness'
+    soft.inputs['Type'].default_value = 'Gaussian'
+    soft.inputs['Extend Bounds'].default_value = False
+    soft.mute = True
     over = nt.nodes.new('CompositorNodeAlphaOver')
     over.name = over.label = 'lines over'  # go_to() mutes it once nothing is drawn
-    nt.links.new(under.outputs['Image'], over.inputs['Background'])
+    nt.links.new(under.outputs['Image'], soft.inputs['Image'])
+    nt.links.new(soft.outputs['Image'], over.inputs['Background'])
     nt.links.new(strokes.outputs['Freestyle'], over.inputs['Foreground'])
     nt.links.new(over.outputs['Image'], nt.nodes.new('NodeGroupOutput').inputs['Image'])
     return [main, lines] if mode == 'single' else [lines]
@@ -4496,19 +4506,21 @@ def build_surroundings(sc):
 
 # --- Cameras ---------------------------------------------------------------------------------------
 
-# Depth of field (#118): the camera's focus and aperture, keyed on every frame (build_scene()). At C,
-# D and E it focuses on the stop's subject (the instrument panel, the mark on the nose, the three
+# Depth of field (#118): the camera's focus and aperture, keyed on every frame (build_scene()). At
+# C, D and E it focuses on the stop's subject (the instrument panel, the mark on the nose, the three
 # engines with their propellers: the safe box's subjects), at the depth where the subject's nearest
 # and farthest points blur alike (focus_point()), with these f-numbers. They are far faster than any
-# real lens of these focal lengths, since at these distances a photographic f/2.8 blurs the
-# workshop and the hangar by under 2 px of a 1280 px frame, which does not read. Each stop's is
-# Claude's best guess, from stills, for Robert to confirm (the plan, "Depth of field (#118)"): one
-# number to nudge. Each blurs a point at infinity by about 5 px of a 1280 px frame (C's 4.9, D's
-# 5.1, E's 5.5). D's is held there, not opened to f/1.0, since the near wing, nacelle and wheel
-# stand nearer the lens than the mark, and blur more than the room behind it: wider, the aircraft
-# begins to look like a model. None at A and B, which are orthographic drawings, nor at F, the
-# takeoff or the return, where nothing is far enough from the aircraft to separate from it.
-DOF = {'systems': 1.2, 'skin': 1.2, 'engines': 0.8}
+# real lens of these focal lengths, since at these distances a photographic f/2.8 blurs the workshop
+# and the hangar by under 2 px of a 1280 px frame, which does not read. Claude picked them from
+# stills and Robert approved them (the plan, "Depth of field (#118)"): one number each to nudge. One
+# f-number at every stop (#142; Robert, 2026-12-14: E's was f/0.8, and its hangar so soft that the
+# aircraft looked separate from it). A point at infinity blurs by 4.9 px of a 1280 px frame at C,
+# 5.1 at D and 3.7 at E, which stands farther from its subject. D's is held to f/1.2, not opened to
+# f/1.0, since the near wing, nacelle and wheel stand nearer the lens than the mark, and blur more
+# than the room behind it: wider, the aircraft begins to look like a model. None at A and B, which
+# are orthographic drawings, nor at F, the takeoff or the return, where nothing is far enough from
+# the aircraft to separate from it.
+DOF = {'systems': 1.2, 'skin': 1.2, 'engines': 1.2}
 # Where a move goes from a stop without depth of field to one with it, or back: the share of the
 # move over which it comes up or goes, easing. On the push in it comes up over the last 30%, as the
 # workshop fades in round the flight deck, so the cut after B and the drawn approach are as they
@@ -4516,6 +4528,33 @@ DOF = {'systems': 1.2, 'skin': 1.2, 'engines': 0.8}
 # apron. Between two stops that have it, the aperture and the focus move with the camera over the
 # whole move (build_scene()).
 DOF_RAMPS = {'structure-systems': (0.7, 1.0), 'engines-complete': (0.0, 0.5)}
+# The lens's own softness (#142; Robert, 2026-12-14): a lens as fast as DOF's is not pixel-sharp
+# even where it is focused. At E the engines and their propellers lie within 0.6 px of the focus at
+# f/0.8 (0.4 px at f/1.2), so they rendered razor-sharp against the soft hangar and read as cut out
+# of the scene. A Gaussian of this spread, as a share of the frame's width, softens the whole render
+# a little, before the drawn lines are laid over it, so they stay sharp (line_layers(), go_to()).
+# E's is 1.5 px of a 2560 px frame, chosen by Robert from stills of the sweep's master softened by
+# 0.7, 1.0 and 1.5 px and by 1.0 px with a glow. Blurring the shake in E's loop, and a fast buzz of
+# the engines on their mounts, blurred, were tried as well and softened nothing that showed. None at
+# C and D, as approved. It comes and goes with the depth of field: over the move from D to E at the
+# move's eased progress, and on the way to F over DOF_RAMPS' share.
+SOFTNESS = {'engines': 1.5 / 2560}
+# The compositor's Gaussian blur, its Size against the spread it gives, in pixels, measured in
+# Blender 5.3 on one bright pixel: a third of the Size from 2 up, less below, and none under 0.5.
+# soft_size() reads it backwards.
+BLUR_SPREAD = [(0.5, 0.0), (0.75, 0.026), (1.0, 0.147), (1.25, 0.318), (1.5, 0.464), (1.75, 0.574),
+               (2.0, 0.665)]
+
+
+def soft_size(spread):
+    """The Blur node's Size for a Gaussian of spread pixels (BLUR_SPREAD): 0 for none."""
+    if spread <= 0:
+        return 0.0
+    if spread >= BLUR_SPREAD[-1][1]:
+        return max(3 * spread, BLUR_SPREAD[-1][0])
+    for (s0, g0), (s1, g1) in zip(BLUR_SPREAD, BLUR_SPREAD[1:]):
+        if spread <= g1:
+            return s0 + (s1 - s0) * (spread - g0) / (g1 - g0)
 
 
 class Shot:
@@ -4806,7 +4845,9 @@ def go_to(sc, frame):
     is drawn. In single mode the scene's layer draws the lines itself until the flight deck's
     glazing is first there (sc['layered_from'], early in the push in, #109), and the lines layer
     from then on (line_layers()). The view
-    transform: Standard until the blueprint is gone (sc['film_from']), FILM_VIEW from then on."""
+    transform: Standard until the blueprint is gone (sc['film_from']), FILM_VIEW from then on. The
+    lens's softness (SOFTNESS, sc['softness']): the compositor's blur under the lines, at the
+    frame's share of the frame's width, muted where there is none."""
     sc.frame_set(frame)
     film_view(sc, frame >= sc.get('film_from', frame + 1))
     drawn = frame < sc.get('lines_until', frame + 1)
@@ -4817,6 +4858,12 @@ def go_to(sc, frame):
     sc.render.use_freestyle = drawn
     sc.view_layers['lines'].use = layered
     compositor(sc).nodes['lines over'].mute = not layered
+    # The lens's softness (SOFTNESS): a share of the frame's width, so the same at every width.
+    soft = compositor(sc).nodes['softness']
+    shares = sc.get('softness', [])
+    size = soft_size(shares[frame] * sc.render.resolution_x) if frame < len(shares) else 0.0
+    soft.mute = size <= 0
+    soft.inputs['Size'].default_value = (size, size)
 
 
 def key_visible(objs, frame, visible):
@@ -5255,6 +5302,11 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
 
     blurs = {stop: spread(shots[stop], n, depth(shots[stop], stop)) for stop, n in DOF.items()}
     dof = {stop_frame[stop]: (blurs[stop], depth(shots[stop], stop)) for stop in DOF}
+    # The lens's softness (SOFTNESS) on each frame, as a share of the frame's width, beside the
+    # depth of field and eased as its blur at infinity is: 0 where there is none.
+    softness = [0.0] * (sc.frame_end + 1)
+    for stop, share in SOFTNESS.items():
+        softness[stop_frame[stop]] = share
     for src, dst, name, n in MOVES:
         m = fr[name]
         for f in range(m['first'], m['last'] + 1):
@@ -5262,6 +5314,7 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
             if src in DOF and dst in DOF:
                 e = smooth(t)
                 dof[f] = (lerp(blurs[src], blurs[dst], e), loglerp(depth(s, src), depth(s, dst), e))
+                softness[f] = lerp(SOFTNESS.get(src, 0.0), SOFTNESS.get(dst, 0.0), e)
             elif name in DOF_RAMPS:
                 start, end = DOF_RAMPS[name]
                 stop = dst if dst in DOF else src
@@ -5269,10 +5322,13 @@ def build_scene(width, samples, lines_mode='composite', deck_parts=None, split=T
                 share = share if stop == dst else 1 - share
                 if share > 0:
                     dof[f] = (blurs[stop] * share, depth(s, stop))
+                    softness[f] = SOFTNESS.get(stop, 0.0) * share
     for lp in loop_ranges:
         for f in range(lp['first'], lp['last'] + 1):
             if stop_frame[lp['stop']] in dof:
                 dof[f] = dof[stop_frame[lp['stop']]]
+            softness[f] = softness[stop_frame[lp['stop']]]
+    sc['softness'] = softness  # go_to() sets the compositor's blur from it
 
     prev = None
     for f in range(1, sc.frame_end + 1):

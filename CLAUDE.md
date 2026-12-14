@@ -192,12 +192,13 @@ before opening a PR and before each later push with new work, and say in the PR 
   orthographic to perspective after B, is in the plan (Blockout model and camera path). The camera
   has depth of field at C, D and E, keyed on every frame and focused on the panel, the mark and the
   engines, with one f-number per stop (`DOF`), and none at A, B, F, the takeoff or the return; the
-  drawn lines are not blurred (#118). Beyond the skin's and the engines' tests (below) and the
+  drawn lines are not blurred (#118). At E the render is also softened a little under the lines,
+  as a fast lens is (`SOFTNESS`, the compositor's `softness` blur, set by `go_to()`, #142). Beyond the skin's and the engines' tests (below) and the
   camera's, `blender/test_camera.py` (the move from C to D, the return, the near clip plane, the
   cameras at A, B and F, which are fitted without the propellers' blades, #109, camera A along the
   airframe's vertical with the propellers edge-on, the sheet's numbers and the tracked file, #111,
   and the depth of field: off through the cut after B and from F on, on the subject at C, D and E,
-  without a step from frame to frame, held through E's loop; run it headless like those, before a
+  without a step from frame to frame, held through E's loop, and the softness at E with it; run it headless like those, before a
   PR that touches the camera or the propellers' angles), there is no automated check for it: read
   its safe-box report and look at the stills. `-- --check-split` is the one test it runs on itself:
   it renders A and B at 64 samples with the drawn fuselage whole and split at the flight deck, the
@@ -326,7 +327,7 @@ before opening a PR and before each later push with new work, and say in the PR 
   than 10 frames (`smoke.FRAMES`). `blender/engines/preview.py` builds the scene with one part (or
   `--part all`) and renders it at E (D for the airframe's parts, or `--stop`) and in the part's
   close-up (`--close NAME`); `--check` runs the parts' own checks, `--sharp` renders without the
-  blur (the propellers' motion blur and the camera's depth of field, #118), `--hide` leaves objects
+  blur (the propellers' motion blur, the camera's depth of field, #118, and the softness at E), `--hide` leaves objects
   out (a cowling, a fairing) and `--frame N` renders a frame of a move instead. Its docstring lists
   the options. Its tests run headless, one file per module:
   `test_engines.py` (the plumbing in `aircraft.py`, the slide and E's subject), `test_spin.py`,

@@ -469,9 +469,19 @@ def test_single_mode_uses_the_lines_layer_only_once_the_glazing_is_there():
     assert sc.render.use_freestyle and main.use and not main.use_freestyle and lines.use
     over = aircraft.compositor(sc).nodes['lines over']
     assert not over.mute
-    # The lines go over the render, not into its factor (Blender 5 reordered the node's inputs).
-    fed = {link.to_socket.name: link.from_node.layer for link in over.id_data.links if link.to_node == over}
+    # The lines go over the render, not into its factor (Blender 5 reordered the node's inputs); the
+    # render passes through the lens's softness on its way (aircraft.SOFTNESS), the lines do not.
+    links = over.id_data.links
+
+    def source(node):
+        while node.name == 'softness':
+            node = next(link.from_node for link in links if link.to_node == node)
+        return node.layer
+
+    fed = {link.to_socket.name: source(link.from_node) for link in links if link.to_node == over}
     assert fed == {'Background': main.name, 'Foreground': 'lines'}, fed
+    under = next(link.from_node for link in links if link.to_socket == over.inputs['Background'])
+    assert under.name == 'softness', under.name
     # Once nothing is drawn (the engines landed), no Freestyle and no lines layer.
     aircraft.go_to(sc, sc['lines_until'])
     assert not sc.render.use_freestyle and not main.use_freestyle and not lines.use
