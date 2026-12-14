@@ -1,6 +1,6 @@
 // Checks for the overlays on the scene (issue #25): the blue and the grid feather out stage by
 // stage, the dimension lines and view labels show only while the camera rests at A and B, the
-// caption names the camera, all of it follows the keyboard, and with reduced motion every change
+// caption names the view (none at the takeoff), all of it follows the keyboard, and with reduced motion every change
 // is instant.
 
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,15 @@ const { lettered } = JSON.parse(readFileSync(new URL('../blender/sheet.json', im
 const figures = { drawing: [lettered.span, lettered.length], structure: [lettered.length, lettered.height] };
 
 const stops = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact'];
-const cameras = ['Camera A', 'Camera B', 'Camera C', 'Camera D', 'Camera E', 'Camera F', 'Camera F'];
+const captions = [
+  'VIEW A PLAN VIEW',
+  'VIEW B SIDE ELEVATION',
+  'VIEW C FLIGHT DECK, CONTROLS AND INSTRUMENTS',
+  'VIEW D FORWARD FUSELAGE AND WING SKIN',
+  'VIEW E FRONT VIEW, ENGINES INSTALLED',
+  'VIEW F TOP VIEW',
+  null,
+];
 
 // What the overlays show at a stop, read from the page.
 const overlays = (page) =>
@@ -26,7 +34,10 @@ const overlays = (page) =>
       grid: opacity('.grid'),
       a: opacity('.dim-a'),
       b: opacity('.dim-b'),
-      camera: document.querySelector('[data-cap-k]').textContent,
+      caption: (() => {
+        const cap = document.querySelector('.cap');
+        return getComputedStyle(cap).display === 'none' ? null : cap.textContent.replace(/\s+/g, ' ').trim();
+      })(),
     };
   });
 
@@ -48,7 +59,7 @@ function expectStage(o, i) {
   }
   expect(o.a).toBe(i === 0 ? 1 : 0);
   expect(o.b).toBe(i === 1 ? 1 : 0);
-  expect(o.camera).toBe(cameras[i]);
+  expect(o.caption).toBe(captions[i]);
 }
 
 for (const reducedMotion of ['no-preference', 'reduce']) {

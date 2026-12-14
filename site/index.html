@@ -57,19 +57,18 @@
 
       <!-- The scene box. Each stop carries its own text alternative for the scene, below.
            The frame player (js/frames.js) draws the frames its manifest lists on a canvas at
-           the back of .scene, behind the overlays; with no manifest there is none. The overlays
-           (#25), back to front: the blue, the grid, the dimension lines and view labels, and the
+           the back of .scene, behind the overlays; with no manifest there is none. The overlays,
+           back to front: the blue, the grid, the dimension lines and view labels, and the
            camera caption. js/overlays.js sets data-stage, and data-rest until the frame player
            takes it over.
            The frames are in the bucket at frames.tingeese.dev, one folder per version, never
-           changed (#36): data-frames names the version's manifest, which the player fetches with
-           CORS. The images load without it: the player only draws them. The local server
-           (scripts/serve.mjs) serves its own frames/ in the bucket's place.
+           changed: data-frames names the version's manifest, which the player fetches with
+           CORS. The images load without it: the player only draws them.
            The first stop's still is in the HTML, so it loads with the page and shows before
-           the frame player starts (#24). Its URLs are the manifest's still for the first stop at
+           the frame player starts. Its URLs are the manifest's still for the first stop at
            each tier: they change with data-frames.
            The scene's layers are hidden from assistive technology; the Pause button is not. It
-           stops the engines' loop at E and F, and the frame player shows it there (#61). -->
+           stops the engines' loop at E and F, and the frame player shows it there. -->
       <div class="ac">
         <div class="scene" data-stage="0" data-rest="0" data-frames="https://frames.tingeese.dev/v1/manifest.json">
           <img class="first" alt="" width="1440" height="1000" fetchpriority="high"
@@ -81,8 +80,7 @@
           <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by
                1000 and its 3:2 safe box runs from (120, 100) to (1320, 900). Cropped as the frame
                is. Their numbers are the model's: the extreme points the lines measure and B's
-               ground, from blender/sheet.json, which every full build of blender/aircraft.py
-               writes; scripts/sheet.test.mjs fails when they differ (#111). Each dimension's
+               ground. Each dimension's
                extension lines (.ext), dimension line (.line) and arrowheads (.head) are grouped
                by what it measures. -->
           <svg class="dims" aria-hidden="true" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
@@ -119,7 +117,7 @@
               <text class="view" x="150" y="852">Side elevation</text>
             </g>
           </svg>
-          <p class="cap" aria-hidden="true"><b data-cap-k>Camera A</b> <span data-cap-t>Plan view. Lines only</span></p>
+          <p class="cap" aria-hidden="true"><b data-cap-k>VIEW A</b> <span data-cap-t>PLAN VIEW</span></p>
           <button class="loop-toggle" type="button" aria-label="Pause the engines" hidden>Pause</button>
         </div>
       </div>
@@ -128,12 +126,11 @@
       <div class="frame"></div>
     </div>
 
-    <!-- The stops: ordinary text in page order. All stop copy is placeholder (design/copy.md);
-         the scene descriptions are placeholder too. -->
+    <!-- The stops: ordinary text in page order. -->
     <main>
       <section class="stop" id="drawing" aria-labelledby="h-a">
         <div class="note">
-          <p class="eyebrow">Rev A · Drawing <i>Placeholder copy</i></p>
+          <p class="eyebrow">Rev A · Drawing</p>
           <h2 id="h-a">Analysis and strategy</h2>
           <p class="scene-alt">Scene: the aircraft, a Ford Trimotor, in plan view, looking straight down along its own vertical, drawn in white lines on blueprint blue. Dimension lines give its span, 23.72 m, and its length, 15.32 m.</p>
           <p>Every job starts with the problem written down. We study how the operation runs today and the data it already produces, then say what should change and what the change is worth. This work began in airline operations and applies to any business with a process that costs more than it should.</p>
@@ -144,7 +141,7 @@
 
       <section class="stop" id="structure" aria-labelledby="h-b">
         <div class="note">
-          <p class="eyebrow">Rev B · Structure <i>Placeholder copy</i></p>
+          <p class="eyebrow">Rev B · Structure</p>
           <h2 id="h-b">Architecture</h2>
           <p class="scene-alt">Scene: the aircraft from the side. The fuselage frames and truss are built in metal; the rest is still white lines. It stands on a ground line, with dimension lines giving its length, 15.32 m, and its height, 3.86 m.</p>
           <p>Before anything is built, we decide what the system must hold and how its parts connect: the data model, the backend, and what runs where. The design is sized to the business. A studio with a few hundred members should not pay for the system an airline hub needs.</p>
@@ -155,7 +152,7 @@
 
       <section class="stop" id="systems" aria-labelledby="h-c">
         <div class="note">
-          <p class="eyebrow">Rev C · Systems <i>Placeholder copy</i></p>
+          <p class="eyebrow">Rev C · Systems</p>
           <h2 id="h-c">Integrations and automated decisions</h2>
           <p class="scene-alt">Scene: inside the flight deck, facing the instrument panel. The controls and instruments are built, and the flight deck is skinned and glazed, with the workshop beyond the windscreen.</p>
           <p>Most businesses run on tools they are not going to replace: a payment provider, a mailing list, a spreadsheet somebody trusts. We connect the new software to those tools. Where staff apply the same rule by hand every day, the software applies it and records what it decided.</p>
@@ -166,7 +163,7 @@
 
       <section class="stop" id="skin" aria-labelledby="h-d">
         <div class="note">
-          <p class="eyebrow">Rev D · Skin <i>Placeholder copy</i></p>
+          <p class="eyebrow">Rev D · Skin</p>
           <h2 id="h-d">Interface</h2>
           <p class="scene-alt">Scene: the forward fuselage from the side, in the workshop. The corrugated skin is on, with a flying goose and the name Tin Geese painted on the nose. The engines are still lines.</p>
           <p>This is the part your staff and customers see. We design each page for the people who use it, and build it to WCAG 2.2 AA, so it works with a keyboard and a screen reader, and on a phone. The <a href="https://pulseyogacollective.com">Pulse Yoga Collective site</a> is our most recent example.</p>
@@ -177,7 +174,7 @@
 
       <section class="stop" id="engines" aria-labelledby="h-e">
         <div class="note">
-          <p class="eyebrow">Rev E · Engines <i>Placeholder copy</i></p>
+          <p class="eyebrow">Rev E · Engines</p>
           <h2 id="h-e">Hosting and deployment</h2>
           <p class="scene-alt">Scene: the front of the aircraft on the apron, looking aft to the hangar's open doors behind it, with Tin Geese painted above them. The three engines are in place, their propellers blurred as they turn.</p>
           <p>Software has to run every day after it launches. We host it for you or set it up in your own accounts, with the release process and the monitoring, and keep it simple so the monthly bill and the number of things that can fail both stay small. Every release is tested before customers see it.</p>
@@ -188,7 +185,7 @@
 
       <section class="stop" id="complete" aria-labelledby="h-f">
         <div class="note">
-          <p class="eyebrow">Rev F · Complete <i>Placeholder copy</i></p>
+          <p class="eyebrow">Rev F · Complete</p>
           <h2 id="h-f">Handover and support</h2>
           <p class="scene-alt">Scene: the finished aircraft on the runway, seen from above and a little behind the tail.</p>
           <p>The finished system is yours: the code, the documentation and the accounts it runs on. We stay available for changes and support on terms agreed before handover.</p>
@@ -199,7 +196,7 @@
 
       <section class="stop" id="contact" aria-labelledby="h-g">
         <div class="note">
-          <p class="eyebrow">Takeoff <i>Placeholder copy</i></p>
+          <p class="eyebrow">Takeoff</p>
           <h2 id="h-g">Get in touch</h2>
           <p class="scene-alt">Scene: the aircraft takes off down the runway and leaves the frame. The camera stops on two lines painted across the runway: Get in touch! and, below it, hello@tingeese.dev.</p>
           <p>Write a few lines about the problem you have.</p>

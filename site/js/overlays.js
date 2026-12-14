@@ -1,6 +1,6 @@
-// Overlays on the scene (issue #25): the blue and the grid feather out of the scene box stage by
+// Overlays on the scene: the blue and the grid feather out of the scene box stage by
 // stage, the dimension lines and view labels show while the camera rests at A and B, and the
-// caption names the camera. The look and the fades are CSS (css/site.css); this script only
+// caption names the view. The look and the fades are CSS (css/site.css); this script only
 // sets two attributes on the scene box and the caption's text.
 //
 //   data-stage  the stop the page is going to, from js/stops.js's `stopchange` event. The blue
@@ -19,18 +19,20 @@
 // With reduced motion every change is instant: the CSS runs no transitions, and this script
 // stops any fade still running when reduced motion is turned on, which WebKit would finish.
 
-// Placeholder wording, from the mockup (design/copy.md, Scene overlays).
+// One caption per stop. The takeoff has none: the caption is hidden there.
 const captions = [
-  ['Camera A', 'Plan view. Lines only'],
-  ['Camera B', 'Side elevation. Frames and truss'],
-  ['Camera C', 'Flight deck. Controls and instruments'],
-  ['Camera D', 'Forward fuselage. Skin on, engines still lines'],
-  ['Camera E', 'Front view. Engines in place and turning'],
-  ['Camera F', 'On the runway. Finished aircraft'],
-  ['Camera F', 'Takeoff roll. The camera stops on the painted address'],
+  ['VIEW A', 'PLAN VIEW'],
+  ['VIEW B', 'SIDE ELEVATION'],
+  ['VIEW C', 'FLIGHT DECK, CONTROLS AND INSTRUMENTS'],
+  ['VIEW D', 'FORWARD FUSELAGE AND WING SKIN'],
+  ['VIEW E', 'FRONT VIEW, ENGINES INSTALLED'],
+  ['VIEW F', 'TOP VIEW'],
+  null,
 ];
+const stopCount = captions.length;
 
 const scene = document.querySelector('.scene');
+const cap = document.querySelector('.cap');
 const camera = document.querySelector('[data-cap-k]');
 const view = document.querySelector('[data-cap-t]');
 
@@ -46,11 +48,14 @@ function still() {
 }
 
 function show(i) {
-  if (!scene || !captions[i]) return;
+  if (!scene || !(i >= 0 && i < stopCount)) return;
   scene.dataset.stage = String(i);
   if (!scene.hasAttribute('data-player')) scene.dataset.rest = String(i);
-  if (camera) camera.textContent = captions[i][0];
-  if (view) view.textContent = captions[i][1];
+  if (cap) cap.hidden = !captions[i];
+  if (captions[i]) {
+    if (camera) camera.textContent = captions[i][0];
+    if (view) view.textContent = captions[i][1];
+  }
   still();
 }
 
