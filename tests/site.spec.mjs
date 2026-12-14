@@ -31,6 +31,13 @@ for (const path of pages) {
       expect(elsewhere).toEqual([]);
     });
 
+    test('links icons that the site serves', async ({ page, request }) => {
+      await page.goto(path, { waitUntil: 'commit' });
+      const hrefs = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((l) => l.getAttribute('href')));
+      expect(hrefs).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']);
+      for (const href of hrefs) expect((await request.get(href)).ok(), href).toBe(true);
+    });
+
     test('shows its heading and text on arrival', async ({ page }) => {
       await page.goto(path, { waitUntil: 'commit' });
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
