@@ -119,17 +119,19 @@ the camera at every stop.
 span 23.72 m and length 15.32 m at A; length 15.32 m and height 3.86 m at B (Robert, 2026-12-11,
 issue #100, #111). They are figures, not copy.
 
+**Decided:** the captions (Robert, 2026-12-14). Each is the view's letter in yellow, then its
+name in white. The takeoff has no caption.
+
+- VIEW A: PLAN VIEW
+- VIEW B: SIDE ELEVATION
+- VIEW C: FLIGHT DECK, CONTROLS AND INSTRUMENTS
+- VIEW D: FORWARD FUSELAGE AND WING SKIN
+- VIEW E: FRONT VIEW, ENGINES INSTALLED
+- VIEW F: TOP VIEW
+
 **Placeholder:** from the mockup, written by Claude.
 
 - View labels: PLAN VIEW at A; SIDE ELEVATION at B.
-- Captions:
-  - Camera A: Plan view. Lines only
-  - Camera B: Side elevation. Frames and truss
-  - Camera C: Flight deck. Controls and instruments
-  - Camera D: Forward fuselage. Skin on, engines still lines
-  - Camera E: Front view. Engines in place and turning
-  - Camera F: On the runway. Finished aircraft
-  - Takeoff, Camera F: Takeoff roll. The camera stops on the painted address
 - The sentences that give the figures in the scene descriptions at A and B ("Dimension lines
   give its span, 23.72 m, and its length, 15.32 m."; "It stands on a ground line, with dimension
   lines giving its length, 15.32 m, and its height, 3.86 m."), and A's "in plan view, looking

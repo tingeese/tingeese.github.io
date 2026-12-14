@@ -1,6 +1,5 @@
-/* Tin Geese: the page's layout (issue #21). A blueprint sheet stays on screen while seven
-   one-screen stops scroll beneath it. Single blueprint theme in light and dark alike.
-   Layout and scroll behaviour follow design/page-flow-mockup.html. */
+/* Tin Geese: the page's layout. A blueprint sheet stays on screen while seven
+   one-screen stops scroll beneath it. Single blueprint theme in light and dark alike. */
 
 /* Fonts, self-hosted. Each family's folder holds its OFL.txt. */
 @font-face {
@@ -91,7 +90,7 @@
 }
 
 html {
-  /* The page settles on stops (#22). */
+  /* The page settles on stops. */
   scroll-snap-type: y mandatory;
   background: var(--paper);
   color: var(--ink);
@@ -275,7 +274,7 @@ a:focus-visible {
   overflow: hidden;
 }
 
-/* The first stop's still, in the HTML so it loads with the page (#24). The frame player draws
+/* The first stop's still, in the HTML so it loads with the page. The frame player draws
    over it and removes it. It shows only while the page is at the first stop: arriving at another
    stop by a link, it stays hidden until the player draws that stop. Its sizes attribute in
    index.html follows .ac and .scene: update it with them. */
@@ -288,12 +287,12 @@ body:has(main > .stop:target:not(:first-child)) .first {
   visibility: hidden;
 }
 
-/* ---------- Overlays on the scene (#25) ---------- */
+/* ---------- Overlays on the scene ---------- */
 
 /* The blue and the grid are layers over the view, not a sheet in the scene. They feather out of
    the scene box as the aircraft is built, at separate speeds: at A and B the frames themselves
-   are blueprint blue behind the lines, so the blue layer is only the band at the box's edge
-   (#28), and the grid covers the box; from C the blue spreads in from the edge as the frames'
+   are blueprint blue behind the lines, so the blue layer is only the band at the box's edge,
+   and the grid covers the box; from C the blue spreads in from the edge as the frames'
    blue gives way to the workshop, then thins stage by stage; by F a band of blue remains inside
    the box's edge and the grid is gone. js/overlays.js sets data-stage to the current stop, 0 (A)
    to 6 (the takeoff). */
@@ -398,7 +397,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
 }
 
 /* A figure on a dimension line is set as the title block's values are: mixed case, so the metre
-   is "m", with their spacing (#111). */
+   is "m", with their spacing. */
 .dim .val {
   letter-spacing: 0.04em;
   text-transform: none;
@@ -416,13 +415,17 @@ body:has(main > .stop:target:not(:first-child)) .first {
   text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper);
 }
 
+.cap[hidden] {
+  display: none;
+}
+
 .cap b {
   margin-right: 0.4em;
   color: var(--pencil);
   font-weight: 600;
 }
 
-/* The Pause button for the engines' loop at E and F (#61), in the lower right corner. The frame
+/* The Pause button for the engines' loop at E and F, in the lower right corner. The frame
    player shows it; it is hidden at other stops and with reduced motion. */
 .loop-toggle {
   inset: auto 10px 8px auto;
@@ -674,7 +677,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
   }
 }
 
-/* ---------- Narrow windows: a fallback only, not the phone design (#39) ---------- */
+/* ---------- Narrow windows ---------- */
 
 @media (max-width: 820px) {
   :root {

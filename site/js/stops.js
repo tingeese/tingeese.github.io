@@ -1,9 +1,9 @@
-// Scroll behaviour (issue #22). The page settles on stops by CSS scroll snapping; this script
+// Scroll behaviour. The page settles on stops by CSS scroll snapping; this script
 // tracks the current stop and moves between stops by keyboard. It never holds scrolling back:
 // it listens to scroll without cancelling it, and handles only the keys it moves stops with.
 //
 // When the current stop changes it marks the revision table's row and updates the title block's
-// sheet number and revision letter. For the frame player (js/frames.js, #23) it fires a
+// sheet number and revision letter. For the frame player (js/frames.js) it fires a
 // `stopchange` event on the document with { index, id } of the stop the page is going to: the
 // stop a key or a link to a stop sent it to, while that scroll is under way, or else the current
 // stop. So a jump names its destination once, not each stop the page passes on the way.
@@ -77,7 +77,7 @@ function onScroll() {
 // Move to stop i. The scroll is smooth or instant as the CSS's scroll-behavior says, which is
 // instant with reduced motion. Focus follows when it was left in another stop, so the next Tab
 // starts from the stop on screen rather than scrolling back to the old one, and when it was on
-// the scene's Pause button (#61), which shows only at some stops.
+// the scene's Pause button, which shows only at some stops.
 function go(i) {
   i = Math.max(0, Math.min(stops.length - 1, i));
   const stop = stops[i];

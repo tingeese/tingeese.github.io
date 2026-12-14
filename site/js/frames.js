@@ -1,6 +1,5 @@
-// The frame player (issue #23). It draws the scene into the scene box from rendered frames, listed
-// in a manifest. The manifest's format and the rules below are in design/implementation-plan.md
-// (Frame player). With no manifest, or one it cannot read, it does nothing and the page works
+// The frame player. It draws the scene into the scene box from rendered frames, listed
+// in a manifest. With no manifest, or one it cannot read, it does nothing and the page works
 // without a scene.
 //
 // It follows the `stopchange` events from js/stops.js, which name the stop the page is at or is
@@ -21,7 +20,7 @@
 //
 // It never touches scrolling. The page's text does not wait for it.
 //
-// Loading (issue #24). There is no loading screen. The first stop's still is an <img> in the
+// Loading. There is no loading screen. The first stop's still is an <img> in the
 // HTML, so the browser asks for it with the page and shows it before this script or the manifest
 // arrive; the player draws over it and then removes it, and removes it unused if there is no
 // manifest. Then the player loads, a few at a time, the other stills, nearest the stop the page
@@ -31,7 +30,7 @@
 // nearest loaded frame of that move, counting its two stills as its ends; at rest, the stop's
 // still in another tier if its own tier has not arrived.
 //
-// Loops (issue #61). At a stop with a loop in the manifest (the engines running at E and F), the
+// Loops. At a stop with a loop in the manifest (the engines running at E and F), the
 // scene plays the loop's frames over and over while it rests there, once they and the stop's still
 // have all loaded.
 // A Pause button in the scene box stops it on the still and starts it again; paused stays paused
@@ -512,7 +511,7 @@ function run() {
 }
 
 // A move is paced by the clock: it ends in its ms however few frames the browser draws, skipping
-// the frames it has no time for (#138). After a long gap, as when the tab was hidden, it has ended.
+// the frames it has no time for. After a long gap, as when the tab was hidden, it has ended.
 // A loop or a fade goes on by at most 100 ms a frame, so it picks up where it was.
 function step(now) {
   // The frame's time can be a little before the moment the clock was last read, in run(), in
