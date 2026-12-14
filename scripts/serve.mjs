@@ -3,22 +3,30 @@
 // to it. Development only: the site itself has no server.
 //
 // It also serves the git-ignored frames/ folder at /frames/, standing in for the frame bucket, so
-// the test frames from scripts/test-frames.mjs play in the page. Without the folder, /frames/
-// answers 404 and the page works without a scene, as on GitHub Pages. `--frames DIR` serves
-// another folder there instead, such as the blockout frames (blender/aircraft.py --frames).
+// the test frames from scripts/test-frames.mjs play in the page. The page names a version folder
+// in the bucket (#36); the HTML it serves names /frames/ instead, with the first still that
+// folder's manifest names (scripts/bucket.mjs, localPage), so the page and the checks never ask
+// the bucket. Without the folder, /frames/ answers 404 and the page works without a scene.
+// `--frames DIR` serves another folder there instead, such as the blockout frames
+// (blender/aircraft.py --frames). `--bucket` serves the page as it is, playing the bucket's frames
+// (its CORS rule lets in http://localhost:8000).
 // `--bare` leaves the blue and the grid off the scene, to review frames the overlays would cover
 // (at A and B they cover the whole box); it adds a style to the HTML it serves, not to site/.
 //
-// Usage: node scripts/serve.mjs [port] [--frames DIR] [--bare]   (default 8000, frames/)
+// Usage: node scripts/serve.mjs [port] [--frames DIR | --bucket] [--bare]   (default 8000, frames/)
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
+import { localPage } from './bucket.mjs';
+
 const root = resolve(import.meta.dirname, '..', 'site');
 const args = process.argv.slice(2);
 const bareAt = args.indexOf('--bare');
 const bare = bareAt >= 0 && Boolean(args.splice(bareAt, 1));
+const bucketAt = args.indexOf('--bucket');
+const bucket = bucketAt >= 0 && Boolean(args.splice(bucketAt, 1));
 const bareStyle = '<style>.scene > .blue, .scene > .grid { display: none; }</style>';
 const flag = args.indexOf('--frames');
 if (flag >= 0 && !args[flag + 1]) {
@@ -41,6 +49,14 @@ const types = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
+
+async function localManifest() {
+  try {
+    return JSON.parse(await readFile(join(frames, 'manifest.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
 
 async function isDirectory(path) {
   try {
@@ -77,7 +93,12 @@ createServer(async (req, res) => {
 
   try {
     let body = await readFile(file);
-    if (bare && extname(file) === '.html') body = Buffer.from(String(body).replace('</head>', `${bareStyle}</head>`));
+    if (extname(file) === '.html') {
+      let html = String(body);
+      if (!bucket && html.includes('data-frames=')) html = localPage(html, await localManifest());
+      if (bare) html = html.replace('</head>', `${bareStyle}</head>`);
+      body = Buffer.from(html);
+    }
     res.writeHead(200, {
       'Content-Type': types[extname(file)] ?? 'application/octet-stream',
       'Cache-Control': 'no-store',
@@ -87,5 +108,5 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
   }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`Serving site/ at http://localhost:${port}, and ${frames} at /frames/`);
+  console.log(`Serving site/ at http://localhost:${port}, ${bucket ? 'with the bucket\'s frames' : `and ${frames} at /frames/`}`);
 });
