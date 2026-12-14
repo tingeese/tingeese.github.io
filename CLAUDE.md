@@ -4,8 +4,8 @@ The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, 
 About page. `develop` holds the redesign: one page about the company, built around an early
 aircraft that is drawn and then built as the visitor scrolls. On `develop` the site is plain static
 files in `site/`: the redesign's layout, scroll behaviour, scene overlays and frame player, with
-placeholder copy. Until the rendered frames exist, the scene box shows no frames, or test frames
-locally.
+placeholder copy. The scene box names a version of the frames in the bucket at
+frames.tingeese.dev; locally it plays test frames or another folder in its place.
 
 - `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
   designing, building or writing anything for the page.**
@@ -69,7 +69,7 @@ the current stop, marks it in the revision table and title block, moves between 
 and fires a `stopchange` event naming the stop the page is going to, for the frame player and the
 overlays; snapping to stops is CSS.
 `site/js/frames.js` is the frame player: it reads the manifest the scene box names in
-`data-frames` and draws stills and camera moves on a canvas behind the overlays. Its manifest
+`data-frames`, a version folder in the bucket (below), and draws stills and camera moves on a canvas behind the overlays. Its manifest
 format and rules are in the plan (Frame player and manifest, and Loading order); with no manifest
 it does nothing. The first stop's still is an `<img class="first">` in the scene box, so it loads
 with the page; its `srcset` names the manifest's first still, and its `sizes` follows the scene
@@ -89,8 +89,11 @@ dependencies.
 
 - **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash
-  redirects). It also serves the git-ignored `frames/` at `/frames/`, standing in for the bucket.
-  `npm run frames:test` writes numbered test frames and their manifest there.
+  redirects). It also serves the git-ignored `frames/` at `/frames/`, standing in for the bucket:
+  the HTML it serves names `/frames/` in place of the bucket's version folder, with the first
+  still that folder's manifest names (`scripts/bucket.mjs`), so neither it nor the checks ask the
+  bucket. `npm run frames:test` writes numbered test frames and their manifest there.
+  `npm run serve -- --bucket` serves the page as it is, playing the bucket's frames.
   `npm run serve -- --frames DIR` serves another folder at `/frames/` instead, such as the
   blockout frames in `renders/blockout/frames`; add `--bare` to leave the blue and grid off the
   scene, to see the frames whole.
@@ -108,7 +111,9 @@ dependencies.
     measured sizes. And `scripts/sheet.test.mjs` checks the sheet at A and B (#111): the dimension
     lines, A's centreline and B's ground line in `site/index.html` against `blender/sheet.json`,
     and the figures lettered. A change to the model that moves a line fails it until the page
-    follows.
+    follows. `scripts/bucket.test.mjs` checks the frame bucket's code without the bucket: the
+    request signing against AWS's example, the page naming a version folder with its first still
+    at every still tier, the local server's rewrite, and the files an upload sends.
   - `npm run check:html`: html-validate on every HTML file in `site/` (`.htmlvalidate.json`).
   - `npm run check:browser`: Playwright (`playwright.config.mjs`, tests in `tests/`) in Chromium,
     Firefox and WebKit. For each page it checks that axe passes in light and dark and with
@@ -212,6 +217,17 @@ before opening a PR and before each later push with new work, and say in the PR 
   renders/blockout/frames --bare`. It stops if a master is missing or the wrong size
   (`-- --allow-missing` writes the manifest anyway, to look at part of a sweep), and encodes only
   what is missing or older than its master or the script. Its header lists the options.
+- **The frame bucket** (#36, the plan, The frame bucket) is R2's `tin-geese-public` at
+  `https://frames.tingeese.dev`, one folder per version (`v1/`), never changed once uploaded: a new
+  render is a new version, and the page's `data-frames` and first still move to it in the same
+  PR. `npm run frames:upload -- VERSION --from DIR` (`scripts/upload-frames.mjs`) uploads what
+  `npm run frames:encode` wrote, with each object's content type and a year's immutable cache, the
+  manifest last, and then checks what the site's address serves (`-- --check VERSION` alone).
+  It needs `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the environment, from
+  an R2 API token Robert holds; never write them into a file. It stops if the version holds
+  anything already (`--resume` finishes a stopped upload). `--delete FOLDER` deletes a scratch
+  folder, never a version. The bucket's CORS rule, the cache rule and the DNS are in Cloudflare's
+  dashboard, set up by Robert; the plan says what they are.
 - **The flight deck** (#30, the plan, The flight deck) is built by the modules in
   `blender/flight_deck/`, which `aircraft.py` imports: one per component (`panel`, `instruments`,
   `controls`, `pedals`, `pedestal`, `seats`, `overhead`, `cables`), each with a `build(deck)`, and

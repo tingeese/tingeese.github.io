@@ -56,8 +56,9 @@ These are recommendations. Each one is an issue for your decision.
   (Robert, 2026-12-06, issue #8). No egress
   fees, which matters at 15 to 40 MB a visit. Scaleway Object Storage (existing account, 75 GB free
   egress a month) was weighed and set aside for R2's worldwide network (Robert, 2026-12-06). A
-  custom domain on R2 may need `tingeese.dev` added to Cloudflare, in full or as a partial CNAME
-  setup: confirm in issue #36. Frames are versioned by folder (`v1/`, `v2/`) so a new render never
+  custom domain on R2 needs `tingeese.dev` added to Cloudflare: a partial (CNAME) setup is for
+  the Business plan only, so the domain's DNS moved to Cloudflare in full (Robert, 2026-12-14;
+  The frame bucket, below). Frames are versioned by folder (`v1/`, `v2/`) so a new render never
   breaks a page still cached in a browser.
 - **Frame player:** port the school binder's approach from pulse (stills first, then every fourth
   frame, then the rest; draw the nearest loaded frame), rewritten as plain script, since pulse is
@@ -140,8 +141,9 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
 `site/js/frames.js`.
 
 - **Manifest.** One JSON file, `manifest.json`, at the top of a frame folder (a bucket version
-  such as `v1/`). The scene box names its URL in `data-frames`; until #36 that is
-  `/frames/manifest.json`, which only the local server answers. Paths in it are relative to the
+  such as `v1/`). The scene box names its URL in `data-frames`: since #36 a version folder in the
+  bucket, such as `https://frames.tingeese.dev/v1/manifest.json`, which the local server serves
+  from its own `frames/` (The frame bucket). Paths in it are relative to the
   manifest, so a folder is complete in itself.
 
   ```json
@@ -229,7 +231,7 @@ pulse approach under Site tooling. The page code is `site/js/frames.js`.
 - **The first still is in the HTML.** The scene box holds an `<img class="first">` of the first
   stop's still, with a `srcset` of its tiers and a `sizes` that follows the scene box's CSS, so
   the browser asks for it with the page and shows it before the player or the manifest arrive.
-  Its URLs are the manifest's still for the first stop: they change with `data-frames`, in #36.
+  Its URLs are the manifest's still for the first stop: they change with `data-frames` (#36).
   The player draws that same image, without asking for it again, and removes the `<img>` once it
   has drawn on the canvas. With no manifest it removes the `<img>` unused, so the box stays empty
   as before. It is hidden while the page is at any other stop, such as on arriving by a link.
@@ -3104,6 +3106,54 @@ without #110, #111, #113, #114 and #116, which had not merged then.
 - **To render again in the next sweep:** C, D and E; the push in from route 62; the moves from C
   to D and from D to E; the first half of the move from E to F; and E's loop. Nothing else
   changes.
+
+## The frame bucket (#36)
+
+Written by Claude for issue #36 (2026-12-14). The code is `scripts/bucket.mjs` and
+`scripts/upload-frames.mjs`.
+
+- **The bucket and its address.** The frames are in Cloudflare R2's `tin-geese-public`, served at
+  `https://frames.tingeese.dev` through R2's custom domain. Its `r2.dev` address stays off: it is
+  rate limited and not for a live site. An R2 custom domain must be on a zone in the same
+  Cloudflare account, and a partial (CNAME) zone needs the Business plan, so `tingeese.dev`'s DNS
+  moved from Namecheap to Cloudflare's free plan, with Namecheap still the registrar (Robert,
+  2026-12-14). The GitHub Pages records and `www` are DNS only, not proxied, so GitHub issues the
+  site's certificate as before; the mail records came across unchanged.
+- **Versions.** One folder per version, `v1/`, `v2/`, holding what `npm run frames:encode` writes:
+  the frames, `manifest.json` and `sizes.json`. A version is never changed once uploaded, so a
+  page still cached in a browser keeps the frames it names. A new render is a new version, and the
+  page's `data-frames` and first still move to it in the same PR. Folders not named `v` and a
+  number are scratch folders, for trying an upload, and are deleted after. `v1/` is the render in
+  `renders/sweep/` (64 samples, lines `single`, AVIF: 767 frames, 51.3 MB), uploaded by Robert
+  (2026-12-14).
+- **Headers.** Every object is uploaded with the content type of its extension and
+  `Cache-Control: public, max-age=31536000, immutable`, the manifest too, since its folder never
+  changes. A cache rule on `frames.tingeese.dev` makes everything there eligible for Cloudflare's
+  cache, using those headers (Cloudflare does not cache `.json` by default). R2 sends
+  `Vary: Origin`, and Cloudflare keeps a copy per `Origin`, so a copy cached for a request without
+  one (and with no CORS header) is never served to the page: tried on a scratch upload
+  (Claude, 2026-12-14).
+- **CORS.** The player fetches the manifest, so the bucket's CORS rule lets `https://tingeese.dev`
+  and `https://www.tingeese.dev` GET and HEAD it, and `http://localhost:8000`, for `npm run serve
+  -- --bucket`. The images load without CORS (`<img>` and `new Image()` with no `crossorigin`):
+  the player only draws them, and never reads their pixels, so they need no CORS header, and a
+  cached response without one can never break them.
+- **Upload.** `npm run frames:upload -- v1 --from DIR` uploads a folder through R2's S3 API, with
+  an R2 API token with Object Read & Write on the bucket alone, from the environment
+  (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`), never written down. It stops if
+  the version already holds anything; `--resume` finishes an upload that stopped, and stops if
+  anything there differs. The manifest goes last, so a version is playable only once it is
+  whole. It signs its own requests (AWS Signature Version 4, checked against AWS's published
+  example) rather than taking the AWS SDK as a dependency for four calls.
+- **Checking what is served.** The upload ends with `--check`, which asks the site's address for
+  the manifest as the page does and checks the status, the CORS header, on the first ask and from
+  the cache, that Cloudflare caches it (it fails on DYNAMIC or BYPASS), the cache header, that it
+  is the folder's, every tier of the first still, and, when
+  the page names that version, that the page's first still is the manifest's.
+- **Locally.** `npm run serve` and the checks never ask the bucket: the server serves the page with
+  the bucket's version folder replaced by `/frames/` and the first still taken from the local
+  manifest (`localPage()`), so the test frames, the blockout frames and the checks' "no request to
+  another host" work as before. `--bucket` serves the page as it is, to play the bucket's frames.
 
 ## Milestones and issues
 
