@@ -3074,7 +3074,8 @@ without #110, #111, #113, #114 and #116, which had not merged then.
   push in) and the focus by at most 17% of itself (as the camera leaves the flight deck), so a move
   played backwards changes just as gently. A test bounds both.
 - **The strength: f/1.2 at C, f/1.2 at D, f/0.8 at E** (Claude's pick; approved by Robert from
-  the stills beside the base's, 2026-12-13, to adjust in a later issue if it lacks the effect).
+  the stills beside the base's, 2026-12-13, to adjust in a later issue if it lacks the effect;
+  E's is now f/1.2, below).
   Each blurs a point at infinity by about 5 px of a 1280 px frame (4.9, 5.1 and 5.5). Each is one
   number in `DOF` for a later issue to nudge. Robert ruled on 2026-12-12 that Claude picks a look's
   strength and a later issue adjusts it (he said so of the finish, the haze and the light), and
@@ -3106,6 +3107,40 @@ without #110, #111, #113, #114 and #116, which had not merged then.
 - **To render again in the next sweep:** C, D and E; the push in from route 62; the moves from C
   to D and from D to E; the first half of the move from E to F; and E's loop. Nothing else
   changes.
+- **E at f/1.2, and the lens's softness at E** (#142; Robert, 2026-12-14, after the sweep). With depth of
+  field the aircraft at E looked separate from the hangar behind it, the engines "impossibly
+  sharp": they and their propellers lie 13.8 to 17.0 m from the camera, focused at 15.2 m, so at
+  f/0.8 even their nearest and farthest points blurred by under 0.6 px of a 1280 px frame, while
+  the hangar blurred by 5.5. Two changes, both Robert's:
+  - **E's f-number is the other stops'**, f/1.2 ("normalize E to the other stops"), so a point at
+    infinity blurs by 3.7 px of a 1280 px frame at E, not 5.5, against 4.9 at C and 5.1 at D.
+  - **The render at E is softened a little**, as a lens this fast is even where it is focused: a
+    Gaussian of 1.5 px of a 2560 px frame (0.75 px of 1280; `SOFTNESS`, a share of the frame's
+    width, so the stills and the move frames match). Robert chose it from the sweep's master of E
+    softened after the render by 0.7, 1.0 and 1.5 px, and by 1.0 px with a 15% glow, beside it
+    unsoftened. It is the compositor's Blur node on the scene's layer, under the lines laid over
+    it (`line_layers()`), so the drawn lines stay sharp; `go_to()` sets its size on every frame
+    from `sc['softness']` and mutes it where there is none. The node's Size is not its spread:
+    measured on one bright pixel, the spread is a third of the Size from 2 up and less below, none
+    under 0.5 (`BLUR_SPREAD`, `soft_size()`). C and D have none, as approved. It comes and goes
+    with the depth of field, eased as its blur at infinity is: up over the move from D to E, held
+    through E's loop and gone over the first half of the move to F; from frame to frame it changes
+    by at most 0.15 px of a 2560 px frame. The engines preview's `--sharp` turns it off too. It
+    costs no render time. A still of E rendered through the build matched the chosen version (a
+    mean difference of 2.0 of 255 over the engines, against 3.4 from the unsoftened master).
+  - **Tried and set aside** (Robert, 2026-12-14). Robert saw the cut-out look in E's loop and
+    asked whether the shake, held still through each shutter, wanted the motion blur it would
+    have on film. Rendered (E's loop at 2560 px around the engines, 64 samples, beside the sweep's):
+    the shake blurred, the airframe on its gear and the camera's, measured as sharp as the sweep
+    (edge strength 0.996 of it over the starboard engine): the shake is slow, and over the 0.2
+    frame shutter the engines move about 0.3 px of 2560. Adding a buzz of each engine on its
+    mount at its firing frequency (52 Hz, ±0.45° about the thrust line, about 5 mm at the cylinder
+    heads), blurred, made it 0.980, and shows as a shiver at 4 a second; the softness makes it
+    0.715. Neither reaches the still. Robert: "the softness is the only effect that helps". The
+    code is kept outside git, in `renders/lens-soft/loop-motion-blur-and-buzz.patch`, should a
+    later pass want it.
+  - **To render again:** E and its loop, the move from D to E and the first half of the move from
+    E to F.
 
 ## The frame bucket (#36)
 
@@ -3254,6 +3289,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 | #116 | Smoke as the engines start, if it fits | Claude, Robert decides | #115 |
 | #117 | Chocks at the wheels from D | Claude, Robert reviews | #102, #105 |
 | #118 | Depth of field at C, D and E | Claude picked, Robert approved (2026-12-13) | #101 to #117 |
+| #142 | E at the other stops' f-number, and a lens softness at E, so the aircraft does not look cut out of the apron (Robert, 2026-12-14) | Claude, Robert decided | #118 |
 | #38 | The production render with #35's pipeline, at full size: the stills, the camera-move frames between stops, including the takeoff and its scroll-back, and the loops; part of the first release (#16) (Robert, 2026-12-11) | Claude | #35, #100 |
 | #36 | R2 bucket: set up, custom domain (check the Cloudflare DNS requirement), cache headers, CORS, upload script; upload the first release's frames and point the page at them in the same PR | Claude, Robert creates the account | #8, #35, #38 |
 | #37 | First release: Robert's copy from `design/copy.md` in place, merge `develop` into `main`, check tingeese.dev | Claude, Robert approves | #16, #19, #36, #38 |

@@ -7,7 +7,7 @@ the propellers edge-on, and the sheet's numbers at A and B, which measure the mo
 tracked blender/sheet.json (#111); the cameras at A, B and F, which the propellers' rest
 angles do not move (#109); and the depth of field (#118): none at A and B, through the cut after B
 or from F on, focused on the panel at C, the mark at D and the engines at E, coming and going
-without a step, and held through E's loop.
+without a step, and held through E's loop; and the lens's softness at E with it, under the lines.
 
     blender -b --factory-startup --python-exit-code 1 --python blender/test_camera.py
 
@@ -39,6 +39,9 @@ SHARP_PX = 1.0
 SOFT_PX = 3.0
 STEP_PX = 0.8
 STEP_FOCUS = 0.25
+# The lens's softness (aircraft.SOFTNESS), in pixels at a 2560 px frame: from one frame to the next
+# it changes by no more than SOFT_STEP_PX.
+SOFT_STEP_PX = 0.15
 
 SCENE = []
 
@@ -437,6 +440,73 @@ def test_depth_of_field_only_where_both_lines_modes_lay_the_lines_over():
     assert on and min(on) >= s.sc['layered_from'], (min(on), s.sc['layered_from'])
 
 
+def softness(frames):
+    """The lens's softness at each of the frames, in pixels of a 2560 px frame."""
+    shares = scene().sc['softness']
+    return {f: shares[f] * 2560 for f in frames}
+
+
+def test_the_lens_is_soft_at_e_alone():
+    """At E, and through E's loop, the render is softened by 1.5 px of a 2560 px frame (Robert,
+    2026-12-14); at A, B, C, D and F, and in F's loop, not at all."""
+    s = scene()
+    for stop, f in s.stop_frame.items():
+        want = 1.5 if stop == 'engines' else 0.0
+        assert abs(softness([f])[f] - want) < 1e-9, (stop, softness([f])[f])
+    for lp in s.loops:
+        want = 1.5 if lp['stop'] == 'engines' else 0.0
+        for f, px in softness(range(lp['first'], lp['last'] + 1)).items():
+            assert abs(px - want) < 1e-9, (lp['stop'], f, px)
+
+
+def test_the_lens_softens_only_with_depth_of_field_and_without_a_step():
+    """The softness is there only on frames with depth of field, so only where both lines modes lay
+    the lines over the render (the lines stay sharp); and from one frame of the route to the next
+    it changes by SOFT_STEP_PX at most, coming on the move from D to E and going on the way to F."""
+    frames = range(1, route_end() + 1)
+    px, states = softness(frames), dof(frames)
+    soft = [f for f in frames if px[f] > 0]
+    assert soft, 'no softness anywhere'
+    assert all(states[f][0] for f in soft), [f for f in soft if not states[f][0]]
+    for f in range(1, route_end()):
+        step = abs(px[f + 1] - px[f])
+        assert step <= SOFT_STEP_PX, f'frames {f} to {f + 1}: the softness steps {step:.3f} px'
+
+
+def test_go_to_sets_the_blur_under_the_lines():
+    """go_to() sets the compositor's blur, which lies between the render and the lines laid over
+    it, to E's softness at the frame's width (a Gaussian of 1.5 px at 2560 px, 0.75 px at 1280
+    px), and mutes it at a stop without any."""
+    s = scene()
+    nt = aircraft.compositor(s.sc)
+    soft, over = nt.nodes['softness'], nt.nodes['lines over']
+    assert soft.outputs['Image'].links[0].to_node == over, 'the blur is not under the lines'
+    assert soft.inputs['Type'].default_value == 'Gaussian'
+    width = s.sc.render.resolution_x
+    try:
+        for w, spread in ((2560, 1.5), (1280, 0.75)):
+            s.sc.render.resolution_x = w
+            aircraft.go_to(s.sc, s.stop_frame['engines'])
+            assert not soft.mute
+            size = soft.inputs['Size'].default_value[0]
+            assert abs(size - aircraft.soft_size(spread)) < 1e-6, (w, size)
+        aircraft.go_to(s.sc, s.stop_frame['skin'])
+        assert soft.mute, 'the blur is on at D'
+    finally:
+        s.sc.render.resolution_x = width
+
+
+def test_soft_size_reads_the_blur_backwards():
+    """soft_size() gives the Blur node's Size for a spread: a third of the Size from 2 up, the
+    measured table below it, rising with the spread, and 0 for none."""
+    assert aircraft.soft_size(0) == 0
+    assert abs(aircraft.soft_size(1.5) - 4.5) < 1e-9
+    for size, spread in aircraft.BLUR_SPREAD[1:]:
+        assert abs(aircraft.soft_size(spread) - size) < 1e-9, (size, spread)
+    sizes = [aircraft.soft_size(g / 100) for g in range(1, 200)]
+    assert all(b > a for a, b in zip(sizes, sizes[1:]))
+
+
 run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_frame,
      test_c_to_d_starts_slowly, test_c_to_d_leaves_through_the_side_window,
      test_the_return_is_as_it_was, test_the_near_clip_cuts_nothing_built,
@@ -445,4 +515,7 @@ run([test_c_to_d_never_goes_forward_and_back, test_c_to_d_turns_a_little_each_fr
      test_no_depth_of_field_at_a_b_the_cut_or_from_f,
      test_depth_of_field_at_c_d_e_on_the_subject, test_depth_of_field_comes_and_goes_without_a_step,
      test_the_loops_hold_their_stops_depth_of_field, test_depth_of_field_only_where_both_lines_modes_lay_the_lines_over,
+     test_the_lens_is_soft_at_e_alone,
+     test_the_lens_softens_only_with_depth_of_field_and_without_a_step,
+     test_go_to_sets_the_blur_under_the_lines, test_soft_size_reads_the_blur_backwards,
      test_the_blades_move_no_framing])

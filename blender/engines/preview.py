@@ -20,9 +20,9 @@ Options (after the `--`):
     --close NAME    the close-up to render, from CLOSE (default: the part's)
     --out DIR       where to write (default renders/issue-32/preview, git-ignored)
     --width N       render width in pixels; the height follows the 1.44:1 frame (default 640)
-    --sharp         render with the propellers' motion blur and the camera's depth of field off, to
-                    judge their shape and see the scene whole (the blades are at the angle E's still
-                    has them; the files end -sharp)
+    --sharp         render with the propellers' motion blur, the camera's depth of field and the
+                    lens's softness at E off, to judge their shape and see the scene whole (the
+                    blades are at the angle E's still has them; the files end -sharp)
     --samples N     Cycles samples per pixel, denoised (default 16)
     --loop N        render the Nth frame (from 1) of E's engine loop (with --stop e) instead of its
                     still, with the close-up's camera where it is at rest, to see the gear take the
@@ -144,12 +144,13 @@ def main():
             curves.remove(fc)
         o.hide_render = True
 
-    if a.sharp:  # no blur of either kind: the camera's depth of field (#118) goes too, for good
+    if a.sharp:  # no blur of any kind: the camera's depth of field (#118) goes too, for good
         sc.render.use_motion_blur = False
         curves = aircraft.fcurves(scene.cam.data)
         for fc in [fc for fc in curves if fc.data_path == 'dof.use_dof']:
             curves.remove(fc)
         scene.cam.data.dof.use_dof = False
+        sc['softness'] = []  # and the lens's softness with it (aircraft.SOFTNESS)
     tag = ('-sharp' if a.sharp else '') + (f'-loop{a.loop}' if a.loop is not None else '') + ('-cut' if a.hide else '')
     os.makedirs(a.out, exist_ok=True)
     if a.frame is not None:
