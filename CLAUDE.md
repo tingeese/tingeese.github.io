@@ -65,10 +65,10 @@ These come from Robert and from the brief. Ask before going near any of them.
 
 The site is plain static files in `site/`, served as they are: no site generator and no build
 step. `site/CNAME` holds the custom domain. The icons, `site/favicon.svg`, `site/favicon.ico` and
-`site/apple-touch-icon.png`, are the mark's goose, blue with its yellow shade, on the grey of the hangar's corrugated
-cladding, drawn by `npm run favicon`
-(`scripts/favicon.mjs`), which scales, places and mirrors the outline and changes nothing else in it;
-run it again if the goose or the page's colours change. `site/js/stops.js` is the page's script: it tracks
+`site/apple-touch-icon.png`, are the mark's goose, blue with its yellow shade, on the grey of the
+hangar's corrugated cladding, drawn by `npm run favicon` (`scripts/favicon.mjs`), which scales,
+places and mirrors the outline and changes nothing else in it; run it again if the goose or the
+page's colours change. `site/js/stops.js` is the page's script: it tracks
 the current stop, marks it in the revision table and title block, moves between stops by keyboard,
 and fires a `stopchange` event naming the stop the page is going to, for the frame player and the
 overlays; snapping to stops is CSS.
