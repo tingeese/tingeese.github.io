@@ -1,10 +1,10 @@
 # Tin Geese LLC site
 
-The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, a home page and an
-About page. `develop` holds the redesign: one page about the company, built around an early
-aircraft that is drawn and then built as the visitor scrolls. On `develop` the site is plain static
-files in `site/`: the redesign's layout, scroll behaviour, scene overlays and frame player, with
-placeholder copy. The scene box names a version of the frames in the bucket at
+The site at tingeese.dev: one page about the company, built around an early aircraft that is
+drawn and then built as the visitor scrolls. It is plain static files in `site/`: the layout,
+scroll behaviour, scene overlays and frame player, with Robert's copy. `main` is the live site;
+the first release (#37, 2026-12-21) replaced the old Zola site. The scene box names a version of
+the frames in the bucket at
 frames.tingeese.dev; locally it plays test frames or another folder in its place.
 
 - `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
@@ -45,20 +45,21 @@ These come from Robert and from the brief. Ask before going near any of them.
 
 ## Git and PRs
 
-- **Branches.** Start every branch from `develop`, and open its PR into `develop`. Merging into
-  `main` is a release to production: never push to `main`, open a PR into it or merge into it
-  unless Robert asks for that release (Robert, 2026-12-06).
-- **Every PR leaves `develop` clean.** One issue per PR. After it merges, `develop` builds, every
+- **Branches.** Start every branch from `main`, and open its PR into `main`. `develop` is retired
+  (Robert, 2026-12-21; before that, work went through `develop` and
+  `main` took releases from it). Merging a PR into `main` is a release to production: CI
+  publishes the site as soon as it lands, so a PR is ready only when the change can go live.
+- **Every PR leaves `main` clean.** One issue per PR. After it merges, `main` builds, every
   check passes and the page works. No PR relies on a later one to fix what it broke. Replacing
   something lands in the same PR as its replacement (Robert, 2026-12-06).
-- **Closing issues.** GitHub closes an issue from "Closes #n" only on a merge into the default
-  branch, `main`. Put "Closes #n" in the PR anyway, and close the issue by hand once the PR merges
-  into `develop`.
+- **Signed commits.** `main` requires verified signatures on every commit a PR brings in, so
+  every commit on a PR branch must be signed. A squash merge is signed by GitHub.
+- **Closing issues.** "Closes #n" in the PR closes the issue when it merges into `main`.
 - **No PR with open questions.** Don't open a PR, or push to one, while you have an open question
   about the design, the copy, the scope or whether a check really passed. Ask first.
-- **Rebase, don't merge.** Rebase on `develop` before pushing (`git fetch origin develop && git
-  rebase origin/develop`), then push with `--force-with-lease` if the branch was pushed before.
-  Never merge `develop` into a branch.
+- **Rebase, don't merge.** Rebase on `main` before pushing (`git fetch origin main && git
+  rebase origin/main`), then push with `--force-with-lease` if the branch was pushed before.
+  Never merge `main` into a branch.
 - **Keep this file true.** A PR that changes how the site is built, run or checked updates this
   file in the same PR.
 
@@ -166,7 +167,7 @@ dependencies.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 
-`main` still holds the Zola site until the first release (issue #37). Run the checks locally
+Run the checks locally
 before opening a PR and before each later push with new work, and say in the PR that they passed.
 
 ## Frames, renders and GPU work

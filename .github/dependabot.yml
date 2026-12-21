@@ -1,11 +1,9 @@
-# Dependabot version updates: weekly, into develop (CLAUDE.md, Git and PRs).
-# Dependabot reads this file from the default branch, main, so it takes effect
-# with the first release that carries it.
+# Dependabot version updates: weekly, into main, the default branch (CLAUDE.md, Git and PRs).
+# Merging one releases the site, as any PR into main does.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    target-branch: develop
     schedule:
       interval: weekly
     groups:
@@ -14,7 +12,6 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    target-branch: develop
     schedule:
       interval: weekly
     groups:
