@@ -14,8 +14,11 @@
 // - Anywhere further, as with a jump through the revision table or a fast scroll, it cross-fades
 //   from what is on screen to the new stop's still.
 // - With reduced motion it shows the new stop's still at once: stills only, nothing in between.
-// - On a phone (the phone layout's media query, as in css/site.css) it cross-fades between the
-//   stills and plays no move, so it never loads a move's frames (#39). The loops still play.
+// - When the visitor has asked to save data (Save-Data, or prefers-reduced-data), it cross-fades
+//   between the stills and plays no move or loop, so it never loads their frames. When the
+//   connection is slow, said by the browser (navigator.connection) or measured on the moves' first
+//   frames, it does the same for the moves from then on; the loops still play. Phones play the
+//   moves like any other screen (Robert, 2026-12-21: the site is a showpiece).
 // - Until the visitor's first key, wheel, touch or click it also shows the still at once. Arriving
 //   is not a move: the browser jumps to a link's stop, or restores the scroll position, at its
 //   own moment, which can come after the first stop has been named.
@@ -47,8 +50,8 @@
 const scene = document.querySelector('.scene[data-frames]');
 const stopIds = [...document.querySelectorAll('main > .stop')].map((s) => s.id);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-// The phone layout. Keep it the same as the query in css/site.css.
-const phone = window.matchMedia('(max-width: 820px), (orientation: landscape) and (max-height: 520px)');
+const reduceData = window.matchMedia('(prefers-reduced-data: reduce)');
+const connection = navigator.connection ?? null;
 
 // Whether reduced motion is set, as last seen. Chromium fires no change event for a media query
 // whose matches was read after the setting changed, as the loop does at every frame, so the
@@ -61,6 +64,48 @@ function reduced() {
     queueMicrotask(onMotion);
   }
   return now;
+}
+
+// Whether the visitor has asked to save data. Then no move or loop plays and none of their frames
+// load.
+const saving = () => Boolean(connection?.saveData) || reduceData.matches;
+
+// A connection is slow when the browser says it is 2G, or slower than SLOW_MBPS, or when the moves'
+// frames arrive at fewer than SLOW_FPS a second: measured from the first move frame asked for,
+// once SLOW_FRAMES have arrived or SLOW_MS have passed. Once slow, the moves stay off for the visit.
+// The thresholds lean towards playing the moves (Robert, 2026-12-21): at 2 frames a second the
+// first move's every fourth frame is there in about 5 s.
+const SLOW_MBPS = 1;
+const SLOW_FPS = 2;
+const SLOW_FRAMES = 12;
+const SLOW_MS = 6000;
+let measuredSlow = false;
+// When the first move frame was asked for, and how many have arrived since.
+let measure = null;
+function said() {
+  if (!connection) return false;
+  if (['slow-2g', '2g'].includes(connection.effectiveType)) return true;
+  return typeof connection.downlink === 'number' && connection.downlink > 0 && connection.downlink < SLOW_MBPS;
+}
+const slow = () => measuredSlow || said();
+// Whether the camera moves are off: the scene cross-fades between stills instead.
+const noMoves = () => saving() || slow();
+
+// Times the moves' frames as they arrive; decides once, for the visit.
+function startMeasure() {
+  if (measure || measuredSlow) return;
+  measure = { at: performance.now(), count: 0, timer: setTimeout(judge, SLOW_MS) };
+}
+function judge() {
+  if (!measure || measure.done) return;
+  const elapsed = performance.now() - measure.at;
+  if (measure.count < SLOW_FRAMES && elapsed < SLOW_MS) return;
+  measure.done = true;
+  clearTimeout(measure.timer);
+  if ((measure.count * 1000) / elapsed < SLOW_FPS) {
+    measuredSlow = true;
+    onLean();
+  }
 }
 
 const FADE_MS = 450;
@@ -93,6 +138,8 @@ let tier = { still: 0, move: 0 };
 // Images by URL: a promise while loading, then the image, or false if it failed. What was last
 // drawn, so a resize can draw it again.
 const images = new Map();
+// The URLs of the moves' frames that have been asked for, to time them.
+const moveUrls = new Set();
 let shown = null;
 let loading = 0;
 
@@ -132,7 +179,7 @@ const loopUrl = (loop, n) => url(loop.src, tier.still, n);
 // The move from stop a to stop b: its own frames, or b to a's frames played backwards. It can be
 // turned back midway only if the way back is the same frames, not a move of its own.
 function moveFor(a, b) {
-  if (phone.matches) return null;
+  if (noMoves()) return null;
   const find = (from, to) =>
     manifest.moves.find((m) => m.from === stopIds[from] && m.to === stopIds[to] && m.frames > 0 && m.ms > 0);
   const own = find(a, b);
@@ -172,6 +219,8 @@ function resize() {
 // false. An image already in the page (the first still) is taken as it is.
 function fetchImage(src, image = new Image()) {
   if (images.has(src)) return images.get(src);
+  const move = moveUrls.has(src);
+  if (move) startMeasure();
   if (!image.src) image.src = src;
   loading++;
   const ready = image
@@ -181,6 +230,10 @@ function fetchImage(src, image = new Image()) {
     .then((done) => {
       images.set(src, done ?? false);
       loading--;
+      if (move && done && measure && !measure.done) {
+        measure.count++;
+        judge();
+      }
       if (done) onLoad();
       pump();
       return done;
@@ -237,12 +290,13 @@ function nearest() {
 }
 
 // The URLs still to load, best first: the stills, nearest first; then, except with reduced
-// motion, every fourth frame of each move, nearest moves first; then the rest of the frames.
+// motion or when saving data, every fourth frame of each move, nearest moves first; then the rest
+// of the frames (not on a slow connection); then the loops.
 function* wanted() {
   const order = nearest();
   for (const i of order) if (wantStill(i)) yield stillUrl(i);
-  if (reduced()) return;
-  if (!phone.matches) yield* moveFrames(order);
+  if (reduced() || saving()) return;
+  if (!slow()) yield* moveFrames(order);
   // Then the loops, the nearest stop's first.
   for (const i of order) {
     const loop = loopAt(i);
@@ -271,7 +325,9 @@ function* moveFrames(order) {
       for (let n = 1; n <= move.frames; n++) {
         if (!pass(n)) continue;
         const src = frameUrl(move, n);
-        if (!images.has(src)) yield src;
+        if (images.has(src)) continue;
+        moveUrls.add(src);
+        yield src;
       }
     }
   }
@@ -322,16 +378,16 @@ function onLoad() {
 // have loaded.
 function looping(i) {
   const loop = loopAt(i);
-  if (!loop || reduced() || paused || !stillImage(i)) return false;
+  if (!loop || reduced() || saving() || paused || !stillImage(i)) return false;
   for (let n = 1; n <= loop.frames; n++) if (!loaded(loopUrl(loop, n))) return false;
   return true;
 }
 
-// The Pause button shows at a stop with a loop, unless motion is reduced. It names what pressing it
-// does.
+// The Pause button shows at a stop with a loop, unless motion is reduced or the visitor is saving
+// data. It names what pressing it does.
 function showToggle() {
   if (!toggle) return;
-  const hide = !manifest || reduced() || target < 0 || !loopAt(target);
+  const hide = !manifest || reduced() || saving() || target < 0 || !loopAt(target);
   if (hide && toggle.contains(document.activeElement)) {
     // Focus would be lost with the button: it goes to the stop on screen instead.
     document.getElementById(stopIds[target])?.focus({ preventScroll: true });
@@ -348,6 +404,19 @@ function onMotion() {
   steer();
   pump();
   if (state?.rest !== undefined && looping(state.rest)) run();
+}
+
+// Saving data turned on or off, or the connection found slow: the scene shows what it may, and
+// data-stills names why the moves are off ('save-data' or 'slow'), for the checks.
+function markLean() {
+  if (saving()) scene.dataset.stills = 'save-data';
+  else if (slow()) scene.dataset.stills = 'slow';
+  else delete scene.dataset.stills;
+}
+function onLean() {
+  if (!manifest) return;
+  markLean();
+  onMotion();
 }
 
 function onToggle() {
@@ -617,6 +686,9 @@ async function start() {
   toggle?.addEventListener('click', onToggle);
   showToggle();
   reduce.addEventListener('change', reduced);
+  reduceData.addEventListener('change', onLean);
+  connection?.addEventListener?.('change', onLean);
+  markLean();
 }
 
 // Captured on the window, so the visitor has moved before js/stops.js acts on the same key.

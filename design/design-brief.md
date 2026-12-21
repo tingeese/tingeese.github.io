@@ -59,7 +59,7 @@ the later stages are the build.
   phones), the title block as a strip along the bottom with the wordmark, the contact and the line
   on what the company does, and each stop's text between them, settling on stops as on the
   desktop. On its side: the strip across the top, the scene box on the left, the text and the
-  title block's strip on the right. The scene cross-fades between stills and no move plays; the engine loops at E and F do. The
+  title block's strip on the right. ~~The scene cross-fades between stills and no move plays; the engine loops at E and F do.~~ The camera moves and the engine loops play as on the desktop; the scene cross-fades between stills only when the visitor has asked to save data or the connection is slow (Robert, 2026-12-21: the site is a showpiece). The
   alternative, the stops stacked as picture and text in one free scroll, was turned down: the
   aircraft would scroll up the page.
 - **Right column:** solid blueprint blue behind the text at every stage.

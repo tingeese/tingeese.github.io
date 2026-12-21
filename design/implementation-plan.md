@@ -133,8 +133,11 @@ camera's framing against it.
   aspect ratio chosen in #39, since a portrait box would crop the 1.44:1 frames to about half their
   width.~~ Decided in #39: the phone layout keeps the scene box landscape, at 1.2:1 or wider
   (shorter on short phones), so it shows the 1.44:1 frames' safe box whole and needs no renders of
-  its own. Phones get the stills and the engine loops, with cross-fades only and no move frames
-  (Robert, 2026-12-21: the sheet on a phone, see the brief's Phone view).
+  its own. ~~Phones get the stills and the engine loops, with cross-fades only and no move frames
+  (Robert, 2026-12-21: the sheet on a phone, see the brief's Phone view).~~ Phones play the camera
+  moves like any other screen, at the same tiers, since the site is a showpiece; they fall back to
+  stills only when the visitor asks to save data or the connection is slow (Robert, 2026-12-21; the
+  rules are under Frame player and manifest, Saving data and slow connections).
 
 ## Frame player and manifest (#23)
 
@@ -209,6 +212,27 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
   - With reduced motion it shows the new stop's still at once, and never loads a move's frames.
   - Until the visitor's first key, wheel, touch or click, it shows the still at once too, so
     arriving by a link or a reload plays no move (as the overlays do, #25).
+- **Saving data and slow connections** (Robert, 2026-12-21: respect what the visitor has asked
+  for and a connection measured slow, but lean towards showing the moves). On every screen, phones
+  included:
+  - *Saving data.* With Save-Data (`navigator.connection.saveData`) or
+    `prefers-reduced-data: reduce`, the scene cross-fades between stills, as on a jump, and loads
+    no move or loop frames; the Pause button is hidden. A visit then downloads the seven stills.
+  - *Slow, as the browser says.* With `navigator.connection` (Chromium browsers; Safari has none)
+    giving an `effectiveType` of `slow-2g` or `2g`, or a `downlink` under 1 Mbps, the scene
+    cross-fades between stills and loads no move frames. The loops still load, last, and play.
+  - *Slow, as measured.* Otherwise the player times the moves' frames from the first one it asks
+    for. Once 12 have arrived, or 6 s have passed, it judges once for the visit: under 2 frames a
+    second is slow, and the moves stop as above, the frames already loaded unused. At 2 a second
+    the nearest move's every fourth frame is there in about 5 s; at the 960 px tier that is about
+    0.5 Mbps, at 1440 px about 0.8 Mbps.
+  - The scene's `data-stills` says which (`save-data` or `slow`), for the checks and for looking
+    at a phone. Reduced motion is unchanged: stills only, shown at once.
+  - *What a phone downloads.* On end, a phone's scene box is about 390 × 324 CSS px, so the frame
+    is shown about 470 CSS px wide. At 3x that picks the 1920 px stills and the 1440 px moves: in
+    `v1/`, about 0.8 MB of stills, 15.5 MB of moves and 8 MB of loops, 24 MB in all, the same as a
+    medium desktop. At 2x it picks 1280 and 960: about 13 MB. All of it loads after the text and
+    the first still.
 - **Which stop.** `site/js/stops.js` names the stop the page is going to: where a key or a link
   sent it, while that scroll is under way, so a jump is one change and not one for each stop the
   page passes. A wheel or touch scroll names each stop as the page reaches it.

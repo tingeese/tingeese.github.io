@@ -678,8 +678,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
 /* Phones, and windows narrower than 820px: the sheet as a phone holds it. The revision table
    is a strip of letters across the top, the scene box sits under it, at 1.2:1 so it shows the
    frame's safe box from edge to edge, and the title block is a strip along the bottom. Each
-   stop's text sits between them. Phones on their side get the same parts side by side, below.
-   js/frames.js repeats this query, to play no camera moves on a phone: keep the two the same. */
+   stop's text sits between them. Phones on their side get the same parts side by side, below. */
 @media (max-width: 820px), (orientation: landscape) and (max-height: 520px) {
   :root {
     --top: 44px;

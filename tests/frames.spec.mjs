@@ -364,31 +364,136 @@ test.describe('without reduced motion', () => {
   });
 });
 
-// The phone view (#39): stills and cross-fades, on end and on its side, and no move's frames.
-for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
-  test(`cross-fades between stills on a phone, and never asks for a move's frames, at ${viewport.width}x${viewport.height}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    const asked = [];
-    page.on('request', (request) => {
-      if (request.url().includes('/frames/moves/')) asked.push(request.url());
+// A navigator.connection of the given values, before the page's scripts run, in every browser.
+const withConnection = (page, values) =>
+  page.addInitScript((values) => {
+    const connection = Object.assign(new EventTarget(), values);
+    Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => connection });
+  }, values);
+
+// Records the URLs of the frames the page asks for, by kind: moves/ or loops/.
+const askedFor = (page, kind) => {
+  const asked = [];
+  page.on('request', (request) => {
+    if (request.url().includes(`/frames/${kind}/`)) asked.push(request.url());
+  });
+  return asked;
+};
+
+// Steps through stops by keyboard and checks that each is reached by a cross-fade or at once, with
+// no move frame drawn.
+async function expectStillsOnly(page) {
+  await page.goto('/');
+  await expectStill(page, 'drawing');
+  for (const [key, id] of [
+    ['ArrowDown', 'structure'],
+    ['ArrowDown', 'systems'],
+    ['End', 'contact'],
+    ['ArrowUp', 'complete'],
+  ]) {
+    await page.keyboard.press(key);
+    await expectRest(page, id);
+  }
+  // Give the player time to load anything more it wants.
+  await page.waitForTimeout(500);
+  expect((await drawn(page)).filter((name) => name && /^moves\//.test(name))).toEqual([]);
+}
+
+test.describe('on a phone, a slow connection and when saving data', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  });
+
+  // The phone view (#39) plays the moves like any other screen (Robert, 2026-12-21).
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    test(`plays the moves on a phone, at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await expectStill(page, 'drawing');
+      await forget(page);
+      await page.keyboard.press('ArrowDown');
+      await expectStill(page, 'structure');
+      await expectMove(page, 'drawing-structure', 'structure', ascending);
+      await expect(page.locator('.scene')).not.toHaveAttribute('data-stills');
     });
+  }
+
+  test('plays the moves on a fast connection the browser describes', async ({ page }) => {
+    await withConnection(page, { saveData: false, effectiveType: '4g', downlink: 10 });
     await page.goto('/');
     await expectStill(page, 'drawing');
-    for (const [key, id] of [
-      ['ArrowDown', 'structure'],
-      ['ArrowDown', 'systems'],
-      ['End', 'contact'],
-      ['ArrowUp', 'complete'],
-    ]) {
-      await page.keyboard.press(key);
-      await expectRest(page, id);
-    }
-    // Give the player time to load anything more it wants.
-    await page.waitForTimeout(500);
-    expect((await drawn(page)).filter((name) => name && /^moves\//.test(name))).toEqual([]);
-    expect(asked).toEqual([]);
+    await forget(page);
+    await page.keyboard.press('ArrowDown');
+    await expectStill(page, 'structure');
+    await expectMove(page, 'drawing-structure', 'structure', ascending);
   });
-}
+
+  test('cross-fades between stills with Save-Data, and asks for no move or loop frame', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await withConnection(page, { saveData: true, effectiveType: '4g', downlink: 10 });
+    const moves = askedFor(page, 'moves');
+    const loops = askedFor(page, 'loops');
+    await expectStillsOnly(page);
+    await expect(page.locator('.scene')).toHaveAttribute('data-stills', 'save-data');
+    // At F, a stop with a loop: the still, and no Pause button.
+    await expect(page.locator('.loop-toggle')).toBeHidden();
+    expect(moves).toEqual([]);
+    expect(loops).toEqual([]);
+  });
+
+  test('cross-fades between stills with prefers-reduced-data', async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        if (!query.includes('prefers-reduced-data')) return real(query);
+        const list = Object.assign(new EventTarget(), { matches: true, media: query });
+        list.addListener = () => {};
+        list.removeListener = () => {};
+        return list;
+      };
+    });
+    const moves = askedFor(page, 'moves');
+    await expectStillsOnly(page);
+    await expect(page.locator('.scene')).toHaveAttribute('data-stills', 'save-data');
+    expect(moves).toEqual([]);
+  });
+
+  for (const values of [{ effectiveType: '2g', downlink: 0.2 }, { effectiveType: '4g', downlink: 0.5 }]) {
+    test(`cross-fades between stills on a connection the browser calls slow (${values.effectiveType}, ${values.downlink} Mbps), and still plays the loops`, async ({ page }) => {
+      await withConnection(page, { saveData: false, ...values });
+      const moves = askedFor(page, 'moves');
+      const loops = askedFor(page, 'loops');
+      await expectStillsOnly(page);
+      await expect(page.locator('.scene')).toHaveAttribute('data-stills', 'slow');
+      expect(moves).toEqual([]);
+      await expect.poll(() => loops.length).toBeGreaterThan(0);
+      await expect(page.locator('.loop-toggle')).toBeVisible();
+    });
+  }
+
+  test('stops playing and loading the moves when their frames arrive slowly', async ({ page }) => {
+    // Every move frame takes 4 s, so six at a time come at 1.5 a second, under the 2 a second the
+    // player wants: it judges after 6 s.
+    await page.route('**/frames/moves/**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      await route.continue().catch(() => {});
+    });
+    const moves = askedFor(page, 'moves');
+    await page.goto('/');
+    await expectStill(page, 'drawing');
+    await expect(page.locator('.scene')).toHaveAttribute('data-stills', 'slow', { timeout: 10000 });
+    const asked = moves.length;
+    expect(asked).toBeGreaterThan(0);
+    await forget(page);
+    await page.keyboard.press('ArrowDown');
+    await expectStill(page, 'structure');
+    const names = await drawn(page);
+    expect(names.some((name) => name?.startsWith('fade:'))).toBe(true);
+    expect(names.filter((name) => name?.startsWith('moves/'))).toEqual([]);
+    await page.waitForTimeout(500);
+    expect(moves.length).toBe(asked);
+  });
+});
 
 test.describe('with reduced motion', () => {
   test.beforeEach(async ({ page }) => {
