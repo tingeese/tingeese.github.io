@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Canopy landmarks</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: 15rem 1fr 23rem; font: 14px/1.4 system-ui, sans-serif;
+    background: #16181b; color: #e6e6e6; overflow: hidden; }
+  button { font: inherit; color: inherit; background: #2a2e33; border: 1px solid #454b52; border-radius: 4px;
+    padding: .3rem .6rem; cursor: pointer; }
+  button:hover { background: #363b42; }
+  button:focus-visible, li:focus-visible { outline: 2px solid #ffd54a; outline-offset: 1px; }
+  kbd { font: 12px ui-monospace, monospace; background: #2a2e33; border: 1px solid #454b52; border-radius: 3px; padding: 0 .3rem; }
+  h1 { font-size: 15px; margin: 0 0 .5rem; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #9aa3ad; margin: 1rem 0 .3rem; }
+  aside { padding: .8rem; overflow-y: auto; border-inline: 1px solid #2c3035; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: .25rem .4rem; border-radius: 4px; cursor: pointer; display: flex; gap: .4rem; align-items: baseline; }
+  li:hover { background: #24282d; }
+  li[aria-current="true"] { background: #33425a; }
+  li .state { flex: none; width: 1.1rem; text-align: center; }
+  li.done .state { color: #6fd08c; }
+  li.hidden .state { color: #8a929b; }
+  li.hidden .name { color: #8a929b; }
+  li .count { margin-left: auto; color: #9aa3ad; font-variant-numeric: tabular-nums; }
+  li.missing { color: #6d747c; cursor: default; }
+  #stage { position: relative; overflow: hidden; background: #0c0d0f; cursor: crosshair; }
+  #stage.panning { cursor: grabbing; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #world img { display: block; user-select: none; -webkit-user-drag: none; }
+  #marks { position: absolute; inset: 0; pointer-events: none; }
+  .mark { position: absolute; width: 0; height: 0; }
+  .mark i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid #ffd54a;
+    border-radius: 50%; box-shadow: 0 0 0 1px #000; }
+  .mark i::after { content: ""; position: absolute; left: 4px; top: 4px; width: 2px; height: 2px; background: #ffd54a; }
+  .mark b { position: absolute; left: 10px; top: -9px; font: 600 11px ui-monospace, monospace; color: #ffd54a;
+    background: #000a; padding: 0 3px; border-radius: 2px; white-space: nowrap; }
+  .mark.current i { border-color: #ff5a5a; } .mark.current i::after { background: #ff5a5a; }
+  .mark.current b { color: #ff8a8a; }
+  #loupe { position: absolute; right: 12px; bottom: 12px; width: 220px; height: 220px; border: 1px solid #555;
+    border-radius: 6px; background: #000; pointer-events: none; }
+  #prompt { position: absolute; left: 12px; top: 12px; max-width: 34rem; background: #000c; padding: .5rem .7rem;
+    border-radius: 6px; pointer-events: none; }
+  #prompt strong { font-size: 16px; color: #ffd54a; }
+  #guide { width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 6px; display: block; }
+  #guideNote { color: #9aa3ad; font-size: 12px; margin: .2rem 0 0; }
+  .row { display: flex; gap: .4rem; flex-wrap: wrap; margin: .5rem 0; }
+  #help { margin: .3rem 0; }
+  #saved { color: #9aa3ad; font-size: 12px; }
+  #credit { color: #9aa3ad; font-size: 12px; margin-top: .6rem; }
+  #credit a { color: inherit; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Canopy landmarks</h1>
+  <p id="saved">Loading…</p>
+  <h2>Photos</h2>
+  <ul id="photos"></ul>
+  <h2>Keys</h2>
+  <p><kbd>click</kbd> place the point<br><kbd>N</kbd> not visible in this photo<br>
+    <kbd>↑</kbd> <kbd>↓</kbd> previous, next point<br><kbd>Delete</kbd> clear the point<br>
+    <kbd>scroll</kbd> zoom, <kbd>drag</kbd> pan, <kbd>F</kbd> fit<br><kbd>[</kbd> <kbd>]</kbd> previous, next photo</p>
+</aside>
+<main id="stage">
+  <div id="world"><img id="photo" alt=""><div id="marks"></div></div>
+  <div id="prompt"></div>
+  <canvas id="loupe" width="440" height="440"></canvas>
+</main>
+<aside>
+  <canvas id="guide" width="640" height="480"></canvas>
+  <p id="guideNote"></p>
+  <p id="help"></p>
+  <div class="row">
+    <button id="hide">Not visible (N)</button>
+    <button id="clear">Clear</button>
+    <button id="hideRest">Mark all unset as not visible</button>
+  </div>
+  <div id="list"></div>
+  <p id="credit"></p>
+</aside>
+<script>
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), world = $('world'), img = $('photo'), marks = $('marks');
+let spec, sources = {}, available = [], data = { photos: {} };
+let photo = null, items = [], current = 0;
+let view = { x: 0, y: 0, k: 1 };
+const guides = new Map();
+const sideName = { S: 'starboard', P: 'port' };
+
+function itemsFor(p) {
+  const out = [];
+  const pairs = [];
+  for (const group of spec.groups) for (const pt of group.points) {
+    if (pt.scope !== 'both' && pt.scope !== p.view) continue;
+    if (p.only && !p.only.includes(group.name)) continue;
+    if (pt.side === 'c') out.push({ key: pt.id, pt, group: group.name, side: null });
+    else pairs.push({ pt, group: group.name });
+  }
+  const order = p.near === 'P' ? ['P', 'S'] : ['S', 'P'];
+  for (const side of order) for (const { pt, group } of pairs) {
+    const where = p.near ? (side === p.near ? 'near side' : 'far side') : (side === 'P' ? 'on the left' : 'on the right');
+    if (p.sides) out.push({ key: `${side}.${pt.id}`, pt, group, side, where: p.sides[side] });
+    else if (p.view === 'ext' && !p.near) {
+      // Head on: the aircraft's port side is on the right of the picture.
+      out.push({ key: `${side}.${pt.id}`, pt, group, side, where: side === 'P' ? 'on the right of the picture' : 'on the left of the picture' });
+    } else out.push({ key: `${side}.${pt.id}`, pt, group, side, where });
+  }
+  return out;
+}
+const entry = (file) => (data.photos[file] ??= {});
+const stateOf = (file, key) => { const e = data.photos[file]?.[key]; return !e ? 'unset' : e.hidden ? 'hidden' : 'done'; };
+
+let saveTimer;
+function save() {
+  localStorage.setItem('canopy-points', JSON.stringify(data));
+  $('saved').textContent = 'Saving…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await fetch('/points', { method: 'PUT', body: JSON.stringify(data) });
+      $('saved').textContent = r.ok ? 'Saved to blender/reference/canopy-points.json' : 'Save failed: ' + r.status;
+    } catch { $('saved').textContent = 'Save failed: is the server running? Your clicks are kept in this browser.'; }
+  }, 250);
+}
+
+function renderPhotos() {
+  const ul = $('photos'); ul.textContent = '';
+  for (const p of spec.photos) {
+    const li = document.createElement('li');
+    const there = available.includes(p.file);
+    const its = itemsFor(p), n = its.filter((i) => stateOf(p.file, i.key) !== 'unset').length;
+    li.innerHTML = `<span class="name"></span><span class="count">${there ? `${n}/${its.length}` : 'missing'}</span>`;
+    li.firstChild.textContent = p.title;
+    if (!there) li.className = 'missing';
+    else { li.tabIndex = 0; li.onclick = () => openPhoto(p); li.onkeydown = (e) => { if (e.key === 'Enter') openPhoto(p); };
+      if (n === its.length) li.classList.add('done'); }
+    if (p === photo) li.setAttribute('aria-current', 'true');
+    ul.append(li);
+  }
+}
+
+function renderList() {
+  const box = $('list'); box.textContent = '';
+  let group = null, ul;
+  items.forEach((it, i) => {
+    const heading = it.side ? `${it.group}: ${sideName[it.side]} (${it.where})` : `${it.group}: centreline`;
+    if (heading !== group) { group = heading; const h = document.createElement('h2'); h.textContent = heading; ul = document.createElement('ul'); box.append(h, ul); }
+    const st = stateOf(photo.file, it.key);
+    const li = document.createElement('li');
+    li.className = st; li.tabIndex = 0;
+    li.innerHTML = `<span class="state">${st === 'done' ? '✓' : st === 'hidden' ? '–' : '·'}</span><span class="name"></span>`;
+    li.lastChild.textContent = `${i + 1}. ${it.pt.label}`;
+    if (i === current) li.setAttribute('aria-current', 'true');
+    li.onclick = () => select(i);
+    li.onkeydown = (e) => { if (e.key === 'Enter') select(i); };
+    ul.append(li);
+  });
+  box.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+}
+
+function renderMarks() {
+  marks.textContent = '';
+  const e = data.photos[photo.file] ?? {};
+  items.forEach((it, i) => {
+    const m = e[it.key]; if (!m || m.hidden) return;
+    const d = document.createElement('div');
+    d.className = 'mark' + (i === current ? ' current' : '');
+    d.style.left = m.x + 'px'; d.style.top = m.y + 'px';
+    d.style.transform = `scale(${1 / view.k})`;
+    d.innerHTML = `<i></i><b>${i + 1}</b>`;
+    marks.append(d);
+  });
+}
+
+function renderPrompt() {
+  const it = items[current];
+  if (!it) { $('prompt').innerHTML = '<strong>This photo is done.</strong> Press ] for the next one.'; $('help').textContent = ''; drawGuide(null); return; }
+  const side = it.side ? `${sideName[it.side][0].toUpperCase()}${sideName[it.side].slice(1)} (${it.where})` : 'Centreline';
+  const st = stateOf(photo.file, it.key);
+  $('prompt').innerHTML = `<div>${current + 1} of ${items.length} · ${side}${st === 'done' ? ' · placed, click to move it' : st === 'hidden' ? ' · marked not visible' : ''}</div><strong></strong>`;
+  $('prompt').lastChild.textContent = it.pt.label;
+  $('help').textContent = it.pt.help;
+  drawGuide(it);
+}
+
+async function drawGuide(it) {
+  const c = $('guide'), g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  $('guideNote').textContent = '';
+  if (!it?.pt.guide) { if (it) $('guideNote').textContent = 'No example picture for this point: go by the description.'; return; }
+  const [file, x, y] = it.pt.guide;
+  if (!available.includes(file)) return;
+  if (!guides.has(file)) guides.set(file, new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = '/photos/' + file; }));
+  const im = await guides.get(file);
+  if (items[current] !== it) return;
+  const w = 900, h = 675;
+  g.drawImage(im, x - w / 2, y - h / 2, w, h, 0, 0, c.width, c.height);
+  g.strokeStyle = '#ff5a5a'; g.lineWidth = 3;
+  g.beginPath(); g.arc(c.width / 2, c.height / 2, 22, 0, 7); g.stroke();
+  $('guideNote').textContent = 'Example, roughly placed, on the starboard side' + (it.side === 'P' ? ': the port side is its mirror image.' : '.');
+}
+
+function apply() {
+  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
+  for (const m of marks.children) m.style.transform = `scale(${1 / view.k})`;
+}
+function fit() {
+  const k = Math.min(stage.clientWidth / img.naturalWidth, stage.clientHeight / img.naturalHeight);
+  view = { k, x: (stage.clientWidth - img.naturalWidth * k) / 2, y: (stage.clientHeight - img.naturalHeight * k) / 2 };
+  apply();
+}
+const toImage = (cx, cy) => { const r = stage.getBoundingClientRect(); return [(cx - r.left - view.x) / view.k, (cy - r.top - view.y) / view.k]; };
+
+function select(i) { current = Math.max(0, Math.min(items.length, i)); renderList(); renderMarks(); renderPrompt(); }
+function advance() {
+  let i = items.findIndex((it, j) => j > current && stateOf(photo.file, it.key) === 'unset');
+  if (i < 0) i = items.findIndex((it) => stateOf(photo.file, it.key) === 'unset');
+  select(i < 0 ? items.length : i);
+  renderPhotos();
+}
+function place(x, y) {
+  const it = items[current]; if (!it) return;
+  if (x < 0 || y < 0 || x > img.naturalWidth || y > img.naturalHeight) return;
+  entry(photo.file)[it.key] = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  save(); advance();
+}
+function hide() { const it = items[current]; if (!it) return; entry(photo.file)[it.key] = { hidden: true }; save(); advance(); }
+function clearPoint() { const it = items[current]; if (!it) return; delete entry(photo.file)[it.key]; save(); select(current); renderPhotos(); }
+function hideRest() {
+  for (const it of items) if (stateOf(photo.file, it.key) === 'unset') entry(photo.file)[it.key] = { hidden: true };
+  save(); advance();
+}
+
+function openPhoto(p) {
+  photo = p; items = itemsFor(p);
+  img.onload = () => {
+    marks.style.width = img.naturalWidth + 'px'; marks.style.height = img.naturalHeight + 'px';
+    fit();
+    const first = items.findIndex((it) => stateOf(p.file, it.key) === 'unset');
+    select(first < 0 ? 0 : first);
+  };
+  img.src = '/photos/' + p.file;
+  const s = sources[p.file];
+  $('credit').innerHTML = s ? `Photo: <a href="${s.page}" target="_blank" rel="noopener"></a>, ${s.artist || 'unknown'}, ${s.license || ''}, Wikimedia Commons.` : '';
+  if (s) $('credit').querySelector('a').textContent = s.title.replace(/^File:/, '');
+  renderPhotos();
+}
+function step(d) {
+  const there = spec.photos.filter((p) => available.includes(p.file));
+  const i = there.indexOf(photo) + d;
+  if (there[i]) openPhoto(there[i]);
+}
+
+// Pointer: a press that does not move is a click; one that moves pans.
+let press = null;
+stage.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; press = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', (e) => {
+  if (press) {
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (!press.moved && Math.hypot(dx, dy) > 4) { press.moved = true; stage.classList.add('panning'); }
+    if (press.moved) { view.x = press.vx + dx; view.y = press.vy + dy; apply(); }
+  }
+  loupe(e.clientX, e.clientY);
+});
+stage.addEventListener('pointerup', (e) => {
+  if (!press) return;
+  if (!press.moved) place(...toImage(e.clientX, e.clientY));
+  press = null; stage.classList.remove('panning');
+});
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.max(0.05, Math.min(16, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025))));
+  view.x = mx - (mx - view.x) * (k / view.k); view.y = my - (my - view.y) * (k / view.k); view.k = k;
+  apply(); loupe(e.clientX, e.clientY);
+}, { passive: false });
+
+function loupe(cx, cy) {
+  const c = $('loupe'), g = c.getContext('2d');
+  if (!img.naturalWidth) return;
+  const [x, y] = toImage(cx, cy);
+  const zoom = Math.max(3, view.k * 3), half = c.width / zoom / 2;
+  g.imageSmoothingEnabled = zoom < 6;
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, x - half, y - half, half * 2, half * 2, 0, 0, c.width, c.height);
+  g.strokeStyle = '#ff5a5a'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(c.width / 2, 0); g.lineTo(c.width / 2, c.height / 2 - 12); g.moveTo(c.width / 2, c.height / 2 + 12); g.lineTo(c.width / 2, c.height);
+  g.moveTo(0, c.height / 2); g.lineTo(c.width / 2 - 12, c.height / 2); g.moveTo(c.width / 2 + 12, c.height / 2); g.lineTo(c.width, c.height / 2); g.stroke();
+}
+
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'n' || k === 'N') hide();
+  else if (k === 'ArrowDown') select(Math.min(items.length - 1, current + 1));
+  else if (k === 'ArrowUp') select(current - 1);
+  else if (k === 'Delete' || k === 'Backspace') clearPoint();
+  else if (k === 'f' || k === 'F') fit();
+  else if (k === ']') step(1);
+  else if (k === '[') step(-1);
+  else return;
+  e.preventDefault();
+});
+$('hide').onclick = hide; $('clear').onclick = clearPoint; $('hideRest').onclick = hideRest;
+addEventListener('resize', () => photo && fit());
+
+(async () => {
+  spec = await (await fetch('/landmarks.json')).json();
+  available = await (await fetch('/available')).json();
+  sources = await fetch('/sources.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  const server = await (await fetch('/points')).json();
+  const local = JSON.parse(localStorage.getItem('canopy-points') || 'null');
+  const size = (d) => Object.values(d?.photos ?? {}).reduce((n, p) => n + Object.keys(p).length, 0);
+  data = size(local) > size(server) ? local : server;
+  data.photos ??= {};
+  $('saved').textContent = 'Clicks are saved as you go.';
+  const first = spec.photos.find((p) => available.includes(p.file));
+  if (first) openPhoto(first); else renderPhotos();
+})();
+</script>
+</body>
+</html>

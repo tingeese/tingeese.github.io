@@ -1,0 +1,4018 @@
+{
+ "photos": {
+  "ext-stbd-close.jpg": {
+   "ws_foot": {
+    "x": 1592.8,
+    "y": 378.4
+   },
+   "ws_head": {
+    "x": 1557.3,
+    "y": 205.2
+   },
+   "ring_top": {
+    "x": 1916.2,
+    "y": 415.7
+   },
+   "ring_bottom": {
+    "x": 2016.5,
+    "y": 1165.3
+   },
+   "hub": {
+    "x": 2588.5,
+    "y": 628.8
+   },
+   "S.ws_lo": {
+    "x": 969.1,
+    "y": 458.2
+   },
+   "S.ws_hi": {
+    "x": 938.6,
+    "y": 293.9
+   },
+   "S.ws_tip_lo": {
+    "x": 955.5,
+    "y": 470.5
+   },
+   "S.ws_tip_hi": {
+    "x": 921.1,
+    "y": 286.5
+   },
+   "S.sf_lo_f": {
+    "x": 1008.7,
+    "y": 545.7
+   },
+   "S.sf_hi_f": {
+    "x": 960.4,
+    "y": 297.9
+   },
+   "S.sf_lo_a": {
+    "x": 775.2,
+    "y": 605.8
+   },
+   "S.sf_hi_a": {
+    "x": 728.4,
+    "y": 358.7
+   },
+   "S.sa_lo_f": {
+    "x": 741.3,
+    "y": 616.7
+   },
+   "S.sa_hi_f": {
+    "x": 697.9,
+    "y": 368.3
+   },
+   "S.sa_lo_a": {
+    "x": 258.3,
+    "y": 659.2
+   },
+   "S.sa_hi_a": {
+    "x": 246.6,
+    "y": 506
+   },
+   "S.rf_fo": {
+    "x": 993.5,
+    "y": 230.9
+   },
+   "S.rf_fi": {
+    "x": 1054,
+    "y": 202.1
+   },
+   "S.rf_ai": {
+    "x": 730.5,
+    "y": 178.3
+   },
+   "S.rf_ao": {
+    "x": 670,
+    "y": 281.4
+   },
+   "S.roof_wing": {
+    "x": 174.5,
+    "y": 200
+   },
+   "S.ring_side": {
+    "x": 1810.4,
+    "y": 752.8
+   },
+   "S.cap": {
+    "x": 1639.5,
+    "y": 544.4
+   },
+   "S.badge": {
+    "x": 1142.8,
+    "y": 793.9
+   },
+   "S.panel_top": {
+    "x": 1249.7,
+    "y": 554.4
+   },
+   "S.belly_front": {
+    "x": 1584,
+    "y": 1336.7
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "x": 393.8,
+    "y": 888.9
+   },
+   "S.cw_fl": {
+    "x": 439.8,
+    "y": 1114.5
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "x": 1435.6,
+    "y": 349.6
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "x": 1401.1,
+    "y": 357.1
+   },
+   "P.rf_fo": {
+    "x": 1360.7,
+    "y": 291.9
+   },
+   "P.rf_fi": {
+    "x": 1207.8,
+    "y": 187
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "x": 1121.6,
+    "y": 346.6
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "x": 1898.4,
+    "y": 1374.1
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_k": {
+    "x": 460.4,
+    "y": 684.8
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   }
+  },
+  "int-md1-cockpit.jpg": {
+   "ws_foot": {
+    "x": 1928.4,
+    "y": 758.4
+   },
+   "ws_head": {
+    "x": 1921,
+    "y": 276.9
+   },
+   "S.ws_lo": {
+    "x": 3612,
+    "y": 1303.9
+   },
+   "S.ws_hi": {
+    "x": 3700.1,
+    "y": 730.1
+   },
+   "S.ws_tip_lo": {
+    "x": 3665.5,
+    "y": 1357.4
+   },
+   "S.ws_tip_hi": {
+    "x": 3771.4,
+    "y": 691.3
+   },
+   "S.sf_lo_f": {
+    "x": 3426.3,
+    "y": 1586
+   },
+   "S.sf_hi_f": {
+    "x": 3535.4,
+    "y": 738.5
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "x": 3382.2,
+    "y": 512.9
+   },
+   "S.rf_fi": {
+    "x": 2859.9,
+    "y": 348.3
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "P.ws_lo": {
+    "x": 243.8,
+    "y": 1274.5
+   },
+   "P.ws_hi": {
+    "x": 137.8,
+    "y": 707
+   },
+   "P.ws_tip_lo": {
+    "x": 184,
+    "y": 1328
+   },
+   "P.ws_tip_hi": {
+    "x": 63.3,
+    "y": 667.1
+   },
+   "P.sf_lo_f": {
+    "x": 404.3,
+    "y": 1580.8
+   },
+   "P.sf_hi_f": {
+    "x": 304.6,
+    "y": 714.3
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "x": 501.8,
+    "y": 477.3
+   },
+   "P.rf_fi": {
+    "x": 959.2,
+    "y": 333.6
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "S.sa_lo_k": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   }
+  },
+  "ext-stbd-taxi.jpg": {
+   "ws_foot": {
+    "x": 1088.4,
+    "y": 271.5
+   },
+   "ws_head": {
+    "x": 1075,
+    "y": 209.1
+   },
+   "ring_top": {
+    "x": 1167.6,
+    "y": 283.7
+   },
+   "ring_bottom": {
+    "x": 1211.1,
+    "y": 580.9
+   },
+   "hub": {
+    "x": 1350.1,
+    "y": 355.7
+   },
+   "S.ws_lo": {
+    "x": 877.4,
+    "y": 305
+   },
+   "S.ws_hi": {
+    "x": 866.6,
+    "y": 253.1
+   },
+   "S.ws_tip_lo": {
+    "x": 873.7,
+    "y": 308.4
+   },
+   "S.ws_tip_hi": {
+    "x": 861.5,
+    "y": 249.3
+   },
+   "S.sf_lo_f": {
+    "x": 889.6,
+    "y": 332.2
+   },
+   "S.sf_hi_f": {
+    "x": 875.4,
+    "y": 251
+   },
+   "S.sf_lo_a": {
+    "x": 825.1,
+    "y": 349.8
+   },
+   "S.sf_hi_a": {
+    "x": 812.6,
+    "y": 273.2
+   },
+   "S.sa_lo_f": {
+    "x": 813.8,
+    "y": 352.3
+   },
+   "S.sa_hi_f": {
+    "x": 801.3,
+    "y": 276.1
+   },
+   "S.sa_lo_a": {
+    "x": 680.3,
+    "y": 363.6
+   },
+   "S.sa_hi_a": {
+    "x": 674.4,
+    "y": 316.3
+   },
+   "S.rf_fo": {
+    "x": 890,
+    "y": 230.9
+   },
+   "S.rf_fi": {
+    "x": 919.7,
+    "y": 217.9
+   },
+   "S.rf_ai": {
+    "x": 831,
+    "y": 205.8
+   },
+   "S.rf_ao": {
+    "x": 797.9,
+    "y": 245.1
+   },
+   "S.roof_wing": {
+    "x": 666.9,
+    "y": 212.1
+   },
+   "S.ring_side": {
+    "x": 1111,
+    "y": 396.3
+   },
+   "S.cap": {
+    "x": 1066.2,
+    "y": 332.2
+   },
+   "S.badge": {
+    "x": 923.1,
+    "y": 413
+   },
+   "S.panel_top": {
+    "x": 957.8,
+    "y": 334.3
+   },
+   "S.belly_front": {
+    "x": 1058.7,
+    "y": 596.4
+   },
+   "S.eng_hub": {
+    "x": 460.1,
+    "y": 520.6
+   },
+   "S.wheel": {
+    "x": 312.7,
+    "y": 953.9
+   },
+   "S.cw_fu": {
+    "x": 729.3,
+    "y": 435.6
+   },
+   "S.cw_fl": {
+    "x": 745.2,
+    "y": 510.6
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "hidden": true
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "x": 995.9,
+    "y": 246.8
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "x": 1152.1,
+    "y": 615.6
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "fin_top": {
+    "hidden": true
+   },
+   "rudder_te": {
+    "hidden": true
+   },
+   "rudder_foot": {
+    "hidden": true
+   },
+   "tailwheel": {
+    "hidden": true
+   },
+   "S.sa_lo_k": {
+    "x": 739.7,
+    "y": 376.2
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "x": 674.4,
+    "y": 251
+   },
+   "S.wing_te_root": {
+    "x": 2.1,
+    "y": 508.5
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   },
+   "P.wing_tip": {
+    "hidden": true
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "hidden": true
+   },
+   "P.cwl_la": {
+    "hidden": true
+   },
+   "P.cwl_ua": {
+    "hidden": true
+   },
+   "P.stab_tip": {
+    "hidden": true
+   },
+   "P.wheel_ground": {
+    "hidden": true
+   }
+  },
+  "ext-port-eaa-close.jpg": {
+   "ws_foot": {
+    "hidden": true
+   },
+   "ws_head": {
+    "x": 411.6,
+    "y": 145.2
+   },
+   "ring_top": {
+    "hidden": true
+   },
+   "ring_bottom": {
+    "x": 242.8,
+    "y": 400
+   },
+   "hub": {
+    "x": 105.2,
+    "y": 159.2
+   },
+   "P.ws_lo": {
+    "x": 594.5,
+    "y": 233.3
+   },
+   "P.ws_hi": {
+    "x": 603.5,
+    "y": 193.1
+   },
+   "P.ws_tip_lo": {
+    "x": 597.5,
+    "y": 235.9
+   },
+   "P.ws_tip_hi": {
+    "x": 609.2,
+    "y": 188.7
+   },
+   "P.sf_lo_f": {
+    "x": 579.7,
+    "y": 259.7
+   },
+   "P.sf_hi_f": {
+    "x": 593.4,
+    "y": 200.1
+   },
+   "P.sf_lo_a": {
+    "x": 628.3,
+    "y": 293.9
+   },
+   "P.sf_hi_a": {
+    "x": 637.3,
+    "y": 232.9
+   },
+   "P.sa_lo_f": {
+    "x": 635,
+    "y": 300.2
+   },
+   "P.sa_hi_f": {
+    "x": 644.7,
+    "y": 238.6
+   },
+   "P.sa_lo_a": {
+    "x": 717,
+    "y": 344.4
+   },
+   "P.sa_hi_a": {
+    "x": 726.7,
+    "y": 311
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "x": 647.7,
+    "y": 222.2
+   },
+   "P.roof_wing": {
+    "x": 704.3,
+    "y": 248.3
+   },
+   "P.ring_side": {
+    "x": 372.4,
+    "y": 243
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "x": 528.1,
+    "y": 246.3
+   },
+   "P.belly_front": {
+    "x": 414.3,
+    "y": 461.3
+   },
+   "P.eng_hub": {
+    "x": 1084.4,
+    "y": 412.1
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "x": 695.7,
+    "y": 396.1
+   },
+   "P.cw_fl": {
+    "x": 685,
+    "y": 454.3
+   },
+   "S.ws_lo": {
+    "hidden": true
+   },
+   "S.ws_hi": {
+    "hidden": true
+   },
+   "S.ws_tip_lo": {
+    "hidden": true
+   },
+   "S.ws_tip_hi": {
+    "hidden": true
+   },
+   "S.sf_lo_f": {
+    "hidden": true
+   },
+   "S.sf_hi_f": {
+    "hidden": true
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "hidden": true
+   },
+   "S.ring_side": {
+    "hidden": true
+   },
+   "S.cap": {
+    "hidden": true
+   },
+   "S.badge": {
+    "hidden": true
+   },
+   "S.panel_top": {
+    "hidden": true
+   },
+   "S.belly_front": {
+    "x": 260.2,
+    "y": 484.1
+   },
+   "S.eng_hub": {
+    "x": 177.9,
+    "y": 481.2
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "x": 683.2,
+    "y": 337.1
+   },
+   "S.sa_lo_k": {
+    "hidden": true
+   }
+  },
+  "ext-port-low-flight.jpg": {
+   "ws_foot": {
+    "x": 464.3,
+    "y": 297.9
+   },
+   "ws_head": {
+    "x": 473.9,
+    "y": 243.5
+   },
+   "ring_top": {
+    "x": 364.6,
+    "y": 315.1
+   },
+   "ring_bottom": {
+    "hidden": true
+   },
+   "hub": {
+    "x": 176.7,
+    "y": 388.7
+   },
+   "P.ws_lo": {
+    "x": 630.5,
+    "y": 307.1
+   },
+   "P.ws_hi": {
+    "x": 638.8,
+    "y": 264
+   },
+   "P.ws_tip_lo": {
+    "x": 635.1,
+    "y": 310.5
+   },
+   "P.ws_tip_hi": {
+    "x": 645.1,
+    "y": 259
+   },
+   "P.sf_lo_f": {
+    "x": 626.3,
+    "y": 332.6
+   },
+   "P.sf_hi_f": {
+    "x": 633.8,
+    "y": 260.6
+   },
+   "P.sf_lo_a": {
+    "x": 694.9,
+    "y": 346
+   },
+   "P.sf_hi_a": {
+    "x": 702.9,
+    "y": 274.9
+   },
+   "P.sa_lo_f": {
+    "x": 709.6,
+    "y": 346.9
+   },
+   "P.sa_hi_f": {
+    "x": 716.3,
+    "y": 279.5
+   },
+   "P.sa_lo_a": {
+    "x": 849,
+    "y": 351.5
+   },
+   "P.sa_hi_a": {
+    "x": 860.3,
+    "y": 307.1
+   },
+   "P.rf_fo": {
+    "x": 628.4,
+    "y": 245.1
+   },
+   "P.rf_fi": {
+    "x": 612.9,
+    "y": 235.9
+   },
+   "P.rf_ai": {
+    "x": 710.4,
+    "y": 220.9
+   },
+   "P.rf_ao": {
+    "x": 725.9,
+    "y": 253.9
+   },
+   "P.roof_wing": {
+    "x": 880,
+    "y": 213.3
+   },
+   "P.ring_side": {
+    "x": 389.7,
+    "y": 405.5
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "x": 529.1,
+    "y": 358.2
+   },
+   "P.belly_front": {
+    "x": 455,
+    "y": 576.3
+   },
+   "P.eng_hub": {
+    "x": 913,
+    "y": 462.8
+   },
+   "P.wheel": {
+    "x": 1103.9,
+    "y": 867.6
+   },
+   "P.cw_fu": {
+    "x": 811.7,
+    "y": 415.9
+   },
+   "P.cw_fl": {
+    "x": 803.8,
+    "y": 481.7
+   },
+   "S.ws_lo": {
+    "hidden": true
+   },
+   "S.ws_hi": {
+    "x": 534.6,
+    "y": 288.7
+   },
+   "S.ws_tip_lo": {
+    "hidden": true
+   },
+   "S.ws_tip_hi": {
+    "hidden": true
+   },
+   "S.sf_lo_f": {
+    "hidden": true
+   },
+   "S.sf_hi_f": {
+    "x": 538.4,
+    "y": 287.4
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "hidden": true
+   },
+   "S.ring_side": {
+    "hidden": true
+   },
+   "S.cap": {
+    "hidden": true
+   },
+   "S.badge": {
+    "hidden": true
+   },
+   "S.panel_top": {
+    "hidden": true
+   },
+   "S.belly_front": {
+    "hidden": true
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "fin_top": {
+    "hidden": true
+   },
+   "rudder_te": {
+    "hidden": true
+   },
+   "rudder_foot": {
+    "hidden": true
+   },
+   "tailwheel": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "x": 787.9,
+    "y": 361.5
+   },
+   "P.wing_tip": {
+    "hidden": true
+   },
+   "P.wing_le_root": {
+    "x": 857.4,
+    "y": 251.4
+   },
+   "P.wing_te_root": {
+    "hidden": true
+   },
+   "P.cwl_la": {
+    "hidden": true
+   },
+   "P.cwl_ua": {
+    "hidden": true
+   },
+   "P.stab_tip": {
+    "hidden": true
+   },
+   "P.wheel_ground": {
+    "x": 1086.3,
+    "y": 960.2
+   },
+   "S.sa_lo_k": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "x": 638.4,
+    "y": 981.5
+   }
+  },
+  "ext-stbd-snf-nose.jpg": {
+   "ws_foot": {
+    "x": 691.4,
+    "y": 228.5
+   },
+   "ws_head": {
+    "x": 684.8,
+    "y": 181.4
+   },
+   "ring_top": {
+    "hidden": true
+   },
+   "ring_bottom": {
+    "hidden": true
+   },
+   "hub": {
+    "x": 900.5,
+    "y": 249.2
+   },
+   "S.ws_lo": {
+    "x": 511.5,
+    "y": 259.9
+   },
+   "S.ws_hi": {
+    "x": 505.5,
+    "y": 218.8
+   },
+   "S.ws_tip_lo": {
+    "x": 508,
+    "y": 264.9
+   },
+   "S.ws_tip_hi": {
+    "x": 501.4,
+    "y": 215.6
+   },
+   "S.sf_lo_f": {
+    "x": 523.4,
+    "y": 284.4
+   },
+   "S.sf_hi_f": {
+    "x": 513.7,
+    "y": 225
+   },
+   "S.sf_lo_a": {
+    "x": 480.7,
+    "y": 309.5
+   },
+   "S.sf_hi_a": {
+    "x": 475.4,
+    "y": 248
+   },
+   "S.sa_lo_f": {
+    "x": 473.2,
+    "y": 314.5
+   },
+   "S.sa_hi_f": {
+    "x": 467.2,
+    "y": 254.2
+   },
+   "S.sa_lo_a": {
+    "x": 396.2,
+    "y": 346.2
+   },
+   "S.sa_hi_a": {
+    "x": 389.6,
+    "y": 305.1
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "x": 469.4,
+    "y": 231.6
+   },
+   "S.roof_wing": {
+    "x": 405,
+    "y": 239.5
+   },
+   "S.ring_side": {
+    "x": 685.1,
+    "y": 312.3
+   },
+   "S.cap": {
+    "x": 652.1,
+    "y": 259.6
+   },
+   "S.badge": {
+    "x": 544.7,
+    "y": 345
+   },
+   "S.panel_top": {
+    "x": 574.3,
+    "y": 279.1
+   },
+   "S.belly_front": {
+    "x": 653.7,
+    "y": 485.6
+   },
+   "S.eng_hub": {
+    "x": 72.8,
+    "y": 416.9
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "x": 415.7,
+    "y": 396.2
+   },
+   "S.cw_fl": {
+    "x": 421,
+    "y": 455.8
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "hidden": true
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "x": 622.3,
+    "y": 228.2
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "hidden": true
+   },
+   "P.eng_hub": {
+    "x": 954.2,
+    "y": 488.2
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "S.sa_lo_k": {
+    "x": 421,
+    "y": 344
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   }
+  },
+  "ext-stbd-snf-front.jpg": {
+   "ws_foot": {
+    "x": 915.6,
+    "y": 311.3
+   },
+   "ws_head": {
+    "x": 907,
+    "y": 269.3
+   },
+   "ring_top": {
+    "x": 971.7,
+    "y": 309.7
+   },
+   "ring_bottom": {
+    "x": 1029.4,
+    "y": 498.9
+   },
+   "hub": {
+    "x": 1138.5,
+    "y": 339.5
+   },
+   "S.ws_lo": {
+    "x": 758.6,
+    "y": 337.6
+   },
+   "S.ws_hi": {
+    "x": 752.4,
+    "y": 302.2
+   },
+   "S.ws_tip_lo": {
+    "x": 757.1,
+    "y": 341.1
+   },
+   "S.ws_tip_hi": {
+    "x": 751.2,
+    "y": 299.5
+   },
+   "S.sf_lo_f": {
+    "x": 768.8,
+    "y": 357.6
+   },
+   "S.sf_hi_f": {
+    "x": 759,
+    "y": 306.9
+   },
+   "S.sf_lo_a": {
+    "x": 727.6,
+    "y": 379.9
+   },
+   "S.sf_hi_a": {
+    "x": 719.8,
+    "y": 326.2
+   },
+   "S.sa_lo_f": {
+    "x": 722.5,
+    "y": 381.9
+   },
+   "S.sa_hi_f": {
+    "x": 714.3,
+    "y": 328.9
+   },
+   "S.sa_lo_a": {
+    "x": 646,
+    "y": 406.6
+   },
+   "S.sa_hi_a": {
+    "x": 640.9,
+    "y": 375.2
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "x": 713.9,
+    "y": 311.3
+   },
+   "S.roof_wing": {
+    "x": 648.7,
+    "y": 315.6
+   },
+   "S.ring_side": {
+    "x": 935.6,
+    "y": 385.8
+   },
+   "S.cap": {
+    "x": 898.4,
+    "y": 340.7
+   },
+   "S.badge": {
+    "x": 794,
+    "y": 414.1
+   },
+   "S.panel_top": {
+    "x": 825.7,
+    "y": 356.8
+   },
+   "S.belly_front": {
+    "x": 901.1,
+    "y": 539.3
+   },
+   "S.eng_hub": {
+    "x": 383.8,
+    "y": 487.9
+   },
+   "S.wheel": {
+    "x": 316.3,
+    "y": 827.4
+   },
+   "S.cw_fu": {
+    "x": 666.4,
+    "y": 449.8
+   },
+   "S.cw_fl": {
+    "x": 673.5,
+    "y": 500.8
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "hidden": true
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "x": 829.7,
+    "y": 306.9
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "hidden": true
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "fin_top": {
+    "hidden": true
+   },
+   "rudder_te": {
+    "hidden": true
+   },
+   "rudder_foot": {
+    "x": 208.4,
+    "y": 662.1
+   },
+   "tailwheel": {
+    "x": 219.4,
+    "y": 693.9
+   },
+   "S.sa_lo_k": {
+    "x": 671.9,
+    "y": 407.8
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "x": 642.9,
+    "y": 335.6
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "x": 4.3,
+    "y": 637.4
+   },
+   "S.wheel_ground": {
+    "x": 324.2,
+    "y": 894.9
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   },
+   "P.wing_tip": {
+    "x": 1281.4,
+    "y": 458
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "hidden": true
+   },
+   "P.cwl_la": {
+    "hidden": true
+   },
+   "P.cwl_ua": {
+    "hidden": true
+   },
+   "P.stab_tip": {
+    "hidden": true
+   },
+   "P.wheel_ground": {
+    "x": 979.2,
+    "y": 777.5
+   }
+  },
+  "ext-port-forest.jpg": {
+   "ws_foot": {
+    "hidden": true
+   },
+   "ws_head": {
+    "x": 955.5,
+    "y": 510.4
+   },
+   "ring_top": {
+    "hidden": true
+   },
+   "ring_bottom": {
+    "x": 564.6,
+    "y": 872.1
+   },
+   "hub": {
+    "x": 229.1,
+    "y": 448.1
+   },
+   "P.ws_lo": {
+    "x": 1268.9,
+    "y": 689.2
+   },
+   "P.ws_hi": {
+    "x": 1289,
+    "y": 631
+   },
+   "P.ws_tip_lo": {
+    "x": 1273,
+    "y": 697.3
+   },
+   "P.ws_tip_hi": {
+    "x": 1297.1,
+    "y": 632
+   },
+   "P.sf_lo_f": {
+    "x": 1249.9,
+    "y": 728.4
+   },
+   "P.sf_hi_f": {
+    "x": 1277,
+    "y": 643
+   },
+   "P.sf_lo_a": {
+    "x": 1328.2,
+    "y": 784.7
+   },
+   "P.sf_hi_a": {
+    "x": 1349.3,
+    "y": 698.3
+   },
+   "P.sa_lo_f": {
+    "x": 1343.3,
+    "y": 796.7
+   },
+   "P.sa_hi_f": {
+    "x": 1366.4,
+    "y": 711.3
+   },
+   "P.sa_lo_a": {
+    "x": 1492,
+    "y": 874.1
+   },
+   "P.sa_hi_a": {
+    "x": 1520.1,
+    "y": 839.9
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "P.roof_wing": {
+    "x": 1503,
+    "y": 735.4
+   },
+   "P.ring_side": {
+    "x": 818.8,
+    "y": 692.2
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "x": 1089.1,
+    "y": 701.3
+   },
+   "P.belly_front": {
+    "x": 899.2,
+    "y": 1006.7
+   },
+   "P.eng_hub": {
+    "x": 1948.1,
+    "y": 1004.7
+   },
+   "P.wheel": {
+    "x": 2035.5,
+    "y": 1589.5
+   },
+   "P.cw_fu": {
+    "x": 1453.8,
+    "y": 949.5
+   },
+   "P.cw_fl": {
+    "x": 1430.7,
+    "y": 1031.8
+   },
+   "S.ws_lo": {
+    "hidden": true
+   },
+   "S.ws_hi": {
+    "hidden": true
+   },
+   "S.ws_tip_lo": {
+    "hidden": true
+   },
+   "S.ws_tip_hi": {
+    "hidden": true
+   },
+   "S.sf_lo_f": {
+    "hidden": true
+   },
+   "S.sf_hi_f": {
+    "hidden": true
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "x": 1038.9,
+    "y": 607.8
+   },
+   "S.rf_ai": {
+    "x": 1155.4,
+    "y": 654.1
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "hidden": true
+   },
+   "S.ring_side": {
+    "hidden": true
+   },
+   "S.cap": {
+    "hidden": true
+   },
+   "S.badge": {
+    "hidden": true
+   },
+   "S.panel_top": {
+    "hidden": true
+   },
+   "S.belly_front": {
+    "x": 648,
+    "y": 1034.9
+   },
+   "S.eng_hub": {
+    "x": 553.6,
+    "y": 1025.8
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "fin_top": {
+    "hidden": true
+   },
+   "rudder_te": {
+    "hidden": true
+   },
+   "rudder_foot": {
+    "hidden": true
+   },
+   "tailwheel": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "x": 1429.7,
+    "y": 856
+   },
+   "P.wing_tip": {
+    "hidden": true
+   },
+   "P.wing_le_root": {
+    "x": 1512.1,
+    "y": 762.6
+   },
+   "P.wing_te_root": {
+    "hidden": true
+   },
+   "P.cwl_la": {
+    "x": 1965.2,
+    "y": 1369.4
+   },
+   "P.cwl_ua": {
+    "x": 1981.3,
+    "y": 1321.2
+   },
+   "P.stab_tip": {
+    "hidden": true
+   },
+   "P.wheel_ground": {
+    "x": 2004.4,
+    "y": 1695.9
+   },
+   "S.sa_lo_k": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "x": 707.3,
+    "y": 1611.6
+   }
+  },
+  "ext-port-side-2023.jpg": {
+   "ws_foot": {
+    "x": 525.8,
+    "y": 1401.6
+   },
+   "ws_head": {
+    "x": 530.2,
+    "y": 1343.1
+   },
+   "ring_top": {
+    "x": 421.7,
+    "y": 1423
+   },
+   "ring_bottom": {
+    "x": 410.6,
+    "y": 1635
+   },
+   "hub": {
+    "x": 243.5,
+    "y": 1507.2
+   },
+   "P.ws_lo": {
+    "x": 686.6,
+    "y": 1411.3
+   },
+   "P.ws_hi": {
+    "x": 692.4,
+    "y": 1367.3
+   },
+   "P.ws_tip_lo": {
+    "x": 690.4,
+    "y": 1414.7
+   },
+   "P.ws_tip_hi": {
+    "x": 695.3,
+    "y": 1364.9
+   },
+   "P.sf_lo_f": {
+    "x": 680.8,
+    "y": 1435.1
+   },
+   "P.sf_hi_f": {
+    "x": 686.6,
+    "y": 1364.4
+   },
+   "P.sf_lo_a": {
+    "x": 753.4,
+    "y": 1443.8
+   },
+   "P.sf_hi_a": {
+    "x": 755.8,
+    "y": 1373.1
+   },
+   "P.sa_lo_f": {
+    "x": 763.6,
+    "y": 1444.7
+   },
+   "P.sa_hi_f": {
+    "x": 765.5,
+    "y": 1375.5
+   },
+   "P.sa_lo_a": {
+    "x": 904.5,
+    "y": 1439.9
+   },
+   "P.sa_hi_a": {
+    "x": 908.8,
+    "y": 1390
+   },
+   "P.rf_fo": {
+    "x": 683.2,
+    "y": 1346.9
+   },
+   "P.rf_fi": {
+    "x": 671.1,
+    "y": 1336.3
+   },
+   "P.rf_ai": {
+    "x": 765,
+    "y": 1314
+   },
+   "P.rf_ao": {
+    "x": 779.5,
+    "y": 1349.8
+   },
+   "P.roof_wing": {
+    "x": 931.6,
+    "y": 1294.2
+   },
+   "P.ring_side": {
+    "x": 449.8,
+    "y": 1530.4
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "x": 578.6,
+    "y": 1473.8
+   },
+   "P.belly_front": {
+    "x": 522.9,
+    "y": 1667
+   },
+   "P.eng_hub": {
+    "x": 940.8,
+    "y": 1589
+   },
+   "P.wheel": {
+    "x": 1138.8,
+    "y": 1954.1
+   },
+   "P.cw_fu": {
+    "x": 865.2,
+    "y": 1503.8
+   },
+   "P.cw_fl": {
+    "x": 864.3,
+    "y": 1568.7
+   },
+   "S.ws_lo": {
+    "hidden": true
+   },
+   "S.ws_hi": {
+    "hidden": true
+   },
+   "S.ws_tip_lo": {
+    "hidden": true
+   },
+   "S.ws_tip_hi": {
+    "hidden": true
+   },
+   "S.sf_lo_f": {
+    "hidden": true
+   },
+   "S.sf_hi_f": {
+    "x": 606.7,
+    "y": 1365.3
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "hidden": true
+   },
+   "S.ring_side": {
+    "hidden": true
+   },
+   "S.cap": {
+    "hidden": true
+   },
+   "S.badge": {
+    "hidden": true
+   },
+   "S.panel_top": {
+    "hidden": true
+   },
+   "S.belly_front": {
+    "x": 452.2,
+    "y": 1668.9
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "fin_top": {
+    "x": 3009.1,
+    "y": 1099.2
+   },
+   "rudder_te": {
+    "x": 3245.2,
+    "y": 1398.6
+   },
+   "rudder_foot": {
+    "x": 3198,
+    "y": 1613.6
+   },
+   "tailwheel": {
+    "x": 3134.7,
+    "y": 1692.9
+   },
+   "P.sa_lo_k": {
+    "x": 844,
+    "y": 1447.8
+   },
+   "P.wing_tip": {
+    "x": 1936.1,
+    "y": 1274
+   },
+   "P.wing_le_root": {
+    "x": 907.3,
+    "y": 1340.3
+   },
+   "P.wing_te_root": {
+    "x": 1694.1,
+    "y": 1452.6
+   },
+   "P.cwl_la": {
+    "x": 1750.6,
+    "y": 1665
+   },
+   "P.cwl_ua": {
+    "x": 1756.6,
+    "y": 1594.5
+   },
+   "P.stab_tip": {
+    "x": 3242.9,
+    "y": 1504.2
+   },
+   "P.wheel_ground": {
+    "x": 1130.5,
+    "y": 2037.1
+   },
+   "S.sa_lo_k": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "x": 236.5,
+    "y": 1231.4
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "x": 1637.5,
+    "y": 1652.1
+   },
+   "S.cwl_ua": {
+    "x": 1642.5,
+    "y": 1596.5
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "x": 753.4,
+    "y": 2029.1
+   }
+  },
+  "ext-stbd-forest.jpg": {
+   "ws_foot": {
+    "x": 2438.2,
+    "y": 948.6
+   },
+   "ws_head": {
+    "x": 2422.1,
+    "y": 885.4
+   },
+   "ring_top": {
+    "x": 2610.2,
+    "y": 939.6
+   },
+   "ring_bottom": {
+    "x": 2697.6,
+    "y": 1214.7
+   },
+   "hub": {
+    "x": 2979,
+    "y": 979.5
+   },
+   "S.ws_lo": {
+    "x": 2214.6,
+    "y": 971.4
+   },
+   "S.ws_hi": {
+    "x": 2197.6,
+    "y": 909.1
+   },
+   "S.ws_tip_lo": {
+    "x": 2208.3,
+    "y": 977.2
+   },
+   "S.ws_tip_hi": {
+    "x": 2191.7,
+    "y": 907.3
+   },
+   "S.sf_lo_f": {
+    "x": 2225.8,
+    "y": 1008.6
+   },
+   "S.sf_hi_f": {
+    "x": 2204.7,
+    "y": 915
+   },
+   "S.sf_lo_a": {
+    "x": 2117.4,
+    "y": 1049.8
+   },
+   "S.sf_hi_a": {
+    "x": 2093.2,
+    "y": 958.9
+   },
+   "S.sa_lo_f": {
+    "x": 2106.6,
+    "y": 1053.9
+   },
+   "S.sa_hi_f": {
+    "x": 2080.6,
+    "y": 963.4
+   },
+   "S.sa_lo_a": {
+    "x": 1901.8,
+    "y": 1097.8
+   },
+   "S.sa_hi_a": {
+    "x": 1886.6,
+    "y": 1048.9
+   },
+   "S.rf_fo": {
+    "x": 2185,
+    "y": 902.9
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "x": 2068.5,
+    "y": 934.7
+   },
+   "S.roof_wing": {
+    "x": 1862.4,
+    "y": 955.3
+   },
+   "S.ring_side": {
+    "x": 2625,
+    "y": 1047.1
+   },
+   "S.cap": {
+    "x": 2526.9,
+    "y": 975.5
+   },
+   "S.badge": {
+    "x": 2294.8,
+    "y": 1100.9
+   },
+   "S.panel_top": {
+    "x": 2355.3,
+    "y": 999.7
+   },
+   "S.belly_front": {
+    "x": 2514.8,
+    "y": 1316.9
+   },
+   "S.eng_hub": {
+    "x": 1799.2,
+    "y": 1131.8
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "x": 1966.9,
+    "y": 1180
+   },
+   "S.cw_fl": {
+    "x": 1984.4,
+    "y": 1261.7
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "hidden": true
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "x": 2553.4,
+    "y": 1349.9
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "fin_top": {
+    "x": 501.4,
+    "y": 1319.2
+   },
+   "rudder_te": {
+    "x": 418,
+    "y": 1414.6
+   },
+   "rudder_foot": {
+    "x": 448.1,
+    "y": 1681.9
+   },
+   "tailwheel": {
+    "x": 465.2,
+    "y": 1723.1
+   },
+   "S.sa_lo_k": {
+    "x": 1985.3,
+    "y": 1097.1
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "x": 1879.8,
+    "y": 989.6
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "x": 21.1,
+    "y": 1603.5
+   },
+   "S.wheel_ground": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   },
+   "P.wing_tip": {
+    "hidden": true
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "hidden": true
+   },
+   "P.cwl_la": {
+    "hidden": true
+   },
+   "P.cwl_ua": {
+    "hidden": true
+   },
+   "P.stab_tip": {
+    "hidden": true
+   },
+   "P.wheel_ground": {
+    "x": 2143,
+    "y": 1784.4
+   }
+  },
+  "ext-stbd-ramp.jpg": {
+   "ws_foot": {
+    "hidden": true
+   },
+   "ws_head": {
+    "hidden": true
+   },
+   "ring_top": {
+    "hidden": true
+   },
+   "ring_bottom": {
+    "hidden": true
+   },
+   "hub": {
+    "hidden": true
+   },
+   "S.ws_lo": {
+    "hidden": true
+   },
+   "S.ws_hi": {
+    "hidden": true
+   },
+   "S.ws_tip_lo": {
+    "hidden": true
+   },
+   "S.ws_tip_hi": {
+    "hidden": true
+   },
+   "S.sf_lo_f": {
+    "hidden": true
+   },
+   "S.sf_hi_f": {
+    "hidden": true
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "hidden": true
+   },
+   "S.ring_side": {
+    "hidden": true
+   },
+   "S.cap": {
+    "hidden": true
+   },
+   "S.badge": {
+    "hidden": true
+   },
+   "S.panel_top": {
+    "hidden": true
+   },
+   "S.belly_front": {
+    "hidden": true
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "x": 2601.3,
+    "y": 1732.5
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "x": 2233.9,
+    "y": 1227.1
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "hidden": true
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "hidden": true
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "S.sa_lo_k": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   }
+  },
+  "ext-port-hangar.jpg": {
+   "ws_foot": {
+    "hidden": true
+   },
+   "ws_head": {
+    "x": 1926.2,
+    "y": 516.4
+   },
+   "ring_top": {
+    "hidden": true
+   },
+   "ring_bottom": {
+    "x": 1318.9,
+    "y": 1644.9
+   },
+   "hub": {
+    "x": 532,
+    "y": 643.5
+   },
+   "P.ws_lo": {
+    "x": 2705,
+    "y": 826.5
+   },
+   "P.ws_hi": {
+    "x": 2722.5,
+    "y": 651.7
+   },
+   "P.ws_tip_lo": {
+    "x": 2716.6,
+    "y": 839.4
+   },
+   "P.ws_tip_hi": {
+    "x": 2737.6,
+    "y": 642.3
+   },
+   "P.sf_lo_f": {
+    "x": 2651.3,
+    "y": 941.9
+   },
+   "P.sf_hi_f": {
+    "x": 2682.8,
+    "y": 682
+   },
+   "P.sf_lo_a": {
+    "x": 2797.1,
+    "y": 1044.5
+   },
+   "P.sf_hi_a": {
+    "x": 2815.7,
+    "y": 798.6
+   },
+   "P.sa_lo_f": {
+    "x": 2847.2,
+    "y": 1069
+   },
+   "P.sa_hi_f": {
+    "x": 2860,
+    "y": 821.9
+   },
+   "P.sa_lo_a": {
+    "x": 3138.6,
+    "y": 1214.7
+   },
+   "P.sa_hi_a": {
+    "x": 3153.8,
+    "y": 1080.7
+   },
+   "P.rf_fo": {
+    "x": 2959.1,
+    "y": 846.3
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "x": 3031.4,
+    "y": 883.7
+   },
+   "P.roof_wing": {
+    "x": 3025.6,
+    "y": 848.7
+   },
+   "P.ring_side": {
+    "x": 1821.3,
+    "y": 1023.5
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "x": 2413.5,
+    "y": 925.6
+   },
+   "P.belly_front": {
+    "x": 2074.3,
+    "y": 1887.4
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "x": 3078,
+    "y": 1426.9
+   },
+   "P.cw_fl": {
+    "x": 3069.9,
+    "y": 1669.4
+   },
+   "S.ws_lo": {
+    "hidden": true
+   },
+   "S.ws_hi": {
+    "hidden": true
+   },
+   "S.ws_tip_lo": {
+    "hidden": true
+   },
+   "S.ws_tip_hi": {
+    "hidden": true
+   },
+   "S.sf_lo_f": {
+    "hidden": true
+   },
+   "S.sf_hi_f": {
+    "hidden": true
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "hidden": true
+   },
+   "S.ring_side": {
+    "hidden": true
+   },
+   "S.cap": {
+    "hidden": true
+   },
+   "S.badge": {
+    "hidden": true
+   },
+   "S.panel_top": {
+    "hidden": true
+   },
+   "S.belly_front": {
+    "x": 1407.5,
+    "y": 1921.2
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "P.sa_lo_k": {
+    "x": 3001.1,
+    "y": 1185.6
+   },
+   "S.sa_lo_k": {
+    "hidden": true
+   }
+  },
+  "ext-stbd-hangar.jpg": {
+   "ws_foot": {
+    "hidden": true
+   },
+   "ws_head": {
+    "x": 2197.9,
+    "y": 420.8
+   },
+   "ring_top": {
+    "hidden": true
+   },
+   "ring_bottom": {
+    "x": 2720.1,
+    "y": 1379.1
+   },
+   "hub": {
+    "x": 3282,
+    "y": 537.4
+   },
+   "S.ws_lo": {
+    "x": 1547.4,
+    "y": 727.4
+   },
+   "S.ws_hi": {
+    "x": 1522.9,
+    "y": 570.1
+   },
+   "S.ws_tip_lo": {
+    "x": 1536.9,
+    "y": 741.4
+   },
+   "S.ws_tip_hi": {
+    "x": 1513.6,
+    "y": 565.4
+   },
+   "S.sf_lo_f": {
+    "x": 1596.3,
+    "y": 819.5
+   },
+   "S.sf_hi_f": {
+    "x": 1557.9,
+    "y": 601.5
+   },
+   "S.sf_lo_a": {
+    "x": 1456.4,
+    "y": 921
+   },
+   "S.sf_hi_a": {
+    "x": 1429.6,
+    "y": 701.8
+   },
+   "S.sa_lo_f": {
+    "x": 1435.4,
+    "y": 940.8
+   },
+   "S.sa_hi_f": {
+    "x": 1406.3,
+    "y": 716.9
+   },
+   "S.sa_lo_a": {
+    "x": 1182.5,
+    "y": 1063.2
+   },
+   "S.sa_hi_a": {
+    "x": 1156.8,
+    "y": 959.4
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "x": 1230.3,
+    "y": 721.6
+   },
+   "S.ring_side": {
+    "x": 2266.6,
+    "y": 925.6
+   },
+   "S.cap": {
+    "x": 2111.6,
+    "y": 670.3
+   },
+   "S.badge": {
+    "x": 1690.8,
+    "y": 1038.7
+   },
+   "S.panel_top": {
+    "x": 1800.3,
+    "y": 779.9
+   },
+   "S.belly_front": {
+    "x": 2089.4,
+    "y": 1593.6
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "x": 1250.1,
+    "y": 1245
+   },
+   "S.cw_fl": {
+    "x": 1272.2,
+    "y": 1449
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "hidden": true
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "x": 2660.7,
+    "y": 1612.3
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "S.sa_lo_k": {
+    "x": 1271.1,
+    "y": 1062
+   },
+   "P.sa_lo_k": {
+    "hidden": true
+   }
+  },
+  "ext-md5-head-on.jpg": {
+   "ws_foot": {
+    "hidden": true
+   },
+   "ws_head": {
+    "hidden": true
+   },
+   "ring_top": {
+    "hidden": true
+   },
+   "ring_bottom": {
+    "hidden": true
+   },
+   "hub": {
+    "hidden": true
+   },
+   "S.ws_lo": {
+    "hidden": true
+   },
+   "S.ws_hi": {
+    "hidden": true
+   },
+   "S.ws_tip_lo": {
+    "hidden": true
+   },
+   "S.ws_tip_hi": {
+    "hidden": true
+   },
+   "S.sf_lo_f": {
+    "hidden": true
+   },
+   "S.sf_hi_f": {
+    "hidden": true
+   },
+   "S.sf_lo_a": {
+    "hidden": true
+   },
+   "S.sf_hi_a": {
+    "hidden": true
+   },
+   "S.sa_lo_f": {
+    "hidden": true
+   },
+   "S.sa_hi_f": {
+    "hidden": true
+   },
+   "S.sa_lo_a": {
+    "hidden": true
+   },
+   "S.sa_hi_a": {
+    "hidden": true
+   },
+   "S.rf_fo": {
+    "hidden": true
+   },
+   "S.rf_fi": {
+    "hidden": true
+   },
+   "S.rf_ai": {
+    "hidden": true
+   },
+   "S.rf_ao": {
+    "hidden": true
+   },
+   "S.roof_wing": {
+    "hidden": true
+   },
+   "S.ring_side": {
+    "hidden": true
+   },
+   "S.cap": {
+    "hidden": true
+   },
+   "S.badge": {
+    "hidden": true
+   },
+   "S.panel_top": {
+    "hidden": true
+   },
+   "S.belly_front": {
+    "hidden": true
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "P.ws_lo": {
+    "hidden": true
+   },
+   "P.ws_hi": {
+    "hidden": true
+   },
+   "P.ws_tip_lo": {
+    "hidden": true
+   },
+   "P.ws_tip_hi": {
+    "hidden": true
+   },
+   "P.sf_lo_f": {
+    "hidden": true
+   },
+   "P.sf_hi_f": {
+    "hidden": true
+   },
+   "P.sf_lo_a": {
+    "hidden": true
+   },
+   "P.sf_hi_a": {
+    "hidden": true
+   },
+   "P.sa_lo_f": {
+    "hidden": true
+   },
+   "P.sa_hi_f": {
+    "hidden": true
+   },
+   "P.sa_lo_a": {
+    "hidden": true
+   },
+   "P.sa_hi_a": {
+    "hidden": true
+   },
+   "P.rf_fo": {
+    "hidden": true
+   },
+   "P.rf_fi": {
+    "hidden": true
+   },
+   "P.rf_ai": {
+    "hidden": true
+   },
+   "P.rf_ao": {
+    "hidden": true
+   },
+   "P.roof_wing": {
+    "hidden": true
+   },
+   "P.ring_side": {
+    "hidden": true
+   },
+   "P.cap": {
+    "hidden": true
+   },
+   "P.badge": {
+    "hidden": true
+   },
+   "P.panel_top": {
+    "hidden": true
+   },
+   "P.belly_front": {
+    "hidden": true
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   }
+  },
+  "whole-port-takeoff.jpg": {
+   "hub": {
+    "x": 289.3,
+    "y": 516.8
+   },
+   "fin_top": {
+    "x": 1348,
+    "y": 428.1
+   },
+   "rudder_te": {
+    "x": 1420.8,
+    "y": 552.8
+   },
+   "rudder_foot": {
+    "x": 1397,
+    "y": 652.9
+   },
+   "tailwheel": {
+    "x": 1378.1,
+    "y": 682.6
+   },
+   "P.eng_hub": {
+    "x": 616.2,
+    "y": 567.5
+   },
+   "P.wheel": {
+    "x": 679.9,
+    "y": 734.1
+   },
+   "P.cw_fu": {
+    "x": 544.6,
+    "y": 534
+   },
+   "P.cw_fl": {
+    "x": 540.9,
+    "y": 561.2
+   },
+   "P.wing_tip": {
+    "x": 1263.4,
+    "y": 451.9
+   },
+   "P.wing_le_root": {
+    "x": 563.5,
+    "y": 462
+   },
+   "P.wing_te_root": {
+    "x": 861.1,
+    "y": 538.2
+   },
+   "P.cwl_la": {
+    "x": 878.7,
+    "y": 629.4
+   },
+   "P.cwl_ua": {
+    "x": 881.2,
+    "y": 601
+   },
+   "P.stab_tip": {
+    "x": 1474.8,
+    "y": 605.2
+   },
+   "P.wheel_ground": {
+    "x": 673.2,
+    "y": 771.4
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "x": 418.2,
+    "y": 755
+   }
+  },
+  "whole-port-side.jpg": {
+   "hub": {
+    "x": 246.5,
+    "y": 324.3
+   },
+   "fin_top": {
+    "x": 1029.2,
+    "y": 270.6
+   },
+   "rudder_te": {
+    "x": 1088.9,
+    "y": 339.6
+   },
+   "rudder_foot": {
+    "x": 1068.4,
+    "y": 410.3
+   },
+   "tailwheel": {
+    "x": 1054.3,
+    "y": 426
+   },
+   "P.eng_hub": {
+    "x": 375.5,
+    "y": 352.8
+   },
+   "P.wheel": {
+    "x": 428.6,
+    "y": 454.2
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "P.wing_tip": {
+    "x": 502,
+    "y": 227.6
+   },
+   "P.wing_le_root": {
+    "x": 415.4,
+    "y": 288.5
+   },
+   "P.wing_te_root": {
+    "x": 642.7,
+    "y": 336.5
+   },
+   "P.cwl_la": {
+    "x": 654.9,
+    "y": 394.6
+   },
+   "P.cwl_ua": {
+    "x": 657.8,
+    "y": 376.7
+   },
+   "P.stab_tip": {
+    "x": 1077.2,
+    "y": 379.8
+   },
+   "P.wheel_ground": {
+    "x": 428.6,
+    "y": 475.6
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "x": 653.4,
+    "y": 393
+   },
+   "S.cwl_ua": {
+    "x": 655.6,
+    "y": 376.7
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "hidden": true
+   }
+  },
+  "whole-port-hangar.jpg": {
+   "hub": {
+    "hidden": true
+   },
+   "fin_top": {
+    "x": 3222.1,
+    "y": 940.8
+   },
+   "rudder_te": {
+    "x": 3482.3,
+    "y": 1299.4
+   },
+   "rudder_foot": {
+    "hidden": true
+   },
+   "tailwheel": {
+    "x": 3311.5,
+    "y": 1595.8
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "x": 563.6,
+    "y": 1583.8
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "P.wing_tip": {
+    "hidden": true
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "x": 1583.4,
+    "y": 1155.8
+   },
+   "P.cwl_la": {
+    "x": 1620.6,
+    "y": 1380.8
+   },
+   "P.cwl_ua": {
+    "x": 1632.7,
+    "y": 1311.5
+   },
+   "P.stab_tip": {
+    "x": 3355.7,
+    "y": 1408
+   },
+   "P.wheel_ground": {
+    "x": 558.6,
+    "y": 1677.2
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "x": 1114.2,
+    "y": 1571.7
+   }
+  },
+  "whole-port-front.jpg": {
+   "hub": {
+    "x": 605.8,
+    "y": 526.8
+   },
+   "fin_top": {
+    "hidden": true
+   },
+   "rudder_te": {
+    "x": 1091.8,
+    "y": 561.5
+   },
+   "rudder_foot": {
+    "x": 1086.3,
+    "y": 598.8
+   },
+   "tailwheel": {
+    "x": 1079.6,
+    "y": 618.9
+   },
+   "P.eng_hub": {
+    "x": 856.5,
+    "y": 551.5
+   },
+   "P.wheel": {
+    "x": 893.4,
+    "y": 674.6
+   },
+   "P.cw_fu": {
+    "x": 745.2,
+    "y": 529.7
+   },
+   "P.cw_fl": {
+    "x": 745.2,
+    "y": 553.6
+   },
+   "P.wing_tip": {
+    "x": 1483.6,
+    "y": 415.9
+   },
+   "P.wing_le_root": {
+    "x": 746.8,
+    "y": 476.6
+   },
+   "P.wing_te_root": {
+    "hidden": true
+   },
+   "P.cwl_la": {
+    "hidden": true
+   },
+   "P.cwl_ua": {
+    "hidden": true
+   },
+   "P.stab_tip": {
+    "x": 1213.6,
+    "y": 551.1
+   },
+   "P.wheel_ground": {
+    "x": 885.4,
+    "y": 703
+   },
+   "S.eng_hub": {
+    "x": 523.3,
+    "y": 567.4
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "x": 571,
+    "y": 713.9
+   }
+  },
+  "whole-port-rear.jpg": {
+   "hub": {
+    "hidden": true
+   },
+   "fin_top": {
+    "x": 1270.8,
+    "y": 297.5
+   },
+   "rudder_te": {
+    "x": 1441.1,
+    "y": 497.3
+   },
+   "rudder_foot": {
+    "x": 1374.4,
+    "y": 658.6
+   },
+   "tailwheel": {
+    "x": 1321,
+    "y": 696.7
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "x": 327.3,
+    "y": 626.8
+   },
+   "P.cw_fu": {
+    "x": 452.5,
+    "y": 472.2
+   },
+   "P.cw_fl": {
+    "x": 449.8,
+    "y": 493.8
+   },
+   "P.wing_tip": {
+    "hidden": true
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "x": 615.8,
+    "y": 471.8
+   },
+   "P.cwl_la": {
+    "x": 633.8,
+    "y": 564
+   },
+   "P.cwl_ua": {
+    "x": 635.8,
+    "y": 533.8
+   },
+   "P.stab_tip": {
+    "x": 1057.3,
+    "y": 592.3
+   },
+   "P.wheel_ground": {
+    "x": 331.2,
+    "y": 652.7
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "hidden": true
+   },
+   "S.wheel_ground": {
+    "hidden": true
+   }
+  },
+  "whole-stbd-rear.jpg": {
+   "hub": {
+    "hidden": true
+   },
+   "fin_top": {
+    "x": 174.6,
+    "y": 241.4
+   },
+   "rudder_te": {
+    "x": 93.2,
+    "y": 376.7
+   },
+   "rudder_foot": {
+    "x": 116.8,
+    "y": 450.8
+   },
+   "tailwheel": {
+    "x": 146.6,
+    "y": 474.3
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "x": 702.4,
+    "y": 453.9
+   },
+   "S.cw_fu": {
+    "x": 625.2,
+    "y": 357.4
+   },
+   "S.cw_fl": {
+    "x": 626.6,
+    "y": 371.4
+   },
+   "S.wing_tip": {
+    "x": 1176,
+    "y": 292.4
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "x": 531.9,
+    "y": 356.3
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "x": 337.9,
+    "y": 399.2
+   },
+   "S.wheel_ground": {
+    "x": 698,
+    "y": 468.5
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "P.wing_tip": {
+    "hidden": true
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "hidden": true
+   },
+   "P.cwl_la": {
+    "hidden": true
+   },
+   "P.cwl_ua": {
+    "hidden": true
+   },
+   "P.stab_tip": {
+    "x": 47.7,
+    "y": 399.4
+   },
+   "P.wheel_ground": {
+    "x": 489,
+    "y": 458.7
+   }
+  },
+  "whole-rear.jpg": {
+   "hub": {
+    "hidden": true
+   },
+   "fin_top": {
+    "x": 609.7,
+    "y": 281.9
+   },
+   "rudder_te": {
+    "x": 617.6,
+    "y": 437
+   },
+   "rudder_foot": {
+    "x": 620.4,
+    "y": 507.9
+   },
+   "tailwheel": {
+    "x": 616,
+    "y": 535.9
+   },
+   "S.eng_hub": {
+    "hidden": true
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "x": 1133.4,
+    "y": 311.4
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "x": 638,
+    "y": 377.3
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "x": 841.8,
+    "y": 435.1
+   },
+   "S.wheel_ground": {
+    "hidden": true
+   },
+   "P.eng_hub": {
+    "hidden": true
+   },
+   "P.wheel": {
+    "hidden": true
+   },
+   "P.cw_fu": {
+    "hidden": true
+   },
+   "P.cw_fl": {
+    "hidden": true
+   },
+   "P.wing_tip": {
+    "x": 28.9,
+    "y": 348.4
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "x": 554.2,
+    "y": 378.3
+   },
+   "P.cwl_la": {
+    "hidden": true
+   },
+   "P.cwl_ua": {
+    "hidden": true
+   },
+   "P.stab_tip": {
+    "x": 384.6,
+    "y": 455.5
+   },
+   "P.wheel_ground": {
+    "hidden": true
+   }
+  },
+  "whole-under-a.jpg": {
+   "hub": {
+    "x": 1166.5,
+    "y": 902.4
+   },
+   "fin_top": {
+    "x": 2712.9,
+    "y": 971.7
+   },
+   "rudder_te": {
+    "hidden": true
+   },
+   "rudder_foot": {
+    "x": 2826.6,
+    "y": 1246.1
+   },
+   "tailwheel": {
+    "x": 2792.8,
+    "y": 1277.2
+   },
+   "S.eng_hub": {
+    "x": 1335.3,
+    "y": 1138.7
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "x": 2603.6,
+    "y": 1309.2
+   },
+   "S.wheel_ground": {
+    "x": 1440.1,
+    "y": 1353.6
+   },
+   "P.eng_hub": {
+    "x": 1559.1,
+    "y": 853.6
+   },
+   "P.wheel": {
+    "x": 1664.8,
+    "y": 1054.3
+   },
+   "P.cw_fu": {
+    "x": 1510.2,
+    "y": 921.1
+   },
+   "P.cw_fl": {
+    "x": 1507.6,
+    "y": 951.3
+   },
+   "P.wing_tip": {
+    "x": 2163.1,
+    "y": 258.5
+   },
+   "P.wing_le_root": {
+    "x": 1530.7,
+    "y": 842.9
+   },
+   "P.wing_te_root": {
+    "x": 1975.7,
+    "y": 975.2
+   },
+   "P.cwl_la": {
+    "x": 2003.2,
+    "y": 1083.6
+   },
+   "P.cwl_ua": {
+    "x": 2008.5,
+    "y": 1057
+   },
+   "P.stab_tip": {
+    "x": 2831,
+    "y": 1038.3
+   },
+   "P.wheel_ground": {
+    "x": 1656.8,
+    "y": 1096
+   }
+  },
+  "whole-under-b.jpg": {
+   "hub": {
+    "x": 1144.3,
+    "y": 1267.5
+   },
+   "fin_top": {
+    "x": 2719.1,
+    "y": 977.9
+   },
+   "rudder_te": {
+    "x": 2848.8,
+    "y": 1122.7
+   },
+   "rudder_foot": {
+    "x": 2805.2,
+    "y": 1239
+   },
+   "tailwheel": {
+    "x": 2758.2,
+    "y": 1271.9
+   },
+   "S.eng_hub": {
+    "x": 1504.9,
+    "y": 1422
+   },
+   "S.wheel": {
+    "hidden": true
+   },
+   "S.cw_fu": {
+    "hidden": true
+   },
+   "S.cw_fl": {
+    "hidden": true
+   },
+   "S.wing_tip": {
+    "hidden": true
+   },
+   "S.wing_le_root": {
+    "hidden": true
+   },
+   "S.wing_te_root": {
+    "hidden": true
+   },
+   "S.cwl_la": {
+    "hidden": true
+   },
+   "S.cwl_ua": {
+    "hidden": true
+   },
+   "S.stab_tip": {
+    "x": 2790.1,
+    "y": 1323.4
+   },
+   "S.wheel_ground": {
+    "x": 1576,
+    "y": 1628.1
+   },
+   "P.eng_hub": {
+    "x": 1315.7,
+    "y": 1156.4
+   },
+   "P.wheel": {
+    "x": 1407.2,
+    "y": 1333.2
+   },
+   "P.cw_fu": {
+    "x": 1428.5,
+    "y": 1216
+   },
+   "P.cw_fl": {
+    "x": 1423.2,
+    "y": 1247
+   },
+   "P.wing_tip": {
+    "x": 1215.4,
+    "y": 524.9
+   },
+   "P.wing_le_root": {
+    "hidden": true
+   },
+   "P.wing_te_root": {
+    "x": 1891.3,
+    "y": 1164.4
+   },
+   "P.cwl_la": {
+    "x": 1909,
+    "y": 1267.5
+   },
+   "P.cwl_ua": {
+    "x": 1917.9,
+    "y": 1238.2
+   },
+   "P.stab_tip": {
+    "x": 2620.5,
+    "y": 1050.7
+   },
+   "P.wheel_ground": {
+    "x": 1393.9,
+    "y": 1376.7
+   }
+  }
+ }
+}
