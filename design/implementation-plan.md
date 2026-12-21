@@ -2801,7 +2801,8 @@ left of the sheet and for the aircraft to stand on B's ground line (Robert, 2026
   extension lines start below the nose propeller's lower tip and below the rudder's foot
   (Claude's call). **A's length** is 15.50 m along the airframe, A's span 23.75 m (the wing's
   stand-ins, 13 mm outside the skin each side).
-- **The view labels are at the lower left** (Robert, 2026-12-11, issue #100): at the safe box's
+- **The view labels are gone** (Robert, 2026-12-21): the camera caption names the view, so the
+  labels on the sheet repeated it. Before that, **the view labels were at the lower left** (Robert, 2026-12-11, issue #100): at the safe box's
   left edge, x 150, start-aligned, at the same height as before, y 852 (Claude's call for the
   place). `tests/layout.spec.mjs` checks at every desktop size that the lettering is inside the
   scene box, clear of the caption and of itself, and the label at the lower left.

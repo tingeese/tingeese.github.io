@@ -1,11 +1,11 @@
 // Overlays on the scene: the blue and the grid feather out of the scene box stage by
-// stage, the dimension lines and view labels show while the camera rests at A and B, and the
+// stage, the dimension lines show while the camera rests at A and B, and the
 // caption names the view. The look and the fades are CSS (css/site.css); this script only
 // sets two attributes on the scene box and the caption's text.
 //
 //   data-stage  the stop the page is going to, from js/stops.js's `stopchange` event. The blue
 //               and the grid follow it.
-//   data-rest   the stop the camera rests at. The dimension lines and view labels show for it.
+//   data-rest   the stop the camera rests at. The dimension lines show for it.
 //               Without the frame player, the camera is at rest as soon as the stop changes,
 //               and the CSS delays the new stop's lines until the old ones have faded. Once the
 //               frame player runs (js/frames.js, data-player on the scene box), it sets

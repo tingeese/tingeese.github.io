@@ -86,7 +86,7 @@ for a move to end. At E and F it plays the manifest's engine loops while the sce
 and shows the scene's Pause button (`.loop-toggle`, the one part of the scene box not hidden from
 assistive technology); with reduced motion it shows neither.
 `site/js/overlays.js` drives the overlays on the scene (the blue and grid feathering by stage, the
-dimension lines and view labels at A and B, the camera caption) by setting `data-stage`,
+dimension lines at A and B, the camera caption, which names the view) by setting `data-stage`,
 `data-rest` and `data-fade` on `.scene`; their look and fades are CSS, and the dimension lines
 are SVG in frame coordinates in `site/index.html`, grouped by what each measures, set to the
 model's numbers in `blender/sheet.json` (below). `site/fonts/` holds the self-hosted fonts, one
@@ -131,8 +131,8 @@ dependencies.
     reduced-motion tests in the same PR. `tests/layout.spec.mjs` checks the layout at desktop
     sizes from 1280 × 640 to 3440 × 1000: the scene box stays between 1.2:1 and 1.8:1, each stop's
     text fits beside the sheet, every stop describes its scene, no focused link is hidden
-    under the sheet, and the lettering at A and B is inside the scene box, clear of the caption,
-    with the view label at the lower left. Copy that no longer fits fails it.
+    under the sheet, and the lettering at A and B is inside the scene box and clear of the caption.
+    Copy that no longer fits fails it.
     `tests/scroll.spec.mjs` checks the scroll
     behaviour with and without reduced motion: the page settles on stops, the current stop is
     marked (on arriving by a link, without waiting for a scroll event), the keys move between
