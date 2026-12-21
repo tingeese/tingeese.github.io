@@ -364,6 +364,32 @@ test.describe('without reduced motion', () => {
   });
 });
 
+// The phone view (#39): stills and cross-fades, on end and on its side, and no move's frames.
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test(`cross-fades between stills on a phone, and never asks for a move's frames, at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const asked = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/frames/moves/')) asked.push(request.url());
+    });
+    await page.goto('/');
+    await expectStill(page, 'drawing');
+    for (const [key, id] of [
+      ['ArrowDown', 'structure'],
+      ['ArrowDown', 'systems'],
+      ['End', 'contact'],
+      ['ArrowUp', 'complete'],
+    ]) {
+      await page.keyboard.press(key);
+      await expectRest(page, id);
+    }
+    // Give the player time to load anything more it wants.
+    await page.waitForTimeout(500);
+    expect((await drawn(page)).filter((name) => name && /^moves\//.test(name))).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+}
+
 test.describe('with reduced motion', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });

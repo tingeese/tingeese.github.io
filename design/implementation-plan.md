@@ -19,8 +19,8 @@ the scroll are tested together before detailed modelling starts (brief, open ite
 (Robert, 2026-12-06, issue #16). The site goes live only when the resting stills, the takeoff and
 all the camera-move frames are rendered from the finished model, including the takeoff scroll-back
 move. There is no stills-only release first. This waits on about 200 rendered frames, so the
-render track sets the release date. Phone views (#39) still follow the first release, as the brief
-defers them. The recommendation was stills first, with the moves in a second release; the page
+render track sets the release date. Phone views (#39) were to follow the first release, as the brief
+deferred them; they now come before it (Robert, 2026-12-21). The recommendation was stills first, with the moves in a second release; the page
 code would have been the same either way, since moves are frames added to the manifest.
 
 ## Every issue leaves develop clean
@@ -129,10 +129,12 @@ camera's framing against it.
   are seen in motion. The page plays every rendered frame, about 300, and their size is not a
   constraint (Robert, 2026-12-06, issue #27); #35 measures it. A retina 13" laptop shows a still about 2300 device pixels wide, so it gets the large
   tier.
-- **Phones get their own stills.** They do not reuse the 1.44:1 frames, which a portrait box would
-  crop to about half their width, cutting off the wingtips at A and F. Phones get one still per
-  stop, rendered from the same cameras at an aspect ratio chosen in #39, with cross-fades only and
-  no move frames.
+- **Phones reuse the stills.** ~~Phones get their own stills, rendered from the same cameras at an
+  aspect ratio chosen in #39, since a portrait box would crop the 1.44:1 frames to about half their
+  width.~~ Decided in #39: the phone layout keeps the scene box landscape, at 1.2:1 or wider
+  (shorter on short phones), so it shows the 1.44:1 frames' safe box whole and needs no renders of
+  its own. Phones get the stills and the engine loops, with cross-fades only and no move frames
+  (Robert, 2026-12-21: the sheet on a phone, see the brief's Phone view).
 
 ## Frame player and manifest (#23)
 
@@ -3299,7 +3301,7 @@ Each of these replaces blockout shapes with finished ones. The script renders ev
 
 | # | Issue | Owner | Needs |
 |---|---|---|---|
-| #39 | Phone views (required, deferred by the brief) | Claude | #12 |
+| #39 | Phone views (required; before the first release, Robert, 2026-12-21) | Claude | #12 |
 
 ## Branches
 

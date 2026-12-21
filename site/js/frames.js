@@ -14,6 +14,8 @@
 // - Anywhere further, as with a jump through the revision table or a fast scroll, it cross-fades
 //   from what is on screen to the new stop's still.
 // - With reduced motion it shows the new stop's still at once: stills only, nothing in between.
+// - On a phone (the phone layout's media query, as in css/site.css) it cross-fades between the
+//   stills and plays no move, so it never loads a move's frames (#39). The loops still play.
 // - Until the visitor's first key, wheel, touch or click it also shows the still at once. Arriving
 //   is not a move: the browser jumps to a link's stop, or restores the scroll position, at its
 //   own moment, which can come after the first stop has been named.
@@ -45,6 +47,8 @@
 const scene = document.querySelector('.scene[data-frames]');
 const stopIds = [...document.querySelectorAll('main > .stop')].map((s) => s.id);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+// The phone layout. Keep it the same as the query in css/site.css.
+const phone = window.matchMedia('(max-width: 820px), (orientation: landscape) and (max-height: 520px)');
 
 // Whether reduced motion is set, as last seen. Chromium fires no change event for a media query
 // whose matches was read after the setting changed, as the loop does at every frame, so the
@@ -128,6 +132,7 @@ const loopUrl = (loop, n) => url(loop.src, tier.still, n);
 // The move from stop a to stop b: its own frames, or b to a's frames played backwards. It can be
 // turned back midway only if the way back is the same frames, not a move of its own.
 function moveFor(a, b) {
+  if (phone.matches) return null;
   const find = (from, to) =>
     manifest.moves.find((m) => m.from === stopIds[from] && m.to === stopIds[to] && m.frames > 0 && m.ms > 0);
   const own = find(a, b);
@@ -237,6 +242,20 @@ function* wanted() {
   const order = nearest();
   for (const i of order) if (wantStill(i)) yield stillUrl(i);
   if (reduced()) return;
+  if (!phone.matches) yield* moveFrames(order);
+  // Then the loops, the nearest stop's first.
+  for (const i of order) {
+    const loop = loopAt(i);
+    if (!loop) continue;
+    for (let n = 1; n <= loop.frames; n++) {
+      const src = loopUrl(loop, n);
+      if (!images.has(src)) yield src;
+    }
+  }
+}
+
+// Every fourth frame of each move, nearest moves first, then the rest of the frames.
+function* moveFrames(order) {
   const rank = (move) => {
     const a = order.indexOf(index(move.from));
     const b = order.indexOf(index(move.to));
@@ -254,15 +273,6 @@ function* wanted() {
         const src = frameUrl(move, n);
         if (!images.has(src)) yield src;
       }
-    }
-  }
-  // Then the loops, the nearest stop's first.
-  for (const i of order) {
-    const loop = loopAt(i);
-    if (!loop) continue;
-    for (let n = 1; n <= loop.frames; n++) {
-      const src = loopUrl(loop, n);
-      if (!images.has(src)) yield src;
     }
   }
 }

@@ -78,9 +78,10 @@ the visitor's time zone uses the euro; `tests/currency.spec.mjs` checks it.
 `site/js/frames.js` is the frame player: it reads the manifest the scene box names in
 `data-frames`, a version folder in the bucket (below), and draws stills and camera moves on a canvas behind the overlays. Its manifest
 format and rules are in the plan (Frame player and manifest, and Loading order); with no manifest
-it does nothing. The first stop's still is an `<img class="first">` in the scene box, so it loads
+it does nothing. On a phone, the layout's phone media query in `site/css/site.css`, which
+`frames.js` repeats, it cross-fades between stills and loads no move frames (#39). The first stop's still is an `<img class="first">` in the scene box, so it loads
 with the page; its `srcset` names the manifest's first still, and its `sizes` follows the scene
-box's CSS, so change them with `data-frames` or the layout.
+box's CSS, the phone layout's included, so change them with `data-frames` or the layout.
 While it runs it sets `data-player` and `data-rest` on `.scene`, so the dimension lines wait
 for a move to end. At E and F it plays the manifest's engine loops while the scene rests there,
 and shows the scene's Pause button (`.loop-toggle`, the one part of the scene box not hidden from
@@ -129,7 +130,8 @@ dependencies.
     nothing animates with reduced motion. It also checks the `/about/` redirect. A new page is
     added to `pages` in `tests/site.spec.mjs`; a new feature adds its own keyboard and
     reduced-motion tests in the same PR. `tests/layout.spec.mjs` checks the layout at desktop
-    sizes from 1280 × 640 to 3440 × 1000: the scene box stays between 1.2:1 and 1.8:1, each stop's
+    sizes from 1280 × 640 to 3440 × 1000, and at phone sizes on end and on their side from 320 × 568
+    to 932 × 430 (the phone view, #39): the scene box stays between 1.2:1 and 1.8:1, each stop's
     text fits beside the sheet, every stop describes its scene, no focused link is hidden
     under the sheet, and the lettering at A and B is inside the scene box and clear of the caption.
     Copy that no longer fits fails it.
