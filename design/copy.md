@@ -55,8 +55,9 @@ From the brief and `CLAUDE.md`:
   the same numbers in euros, 1:1, since the page's prices are a guide and not terms
   (`site/js/currency.js`). Everything else about terms is left to the first conversation
   (Robert, 2026-12-21; before that the page gave no prices, Robert, 2026-12-06).
-- **Booking:** A's "Book a free consultation" opens Robert's Calendly booking page; the email
-  address stays in the title block and on the runway (Robert, 2026-12-21).
+- **Booking:** "Book a free consultation", at A and at the takeoff, opens Robert's Calendly
+  booking page; the email address stays in the title block, as the fallback for people who would rather write, and on
+  the runway (Robert, 2026-12-21).
 - **No Deliverable(s) line** on the stops (Robert, 2026-12-21; it was on every stop, Robert,
   2026-12-06).
 - **No operations analysis and strategy offer.** The airline work is mentioned only where it backs
@@ -192,7 +193,7 @@ name in white. The takeoff has no caption.
 > Tin Geese is a small studio run by Robert Chambers. If you've outgrown your spreadsheets, or
 > the off-the-shelf software you pay for doesn't quite fit the way you work, we can build you
 > something that does. We work quickly and keep our overhead low, so small sites start at $2,500
-> and custom tools at $8,000. You'll own everything we build. The first consultation is free.
+> and custom tools at $8,000. You'll own everything we build.
 >
 > [Book a free consultation](https://calendly.com/hello-tingeese/free-consultation)
 
@@ -368,5 +369,7 @@ and, under it, the address. The address is also an HTML link.
 > Tell us a bit about yourself and what you're hoping to build, and we'll get back to you within
 > 24 hours (holidays and the occasional vacation excepted!). We're a Seattle company, though
 > Robert works from France, so we take on clients on both sides of the Atlantic.
+>
+> [Book a free consultation](https://calendly.com/hello-tingeese/free-consultation)
 >
 > hello@tingeese.dev
