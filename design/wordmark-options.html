@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tin Geese: wordmark and lettering options (issue #18)</title>
+<!-- Design file, not part of the site. Loads fonts from Google as the mockup does; the chosen
+     typefaces are self-hosted in site/ once Robert picks them. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,600;1,400&family=Barlow+Condensed:wght@500;600&family=League+Gothic&family=Jost:wght@400;500;600&family=Josefin+Sans:wght@400;600;700&family=Federo&family=Limelight&family=B612:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#1c3f7d;--line:#dfe9fb;--dim:rgba(223,233,251,.42);--pencil:#f5d76e;--ink:#eef3ff;--deep:#1b2a4a;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body)}
+main{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+h1,h2{font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin:0}
+h1{font-size:34px}
+h2{font-size:24px;margin-top:48px;border-bottom:1px solid var(--dim);padding-bottom:6px}
+p{max-width:72ch}
+a{color:inherit}
+a:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--pencil);outline-offset:2px}
+.controls{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;margin:20px 0 8px;padding:14px 16px;border:1px solid var(--dim)}
+.controls label{display:flex;flex-direction:column;gap:4px;font:500 12px "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.controls input[type=text]{font:16px var(--body);padding:6px 8px;border:1px solid var(--dim);background:#163466;color:var(--ink);width:16em}
+.controls fieldset{border:0;margin:0;padding:0;display:flex;gap:14px;align-items:center}
+.controls legend{font:500 12px "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:0;margin-bottom:4px}
+.controls fieldset label{flex-direction:row;align-items:center;font:15px var(--body);letter-spacing:0;text-transform:none}
+
+.opt{display:grid;grid-template-columns:240px 1fr;gap:20px;padding:22px 0;border-bottom:1px solid var(--dim)}
+.meta h3{margin:0 0 4px;font:600 20px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.meta .k{display:inline-block;min-width:1.6em;margin-right:.4em;padding:0 .3em;background:var(--pencil);color:var(--paper);text-align:center}
+.meta p{margin:4px 0;font-size:14px;line-height:1.4}
+.meta .lic{opacity:.8}
+.views{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr);gap:14px}
+
+/* Title block on blueprint blue, as in the mockup's right column */
+.tb{border:1.5px solid var(--line);padding:12px 14px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:150px}
+.mark{display:inline-block;line-height:1;white-space:nowrap}
+.tb .mark{letter-spacing:var(--tb-track);align-self:flex-start}
+.tb .what{font:14px/1.35 var(--body);margin:0}
+.tb .row{display:flex;gap:18px;border-top:1px solid var(--dim);padding-top:6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.tb .row span{opacity:.85}
+
+/* Fuselage swatch: painted lettering on aluminium, flat CSS, not a render */
+.fus{position:relative;min-height:150px;display:flex;align-items:center;justify-content:center;
+  background:repeating-linear-gradient(180deg,#c9cfd6 0 7px,#aab2bb 7px 9px,#dde2e7 9px 14px);color:var(--deep);
+  border-radius:3px;overflow:hidden}
+.fus .mark{letter-spacing:var(--fus-track)}
+.fus small{position:absolute;right:10px;bottom:6px;font:500 10px "Barlow Condensed",sans-serif;letter-spacing:.14em;color:#4a5566;text-transform:uppercase}
+
+/* Lettering table */
+.let{display:grid;grid-template-columns:240px 1fr;gap:20px;padding:22px 0;border-bottom:1px solid var(--dim)}
+.sheet{border:1.5px solid var(--line);padding:14px 16px;display:grid;gap:10px}
+.sheet .rev{display:grid;grid-template-columns:2em 1fr;gap:4px 10px;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+.sheet .rev .cur{color:var(--pencil)}
+.sheet .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--pencil)}
+.sheet .head{font-size:30px;line-height:1.05;letter-spacing:.03em;text-transform:uppercase;font-weight:600}
+.sheet .dim{font-size:13px;letter-spacing:.16em;text-transform:uppercase;border-top:1px dashed var(--dim);padding-top:6px}
+.sheet .body{font:16px/1.5 var(--body);margin:0}
+
+.upper .mark{text-transform:uppercase}
+footer{margin-top:48px;font-size:14px;opacity:.85}
+@media (max-width:860px){.opt,.let{grid-template-columns:1fr}.views{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Wordmark and lettering options</h1>
+  <p>Issue #18, brief open item 9. Each option sets the company name in an existing typeface. You
+    choose one. The mockup's stand-in is option 1. Every typeface here is under the SIL Open Font
+    Licence 1.1, which allows self-hosting, changes and commercial use.</p>
+  <p>Each option is shown in two places: the title block, white on blueprint blue, and painted
+    on the fuselage at D. The chosen wordmark is also the nose art (issue #17). The fuselage swatch is a flat CSS stripe, not the render. The
+    letter-spacing is a starting point and can be tuned once you have chosen a typeface.</p>
+
+  <div class="controls" role="group" aria-label="Preview settings">
+    <label>Wordmark text
+      <input type="text" id="txt" value="Tin Geese" autocomplete="off" spellcheck="false">
+    </label>
+    <fieldset>
+      <legend>Case</legend>
+      <label><input type="radio" name="case" value="upper" checked> Capitals</label>
+      <label><input type="radio" name="case" value="asis"> As typed</label>
+    </fieldset>
+  </div>
+
+  <h2>Wordmark</h2>
+  <div id="marks" class="upper"></div>
+
+  <h2>Lettering</h2>
+  <p>The frame lettering: revision table, eyebrows, stage headings, dimension lines and view
+    labels. The body text stays in Barlow in every option. The lettering can be the wordmark's
+    typeface or a different one.</p>
+  <div id="letters"></div>
+
+  <footer>
+    <p>Sources: each typeface's page on Google Fonts, which gives its designer and its licence. The
+      descriptions of where each design comes from summarise those pages. Once you have chosen, the font files and their <code>OFL.txt</code>
+      go into <code>site/fonts/</code> with the layout (issue #21).</p>
+  </footer>
+</main>
+
+<script>
+const marks = [
+  {n:"Barlow Condensed", f:"'Barlow Condensed'", w:600, tb:[".10em"], fus:[".06em"],
+   by:"Jeremy Tribby", d:"The mockup's stand-in. A slightly rounded grotesque in the spirit of California highway signs. Modern, neutral, very readable at small sizes."},
+  {n:"League Gothic", f:"'League Gothic'", w:400, tb:[".08em"], fus:[".04em"],
+   by:"The League of Moveable Type (Micah Rich, Tyler Finck and others)", d:"A revival of Alternate Gothic No. 1 (Morris Fuller Benton, 1903). Tall condensed capitals, the sort of gothic that was common in sign-painting and print in the 1920s."},
+  {n:"Jost", f:"'Jost'", w:500, tb:[".14em"], fus:[".08em"],
+   by:"Owen Earl (indestructible type*)", d:"Inspired by 1920s German sans-serifs, of which Futura (1927) is the best known. They are contemporary with the 5-AT-B (1928 to 1929). Round O and C, pointed apexes."},
+  {n:"Josefin Sans", f:"'Josefin Sans'", w:600, tb:[".14em"], fus:[".08em"],
+   by:"Santiago Orozco", d:"Inspired by 1920s geometric sans designs. Its x-height is half the cap height, which is unusually low, and the capitals are wide. Lighter and more decorative than Jost."},
+  {n:"Federo", f:"'Federo'", w:400, tb:[".10em"], fus:[".06em"],
+   by:"Olexa Volochay (Cyreal)", d:"Based on Jakob Erbar's Feder Grotesk (1909), a German sans from before Art Deco. High-waisted letters and some unusual forms. Strong period character, best at display sizes."},
+  {n:"Limelight", f:"'Limelight'", w:400, tb:[".06em"], fus:[".04em"],
+   by:"Nicole Fally (Sorkin Type)", d:"A high-contrast Art Deco geometric sans, the style often used to suggest the 1920s, the theatre and Hollywood. The most decorative option here. Too ornate for the frame lettering."},
+];
+const letters = [
+  {n:"Barlow Condensed", f:"'Barlow Condensed'", w:500, hw:600, d:"The mockup's stand-in. Condensed, so the revision table and labels fit easily."},
+  {n:"Jost", f:"'Jost'", w:400, hw:600, d:"Geometric, in the 1920s German manner. Wider than Barlow Condensed, so labels need more room. Goes with option 3."},
+  {n:"Josefin Sans", f:"'Josefin Sans'", w:400, hw:700, d:"Vintage geometric. Goes with option 4. Its small x-height makes the labels feel light."},
+  {n:"B612", f:"'B612'", w:400, hw:700, d:"Designed by Airbus and Intactile for cockpit displays and released under the OFL. Engineered for legibility, but modern rather than 1920s."},
+];
+
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const txtEl = document.getElementById("txt");
+
+function render(){
+  const t = esc(txtEl.value.trim() || "Tin Geese");
+  document.getElementById("marks").innerHTML = marks.map((m,i) => `
+    <section class="opt" aria-labelledby="m${i}">
+      <div class="meta">
+        <h3 id="m${i}"><span class="k">${i+1}</span>${m.n}</h3>
+        <p>${m.d}</p>
+        <p class="lic">By ${m.by}. SIL OFL 1.1.</p>
+      </div>
+      <div class="views">
+        <div class="tb" style="--tb-track:${m.tb[0]}" role="img" aria-label="Title block with ${t} in ${m.n}">
+          <div class="mark" style="font-family:${m.f};font-weight:${m.w}">${t}</div>
+          <p class="what">Custom web sites, platforms and apps.</p>
+          <div class="row" style="font-family:${m.f};font-weight:${m.w}"><span>Sheet 1 of 7</span><span>Rev A</span></div>
+        </div>
+        <div class="fus" style="--fus-track:${m.fus[0]}" role="img" aria-label="${t} in ${m.n} on aluminium">
+          <div class="mark" style="font-family:${m.f};font-weight:${m.w}">${t}</div>
+          <small>Fuselage and nose, at D</small>
+        </div>
+      </div>
+    </section>`).join("");
+}
+
+function renderLetters(){
+  document.getElementById("letters").innerHTML = letters.map((l,i) => `
+    <section class="let" aria-labelledby="l${i}">
+      <div class="meta">
+        <h3 id="l${i}"><span class="k">${String.fromCharCode(65+i)}</span>${l.n}</h3>
+        <p>${l.d}</p>
+        <p class="lic">SIL OFL 1.1.</p>
+      </div>
+      <div class="sheet" style="font-family:${l.f};font-weight:${l.w}">
+        <div class="rev">
+          <span>A</span><span>Drawing</span>
+          <span class="cur">B</span><span class="cur">Structure</span>
+          <span>C</span><span>Systems</span>
+        </div>
+        <div class="eyebrow">Stop B · Architecture</div>
+        <div class="head" style="font-weight:${l.hw}">The frame before the skin</div>
+        <p class="body">Placeholder body text in Barlow, so the pairing can be judged against the text it sits beside.</p>
+        <div class="dim">← 77 ft 10 in →  ·  Side elevation  ·  Scale 1:48</div>
+      </div>
+    </section>`).join("");
+}
+
+// Size each wordmark to fill a set share of its box, so the options compare at equal width.
+function fit(){
+  document.querySelectorAll(".tb .mark, .fus .mark").forEach(el => {
+    const share = el.closest(".fus") ? .82 : .9;
+    const box = el.parentElement, pad = parseFloat(getComputedStyle(box).paddingLeft) * 2;
+    el.style.fontSize = "100px";
+    const w = el.getBoundingClientRect().width;
+    el.style.fontSize = Math.min(120, 100 * share * (box.clientWidth - pad) / w) + "px";
+  });
+}
+txtEl.addEventListener("input", () => { render(); fit(); });
+addEventListener("resize", fit);
+document.fonts.ready.then(fit);
+document.querySelectorAll('input[name=case]').forEach(r => r.addEventListener("change", e => {
+  document.getElementById("marks").classList.toggle("upper", e.target.value === "upper");
+  fit();
+}));
+render(); renderLetters(); fit();
+</script>
+</body>
+</html>
