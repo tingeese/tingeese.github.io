@@ -56,8 +56,9 @@ From the brief and `CLAUDE.md`:
   (`site/js/currency.js`). Everything else about terms is left to the first conversation
   (Robert, 2026-12-21; before that the page gave no prices, Robert, 2026-12-06).
 - **Booking:** "Book a free consultation", at A and at the takeoff, opens Robert's Calendly
-  booking page; the email address stays in the title block, as the fallback for people who would rather write, and on
-  the runway (Robert, 2026-12-21).
+  booking page. At the takeoff it is large, where the address was. The address stays in the
+  title block, as the fallback for people who would rather write, and on the runway, but is no
+  longer an HTML link at the takeoff (Robert, 2026-12-21).
 - **No Deliverable(s) line** on the stops (Robert, 2026-12-21; it was on every stop, Robert,
   2026-12-06).
 - **No operations analysis and strategy offer.** The airline work is mentioned only where it backs
@@ -343,7 +344,8 @@ name in white. The takeoff has no caption.
 ## Takeoff: get in touch
 
 **Brief:** contact. The camera comes to rest on two lines painted on the runway: GET IN TOUCH!
-and, under it, the address. The address is also an HTML link.
+and, under it, the address. The address was also an HTML link there, until the booking link
+took its place (Robert, 2026-12-21).
 
 **Decided** (Robert, 2026-12-11, #107; before that the address alone, Robert, 2026-12-09):
 
@@ -370,6 +372,4 @@ and, under it, the address. The address is also an HTML link.
 > 24 hours (holidays and the occasional vacation excepted!). We're a Seattle company, though
 > Robert works from France, so we take on clients on both sides of the Atlantic.
 >
-> [Book a free consultation](https://calendly.com/hello-tingeese/free-consultation)
->
-> hello@tingeese.dev
+> [Book a free consultation](https://calendly.com/hello-tingeese/free-consultation), large, in place of the address
