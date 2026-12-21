@@ -10,12 +10,13 @@ was left open, and what the mockup does and does not show.
 
 - Replace the current tingeese.dev. The current site is Zola with the anemone theme, a home page
   and an About page (repo `~/Development/tingeese.github.io`).
-- The page is about the company, Tin Geese LLC. It leads with custom web sites, platforms and apps,
-  and keeps operations analysis and strategy consulting.
+- The page is about the company, Tin Geese LLC. It leads with custom web apps and tools. Operations
+  analysis and strategy is no longer offered on its own (Robert, 2026-12-21).
 - The site should show skill and creativity without delaying the information a visitor came for.
 - A personal portfolio site for Robert comes later, as a separate site. This page does not
   link to it for now; Robert will revisit that when the link is needed (Robert, 2026-12-06).
-  Robert's own history (Navy, Boeing, Horizon, IRSDA) belongs there, not here.
+  Robert's own history (Navy, Boeing, Horizon, IRSDA) belongs there, not here, beyond the little
+  the copy says (Robert, 2026-12-21, `design/copy.md`).
 
 ## Robert's rules
 
@@ -74,7 +75,8 @@ the later stages are the build.
 | F. Complete | Plan view, from a little behind the tail | Finished aircraft on the runway | Handover, support |
 | Takeoff | The camera pans to follow the roll, falls behind, and stops on the painted message as the aircraft leaves the frame | Rolling, then gone | Contact |
 
-Each stage's text also says what the client receives at that stage. All copy in the mockup is
+Each stage's text said what the client receives at that stage, until the copy dropped it
+(Robert, 2026-12-21). All copy in the mockup is
 placeholder written by Claude, including statements about terms such as the client owning the code.
 Robert writes the real copy.
 

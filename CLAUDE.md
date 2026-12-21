@@ -40,7 +40,8 @@ These come from Robert and from the brief. Ask before going near any of them.
   frames from the site's own bucket.
 - **Accessibility and reduced motion.** Every feature works by keyboard, passes axe, and with
   reduced motion set shows stills only. A feature lands with this done, not in a later pass.
-- **Robert's own history belongs on his portfolio site,** not on this one.
+- **Robert's own history belongs on his portfolio site,** not on this one, beyond the little the
+  copy in `design/copy.md` says.
 
 ## Git and PRs
 
@@ -72,6 +73,8 @@ page's colours change. `site/js/stops.js` is the page's script: it tracks
 the current stop, marks it in the revision table and title block, moves between stops by keyboard,
 and fires a `stopchange` event naming the stop the page is going to, for the frame player and the
 overlays; snapping to stops is CSS.
+`site/js/currency.js` shows A's prices, written in dollars, in euros at the same numbers when
+the visitor's time zone uses the euro; `tests/currency.spec.mjs` checks it.
 `site/js/frames.js` is the frame player: it reads the manifest the scene box names in
 `data-frames`, a version folder in the bucket (below), and draws stills and camera moves on a canvas behind the overlays. Its manifest
 format and rules are in the plan (Frame player and manifest, and Loading order); with no manifest

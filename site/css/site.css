@@ -519,6 +519,11 @@ body:has(main > .stop:target:not(:first-child)) .first {
   font-size: 0.6em;
 }
 
+/* "small", struck out, and the word that replaces it. */
+.tb .what del {
+  color: var(--pencil);
+}
+
 .tb .what {
   margin: 0;
   padding: 6px 12px 0;
@@ -618,15 +623,10 @@ body:has(main > .stop:target:not(:first-child)) .first {
   text-wrap: balance;
 }
 
-.gets {
-  padding-top: 0.5em;
-  border-top: 1px solid var(--dim);
-}
-
-.gets span {
-  display: block;
-  font: 500 11px var(--display);
-  letter-spacing: 0.16em;
+/* The call to action at A. */
+.cta {
+  font: 600 15px var(--display);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
