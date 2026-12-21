@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tin Geese LLC</title>
-    <meta name="description" content="Tin Geese LLC: bespoke web apps and platforms. Also operations analysis and strategy.">
+    <meta name="description" content="Tin Geese LLC: custom web apps and tools for businesses of any size.">
     <link rel="canonical" href="https://tingeese.dev/">
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,6 +14,7 @@
     <script type="module" src="/js/overlays.js"></script>
     <script type="module" src="/js/frames.js"></script>
     <script type="module" src="/js/stops.js"></script>
+    <script type="module" src="/js/currency.js"></script>
   </head>
   <body>
     <!-- The sheet: frame lines, title block, revision table and scene box. It stays on screen
@@ -21,7 +22,7 @@
     <div class="sheet">
       <header class="tb">
         <h1><span class="mark">Tin Geese</span> <span class="llc">LLC</span></h1>
-        <p class="what">Bespoke web apps &amp; platforms. Also Ops Analysis &amp; Strategy.</p>
+        <p class="what">Custom web apps &amp; tools for <del>small</del> <em>any-size</em> businesses.</p>
         <dl>
           <div class="contact">
             <dt>Contact</dt>
@@ -45,12 +46,12 @@
       <nav class="rev" aria-label="Stages">
         <p class="rev-h"><span>Revisions</span><span>6 stages</span></p>
         <ol>
-          <li><a href="#drawing"><span class="k">A</span><span class="d">Drawing</span><span class="s">Analysis and strategy</span></a></li>
-          <li><a href="#structure"><span class="k">B</span><span class="d">Structure</span><span class="s">Architecture</span></a></li>
-          <li><a href="#systems"><span class="k">C</span><span class="d">Systems</span><span class="s">Integrations</span></a></li>
-          <li><a href="#skin"><span class="k">D</span><span class="d">Skin</span><span class="s">Interface</span></a></li>
-          <li><a href="#engines"><span class="k">E</span><span class="d">Engines</span><span class="s">Hosting and deployment</span></a></li>
-          <li><a href="#complete"><span class="k">F</span><span class="d">Complete</span><span class="s">Handover and support</span></a></li>
+          <li><a href="#drawing"><span class="k">A</span><span class="d">Drawing</span><span class="s">What we build</span></a></li>
+          <li><a href="#structure"><span class="k">B</span><span class="d">Structure</span><span class="s">How we work</span></a></li>
+          <li><a href="#systems"><span class="k">C</span><span class="d">Systems</span><span class="s">Automation and data</span></a></li>
+          <li><a href="#skin"><span class="k">D</span><span class="d">Skin</span><span class="s">Our work</span></a></li>
+          <li><a href="#engines"><span class="k">E</span><span class="d">Engines</span><span class="s">Hosting</span></a></li>
+          <li><a href="#complete"><span class="k">F</span><span class="d">Complete</span><span class="s">Support</span></a></li>
           <li><a href="#contact"><span class="k" aria-hidden="true">&rarr;</span><span class="d">Takeoff</span><span class="s">Get in touch</span></a></li>
         </ol>
       </nav>
@@ -131,10 +132,10 @@
       <section class="stop" id="drawing" aria-labelledby="h-a">
         <div class="note">
           <p class="eyebrow">Rev A · Drawing</p>
-          <h2 id="h-a">Analysis and strategy</h2>
+          <h2 id="h-a">What we build</h2>
           <p class="scene-alt">Scene: the aircraft, a Ford Trimotor, in plan view, looking straight down along its own vertical, drawn in white lines on blueprint blue. Dimension lines give its span, 23.72 m, and its length, 15.32 m.</p>
-          <p>Every job starts with the problem written down. We study how the operation runs today and the data it already produces, then say what should change and what the change is worth. This work began in airline operations and applies to any business with a process that costs more than it should.</p>
-          <p class="gets"><span>Deliverable(s)</span> A written finding and a recommendation. Some clients stop here.</p>
+          <p>Tin Geese is a small studio run by Robert Chambers. If you've outgrown your spreadsheets, or the off-the-shelf software you pay for doesn't quite fit the way you work, we can build you something that does. We work quickly and keep our overhead low, so small sites start at <span data-price="2500">$2,500</span> and custom tools at <span data-price="8000">$8,000</span>. You'll own everything we build. The first consultation is free.</p>
+          <p class="cta"><a href="mailto:hello@tingeese.dev">Book a free consultation</a></p>
           <a class="next" href="#structure">Next: B, Structure</a>
         </div>
       </section>
@@ -142,10 +143,9 @@
       <section class="stop" id="structure" aria-labelledby="h-b">
         <div class="note">
           <p class="eyebrow">Rev B · Structure</p>
-          <h2 id="h-b">Architecture</h2>
+          <h2 id="h-b">How we work</h2>
           <p class="scene-alt">Scene: the aircraft from the side. The fuselage frames and truss are built in metal; the rest is still white lines. It stands on a ground line, with dimension lines giving its length, 15.32 m, and its height, 3.86 m.</p>
-          <p>Before anything is built, we decide what the system must hold and how its parts connect: the data model, the backend, and what runs where. The design is sized to the business. A studio with a few hundred members should not pay for the system an airline hub needs.</p>
-          <p class="gets"><span>Deliverable(s)</span> A system design you can read, with the reason for each choice.</p>
+          <p>We always start by getting to know your business and the problem you want solved. Robert spent five years as the entire software team inside a regional airline, so we're used to explaining design decisions to non-technical people without the jargon. As things take shape we like to bring in a couple of the people who'll use the tool day to day, and they usually end up training everyone else.</p>
           <a class="next" href="#systems">Next: C, Systems</a>
         </div>
       </section>
@@ -153,10 +153,9 @@
       <section class="stop" id="systems" aria-labelledby="h-c">
         <div class="note">
           <p class="eyebrow">Rev C · Systems</p>
-          <h2 id="h-c">Integrations and automated decisions</h2>
+          <h2 id="h-c">Automation and data</h2>
           <p class="scene-alt">Scene: inside the flight deck, facing the instrument panel. The controls and instruments are built, and the flight deck is skinned and glazed, with the workshop beyond the windscreen.</p>
-          <p>Most businesses run on tools they are not going to replace: a payment provider, a mailing list, a spreadsheet somebody trusts. We connect the new software to those tools. Where staff apply the same rule by hand every day, the software applies it and records what it decided.</p>
-          <p class="gets"><span>Deliverable(s)</span> Software that works with the tools you already use.</p>
+          <p>We automate the repetitive parts of a job where we can, but your staff keep the final say wherever it matters. Your new tool will also be collecting data, and once it's up and running we can help you make sense of it and find places to save time or money. Analysis like this is how we got our start, in airline operations.</p>
           <a class="next" href="#skin">Next: D, Skin</a>
         </div>
       </section>
@@ -164,10 +163,9 @@
       <section class="stop" id="skin" aria-labelledby="h-d">
         <div class="note">
           <p class="eyebrow">Rev D · Skin</p>
-          <h2 id="h-d">Interface</h2>
+          <h2 id="h-d">Our work</h2>
           <p class="scene-alt">Scene: the forward fuselage from the side, in the workshop. The corrugated skin is on, with a flying goose and the name Tin Geese painted on the nose. The engines are still lines.</p>
-          <p>This is the part your staff and customers see. We design each page for the people who use it, and build it to WCAG 2.2 AA, so it works with a keyboard and a screen reader, and on a phone. The <a href="https://pulseyogacollective.com">Pulse Yoga Collective site</a> is our most recent example.</p>
-          <p class="gets"><span>Deliverable(s)</span> A site or app people can use without training.</p>
+          <p>Our most recent project is the <a href="https://pulseyogacollective.com">Pulse Yoga Collective site</a>, an online community and video-hosting platform for a yoga and retreats business. A lot of our earlier work is proprietary, including staffing and scheduling tools for an airline and five years helping a Fortune 500 audit department build its own analytics team. Whatever we build works for people with disabilities (it meets the WCAG 2.2 AA standard), and we think it should be (dare we say it?) fun to use.</p>
           <a class="next" href="#engines">Next: E, Engines</a>
         </div>
       </section>
@@ -175,10 +173,9 @@
       <section class="stop" id="engines" aria-labelledby="h-e">
         <div class="note">
           <p class="eyebrow">Rev E · Engines</p>
-          <h2 id="h-e">Hosting and deployment</h2>
+          <h2 id="h-e">Hosting</h2>
           <p class="scene-alt">Scene: the front of the aircraft on the apron, looking aft to the hangar's open doors behind it, with Tin Geese painted above them. The three engines are in place, their propellers blurred as they turn.</p>
-          <p>Software has to run every day after it launches. We host it for you or set it up in your own accounts, with the release process and the monitoring, and keep it simple so the monthly bill and the number of things that can fail both stay small. Every release is tested before customers see it.</p>
-          <p class="gets"><span>Deliverable(s)</span> A running, monitored service and a description of how it is hosted.</p>
+          <p>Almost everything we build runs online these days. The era of locally-run software is (sadly) mostly over. We can host your tool for you or set it up in your own AWS, Google Cloud or Azure account, and either way we aim for something reliable that doesn't cost much to run each month. Even small projects get monitoring and automated testing and deployment.</p>
           <a class="next" href="#complete">Next: F, Complete</a>
         </div>
       </section>
@@ -186,10 +183,9 @@
       <section class="stop" id="complete" aria-labelledby="h-f">
         <div class="note">
           <p class="eyebrow">Rev F · Complete</p>
-          <h2 id="h-f">Handover and support</h2>
+          <h2 id="h-f">Support</h2>
           <p class="scene-alt">Scene: the finished aircraft on the runway, seen from above and a little behind the tail.</p>
-          <p>The finished system is yours: the code, the documentation and the accounts it runs on. We stay available for changes and support on terms agreed before handover.</p>
-          <p class="gets"><span>Deliverable(s)</span> Documentation and support terms.</p>
+          <p>When the project's done, you own the code and the accounts it runs on, and we're happy to shake hands and bid you <i lang="fr">au revoir</i>. Plenty of clients would rather not deal with the upkeep, though. For them we offer inexpensive support that covers hosting, security updates, fixes and small improvements, with a returning-customer discount on anything bigger.</p>
           <a class="next" href="#contact">Next: get in touch</a>
         </div>
       </section>
@@ -199,7 +195,7 @@
           <p class="eyebrow">Takeoff</p>
           <h2 id="h-g">Get in touch</h2>
           <p class="scene-alt">Scene: the aircraft takes off down the runway and leaves the frame. The camera stops on two lines painted across the runway: Get in touch! and, below it, hello@tingeese.dev.</p>
-          <p>Write a few lines about the problem you have.</p>
+          <p>Tell us a bit about yourself and what you're hoping to build, and we'll get back to you within 24 hours (holidays and the occasional vacation excepted!). We're a Seattle company, though Robert works from France, so we take on clients on both sides of the Atlantic.</p>
           <p class="big"><a href="mailto:hello@tingeese.dev">hello@tingeese.dev</a></p>
           <a class="next" href="#drawing">Back to A, Drawing</a>
         </div>

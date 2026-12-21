@@ -23,19 +23,19 @@ A stop is done when its **Copy** block is filled in and every **To confirm** ite
 
 From the brief and `CLAUDE.md`:
 
-- The page is about the company, Tin Geese LLC. It leads with custom web sites, platforms and
-  apps, and keeps operations analysis and strategy consulting.
-- Robert's own history (Navy, Boeing, Horizon, IRSDA) belongs on his portfolio site, not here.
+- The page is about the company, Tin Geese LLC. It leads with custom web apps and tools, and
+  no longer offers operations analysis and strategy on its own (Robert, 2026-12-21).
+- Robert's own history (Navy, Boeing, Horizon, IRSDA) belongs on his portfolio site, not here,
+  beyond what the copy below says (Robert, 2026-12-21).
 - Proof is given as facts inside the stage where it fits. `pulse` and the airline consulting are
   the two pieces of work the company can name today.
-- Each stage says what the client receives at that stage.
 - Statements about terms, prices or what the client owns are Robert's decisions.
 - All text is HTML except "Tin Geese" on the fuselage and the two lines painted on the runway,
   GET IN TOUCH! and the address, which are rendered. A change to either line means rendering the
   takeoff frames again.
 - Length: each stage's text sits in the right column beside the scene, on one screen with the
-  revision table and the title block. The placeholders run 40 to 65 words for the body and one
-  line for what the client receives; staying near that keeps each stop on one screen at desktop
+  revision table and the title block. The placeholders ran 40 to 65 words for the body and one
+  line for what the client receives, and the copy runs about 45 to 75 with no such line; staying near that keeps each stop on one screen at desktop
   sizes. With the layout in place (#21), every placeholder fits at desktop sizes down to
   1280 × 640, the smallest the checks test; `tests/layout.spec.mjs` fails if a stop's text no
   longer fits. The longest, E's draft, runs 56 words for the body.
@@ -48,10 +48,23 @@ From the brief and `CLAUDE.md`:
 - **Voice:** "we", the company speaking (Robert, 2026-12-06).
 - **Who the page is for:** small businesses (studios, shops, member organisations), operations-heavy
   firms such as airlines, and startups and product teams (Robert, 2026-12-06).
-- **Prices and terms:** the page gives no prices, rates or engagement structure. The first
-  conversation covers them (Robert, 2026-12-06).
-- **What the client receives** is labelled "Deliverable(s)" on every stop, shown in capitals as
-  DELIVERABLE(S), in place of "Client receives" (Robert, 2026-12-06).
+- **Lead with the offer** (Robert, 2026-12-21). Stop A says what we build, with prices and a call
+  to action. The words no longer follow the build stages: the stages stay as the scenery, and
+  the revision table's labels name what each stop's text is about.
+- **Prices:** A gives starting prices, in US dollars. A visitor whose time zone uses the euro sees
+  the same numbers in euros, 1:1, since the page's prices are a guide and not terms
+  (`site/js/currency.js`). Everything else about terms is left to the first conversation
+  (Robert, 2026-12-21; before that the page gave no prices, Robert, 2026-12-06).
+- **No Deliverable(s) line** on the stops (Robert, 2026-12-21; it was on every stop, Robert,
+  2026-12-06).
+- **No operations analysis and strategy offer.** The airline work is mentioned only where it backs
+  up a claim (Robert, 2026-12-21).
+- **Robert by name:** the page names Robert and says a little of his airline work and where he
+  works from, as the copy below has it. The rest of his history stays for his portfolio site
+  (Robert, 2026-12-21).
+- **Voice:** Robert's, kept clear of the patterns readers now spot as AI writing: no "not X, it's
+  Y", no colon before a payoff, no lists of three, no paragraph built to a neat closing line
+  (Robert, 2026-12-21).
 - **Named work:** `pulse` by name, as the Pulse Yoga Collective site. The airline consulting by
   the kind of client, without naming the airline (Robert, 2026-12-06).
 
@@ -78,10 +91,10 @@ Robert's name as plain text, not a link (#20), sheet number and revision letter.
 > Drawn by: R. Chambers
 > Sheet 1 of 6 · Rev A
 
-**Copy:**
+**Copy** (Robert, 2026-12-21; "small" is shown struck out, followed by "any-size" in italics):
 
 > Tin Geese LLC
-> Bespoke web apps & platforms. Also Ops Analysis & Strategy.
+> Custom web apps & tools for ~~small~~ *any-size* businesses.
 > Contact: hello@tingeese.dev
 > Drawn by: R. Chambers
 > Sheet 1 of 6 · Rev A
@@ -105,7 +118,19 @@ One row per stage plus the takeoff. It is the navigation. Each row has a letter,
 | F | Complete | Handover and support |
 | → | Takeoff | Get in touch |
 
-**Copy:** the same labels as the placeholder table above (Robert, 2026-12-06).
+**Copy** (Robert, 2026-12-21; before that the placeholder labels above, Robert, 2026-12-06):
+
+| Rev | Stage | Label |
+|---|---|---|
+| A | Drawing | What we build |
+| B | Structure | How we work |
+| C | Systems | Automation and data |
+| D | Skin | Our work |
+| E | Engines | Hosting |
+| F | Complete | Support |
+| → | Takeoff | Get in touch |
+
+Each stop's heading is its label.
 
 ## Scene overlays
 
@@ -139,7 +164,7 @@ name in white. The takeoff has no caption.
 
 **Copy:**
 
-## A. Drawing: analysis and strategy
+## A. Drawing: what we build
 
 **Brief:** analysis and strategy. The drawing stage, before anything is built.
 
@@ -160,11 +185,16 @@ name in white. The takeoff has no caption.
 >
 > Client receives: A written finding and a recommendation. Some clients stop here.
 
-**Copy:**
+**Copy** (Robert, 2026-12-21):
 
-> _Not written yet._
+> Tin Geese is a small studio run by Robert Chambers. If you've outgrown your spreadsheets, or
+> the off-the-shelf software you pay for doesn't quite fit the way you work, we can build you
+> something that does. We work quickly and keep our overhead low, so small sites start at $2,500
+> and custom tools at $8,000. You'll own everything we build. The first consultation is free.
+>
+> [Book a free consultation](mailto:hello@tingeese.dev)
 
-## B. Structure: architecture
+## B. Structure: how we work
 
 **Brief:** architecture: data model, backend.
 
@@ -180,11 +210,15 @@ name in white. The takeoff has no caption.
 >
 > Client receives: A system design you can read, with the reason for each choice.
 
-**Copy:**
+**Copy** (Robert, 2026-12-21):
 
-> _Not written yet._
+> We always start by getting to know your business and the problem you want solved. Robert spent
+> five years as the entire software team inside a regional airline, so we're used to explaining
+> design decisions to non-technical people without the jargon. As things take shape we like to
+> bring in a couple of the people who'll use the tool day to day, and they usually end up
+> training everyone else.
 
-## C. Systems: integrations
+## C. Systems: automation and data
 
 **Brief:** integrations, automated decisions.
 
@@ -200,11 +234,14 @@ name in white. The takeoff has no caption.
 >
 > Client receives: Software that works with the tools you already use.
 
-**Copy:**
+**Copy** (Robert, 2026-12-21):
 
-> _Not written yet._
+> We automate the repetitive parts of a job where we can, but your staff keep the final say
+> wherever it matters. Your new tool will also be collecting data, and once it's up and running
+> we can help you make sense of it and find places to save time or money. Analysis like this is
+> how we got our start, in airline operations.
 
-## D. Skin: interface
+## D. Skin: our work
 
 **Brief:** interface: design, accessibility.
 
@@ -231,11 +268,16 @@ name in white. The takeoff has no caption.
 >
 > Client receives: A site or app people can use without training.
 
-**Copy:**
+**Copy** (Robert, 2026-12-21):
 
-> _Not written yet._
+> Our most recent project is the [Pulse Yoga Collective site](https://pulseyogacollective.com),
+> an online community and video-hosting platform for a yoga and retreats business. A lot of our
+> earlier work is proprietary, including staffing and scheduling tools for an airline and five
+> years helping a Fortune 500 audit department build its own analytics team. Whatever we build
+> works for people with disabilities (it meets the WCAG 2.2 AA standard), and we think it should
+> be (dare we say it?) fun to use.
 
-## E. Engines: hosting and deployment
+## E. Engines: hosting
 
 **Brief:** hosting, deployment.
 
@@ -263,11 +305,14 @@ name in white. The takeoff has no caption.
 >
 > Client receives: A running, monitored service and a description of how it is hosted.
 
-**Copy:**
+**Copy** (Robert, 2026-12-21):
 
-> _Not written yet._
+> Almost everything we build runs online these days. The era of locally-run software is (sadly)
+> mostly over. We can host your tool for you or set it up in your own AWS, Google Cloud or Azure
+> account, and either way we aim for something reliable that doesn't cost much to run each
+> month. Even small projects get monitoring and automated testing and deployment.
 
-## F. Complete: handover and support
+## F. Complete: support
 
 **Brief:** handover, support.
 
@@ -285,9 +330,12 @@ name in white. The takeoff has no caption.
 >
 > Client receives: Documentation and support terms.
 
-**Copy:**
+**Copy** (Robert, 2026-12-21):
 
-> _Not written yet._
+> When the project's done, you own the code and the accounts it runs on, and we're happy to
+> shake hands and bid you *au revoir*. Plenty of clients would rather not deal with the upkeep,
+> though. For them we offer inexpensive support that covers hosting, security updates, fixes and
+> small improvements, with a returning-customer discount on anything bigger.
 
 ## Takeoff: get in touch
 
@@ -311,6 +359,12 @@ and, under it, the address. The address is also an HTML link.
 > Write a few lines about the problem you have.
 > hello@tingeese.dev
 
-**Copy:**
+**Copy** (Robert, 2026-12-21):
 
-> _Not written yet._
+> Get in touch
+>
+> Tell us a bit about yourself and what you're hoping to build, and we'll get back to you within
+> 24 hours (holidays and the occasional vacation excepted!). We're a Seattle company, though
+> Robert works from France, so we take on clients on both sides of the Atlantic.
+>
+> hello@tingeese.dev
