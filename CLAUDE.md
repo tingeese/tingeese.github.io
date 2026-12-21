@@ -86,8 +86,11 @@ the visitor's time zone uses the euro; `tests/currency.spec.mjs` checks it.
 `site/js/frames.js` is the frame player: it reads the manifest the scene box names in
 `data-frames`, a version folder in the bucket (below), and draws stills and camera moves on a canvas behind the overlays. Its manifest
 format and rules are in the plan (Frame player and manifest, and Loading order); with no manifest
-it does nothing. On a phone, the layout's phone media query in `site/css/site.css`, which
-`frames.js` repeats, it cross-fades between stills and loads no move frames (#39). The first stop's still is an `<img class="first">` in the scene box, so it loads
+it does nothing. Phones play the moves like any other screen. When the visitor asks to save data
+(Save-Data or `prefers-reduced-data`) it cross-fades between stills and loads no move or loop
+frames; on a slow connection (2G or under 1 Mbps by `navigator.connection`, or the moves' first
+frames arriving at under 2 a second) it does the same for the moves, and sets `data-stills` on
+`.scene` to say why (the plan, Frame player and manifest). The first stop's still is an `<img class="first">` in the scene box, so it loads
 with the page; its `srcset` names the manifest's first still, and its `sizes` follows the scene
 box's CSS, the phone layout's included, so change them with `data-frames` or the layout.
 While it runs it sets `data-player` and `data-rest` on `.scene`, so the dimension lines wait
@@ -156,7 +159,8 @@ dependencies.
     motion. `tests/frames.spec.mjs` checks the frame player against the test frames:
     stills on arrival, moves forwards and backwards, a move ending on time, in fewer animation
     frames than a frame-paced move needs, when every frame costs 400 ms (#138), the takeoff and its
-    own return, cross-fades on jumps, the newest stop during a move, the tier chosen, stills only
+    own return, cross-fades on jumps, the newest stop during a move, the tier chosen, moves on a
+    phone, stills only when saving data or on a slow connection, said or measured, stills only
     with reduced motion, an empty scene box with no manifest, the dimension lines waiting for a
     move to end, and the engine loops at E and F: the loop, waiting for the stop's still before it
     starts, the Pause button by keyboard and with axe, reduced motion, and leaving a loop.
