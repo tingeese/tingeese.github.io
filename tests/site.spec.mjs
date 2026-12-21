@@ -20,6 +20,16 @@ for (const path of pages) {
       }
     }
 
+    // The phone view (#39), on end and on its side.
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      test(`passes axe on a phone, ${viewport.width}x${viewport.height}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
+
     test('makes no third-party requests', async ({ page, baseURL }) => {
       const origin = new URL(baseURL).origin;
       const elsewhere = [];

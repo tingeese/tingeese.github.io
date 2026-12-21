@@ -651,7 +651,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
 
 /* ---------- Short desktop windows ---------- */
 
-@media (min-width: 821px) and (max-height: 700px) {
+@media (min-width: 821px) and (min-height: 521px) and (max-height: 700px) {
   :root {
     --row: 20px;
     --revH: 164px;
@@ -673,13 +673,18 @@ body:has(main > .stop:target:not(:first-child)) .first {
   }
 }
 
-/* ---------- Narrow windows ---------- */
+/* ---------- Phones ---------- */
 
-@media (max-width: 820px) {
+/* Phones, and windows narrower than 820px: the sheet as a phone holds it. The revision table
+   is a strip of letters across the top, the scene box sits under it, at 1.2:1 so it shows the
+   frame's safe box from edge to edge, and the title block is a strip along the bottom. Each
+   stop's text sits between them. Phones on their side get the same parts side by side, below.
+   js/frames.js repeats this query, to play no camera moves on a phone: keep the two the same. */
+@media (max-width: 820px), (orientation: landscape) and (max-height: 520px) {
   :root {
     --top: 44px;
-    --acH: 40svh;
-    --bot: 72px;
+    --acH: min(calc(100vw / 1.2), 42svh);
+    --bot: 64px;
     --noteTop: calc(var(--top) + var(--acH) + 12px);
     --noteBottom: calc(var(--bot) + 8px);
   }
@@ -799,6 +804,120 @@ body:has(main > .stop:target:not(:first-child)) .first {
     left: 16px;
     right: 16px;
     width: auto;
+    font-size: clamp(14px, calc(var(--vh) * 0.019), 16px);
+  }
+
+  /* The figures on the dimension lines, in frame units: larger, so they still read when the
+     sheet is a phone's width. */
+  .dim text {
+    font-size: 34px;
+  }
+}
+
+/* Short phones, such as the smaller iPhone SE: a shorter scene box, so the longest stop's text
+   still fits. It stays inside 1.2:1 to 1.8:1. */
+@media (max-width: 820px) and (orientation: portrait) and (max-height: 660px) {
+  :root {
+    --top: 40px;
+    --acH: min(calc(100vw / 1.2), 36svh);
+    --bot: 58px;
+  }
+
+  .note {
+    gap: 6px;
+    line-height: 1.42;
+  }
+
+  .note h2 {
+    font-size: 22px;
+  }
+
+  .tb .what {
+    font-size: 12px;
+  }
+}
+
+/* Phones on their side: the strip of letters across the top, the scene box on the left and the
+   stop's text on the right, over the title block's strip. */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --top: 36px;
+    --bot: 48px;
+    --side: min(50vw, calc(1.44 * (var(--vh) - var(--top))));
+    --noteTop: calc(var(--top) + 10px);
+  }
+
+  .rev a {
+    font-size: 15px;
+  }
+
+  .ac {
+    right: auto;
+    bottom: 0;
+    width: var(--side);
+    height: auto;
+    border-bottom: 0;
+    box-shadow: 1px 0 0 var(--line);
+  }
+
+  .tb,
+  .note {
+    left: calc(var(--side) + 16px);
+  }
+
+  .tb {
+    left: var(--side);
+    border-top: 1px solid var(--line);
+    padding: 4px 16px;
+  }
+
+  .tb h1 {
+    font-size: 18px;
+  }
+
+  .tb .what {
+    font-size: 12px;
+  }
+
+  .note {
+    gap: 6px;
+    font-size: clamp(13px, calc(var(--vh) * 0.036), 14px);
+    line-height: 1.4;
+  }
+
+  .note h2 {
+    font-size: 22px;
+  }
+
+  .big {
+    font-size: 20px;
+  }
+}
+
+/* The narrowest phones, 320px wide, on end or on their side. */
+@media (max-width: 340px), (orientation: landscape) and (max-height: 340px) {
+  .note {
+    font-size: 13px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 340px) {
+  :root {
+    --side: min(40vw, calc(1.44 * (var(--vh) - var(--top))));
+  }
+
+  .note {
+    gap: 5px;
+    line-height: 1.36;
+  }
+
+  /* The strip of letters marks the stop already: the eyebrow gives its room to the text. */
+  .note .eyebrow {
+    display: none;
+  }
+
+  .note h2 {
+    font-size: 20px;
   }
 }
 

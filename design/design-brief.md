@@ -28,8 +28,9 @@ was left open, and what the mockup does and does not show.
   aircraft. The aircraft never moves on the page. The takeoff is the one exception, and there the
   aircraft moves along the runway.
 - **No pin-up nose art.** It is off-period for a 1920s airliner and a risk on a company site.
-- **Phone views are required in the final product but are deferred.** Phones are not the primary
-  audience, and phone constraints should not limit the design at this stage.
+- **Phone views are required in the final product.** ~~They are deferred.~~ They come before the
+  first release (Robert, 2026-12-21). Phones are not the primary audience, and phone constraints
+  do not limit the desktop design.
 
 ## Concept
 
@@ -52,6 +53,15 @@ the later stages are the build.
 - **Layout (desktop):** a scene box on the left, and a column on the right holding the revision
   table, the current stage's text and the title block. White frame lines and lettering stay for the
   whole page.
+- **Layout (phone), #39:** the sheet as a phone holds it (Robert, 2026-12-21, chosen from two
+  mock-ups at https://claude.ai/artifact/MLhMRTDjh4urTb5nFwwpbt). On end: the revision table as a
+  strip of letters across the top, the scene box under it at 1.2:1 (wider, up to 1.8:1, on short
+  phones), the title block as a strip along the bottom with the wordmark, the contact and the line
+  on what the company does, and each stop's text between them, settling on stops as on the
+  desktop. On its side: the strip across the top, the scene box on the left, the text and the
+  title block's strip on the right. The scene cross-fades between stills and no move plays; the engine loops at E and F do. The
+  alternative, the stops stacked as picture and text in one free scroll, was turned down: the
+  aircraft would scroll up the page.
 - **Right column:** solid blueprint blue behind the text at every stage.
 - **Title block:** company name, one line on what the company does, the contact link, "drawn by"
   with Robert's name as plain text, not a link (Robert, 2026-12-06), sheet number and revision
@@ -242,6 +252,6 @@ Robert writes the real copy.
     camera drops and twists around a single 3D model, and the frames and truss are rendered
     material by the time it rests at B. The mockup draws B in lines.
   - C to D is a zoom out. The agreed move is the camera sliding out of the side.
-  - Narrow windows get a stacked fallback that was not designed.
+  - Narrow windows get a stacked fallback that was not designed. The phone layout replaces it (#39).
 - **Source:** one HTML file, `design/page-flow-mockup.html` in this repository, next to this brief.
   It opens directly in a browser.
