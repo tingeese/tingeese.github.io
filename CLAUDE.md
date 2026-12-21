@@ -69,7 +69,15 @@ step. `site/CNAME` holds the custom domain. The icons, `site/favicon.svg`, `site
 `site/apple-touch-icon.png`, are the mark's goose, blue with its yellow shade, on the grey of the
 hangar's corrugated cladding, drawn by `npm run favicon` (`scripts/favicon.mjs`), which scales,
 places and mirrors the outline and changes nothing else in it; run it again if the goose or the
-page's colours change. `site/js/stops.js` is the page's script: it tracks
+page's colours change. `site/404.html` is the page GitHub Pages serves, status 404, for any
+address it has no file for, at any depth (so every URL in it starts at `/`), and so for the old
+Zola site's pictures too; it is a blank sheet in CSS and SVG, with nothing rendered for it, and
+`noindex`. `site/robots.txt` lets search engines, AI search indexes and assistants fetching a page
+for a person crawl, and keeps out AI training crawlers by name, with a content signal saying the
+same (Robert, 2026-12-21); `site/sitemap.xml` lists the one page. The page's Open Graph and X card
+tags point at `site/social.jpg`, 1200 × 630, a crop of a still's master made by `npm run social --
+MASTER` (`scripts/social-image.mjs`); make it again from the new masters when the page moves to a
+new version of the frames. `site/js/stops.js` is the page's script: it tracks
 the current stop, marks it in the revision table and title block, moves between stops by keyboard,
 and fires a `stopchange` event naming the stop the page is going to, for the frame player and the
 overlays; snapping to stops is CSS.
@@ -97,7 +105,7 @@ dependencies.
 
 - **Run it:** `npm run serve`, then open http://localhost:8000. `scripts/serve.mjs` serves `site/`
   the way GitHub Pages does (a folder serves its `index.html`; a folder without its trailing slash
-  redirects). It also serves the git-ignored `frames/` at `/frames/`, standing in for the bucket:
+  redirects; an address with no file answers 404 with `site/404.html`). It also serves the git-ignored `frames/` at `/frames/`, standing in for the bucket:
   the HTML it serves names `/frames/` in place of the bucket's version folder, with the first
   still that folder's manifest names (`scripts/bucket.mjs`), so neither it nor the checks ask the
   bucket. `npm run frames:test` writes numbered test frames and their manifest there.
@@ -129,7 +137,10 @@ dependencies.
     arrival, that every link is reachable by keyboard with a visible focus outline, and that
     nothing animates with reduced motion. It also checks the `/about/` redirect. A new page is
     added to `pages` in `tests/site.spec.mjs`; a new feature adds its own keyboard and
-    reduced-motion tests in the same PR. `tests/layout.spec.mjs` checks the layout at desktop
+    reduced-motion tests in the same PR. `tests/meta.spec.mjs` checks what crawlers and link
+    previews see: the 404 page at missing addresses (the old site's among them), robots.txt
+    (search, assistants and training crawlers), the sitemap, and the preview tags with their
+    image's size. `tests/layout.spec.mjs` checks the layout at desktop
     sizes from 1280 × 640 to 3440 × 1000, and at phone sizes on end and on their side from 320 × 568
     to 932 × 430 (the phone view, #39): the scene box stays between 1.2:1 and 1.8:1, each stop's
     text fits beside the sheet, every stop describes its scene, no focused link is hidden
@@ -161,7 +172,8 @@ before opening a PR and before each later push with new work, and say in the PR 
 ## Frames, renders and GPU work
 
 - **No rendered frames in git.** Frames live in the bucket, versioned by folder (`v1/`, `v2/`).
-  Test frames and blockout frames are written to git-ignored folders. Blender scripts and the
+  Test frames and blockout frames are written to git-ignored folders. The one exception is the
+  link preview's `site/social.jpg`, a small crop of a still that the page itself serves. Blender scripts and the
   small source files they need are in git.
 - **The model script renders every stop.** It is `blender/aircraft.py` (Blender 5.3). Parts not yet
   detailed stay as blockout shapes, so the whole sequence can be rendered after any issue. It builds
