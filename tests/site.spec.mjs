@@ -110,3 +110,14 @@ test.describe('the old About page', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+test('opens the booking links in a new tab, and says so to screen readers', async ({ page }) => {
+  await page.goto('/');
+  const links = page.locator('a[href^="https://calendly.com/"]');
+  await expect(links).toHaveCount(2);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', /noopener/);
+    await expect(link).toHaveAccessibleName('Book a free consultation (opens in a new tab)');
+  }
+});

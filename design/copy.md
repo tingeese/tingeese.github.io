@@ -56,7 +56,7 @@ From the brief and `CLAUDE.md`:
   (`site/js/currency.js`). Everything else about terms is left to the first conversation
   (Robert, 2026-12-21; before that the page gave no prices, Robert, 2026-12-06).
 - **Booking:** "Book a free consultation", at A and at the takeoff, opens Robert's Calendly
-  booking page. At the takeoff it is large, where the address was. The address stays in the
+  booking page, in a new tab. At the takeoff it is large, where the address was. The address stays in the
   title block, as the fallback for people who would rather write, and on the runway, but is no
   longer an HTML link at the takeoff (Robert, 2026-12-21).
 - **No Deliverable(s) line** on the stops (Robert, 2026-12-21; it was on every stop, Robert,
