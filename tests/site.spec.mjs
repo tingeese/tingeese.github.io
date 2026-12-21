@@ -5,7 +5,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const pages = ['/'];
+// The 404 page is checked at an address with no file, as GitHub Pages serves it.
+const pages = ['/', '/no-such-sheet/'];
 
 for (const path of pages) {
   test.describe(`page ${path}`, () => {

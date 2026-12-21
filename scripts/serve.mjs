@@ -1,6 +1,7 @@
 // Serves site/ for local viewing and for the Playwright checks, the way GitHub Pages does:
-// a folder serves its index.html, and a folder asked for without its trailing slash redirects
-// to it. Development only: the site itself has no server.
+// a folder serves its index.html, a folder asked for without its trailing slash redirects
+// to it, and an address with no file answers 404 with site/404.html. Development only: the site
+// itself has no server.
 //
 // It also serves the git-ignored frames/ folder at /frames/, standing in for the frame bucket, so
 // the test frames from scripts/test-frames.mjs play in the page. The page names a version folder
@@ -41,6 +42,7 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
@@ -106,7 +108,14 @@ createServer(async (req, res) => {
     });
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+    // GitHub Pages answers an address it has no file for with site/404.html, status 404.
+    const notFound = dir === root ? await readFile(join(root, '404.html')).catch(() => null) : null;
+    if (notFound) {
+      res.writeHead(404, { 'Content-Type': types['.html'], 'Cache-Control': 'no-store' });
+      res.end(req.method === 'HEAD' ? undefined : notFound);
+    } else {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+    }
   }
 }).listen(port, '127.0.0.1', () => {
   console.log(`Serving site/ at http://localhost:${port}, ${bucket ? 'with the bucket\'s frames' : `and ${frames} at /frames/`}`);

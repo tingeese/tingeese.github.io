@@ -14,6 +14,7 @@
     "blockout": "node scripts/blockout.mjs",
     "faces": "node scripts/instrument-faces.mjs",
     "favicon": "node scripts/favicon.mjs",
+    "social": "node scripts/social-image.mjs",
     "check": "npm run check:faces && npm run check:html && npm run check:browser",
     "check:faces": "node --test \"scripts/*.test.mjs\"",
     "check:html": "html-validate \"site/**/*.html\"",
