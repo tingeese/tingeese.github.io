@@ -903,7 +903,17 @@ body:has(main > .stop:target:not(:first-child)) .first {
 
 @media (orientation: landscape) and (max-height: 340px) {
   :root {
-    --side: min(42vw, calc(1.44 * (var(--vh) - var(--top))));
+    --side: min(40vw, calc(1.44 * (var(--vh) - var(--top))));
+  }
+
+  .note {
+    gap: 5px;
+    line-height: 1.36;
+  }
+
+  /* The strip of letters marks the stop already: the eyebrow gives its room to the text. */
+  .note .eyebrow {
+    display: none;
   }
 
   .note h2 {
