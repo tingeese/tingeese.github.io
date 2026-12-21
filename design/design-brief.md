@@ -166,7 +166,8 @@ Robert writes the real copy.
   TOUCH! above the address on the runway (Robert, 2026-12-11, #107).
   Besides these, text goes wherever the real object would carry it, such as instrument dials,
   placards and the registration, since realism is the goal (Robert, 2026-12-07, issue #30). The
-  address is also an HTML link, and a change to either painted line means rendering the takeoff
+  address is also an HTML link in the title block (at the takeoff the booking link takes its
+  place, Robert, 2026-12-21), and a change to either painted line means rendering the takeoff
   frames again.
 - **Realism first:** the model aims to look real at the cameras. Historic accuracy is secondary:
   where a restored aircraft looks better than the original fit, the model may follow it (Robert,
