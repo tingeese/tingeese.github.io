@@ -1,10 +1,10 @@
 # Tin Geese LLC site
 
-The site at tingeese.dev. `main` is the live site: Zola with the anemone theme, a home page and an
-About page. `develop` holds the redesign: one page about the company, built around an early
-aircraft that is drawn and then built as the visitor scrolls. On `develop` the site is plain static
-files in `site/`: the redesign's layout, scroll behaviour, scene overlays and frame player, with
-placeholder copy. The scene box names a version of the frames in the bucket at
+The site at tingeese.dev: one page about the company, built around an early aircraft that is
+drawn and then built as the visitor scrolls. It is plain static files in `site/`: the layout,
+scroll behaviour, scene overlays and frame player, with Robert's copy. `main` is the live site,
+released from `develop` (the first release, #37, replaced the old Zola site on 2026-12-21).
+`develop` is where work lands. The scene box names a version of the frames in the bucket at
 frames.tingeese.dev; locally it plays test frames or another folder in its place.
 
 - `design/design-brief.md`: what the redesign is and the rules it follows. **Read it before
@@ -59,6 +59,16 @@ These come from Robert and from the brief. Ask before going near any of them.
 - **Rebase, don't merge.** Rebase on `develop` before pushing (`git fetch origin develop && git
   rebase origin/develop`), then push with `--force-with-lease` if the branch was pushed before.
   Never merge `develop` into a branch.
+- **Releases.** `main` requires verified signatures and the `check` status check, and
+  `develop`'s early history holds unsigned commits, so a release PR carrying that history can't
+  merge. A release is one signed commit on top of `main` whose tree is `develop`'s
+  (`git checkout -B BRANCH origin/main && git read-tree -u --reset origin/develop`, then commit),
+  in a PR into `main` that Robert asked for (Robert, 2026-12-21, PR 154).
+- **Merge `main` back into `develop` whenever `develop` is behind it** (Robert, 2026-12-21):
+  after every release, and after any other change to `main`. Do it in a PR into `develop` that
+  holds the merge of `origin/main` (`git merge --no-ff origin/main`), merged with **Create a
+  merge commit**, never squash or rebase, which would drop `main` as a parent. This is the one
+  merge into a branch the rule above allows.
 - **Keep this file true.** A PR that changes how the site is built, run or checked updates this
   file in the same PR.
 
@@ -166,7 +176,7 @@ dependencies.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 
-`main` still holds the Zola site until the first release (issue #37). Run the checks locally
+Run the checks locally
 before opening a PR and before each later push with new work, and say in the PR that they passed.
 
 ## Frames, renders and GPU work
