@@ -158,9 +158,12 @@ name in white. The takeoff has no caption.
 - VIEW E: FRONT VIEW, ENGINES INSTALLED
 - VIEW F: TOP VIEW
 
+**Decided:** no view labels on the sheet at A and B. The caption names the view (Robert,
+2026-12-21).
+
 **Placeholder:** from the mockup, written by Claude.
 
-- View labels: PLAN VIEW at A; SIDE ELEVATION at B.
+- View labels: PLAN VIEW at A; SIDE ELEVATION at B. Removed (Robert, 2026-12-21).
 - The sentences that give the figures in the scene descriptions at A and B ("Dimension lines
   give its span, 23.72 m, and its length, 15.32 m."; "It stands on a ground line, with dimension
   lines giving its length, 15.32 m, and its height, 3.86 m."), and A's "in plan view, looking

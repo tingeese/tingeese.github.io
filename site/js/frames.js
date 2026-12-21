@@ -40,7 +40,7 @@
 // The canvas sits at the back of the scene box, behind the overlays (js/overlays.js). While the
 // player runs it sets data-player on the scene box and owns data-rest, the stop the camera rests
 // at: cleared when a move or cross-fade starts, set when the scene settles. The dimension lines
-// and view labels follow data-rest, so they wait for the camera to stop.
+// follow data-rest, so they wait for the camera to stop.
 
 const scene = document.querySelector('.scene[data-frames]');
 const stopIds = [...document.querySelectorAll('main > .stop')].map((s) => s.id);

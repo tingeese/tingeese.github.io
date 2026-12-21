@@ -1,5 +1,5 @@
 // Checks for the overlays on the scene (issue #25): the blue and the grid feather out stage by
-// stage, the dimension lines and view labels show only while the camera rests at A and B, the
+// stage, the dimension lines show only while the camera rests at A and B, the
 // caption names the view (none at the takeoff), all of it follows the keyboard, and with reduced motion every change
 // is instant.
 
@@ -85,10 +85,11 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
         await expect(page.locator('.scene')).toHaveAttribute('data-rest', String(i));
         const g = page.locator(`.dim-${'ab'[i]}`);
         await expect.poll(async () => Number(await g.evaluate((el) => getComputedStyle(el).opacity)), { timeout: 5000 }).toBe(1);
-        // The figures are on the sheet, B's height with them, and the view label is there.
+        // The figures are on the sheet, B's height with them, and no view label: the caption
+        // names the view.
         const texts = await g.locator('text').allTextContents();
         expect(texts.filter((t) => /\d/.test(t)).sort()).toEqual([...figures[id]].sort());
-        expect(texts).toContain(i ? 'Side elevation' : 'Plan view');
+        expect(texts).not.toContain(i ? 'Side elevation' : 'Plan view');
         if (i) await expect(g.locator('.height text')).toHaveText(lettered.height);
         // The sheet is hidden from assistive technology: the stop's description gives the figures.
         for (const f of figures[id]) await expect(page.locator(`#${id} .scene-alt`)).toContainText(f);

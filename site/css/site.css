@@ -392,10 +392,6 @@ body:has(main > .stop:target:not(:first-child)) .first {
   text-transform: uppercase;
 }
 
-.dim .view {
-  font-size: 24px;
-}
-
 /* A figure on a dimension line is set as the title block's values are: mixed case, so the metre
    is "m", with their spacing. */
 .dim .val {

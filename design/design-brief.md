@@ -97,10 +97,11 @@ Robert writes the real copy.
   of blue remains inside the box's edge and the rest shows the scene. At A and B the frames
   themselves are blueprint blue behind the lines, so the blue layer does not cover the lines
   there (Robert, 2026-12-07, issue #28).
-- **Dimension lines and view labels:** they appear when the camera rests at A and B and fade when it
-  moves. They carry the published figures in metres, span and length at A, length and height at
-  B, and the view label is at the lower left; the aircraft stands on B's ground line (Robert,
-  2026-12-11, issue #100).
+- **Dimension lines:** they appear when the camera rests at A and B and fade when it moves. They
+  carry the published figures in metres, span and length at A, length and height at B; the
+  aircraft stands on B's ground line (Robert, 2026-12-11, issue #100). The sheet has no view
+  labels: the camera caption names the view (Robert, 2026-12-21; they were at the lower left,
+  Robert, 2026-12-11).
 - **Surroundings** (Robert, 2026-12-06):
   - A and B: no surroundings. The scene is all blueprint.
   - C: the workshop, seen through the windscreen.
