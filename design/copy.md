@@ -55,6 +55,8 @@ From the brief and `CLAUDE.md`:
   the same numbers in euros, 1:1, since the page's prices are a guide and not terms
   (`site/js/currency.js`). Everything else about terms is left to the first conversation
   (Robert, 2026-12-21; before that the page gave no prices, Robert, 2026-12-06).
+- **Booking:** A's "Book a free consultation" opens Robert's Calendly booking page; the email
+  address stays in the title block and on the runway (Robert, 2026-12-21).
 - **No Deliverable(s) line** on the stops (Robert, 2026-12-21; it was on every stop, Robert,
   2026-12-06).
 - **No operations analysis and strategy offer.** The airline work is mentioned only where it backs
@@ -192,7 +194,7 @@ name in white. The takeoff has no caption.
 > something that does. We work quickly and keep our overhead low, so small sites start at $2,500
 > and custom tools at $8,000. You'll own everything we build. The first consultation is free.
 >
-> [Book a free consultation](mailto:hello@tingeese.dev)
+> [Book a free consultation](https://calendly.com/hello-tingeese/free-consultation)
 
 ## B. Structure: how we work
 
