@@ -80,11 +80,11 @@ test.describe('robots.txt', () => {
   });
 });
 
-test('the sitemap lists the page and only the page', async ({ request }) => {
+test('the sitemap lists the page and the legal page, and nothing else', async ({ request }) => {
   const response = await request.get('/sitemap.xml');
   expect(response.ok()).toBe(true);
   const locs = [...(await response.text()).matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
-  expect(locs).toEqual(['https://tingeese.dev/']);
+  expect(locs).toEqual(['https://tingeese.dev/', 'https://tingeese.dev/legal/']);
 });
 
 test.describe('the link preview', () => {

@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 // The 404 page is checked at an address with no file, as GitHub Pages serves it.
-const pages = ['/', '/no-such-sheet/'];
+const pages = ['/', '/legal/', '/no-such-sheet/'];
 
 for (const path of pages) {
   test.describe(`page ${path}`, () => {
@@ -119,5 +119,16 @@ test('opens the booking links in a new tab, and says so to screen readers', asyn
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', /noopener/);
     await expect(link).toHaveAccessibleName('Book a free consultation (opens in a new tab)');
+  }
+});
+
+test('links the legal page from the takeoff and from the 404 page', async ({ page }) => {
+  for (const path of ['/#contact', '/no-such-sheet/']) {
+    await page.goto(path);
+    const link = page.getByRole('link', { name: 'Legal and privacy' });
+    await expect(link).toBeInViewport();
+    await link.click();
+    await expect(page).toHaveURL('/legal/');
+    await expect(page.getByRole('heading', { level: 2, name: 'Privacy' })).toBeVisible();
   }
 });

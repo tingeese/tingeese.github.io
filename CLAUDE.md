@@ -1,6 +1,6 @@
 # Tin Geese LLC site
 
-The site at tingeese.dev: one page about the company, built around an early aircraft that is
+The site at tingeese.dev: one page about the company, with a short legal page beside it, built around an early aircraft that is
 drawn and then built as the visitor scrolls. It is plain static files in `site/`: the layout,
 scroll behaviour, scene overlays and frame player, with Robert's copy. `main` is the live site;
 the first release (#37, 2026-12-21) replaced the old Zola site. The scene box names a version of
@@ -73,9 +73,13 @@ places and mirrors the outline and changes nothing else in it; run it again if t
 page's colours change. `site/404.html` is the page GitHub Pages serves, status 404, for any
 address it has no file for, at any depth (so every URL in it starts at `/`), and so for the old
 Zola site's pictures too; it is a blank sheet in CSS and SVG, with nothing rendered for it, and
-`noindex`. `site/robots.txt` lets search engines, AI search indexes and assistants fetching a page
+`noindex`. `site/legal/index.html` is the legal notice and privacy policy, linked from the takeoff
+and the 404 page and sharing the 404 page's styles; its wording is approved copy (`design/copy.md`,
+The legal page), and it says the site has no cookies, analytics or ads, so adding any of them, a
+form or a new kind of provider changes it in the same PR. `site/robots.txt` lets search engines, AI search indexes and assistants fetching a page
 for a person crawl, and keeps out AI training crawlers by name, with a content signal saying the
-same (Robert, 2026-12-21); `site/sitemap.xml` lists the one page. The page's Open Graph and X card
+same (Robert, 2026-12-21); `site/sitemap.xml` lists the page and
+the legal page. The page's Open Graph and X card
 tags point at `site/social.jpg`, 1200 × 630, a crop of a still's master made by `npm run social --
 MASTER` (`scripts/social-image.mjs`); make it again from the new masters when the page moves to a
 new version of the frames. `site/js/stops.js` is the page's script: it tracks

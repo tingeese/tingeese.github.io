@@ -376,3 +376,15 @@ took its place (Robert, 2026-12-21).
 > Robert works from France, so we take on clients on both sides of the Atlantic.
 >
 > [Book a free consultation](https://calendly.com/hello-tingeese/free-consultation), large, in place of the address
+>
+> [Legal and privacy](https://tingeese.dev/legal/), small, under it
+
+## The legal page
+
+`/legal/` holds the legal notice and the privacy policy on one short page, linked from the takeoff
+and the 404 page. It is written as a US company's, names providers by kind only and says nothing of
+internal tools or processes (Robert, 2026-12-22). No lawyer has checked it.
+
+**Copy** (approved by Robert, 2026-12-22; drafted by Claude): the text of `site/legal/index.html`.
+Its privacy section says the site has no cookies, analytics or ads, and names the kinds of
+provider that handle personal data: a change to either changes the page, and its date.
