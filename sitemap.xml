@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The page and its legal notice. /about/ only redirects and 404.html is not a page, so neither is
+     listed. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://tingeese.dev/</loc>
+  </url>
+  <url>
+    <loc>https://tingeese.dev/legal/</loc>
+  </url>
+</urlset>

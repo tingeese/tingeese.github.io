@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tin Geese LLC</title>
+    <meta name="description" content="Tin Geese LLC: custom web apps and tools for businesses of any size.">
+    <link rel="canonical" href="https://tingeese.dev/">
+    <!-- The preview a link to the page shows in chats, posts and search results. The image is a
+         crop of E's still, made by npm run social (scripts/social-image.mjs). -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Tin Geese LLC">
+    <meta property="og:url" content="https://tingeese.dev/">
+    <meta property="og:title" content="Tin Geese LLC">
+    <meta property="og:description" content="Custom web apps and tools for businesses of any size.">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:image" content="https://tingeese.dev/social.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="An early three-engined metal aircraft on the apron, its propellers turning, in front of a hangar painted with the Tin Geese mark.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="stylesheet" href="/css/site.css">
+    <!-- overlays.js first: it listens for the stopchange event that stops.js fires on arrival. -->
+    <script type="module" src="/js/overlays.js"></script>
+    <script type="module" src="/js/frames.js"></script>
+    <script type="module" src="/js/stops.js"></script>
+    <script type="module" src="/js/currency.js"></script>
+  </head>
+  <body>
+    <!-- The sheet: frame lines, title block, revision table and scene box. It stays on screen
+         while the stops scroll beneath it. -->
+    <div class="sheet">
+      <header class="tb">
+        <h1><span class="mark">Tin Geese</span> <span class="llc">LLC</span></h1>
+        <p class="what">Custom web apps &amp; tools for <del>small</del> <em>any-size</em> businesses.</p>
+        <dl>
+          <div class="contact">
+            <dt>Contact</dt>
+            <dd><a href="mailto:hello@tingeese.dev">hello@tingeese.dev</a></dd>
+          </div>
+          <div>
+            <dt>Drawn by</dt>
+            <dd>R. Chambers</dd>
+          </div>
+          <div>
+            <dt>Sheet</dt>
+            <dd data-sheet>1 of 6</dd>
+          </div>
+          <div>
+            <dt>Rev</dt>
+            <dd data-rev>A</dd>
+          </div>
+        </dl>
+      </header>
+
+      <nav class="rev" aria-label="Stages">
+        <p class="rev-h"><span>Revisions</span><span>6 stages</span></p>
+        <ol>
+          <li><a href="#drawing"><span class="k">A</span><span class="d">Drawing</span><span class="s">What we build</span></a></li>
+          <li><a href="#structure"><span class="k">B</span><span class="d">Structure</span><span class="s">How we work</span></a></li>
+          <li><a href="#systems"><span class="k">C</span><span class="d">Systems</span><span class="s">Automation and data</span></a></li>
+          <li><a href="#skin"><span class="k">D</span><span class="d">Skin</span><span class="s">Our work</span></a></li>
+          <li><a href="#engines"><span class="k">E</span><span class="d">Engines</span><span class="s">Hosting</span></a></li>
+          <li><a href="#complete"><span class="k">F</span><span class="d">Complete</span><span class="s">Support</span></a></li>
+          <li><a href="#contact"><span class="k" aria-hidden="true">&rarr;</span><span class="d">Takeoff</span><span class="s">Get in touch</span></a></li>
+        </ol>
+      </nav>
+
+      <!-- The scene box. Each stop carries its own text alternative for the scene, below.
+           The frame player (js/frames.js) draws the frames its manifest lists on a canvas at
+           the back of .scene, behind the overlays; with no manifest there is none. The overlays,
+           back to front: the blue, the grid, the dimension lines and view labels, and the
+           camera caption. js/overlays.js sets data-stage, and data-rest until the frame player
+           takes it over.
+           The frames are in the bucket at frames.tingeese.dev, one folder per version, never
+           changed: data-frames names the version's manifest, which the player fetches with
+           CORS. The images load without it: the player only draws them.
+           The first stop's still is in the HTML, so it loads with the page and shows before
+           the frame player starts. Its URLs are the manifest's still for the first stop at
+           each tier: they change with data-frames.
+           The scene's layers are hidden from assistive technology; the Pause button is not. It
+           stops the engines' loop at E and F, and the frame player shows it there. -->
+      <div class="ac">
+        <div class="scene" data-stage="0" data-rest="0" data-frames="https://frames.tingeese.dev/v2/manifest.json">
+          <img class="first" alt="" width="1440" height="1000" fetchpriority="high"
+               src="https://frames.tingeese.dev/v2/stills/1280/drawing.avif"
+               srcset="https://frames.tingeese.dev/v2/stills/1280/drawing.avif 1280w, https://frames.tingeese.dev/v2/stills/1920/drawing.avif 1920w, https://frames.tingeese.dev/v2/stills/2560/drawing.avif 2560w"
+               sizes="(orientation: landscape) and (max-height: 340px) min(40vw, calc(1.44 * (100vh - 36px))), (orientation: landscape) and (max-height: 520px) min(50vw, calc(1.44 * (100vh - 36px))), (max-width: 820px) and (orientation: portrait) and (max-height: 660px) min(100vw, 64.8vh), (max-width: 820px) min(100vw, 75.6vh), max(calc(100vw - 2 * clamp(12px, 2vw, 26px) - clamp(320px, 36vw, 480px)), calc(1.44 * min(100vh - 2 * clamp(12px, 2vw, 26px), (100vw - 2 * clamp(12px, 2vw, 26px) - clamp(320px, 36vw, 480px)) / 1.2)))">
+          <div class="blue" aria-hidden="true"></div>
+          <div class="grid" aria-hidden="true"></div>
+          <!-- Dimension lines and view labels, in frame coordinates: the 1.44:1 frame is 1440 by
+               1000 and its 3:2 safe box runs from (120, 100) to (1320, 900). Cropped as the frame
+               is. Their numbers are the model's: the extreme points the lines measure and B's
+               ground. Each dimension's
+               extension lines (.ext), dimension line (.line) and arrowheads (.head) are grouped
+               by what it measures. -->
+          <svg class="dims" aria-hidden="true" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
+            <g class="dim dim-a">
+              <path class="datum" d="M720 180V830"/>
+              <g class="span">
+                <path class="ext" d="M270 148V346 M1170 148V346"/>
+                <path class="line" d="M270 160H1170"/>
+                <path class="head" d="M270 160l14 -5v10z M1170 160l-14 -5v10z"/>
+                <text class="val" x="720" y="146" text-anchor="middle">23.72 m</text>
+              </g>
+              <g class="length">
+                <path class="ext" d="M760 206.2H1252 M800 793.8H1252"/>
+                <path class="line" d="M1240 206.2V793.8"/>
+                <path class="head" d="M1240 206.2l-5 14h10z M1240 793.8l-5 -14h10z"/>
+                <text class="val" transform="translate(1228 500) rotate(-90)" text-anchor="middle">15.32 m</text>
+              </g>
+            </g>
+            <g class="dim dim-b">
+              <path class="datum" d="M170 608.1H1270"/>
+              <g class="length">
+                <path class="ext" d="M240 552V712 M1200 612V712"/>
+                <path class="line" d="M240 700H1200"/>
+                <path class="head" d="M240 700l14 -5v10z M1200 700l-14 -5v10z"/>
+                <text class="val" x="720" y="686" text-anchor="middle">15.32 m</text>
+              </g>
+              <g class="height">
+                <path class="ext" d="M560 391.9H1264"/>
+                <path class="line" d="M1252 391.9V608.1"/>
+                <path class="head" d="M1252 391.9l-5 14h10z M1252 608.1l-5 -14h10z"/>
+                <text class="val" transform="translate(1240 500) rotate(-90)" text-anchor="middle">3.86 m</text>
+              </g>
+            </g>
+          </svg>
+          <p class="cap" aria-hidden="true"><b data-cap-k>VIEW A</b> <span data-cap-t>PLAN VIEW</span></p>
+          <button class="loop-toggle" type="button" aria-label="Pause the engines" hidden>Pause</button>
+        </div>
+      </div>
+
+      <div class="rule"></div>
+      <div class="frame"></div>
+    </div>
+
+    <!-- The stops: ordinary text in page order. -->
+    <main>
+      <section class="stop" id="drawing" aria-labelledby="h-a">
+        <div class="note">
+          <p class="eyebrow">Rev A · Drawing</p>
+          <h2 id="h-a">What we build</h2>
+          <p class="scene-alt">Scene: the aircraft, a Ford Trimotor, in plan view, looking straight down along its own vertical, drawn in white lines on blueprint blue. Dimension lines give its span, 23.72 m, and its length, 15.32 m.</p>
+          <p>Tin Geese is a small studio run by Robert Chambers. If you've outgrown your spreadsheets, or the off-the-shelf software you pay for doesn't quite fit the way you work, we can build you something that does. We work quickly and keep our overhead low, so small sites start at <span data-price="2500">$2,500</span> and custom tools at <span data-price="8000">$8,000</span>. You'll own everything we build.</p>
+          <p class="cta"><a href="https://calendly.com/hello-tingeese/free-consultation" target="_blank" rel="noopener" aria-label="Book a free consultation (opens in a new tab)">Book a free consultation</a></p>
+          <a class="next" href="#structure">Next: B, Structure</a>
+        </div>
+      </section>
+
+      <section class="stop" id="structure" aria-labelledby="h-b">
+        <div class="note">
+          <p class="eyebrow">Rev B · Structure</p>
+          <h2 id="h-b">How we work</h2>
+          <p class="scene-alt">Scene: the aircraft from the side. The fuselage frames and truss are built in metal; the rest is still white lines. It stands on a ground line, with dimension lines giving its length, 15.32 m, and its height, 3.86 m.</p>
+          <p>We always start by getting to know your business and the problem you want solved. Robert spent five years as the entire software team inside a regional airline, so we're used to explaining design decisions to non-technical people without the jargon. As things take shape we like to bring in a couple of the people who'll use the tool day to day, and they usually end up training everyone else.</p>
+          <a class="next" href="#systems">Next: C, Systems</a>
+        </div>
+      </section>
+
+      <section class="stop" id="systems" aria-labelledby="h-c">
+        <div class="note">
+          <p class="eyebrow">Rev C · Systems</p>
+          <h2 id="h-c">Automation and data</h2>
+          <p class="scene-alt">Scene: inside the flight deck, facing the instrument panel. The controls and instruments are built, and the flight deck is skinned and glazed, with the workshop beyond the windscreen.</p>
+          <p>We automate the repetitive parts of a job where we can, but your staff keep the final say wherever it matters. Your new tool will also be collecting data, and once it's up and running we can help you make sense of it and find places to save time or money. Analysis like this is how we got our start, in airline operations.</p>
+          <a class="next" href="#skin">Next: D, Skin</a>
+        </div>
+      </section>
+
+      <section class="stop" id="skin" aria-labelledby="h-d">
+        <div class="note">
+          <p class="eyebrow">Rev D · Skin</p>
+          <h2 id="h-d">Our work</h2>
+          <p class="scene-alt">Scene: the forward fuselage from the side, in the workshop. The corrugated skin is on, with a flying goose and the name Tin Geese painted on the nose. The engines are still lines.</p>
+          <p>Our most recent project is the <a href="https://pulseyogacollective.com">Pulse Yoga Collective site</a>, an online community and video-hosting platform for a yoga and retreats business. A lot of our earlier work is proprietary, including staffing and scheduling tools for an airline and five years helping a Fortune 500 audit department build its own analytics team. Whatever we build works for people with disabilities (it meets the WCAG 2.2 AA standard), and we think it should be (dare we say it?) fun to use.</p>
+          <a class="next" href="#engines">Next: E, Engines</a>
+        </div>
+      </section>
+
+      <section class="stop" id="engines" aria-labelledby="h-e">
+        <div class="note">
+          <p class="eyebrow">Rev E · Engines</p>
+          <h2 id="h-e">Hosting</h2>
+          <p class="scene-alt">Scene: the front of the aircraft on the apron, looking aft to the hangar's open doors behind it, with Tin Geese painted above them. The three engines are in place, their propellers blurred as they turn.</p>
+          <p>Almost everything we build runs online these days. The era of locally-run software is (sadly) mostly over. We can host your tool for you or set it up in your own AWS, Google Cloud or Azure account, and either way we aim for something reliable that doesn't cost much to run each month. Even small projects get monitoring and automated testing and deployment.</p>
+          <a class="next" href="#complete">Next: F, Complete</a>
+        </div>
+      </section>
+
+      <section class="stop" id="complete" aria-labelledby="h-f">
+        <div class="note">
+          <p class="eyebrow">Rev F · Complete</p>
+          <h2 id="h-f">Support</h2>
+          <p class="scene-alt">Scene: the finished aircraft on the runway, seen from above and a little behind the tail.</p>
+          <p>When the project's done, you own the code and the accounts it runs on, and we're happy to shake hands and bid you <i lang="fr">au revoir</i>. Plenty of clients would rather not deal with the upkeep, though. For them we offer inexpensive support that covers hosting, security updates, fixes and small improvements, with a returning-customer discount on anything bigger.</p>
+          <a class="next" href="#contact">Next: get in touch</a>
+        </div>
+      </section>
+
+      <section class="stop" id="contact" aria-labelledby="h-g">
+        <div class="note">
+          <p class="eyebrow">Takeoff</p>
+          <h2 id="h-g">Get in touch</h2>
+          <p class="scene-alt">Scene: the aircraft takes off down the runway and leaves the frame. The camera stops on two lines painted across the runway: Get in touch! and, below it, hello@tingeese.dev.</p>
+          <p>Tell us a bit about yourself and what you're hoping to build, and we'll get back to you within 24 hours (holidays and the occasional vacation excepted!). We're a Seattle company, though Robert works from France, so we take on clients on both sides of the Atlantic.</p>
+          <p class="big"><a href="https://calendly.com/hello-tingeese/free-consultation" target="_blank" rel="noopener" aria-label="Book a free consultation (opens in a new tab)">Book a free consultation</a></p>
+          <p class="fine"><a href="/legal/">Legal and privacy</a></p>
+          <a class="next" href="#drawing">Back to A, Drawing</a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
