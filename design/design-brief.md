@@ -48,7 +48,8 @@ the later stages are the build.
 
 ## Page structure
 
-- There is no About page and no Projects page. Proof is given as facts inside the stage where it
+- There is no About page and no Projects page. A short legal page, `/legal/`, holds the legal
+  notice and privacy policy (Robert, 2026-12-22). Proof is given as facts inside the stage where it
   fits. `pulse` and the airline consulting are the two pieces of work the company can name today.
 - **Layout (desktop):** a scene box on the left, and a column on the right holding the revision
   table, the current stage's text and the title block. White frame lines and lettering stay for the

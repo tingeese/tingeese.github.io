@@ -631,6 +631,12 @@ body:has(main > .stop:target:not(:first-child)) .first {
   letter-spacing: 0.04em;
 }
 
+/* The link to the legal page, at the takeoff. */
+.fine {
+  font: 500 13px var(--display);
+  letter-spacing: 0.08em;
+}
+
 .next {
   align-self: flex-start;
   margin-top: auto;
@@ -934,9 +940,9 @@ body:has(main > .stop:target:not(:first-child)) .first {
   text-transform: uppercase;
 }
 
-/* ---------- The 404 page: a sheet that isn't in the set ---------- */
+/* ---------- Loose sheets: the 404 page and the legal page ---------- */
 
-.lost-sheet {
+.loose-sheet {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -948,7 +954,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
     linear-gradient(90deg, rgb(223 233 251 / 10%) 1px, transparent 1px) 0 0 / 40px 100%;
 }
 
-.lost-note {
+.loose-note {
   flex: 1;
   width: 100%;
   max-width: 36rem;
@@ -956,7 +962,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
   padding: clamp(2rem, 10vh, 6rem) 1.25rem 2rem;
 }
 
-.lost-k {
+.loose-k {
   margin: 0;
   color: var(--pencil);
   font: 600 14px var(--display);
@@ -964,14 +970,14 @@ body:has(main > .stop:target:not(:first-child)) .first {
   text-transform: uppercase;
 }
 
-.lost-note h1 {
+.loose-note h1 {
   margin: 0.3rem 0 1rem;
   font: 600 clamp(1.75rem, 5vw, 2.5rem)/1.1 var(--display);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.lost-links {
+.loose-links {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
@@ -979,6 +985,28 @@ body:has(main > .stop:target:not(:first-child)) .first {
   letter-spacing: 0.04em;
 }
 
+/* The legal page is mostly text: its paper is plain, without the grid. */
+.legal .loose-sheet {
+  background: none;
+}
+
+.legal .loose-note {
+  max-width: 42rem;
+  padding-top: clamp(1.5rem, 6vh, 3.5rem);
+}
+
+.legal .loose-note h2 {
+  margin: 2rem 0 0.5rem;
+  font: 600 1.5rem/1.1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.legal .loose-links {
+  margin-top: 2rem;
+}
+
+/* The 404 page's dimension line. */
 .lost-dim {
   display: block;
   width: 100%;
@@ -1006,7 +1034,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
   letter-spacing: 0.08em;
 }
 
-.lost-tb {
+.loose-tb {
   align-self: flex-end;
   width: min(100%, var(--col));
   border-top: 1px solid var(--line);
@@ -1014,7 +1042,7 @@ body:has(main > .stop:target:not(:first-child)) .first {
   background: var(--paper);
 }
 
-.lost-name {
+.loose-name {
   margin: 0;
   padding: 10px 12px 8px;
   font: 600 26px/1 var(--display);
@@ -1022,47 +1050,47 @@ body:has(main > .stop:target:not(:first-child)) .first {
   text-transform: uppercase;
 }
 
-.lost-name .mark {
+.loose-name .mark {
   font-family: var(--mark);
   letter-spacing: 0.14em;
   text-transform: none;
 }
 
-.lost-name .llc {
+.loose-name .llc {
   font-size: 0.6em;
 }
 
-.lost-tb dl {
+.loose-tb dl {
   display: grid;
   grid-template-columns: 0.8fr 0.6fr 1.2fr;
   margin: 0;
   border-top: 1px solid var(--dim);
 }
 
-.lost-tb dl > div {
+.loose-tb dl > div {
   padding: 4px 8px 6px;
   border-left: 1px solid var(--dim);
 }
 
-.lost-tb dl > div:first-child {
+.loose-tb dl > div:first-child {
   padding-left: 12px;
   border-left: 0;
 }
 
-.lost-tb dt {
+.loose-tb dt {
   font: 500 10px var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.lost-tb dd {
+.loose-tb dd {
   margin: 1px 0 0;
   font: 500 14px var(--display);
   letter-spacing: 0.04em;
 }
 
 @media (max-width: 560px) {
-  .lost-tb {
+  .loose-tb {
     width: 100%;
     border-left: 0;
   }
