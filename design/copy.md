@@ -385,6 +385,7 @@ took its place (Robert, 2026-12-21).
 and the 404 page. It is written as a US company's, names providers by kind only and says nothing of
 internal tools or processes (Robert, 2026-12-22). No lawyer has checked it.
 
-**Copy** (approved by Robert, 2026-12-22; drafted by Claude): the text of `site/legal/index.html`.
+**Copy** (approved by Robert, 2026-12-22, with "payments" added to the providers the same day;
+drafted by Claude): the text of `site/legal/index.html`.
 Its privacy section says the site has no cookies, analytics or ads, and names the kinds of
 provider that handle personal data: a change to either changes the page, and its date.
