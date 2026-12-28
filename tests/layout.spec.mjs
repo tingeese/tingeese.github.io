@@ -102,8 +102,9 @@ test.describe('stops', () => {
       await page.goto(`/#${id}`);
       const stop = page.locator(`#${id}`);
       const viewport = page.viewportSize();
+      // The browser can jump to the link's stop a moment after the page has loaded.
+      await expect.poll(async () => Math.abs((await stop.boundingBox()).y)).toBeLessThan(1);
       const box = await stop.boundingBox();
-      expect(Math.abs(box.y)).toBeLessThan(1);
       expect(Math.abs(box.height - viewport.height)).toBeLessThan(1);
       await expect(stop.getByRole('heading', { level: 2 })).toBeInViewport();
       await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
