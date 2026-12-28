@@ -5,6 +5,7 @@
 
 import { test, expect } from '@playwright/test';
 
+const stops = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact'];
 const frame = (page) => page.locator('.scene').getAttribute('data-frame');
 const still = (id) => new RegExp(`^stills/\\d+/${id}\\.svg$`);
 const expectStill = (page, id) => expect.poll(() => frame(page), { timeout: 5000 }).toMatch(still(id));
@@ -122,6 +123,52 @@ test('loads the stills nearest first, then every fourth frame, nearest moves fir
   await expect.poll(() => asked.filter(loopOf).length, { timeout: 15000 }).toBe(loopTotal);
   expect(asked.findLastIndex(frameOf)).toBeLessThan(asked.findIndex(loopOf));
   expect([...new Set(asked.map(loopOf).filter(Boolean))]).toEqual(['complete', 'engines']);
+});
+
+// Until the visitor moves, the frames asked for are those the stop on screen can use.
+for (const [hash, id, moves, loops] of [
+  ['', 'drawing', ['drawing-structure'], []],
+  ['#engines', 'engines', ['skin-engines', 'engines-complete'], ['engines']],
+]) {
+  test(`loads only the moves and loop at ${id} until the visitor moves, then the rest`, async ({ page }) => {
+    const asked = record(page);
+    const manifest = await (await page.request.get('/frames/manifest.json')).json();
+    const count = (list) => list.reduce((n, item) => n + item.frames, 0);
+    await page.goto(`/${hash}`);
+    await expect(page.locator('.scene')).toHaveAttribute('data-rest', String(stops.indexOf(id)));
+    const own = manifest.moves.filter((m) => m.from === id || m.to === id);
+    const ownLoops = manifest.loops.filter((l) => l.stop === id);
+    // On arriving by a link a browser can mark the first stop before it jumps to the link's, and so
+    // ask for that stop's move too.
+    const askedMoves = () => asked.map(frameOf).filter((f) => f && (moves.includes(f.move) || f.move !== 'drawing-structure'));
+    await expect.poll(() => askedMoves().length, { timeout: 15000 }).toBe(count(own));
+    await expect.poll(() => asked.filter(loopOf).length, { timeout: 15000 }).toBe(count(ownLoops));
+    // Longer than the player's measure of a slow connection (6 s), which waiting must not trip.
+    await page.waitForTimeout(6500);
+    expect([...new Set(askedMoves().map((f) => f.move))].sort()).toEqual([...moves].sort());
+    expect([...new Set(asked.map(loopOf).filter(Boolean))]).toEqual(loops);
+    expect(new Set(asked.map(stillOf).filter(Boolean)).size).toBe(7);
+    await expect(page.locator('.scene')).not.toHaveAttribute('data-stills');
+
+    // Any key counts, as a touch or the wheel does.
+    await page.keyboard.press('Shift');
+    await expect.poll(() => asked.filter(frameOf).length, { timeout: 15000 }).toBe(count(manifest.moves));
+    await expect.poll(() => asked.filter(loopOf).length, { timeout: 15000 }).toBe(count(manifest.loops));
+  });
+}
+
+test('does not take a wait with too few frames to judge for a slow connection', async ({ page }) => {
+  // One frame fewer than the player needs to judge by.
+  await page.route('**/frames/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    for (const move of manifest.moves) move.frames = 11;
+    await route.fulfill({ json: manifest });
+  });
+  const asked = record(page);
+  await page.goto('/');
+  await expect.poll(() => asked.filter(frameOf).length, { timeout: 15000 }).toBe(11);
+  await page.waitForTimeout(6500);
+  await expect(page.locator('.scene')).not.toHaveAttribute('data-stills');
 });
 
 test('draws the nearest loaded frame while the rest are still loading', async ({ page }) => {

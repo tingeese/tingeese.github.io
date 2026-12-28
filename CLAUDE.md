@@ -98,6 +98,8 @@ frames arriving at under 2 a second) it does the same for the moves, and sets `d
 `.scene` to say why (the plan, Frame player and manifest). The first stop's still is an `<img class="first">` in the scene box, so it loads
 with the page; its `srcset` names the manifest's first still, and its `sizes` follows the scene
 box's CSS, the phone layout's included, so change them with `data-frames` or the layout.
+Until the visitor's first key, wheel, touch or click it loads the stills and only the moves and
+loop at the stop on screen; the rest load after it (Robert, 2026-12-28).
 While it runs it sets `data-player` and `data-rest` on `.scene`, so the dimension lines wait
 for a move to end. At E and F it plays the manifest's engine loops while the scene rests there,
 and shows the scene's Pause button (`.loop-toggle`, the one part of the scene box not hidden from
@@ -171,7 +173,8 @@ dependencies.
     starts, the Pause button by keyboard and with axe, reduced motion, and leaving a loop.
     `tests/loading.spec.mjs` checks the loading order: the first still in the HTML matches the
     manifest, shows without script and is taken over by the player, the stills load nearest
-    first, then every fourth frame, then the rest, then the loops, and the nearest loaded frame is drawn.
+    first, then every fourth frame, then the rest, then the loops, only the current stop's moves and
+    loop load until the visitor moves, and the nearest loaded frame is drawn.
 - **CI** (`.github/workflows/site.yml`) runs `npm run check` on every PR. On a push to `main` it
   runs the check and then publishes `site/` to the `gh-pages` branch, which is the release.
 

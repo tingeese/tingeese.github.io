@@ -232,7 +232,8 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
     is shown about 470 CSS px wide. At 3x that picks the 1920 px stills and the 1440 px moves: in
     `v1/`, about 0.8 MB of stills, 15.5 MB of moves and 8 MB of loops, 24 MB in all, the same as a
     medium desktop. At 2x it picks 1280 and 960: about 13 MB. All of it loads after the text and
-    the first still.
+    the first still, and only once the visitor has moved: until then the page loads the stills, and
+    the moves and loop at the stop on screen (Loading order, below).
 - **Which stop.** `site/js/stops.js` names the stop the page is going to: where a key or a link
   sent it, while that scroll is under way, so a jump is one change and not one for each stop the
   page passes. A wheel or touch scroll names each stop as the page reaches it.
@@ -267,6 +268,12 @@ pulse approach under Site tooling. The page code is `site/js/frames.js`.
 - **Then every fourth frame of the moves, then the rest,** each pass taking the moves nearest
   the stop first, those leaving the stop before those arriving at it. Then the loops' frames, the
   nearest stop's first (#61). Reduced motion stops after the stills.
+- **The rest waits for the visitor** (Robert, 2026-12-28). Until the first key, wheel, touch or
+  click, the player loads the stills, then only the moves to and from the stop on screen and that
+  stop's loop: at A, the move to B. A visit that goes no further downloads no more. The first
+  input starts the rest, in the order above, so someone who scrolls on fast straight away can see
+  a later move with fewer of its frames. The measure of a slow connection is dropped when no move
+  frame is on its way, so the wait does not count as slowness.
 - **A few at a time.** Six images load at once. Each time one finishes, the next is chosen from
   where the page is going now, so the order follows the visitor.
 - **The nearest loaded frame is drawn.** During a move, a frame not yet loaded is replaced by

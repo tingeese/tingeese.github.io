@@ -31,6 +31,8 @@
 // manifest. Then the player loads, a few at a time, the other stills, nearest the stop the page
 // is going to first; then every fourth frame of the camera moves, nearest moves first; then the
 // rest of the frames. The order is worked out again at each image, so it follows the visitor.
+// Until the visitor's first key, wheel, touch or click it stops at what the stop on screen needs,
+// its loop and the moves to and from it, so a visit that goes no further downloads no more.
 // Whatever has not loaded yet, the player draws the nearest frame that has: during a move, the
 // nearest loaded frame of that move, counting its two stills as its ends; at rest, the stop's
 // still in another tier if its own tier has not arrived.
@@ -94,7 +96,14 @@ const noMoves = () => saving() || slow();
 // Times the moves' frames as they arrive; decides once, for the visit.
 function startMeasure() {
   if (measure || measuredSlow) return;
-  measure = { at: performance.now(), count: 0, timer: setTimeout(judge, SLOW_MS) };
+  measure = { at: performance.now(), count: 0, loading: 0, timer: setTimeout(judge, SLOW_MS) };
+}
+// With no move frame left on its way there is nothing to time, and waiting is not slowness: drops
+// an unfinished measure, and the next move frame asked for starts another.
+function dropMeasure() {
+  if (!measure || measure.done || measure.loading) return;
+  clearTimeout(measure.timer);
+  measure = null;
 }
 function judge() {
   if (!measure || measure.done) return;
@@ -221,6 +230,7 @@ function fetchImage(src, image = new Image()) {
   if (images.has(src)) return images.get(src);
   const move = moveUrls.has(src);
   if (move) startMeasure();
+  if (move && measure) measure.loading++;
   if (!image.src) image.src = src;
   loading++;
   const ready = image
@@ -230,6 +240,7 @@ function fetchImage(src, image = new Image()) {
     .then((done) => {
       images.set(src, done ?? false);
       loading--;
+      if (move && measure) measure.loading--;
       if (move && done && measure && !measure.done) {
         measure.count++;
         judge();
@@ -291,14 +302,15 @@ function nearest() {
 
 // The URLs still to load, best first: the stills, nearest first; then, except with reduced
 // motion or when saving data, every fourth frame of each move, nearest moves first; then the rest
-// of the frames (not on a slow connection); then the loops.
+// of the frames (not on a slow connection); then the loops. Until the visitor has moved, only the
+// moves to and from the stop the page is at, and its loop.
 function* wanted() {
   const order = nearest();
   for (const i of order) if (wantStill(i)) yield stillUrl(i);
   if (reduced() || saving()) return;
   if (!slow()) yield* moveFrames(order);
   // Then the loops, the nearest stop's first.
-  for (const i of order) {
+  for (const i of moved ? order : order.slice(0, 1)) {
     const loop = loopAt(i);
     if (!loop) continue;
     for (let n = 1; n <= loop.frames; n++) {
@@ -317,6 +329,7 @@ function* moveFrames(order) {
   };
   const moves = manifest.moves
     .filter((m) => index(m.from) >= 0 && index(m.to) >= 0 && m.frames > 0 && m.ms > 0)
+    .filter((m) => moved || index(m.from) === order[0] || index(m.to) === order[0])
     .map((m) => ({ m, r: rank(m) }))
     .sort((x, y) => x.r[0] - y.r[0] || x.r[1] - y.r[1])
     .map(({ m }) => m);
@@ -338,9 +351,10 @@ function pump() {
   if (!manifest) return;
   while (loading < PARALLEL) {
     const next = wanted().next();
-    if (next.done) return;
+    if (next.done) break;
     fetchImage(next.value);
   }
+  dropMeasure();
 }
 
 // Takes the first still from the HTML as the image for its URL, if the manifest lists that URL.
@@ -696,6 +710,8 @@ const inputs = ['keydown', 'wheel', 'touchstart', 'pointerdown'];
 function onInput() {
   moved = true;
   inputs.forEach((type) => window.removeEventListener(type, onInput, true));
+  // The rest of the frames load from now on.
+  pump();
 }
 
 if (scene && stopIds.length) {
