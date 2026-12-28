@@ -65,11 +65,12 @@
   /* One screen. The small viewport height keeps a stop the same size while browser bars move. */
   --vh: 100vh;
 
-  /* Margin round the frame, right column width, revision table and title block heights. */
+  /* Margin round the frame, right column width, revision table and title block heights. A row of the
+     table is a link, so no less than 24px high (WCAG 2.2, target size). */
   --m: clamp(12px, 2vw, 26px);
   --col: clamp(320px, 36vw, 480px);
-  --row: 22px;
-  --revH: 180px;
+  --row: 24px;
+  --revH: 196px;
   --tbH: 134px;
 
   /* The notes area: the right column between the revision table and the title block. */
@@ -659,9 +660,12 @@ body:has(main > .stop:target:not(:first-child)) .first {
 
 @media (min-width: 821px) and (min-height: 521px) and (max-height: 700px) {
   :root {
-    --row: 20px;
-    --revH: 164px;
+    --revH: 192px;
     --tbH: 106px;
+  }
+
+  .rev-h {
+    height: 22px;
   }
 
   .tb h1 {

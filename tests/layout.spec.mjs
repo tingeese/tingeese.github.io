@@ -3,6 +3,7 @@
 // stop has a text alternative for its scene, and the sheet never hides the text or a focused link.
 
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const stops = ['drawing', 'structure', 'systems', 'skin', 'engines', 'complete', 'contact'];
 
@@ -113,6 +114,18 @@ test.describe('stops', () => {
 });
 
 test.describe('revision table', () => {
+  // The same rule as PageSpeed Insights: 24 by 24 px, or as much clear space. axe leaves it out
+  // unless it is asked for by name.
+  for (const viewport of windows) {
+    test(`has links large enough to press at ${size(viewport)}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      const results = await new AxeBuilder({ page }).include('.rev').withRules(['target-size']).analyze();
+      expect(results.violations).toEqual([]);
+      expect(results.passes.map((rule) => rule.id)).toEqual(['target-size']);
+    });
+  }
+
   test('takes the keyboard to each stop', async ({ page }) => {
     await page.goto('/');
     const links = page.getByRole('navigation', { name: 'Stages' }).getByRole('link');
