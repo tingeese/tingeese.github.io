@@ -63,6 +63,18 @@ function read() {
   announce();
 }
 
+// Reads the page at each frame until it is at the stop its address names, or the time is up: the
+// browser may have restored another place, or the visitor may have moved on.
+const JUMP_MS = 2000;
+function awaitJump(until) {
+  const stop = stops.find((s) => `#${s.id}` === window.location.hash);
+  if (!stop || Math.abs(window.scrollY - stop.offsetTop) < 2 || performance.now() > until) return;
+  requestAnimationFrame(() => {
+    read();
+    awaitJump(until);
+  });
+}
+
 function onScroll() {
   if (hold && performance.now() < hold.until && Math.abs(window.scrollY - hold.top) >= 1) {
     window.scrollTo({ top: hold.top, behavior: 'instant' });
@@ -201,7 +213,11 @@ if (stops.length) {
   read();
   // A link to a stop opens the page at the top and the browser then jumps to the stop, often after
   // this script has run. Its scroll event comes with the next frame the browser renders, which a
-  // busy machine can put off for seconds, so the page is read again as soon as it has loaded.
-  window.addEventListener('load', read);
+  // busy machine can put off for seconds, so the page is read again as soon as it has loaded. The
+  // jump itself can come a few frames after that, so it is read at each frame until it is there.
+  window.addEventListener('load', () => {
+    read();
+    awaitJump(performance.now() + JUMP_MS);
+  });
   requestAnimationFrame(() => document.documentElement.setAttribute('data-smooth', ''));
 }

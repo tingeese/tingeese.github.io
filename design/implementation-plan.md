@@ -248,7 +248,9 @@ above; the format and the rules below are confirmed (Robert, 2026-12-06). The pa
     until then the scene and the title block showed the first stop. So `stops.js` also reads where
     the page is when the page has loaded. Found by CI on #34's PR, where WebKit on Linux held the
     event back for more than 5 s; `tests/scroll.spec.mjs` checks it by withholding scroll events
-    (Claude, 2026-12-11).
+    (Claude, 2026-12-11). Chromium can also make the jump itself up to four frames after the page
+    has loaded, so until the page is at the link's stop `stops.js` goes on reading it at each
+    frame, for 2 s at most (Claude, 2026-12-28).
 - **No manifest.** If the manifest is missing or cannot be read, the scene box stays empty and the
   page works as it did before #23.
 - **Loading.** #23 loads the stills, then the moves' frames, and draws a frame only once it has
