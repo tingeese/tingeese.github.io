@@ -153,8 +153,9 @@ dependencies.
     image's size. `tests/layout.spec.mjs` checks the layout at desktop
     sizes from 1280 × 640 to 3440 × 1000, and at phone sizes on end and on their side from 320 × 568
     to 932 × 430 (the phone view, #39): the scene box stays between 1.2:1 and 1.8:1, each stop's
-    text fits beside the sheet, every stop describes its scene, no focused link is hidden
-    under the sheet, and the lettering at A and B is inside the scene box and clear of the caption.
+    text fits beside the sheet, every stop describes its scene, the revision table's links
+    are large enough to press (24 px, axe's `target-size`), no focused link is hidden under the
+    sheet, and the lettering at A and B is inside the scene box and clear of the caption.
     Copy that no longer fits fails it.
     `tests/scroll.spec.mjs` checks the scroll
     behaviour with and without reduced motion: the page settles on stops, the current stop is
