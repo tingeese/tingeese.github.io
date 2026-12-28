@@ -24,6 +24,9 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="stylesheet" href="/css/site.css">
+    <!-- The body text's font, asked for with the stylesheet rather than after it, so the text hardly
+         moves when the font arrives. Only this one: each more delays the first paint (the plan, Fonts). -->
+    <link rel="preload" href="/fonts/barlow/Barlow-400.woff2" as="font" type="font/woff2" crossorigin>
     <!-- overlays.js first: it listens for the stopchange event that stops.js fires on arrival. -->
     <script type="module" src="/js/overlays.js"></script>
     <script type="module" src="/js/frames.js"></script>

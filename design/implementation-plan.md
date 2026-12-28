@@ -79,7 +79,12 @@ These are recommendations. Each one is an issue for your decision.
   "Josefin Sans" and a subset could count as modified (Robert, 2026-12-06). Barlow and Barlow
   Condensed have no reserved name and are Google Fonts' latin-subset WOFF2 files, about 79 KB in
   all. Each family's folder in `site/fonts/` holds its `OFL.txt`. The layout (#21) adds the
-  `@font-face` rules; the wordmark's rule names weight 600 from the variable font.
+  `@font-face` rules; the wordmark's rule names weight 600 from the variable font. The page preloads
+  Barlow 400 alone, so the text hardly shifts when its font arrives (Robert asked for the fix,
+  2026-12-28). Measured at 1.6 Mbps and 150 ms with the test frames (Claude, 2026-12-28): the layout
+  shift on a phone went from 0.0069 to 0.0006, and the first paint from about 0.69 s to 0.77 s.
+  Preloading Barlow's italic and Barlow Condensed as well took the shift to 0.0001 but the first
+  paint to 0.88 s, so they are not.
 
 ## Frame format (item 5)
 

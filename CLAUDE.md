@@ -109,7 +109,8 @@ dimension lines at A and B, the camera caption, which names the view) by setting
 `data-rest` and `data-fade` on `.scene`; their look and fades are CSS, and the dimension lines
 are SVG in frame coordinates in `site/index.html`, grouped by what each measures, set to the
 model's numbers in `blender/sheet.json` (below). `site/fonts/` holds the self-hosted fonts, one
-folder per family with its `OFL.txt`; keep each licence next to its files. Node (version in
+folder per family with its `OFL.txt`; keep each licence next to its files.
+`site/index.html` preloads Barlow 400, the body text's font, and no other (the plan, Fonts). Node (version in
 `.nvmrc`) is used only for development checks and for making the frames; the page has no runtime
 dependencies.
 

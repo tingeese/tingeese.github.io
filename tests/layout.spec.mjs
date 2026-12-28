@@ -201,3 +201,21 @@ test.describe('sheet', () => {
     }
   }
 });
+
+test('preloads the body text\'s font, and asks for it once', async ({ page }) => {
+  const asked = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('.woff2')) asked.push(new URL(request.url()).pathname);
+  });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  const preloads = await page.locator('link[rel="preload"][as="font"]').evaluateAll((links) => links.map((l) => l.getAttribute('href')));
+  expect(preloads).toEqual(['/fonts/barlow/Barlow-400.woff2']);
+  // A preload that the stylesheet's own request does not match is downloaded twice.
+  expect(asked.filter((path) => path === preloads[0])).toHaveLength(1);
+  const text = await page.locator('main .note p:not(.eyebrow):not(.scene-alt)').first().evaluate((el) => {
+    const { fontFamily, fontWeight, fontStyle } = getComputedStyle(el);
+    return { fontFamily: fontFamily.split(',')[0].replaceAll('"', ''), fontWeight, fontStyle };
+  });
+  expect(text).toEqual({ fontFamily: 'Barlow', fontWeight: '400', fontStyle: 'normal' });
+});
