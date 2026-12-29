@@ -23,7 +23,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
-    "html-validate": "11.29.0",
+    "html-validate": "11.30.0",
     "sharp": "0.35.6"
   }
 }
